@@ -484,9 +484,9 @@ billing:
     Work on this repository is billed to somebody outside it — a contractor's period, or the
     product being charged to another part of the organisation.
 
-# § 38, stated as a list: this project's documents are few and each has a place. ⚠️ The rows are
-# read off the text rather than invented — `may_name` is what a document names **today** — so the
-# graph asserts nothing about this commit and everything about the next one.
+# § 38, stated as a list: every document here is reached by a link and held to its own links. ⚠️ A
+# row is only for a document that is **restricted** in what it may name, or that prose names by
+# something other than its path; the links of every other document are read from its own text.
 documents:
   carrier: list
   files: ["*.md", "docs/**/*.md"]
@@ -495,7 +495,7 @@ documents:
   entry_points: ["README.md"]
   graph:
     - document: "README.md"
-      may_name: ["docs/architecture.md", "docs/runbook.md"]
+      may_name: ["docs/architecture.md", "docs/contributing.md", "docs/runbook.md"]
       derived_from: []
     # ⚠️ Prose here calls this one *the architecture*, never by its path, so the row says so —
     # without it every edge to this document reads as one the text dropped.
@@ -509,12 +509,8 @@ documents:
     - document: "docs/runbook.md"
       may_name: []
       derived_from: ["docs/architecture.md"]
-    # ⛔ And `null` is the third answer, not a spelling of the one above: this project has never
-    # decided what its contributing guide may name, so the edge is not enforced for it. ⚠️ The run
-    # says on every pass which rows carry this, so the unheld half is never read as agreement.
-    - document: "docs/contributing.md"
-      may_name: null
-      derived_from: []
+    # `docs/contributing.md` has no row: it is governed like the others, and its links are read
+    # from its text.
   # The module this project deleted. ⚠️ `stable_because` is what makes a forbidding check sound:
   # the name went away rather than moving, so nothing correct can reintroduce it.
   forbidden:
@@ -646,7 +642,8 @@ open_questions:
 # defaults go together. A proven change merges without the ask where everything § 49 reads admits
 # it, and what it reads is evidence per criterion, so each item keeps a criteria ledger. The tier is
 # an optional limit this project adds: only a small change to documentation alone, and every other
-# change is asked about.
+# change is asked about. The type check above is run in the session and by no workflow, so § 49
+# cannot read it from the host, and here even those merges are still asked about.
 contract:
   scope: item
 critics: 1

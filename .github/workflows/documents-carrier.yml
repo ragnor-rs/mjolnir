@@ -1,8 +1,8 @@
 name: Documents carrier
 
-# The carrier that holds a project's prose documents to its configured graph, its forbidden names
+# The carrier that holds a project's prose documents to their links, its rows, its forbidden names
 # and their own block structure. What a gate can hold about it is every arm that needs no project
-# of anybody's: that a governed document no row declares is a stop rather than a skip, that the
+# of anybody's: that a governed document with no row has its links read from its text, that the
 # enforced edge is held in both directions, that a document nothing names and nothing addresses is
 # reported, that a forbidden pattern which cannot be evaluated is reported rather than read as no
 # match, and the three block properties a renderer reads differently from an author.

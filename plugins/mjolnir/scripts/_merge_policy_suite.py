@@ -21,14 +21,16 @@ import host_checks  # noqa: E402
 from globs import glob as glob  # noqa: E402
 from merge_policy import (  # noqa: E402
     ASK, AUTO, CRITIC_TYPE, END_TO_END, GATE_GREEN, GITHUB, HUMAN, HostRun, ItemState, MERGED,
-    MODE_KEY, QA_USE, READINGS, Reading, Unreadable, _item_state, critic_file, critic_ran, decide,
-    end_to_end_reading, ended_on, has_suite, hook, kept_answer, main, mode_of, record_answer,
-    write,
+    MODE_KEY, QA_USE, READINGS, Reading, Reads, Unreadable, _item_state, _moved_settings,
+    critic_file, critic_ran, decide, done_reading, end_to_end_reading, ended_on, has_suite, hook,
+    kept_answer, main, mode_of, record_answer, write,
 )
 
 
 class _Settings:
     """A configuration stand-in: the dotted keys the policy reads, and nothing else."""
+
+    skills_root = ""
 
     def __init__(self, data: reader.Block) -> None:
         self.data = data
@@ -56,7 +58,8 @@ def _a_reference(number: int, slug: str = "an-owner/a-repo") -> reader.Block:
 
 def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None = None,
             threads: reader.Block | None = None, fails: str = "",
-            printing: str = "") -> HostRun:
+            printing: str = "", runs: list[reader.Block] | None = None,
+            edited: str | None = None) -> HostRun:
     one_file: list[reader.Block] = [
         {"filename": "docs/a.md", "additions": 3, "deletions": 1, "status": "modified"}]
     shown_files = files if files is not None else one_file
@@ -78,6 +81,13 @@ def _a_host(files: list[reader.Block] | None = None, state: reader.Block | None 
             return 0, json.dumps(change)
         if args[:2] == ["api", "--paginate"]:
             return 0, "\n".join(json.dumps(entry) for entry in shown_files)
+        if args[:2] == ["run", "list"]:
+            listed: list[reader.Block] = runs or []
+            return 0, json.dumps(listed)
+        if args[:2] == ["api", "graphql"] and any("lastEditedAt" in arg for arg in args):
+            last: reader.Block = {"data": {"repository": {"pullRequest": {
+                "lastEditedAt": edited}}}}
+            return 0, json.dumps(last)
         if args[:2] == ["api", "graphql"]:
             answer: reader.Block = {"data": {"repository": {"pullRequest": {
                 "reviewThreads": shown_threads}}}}
@@ -163,13 +173,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     documents: Callable[[str], list[str]] | None = None,
                     declined: tuple[str, ...] = (), notes: tuple[str, ...] = (),
                     entries: tuple[dict[str, object], ...] = (),
-                    settle: Callable[[str, str], reader.Block] | None = None) -> reader.Block:
+                    settle: Callable[[str, str], reader.Block] | None = None,
+                    type_check: reader.Block | None = None,
+                    settings_moved: Callable[[str], str] = lambda _base: "",
+                    others: tuple[reader.Block, ...] = ()) -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
                 tied, ties_unread, no_ledger, unproven, items, sections or {}, documents,
-                declined, notes, entries),
-                host or _a_host(), performance_why, settle)
+                declined, notes, entries, others),
+                host or _a_host(), performance_why, settle, type_check, settings_moved)
 
         def why(decision: reader.Block, reading: str) -> str:
             return reader.as_text(reader.as_block(
@@ -518,6 +531,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                        got.get("admits") is False and "unread at the head" in why(got, "done"),
                        why(got, "done"))
 
+        two_reasons = why(decided(config=in_one_job,
+                                  performance_why=lambda _base: "a target is missed"), "done")
+        check_that("checks sharing a job and a performance reading that both fall back are both "
+                   "named", "unread at the head" in two_reasons
+                   and "a target is missed" in two_reasons, two_reasons)
+
         based: list[str] = []
 
         def figures_say(said: str) -> reader.Block:
@@ -655,6 +674,366 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check_that(f"{name} falls back to the ask",
                        got.get("admits") is False and wanted in why(got, "critic"),
                        why(got, "critic"))
+
+        def a_check(workflow: str, conclusion: str = "SUCCESS", status: str = "COMPLETED",
+                    **over: reader.Value) -> reader.Block:
+            return {"__typename": "CheckRun", "name": f"the {workflow} job",
+                    "workflowName": workflow, "status": status, "conclusion": conclusion, **over}
+
+        def a_checker(workflow: str | None = "Typing", baseline: list[reader.Value] | None = None,
+                      **over: reader.Value) -> reader.Block:
+            return {"runs": True, "entries": [{
+                "language": "python", "command": "mypy --strict src", "paths": ["src"],
+                "answered_by": "host" if workflow else "local", "workflow": workflow, **over}],
+                "baseline": baseline or []}
+
+        typed_done = _a_config(
+            done=[{"check": GATE_GREEN}, {"check": reader.TYPE_CHECK_DONE}, {"check": MERGED}],
+            host__checks=[{"workflow": "Suite"}])
+
+        def typed_at(*reported: reader.Block, answered: reader.Block | None = None
+                     ) -> reader.Block:
+            shown: list[reader.Value] = [a_check("Suite"), *reported]
+            return decided(config=typed_done, type_check=answered or a_checker(),
+                           host=_a_host(state={"statusCheckRollup": shown}))
+
+        proven = typed_at(a_check("Typing"))
+        check_that("a type check whose workflow is green at the head is admitted",
+                   proven.get("admits") is True, str(proven.get("fell_back")))
+        named_job = typed_at(a_check("Typing", name="types (3.14)"),
+                             a_check("Typing", "SKIPPED", name="deploy"),
+                             answered=a_checker(job="types"))
+        check_that("a type check whose own job is green is admitted beside a skipped one",
+                   named_job.get("admits") is True, str(named_job.get("fell_back")))
+        for name, held_back, wanted in (
+            ("red", typed_at(a_check("Typing", "FAILURE")), "`Typing` ended FAILURE"),
+            ("not reported", typed_at(), "`Typing` is not reported at the head"),
+            ("unfinished", typed_at(a_check("Typing", "", "IN_PROGRESS")),
+             "`Typing` has not finished"),
+            ("skipped", typed_at(a_check("Typing", "SKIPPED")), "`Typing` ended SKIPPED"),
+            ("neutral", typed_at(a_check("Typing", "NEUTRAL")), "`Typing` ended NEUTRAL"),
+            ("green in one job and skipped in another",
+             typed_at(a_check("Typing"), a_check("Typing", "SKIPPED")), "`Typing` ended SKIPPED"),
+            ("green beside a skipped job, with no job named for the check",
+             typed_at(a_check("Typing"), a_check("Typing", "SKIPPED", name="deploy")),
+             "in its job `deploy`, and `host.checks` names no job"),
+            ("green, and the job named for the check skipped",
+             typed_at(a_check("Typing"), a_check("Typing", "SKIPPED", name="types"),
+                      answered=a_checker(job="types")), "`Typing` ended SKIPPED"),
+        ):
+            check_that(f"⛔ a type check whose workflow is {name} falls back, naming its state",
+                       held_back.get("admits") is False and wanted in why(held_back, "done"),
+                       why(held_back, "done"))
+        for name, given in (("no workflow runs", a_checker(None)),
+                            ("a baseline holds", a_checker(None, ["src/old.py"]))):
+            unhosted = typed_at(a_check("Typing"), answered=given)
+            check_that(f"a type check {name} is put to the person, its command named",
+                       unhosted.get("admits") is False
+                       and "`mypy --strict src`" in why(unhosted, "done"), why(unhosted, "done"))
+        person_typed = decided(config=_a_config(done=[
+            {"check": reader.TYPE_CHECK_DONE, "answered_by": HUMAN}, {"check": MERGED}]),
+            type_check=a_checker("Suite"))
+        check_that("⛔ a type check the project has a person answer is still theirs",
+                   person_typed.get("admits") is False
+                   and "a person answers type_check" in why(person_typed, "done"),
+                   why(person_typed, "done"))
+        with open(os.path.join(HERE, "..", "config", "examples", "github-issues.yaml"),
+                  encoding="utf-8") as handle:
+            session_run = handle.read()
+        ci_entry = '    - workflow: "CI"\n'
+        workflow_run = session_run.replace(
+            ci_entry, '    - workflow: "Typing"\n'
+                      '      mirrors: "mypy --strict .claude/hooks ops/checks"\n'
+                      '      triggers: "pull_request -> main"\n' + ci_entry, 1)
+        workflow_run = re.sub(r"(?m)^  baseline:\n(?:    .*\n)+", "", workflow_run)
+        import type_check  # noqa: PLC0415
+
+        for name, text, admits in (("a workflow runs", workflow_run, True),
+                                   ("the session runs", session_run, False)):
+            loaded_config = reader.load_text(text, scratch)
+            got = done_reading(loaded_config, {"statusCheckRollup": [
+                a_check("CI"), a_check("Typing")]}, None, type_check=type_check.decide(loaded_config))
+            check_that(f"a loaded configuration whose type check {name} "
+                       + ("is admitted" if admits else "is put to the person"),
+                       got.get("admits") is admits
+                       and (admits or "mypy --strict .claude/hooks" in str(got.get("why"))),
+                       str(got))
+
+        twice = reader.load_text(workflow_run.replace(
+            '    - workflow: "Typing"\n', '    - workflow: "Nightly"\n'
+            '      mirrors: "mypy --strict .claude/hooks ops/checks"\n'
+            '      triggers: "push -> main"\n    - workflow: "Typing"\n', 1), scratch)
+        by_change = done_reading(twice, {"statusCheckRollup": [a_check("CI"), a_check("Typing")]},
+                                 None, type_check=type_check.decide(twice))
+        check_that("of two workflows running the type check, the one a change starts answers",
+                   by_change.get("admits") is True, str(by_change))
+
+        described = _a_config(host__repo="an-owner/a-repo", host__checks=[
+            {"workflow": "Suite"},
+            {"workflow": "Body gate", "triggers": "pull_request(opened, edited) -> *"}])
+
+        def a_gate_run(ident: int, conclusion: str, minute: int, event: str = "pull_request"
+                       ) -> reader.Block:
+            at = f"2026-12-01T00:{minute:02d}:00Z"
+            return {"databaseId": ident, "event": event, "createdAt": at,
+                    "startedAt": at, "conclusion": conclusion,
+                    "status": "completed" if conclusion else "in_progress",
+                    "url": f"https://example.invalid/{ident}"}
+
+        def reported(workflow: str, run: reader.Block, **over: reader.Value) -> reader.Block:
+            return a_check(workflow, reader.as_text(run["conclusion"]).upper(),
+                           reader.as_text(run["status"]).upper(), startedAt=run["startedAt"],
+                           detailsUrl=f"https://example.invalid/actions/runs/{run['databaseId']}"
+                                      "/job/9", **over)
+
+        def gated(*runs: reader.Block, edited: str | None = None, fails: str = "",
+                  beside: tuple[reader.Block, ...] = (), typed: bool = False) -> reader.Block:
+            shown: list[reader.Value] = [a_check("Suite")]
+            shown += [reported("Body gate", run) for run in runs]
+            shown += beside
+            return decided(config=_a_config(
+                done=typed_done.get("done"), host__repo="an-owner/a-repo",
+                host__checks=described.get("host.checks")) if typed else described,
+                type_check=a_checker("Body gate", job="types") if typed else None, host=_a_host(
+                state={"statusCheckRollup": shown}, runs=[*runs], edited=edited, fails=fails))
+
+        red_run, green_run = a_gate_run(1, "failure", 1), a_gate_run(2, "success", 5)
+        replaced = gated(red_run, green_run, edited="2026-12-01T00:04:00Z")
+        check_that("a red run replaced by a green one at the same head is admitted",
+                   replaced.get("admits") is True, str(replaced.get("fell_back")))
+        for name, not_shown, wanted in (
+            ("whose newest run is red", gated(a_gate_run(1, "success", 1),
+                                              a_gate_run(2, "failure", 5)), "did not conclude"),
+            ("whose newest run is unfinished", gated(a_gate_run(1, "success", 1),
+                                                     a_gate_run(2, "", 5)), "has not concluded"),
+            ("whose green run started before the last edit",
+             gated(red_run, green_run, edited="2026-12-01T00:09:00Z"), "last edited"),
+            ("whose runs the host does not list", gated(red_run, green_run, fails="list"),
+             "did not answer"),
+        ):
+            check_that(f"⛔ a workflow reading the description, {name}, falls back, naming it",
+                       not_shown.get("admits") is False and "Body gate" in why(not_shown, "done")
+                       and wanted in why(not_shown, "done"), why(not_shown, "done"))
+        pushed = gated(green_run, a_gate_run(3, "failure", 3, "push"))
+        check_that("⛔ a red run a push started is not replaced by a change's own green one",
+                   pushed.get("admits") is False and "failed" in why(pushed, "done"),
+                   why(pushed, "done"))
+        ran_types = reported("Body gate", red_run, name="types")
+        types_skipped = {**reported("Body gate", green_run, name="types"), "conclusion": "SKIPPED"}
+        lost = gated(red_run, green_run, beside=(ran_types, types_skipped))
+        check_that("⛔ a red job a later run skipped still counts", lost.get("admits") is False
+                   and "first types" in why(lost, "done"), why(lost, "done"))
+        never = gated(green_run, beside=(types_skipped,), typed=True)
+        check_that("⛔ a type check skipped in a green run of a workflow reading the description "
+                   "falls back", never.get("admits") is False
+                   and "ended SKIPPED" in why(never, "done"), why(never, "done"))
+        looked = {**ran_types, "conclusion": "SUCCESS"}
+        kept_green = gated(a_gate_run(1, "success", 1), green_run, beside=(looked, types_skipped),
+                           typed=True)
+        check_that("and one that passed at the head and was skipped later is admitted",
+                   kept_green.get("admits") is True, str(kept_green.get("fell_back")))
+        ordinary = _a_host(state={"statusCheckRollup": [
+            reported("Suite", red_run), reported("Suite", green_run)]}, runs=[red_run, green_run])
+        reopened = decided(host=ordinary)
+        check_that("a replaced red run of any other workflow is not counted either",
+                   reopened.get("admits") is True, str(reopened.get("fell_back")))
+        unlisted = decided(host=_a_host(state={"statusCheckRollup": [
+            reported("Suite", red_run), reported("Suite", green_run)]}, fails="list"))
+        check_that("⛔ and it counts where the host does not say what started the runs",
+                   unlisted.get("admits") is False and "failed" in why(unlisted, "done"),
+                   why(unlisted, "done"))
+        absent_gate = decided(config=described)
+        check_that("and one the head does not report falls back as any other",
+                   absent_gate.get("admits") is False
+                   and "Body gate" in why(absent_gate, "done"), why(absent_gate, "done"))
+
+        two_criteria: reader.Block = {"criteria": [
+            {"id": "c1", "text": "one", "state": "open"},
+            {"id": "c2", "text": "two", "state": "open"}]}
+
+        def read_of(c2: reader.Block | None) -> reader.Block:
+            shown_reading: reader.Block = {
+                "text": ledger.text_digest("two"), "head": HEAD, "worktree": DIGEST,
+                "config": DIGEST, "state": "passing", "command": "true", "status": 0,
+                "executed": 1}
+            bundle: reader.Block = {"format": 1, "item": "7", "criteria": [
+                {"id": "c1", "reason": "only a person can see it"},
+                *([c2] if c2 is not None else [{"id": "c2", "readings": [shown_reading]}])]}
+            bundle["confirmed"] = {**reader.as_block(_a_bundle()["confirmed"]),
+                                   "bundle": qa.judged(bundle)}
+            return qa.read(bundle, two_criteria,
+                           {"head": HEAD, "worktree": DIGEST, "config": DIGEST})
+
+        alone, beside = read_of(None), read_of({"id": "c2"})
+        by_reason = decided(answer=alone)
+        check_that("⛔ a criterion with a reason and no run is put to the person, by its id and "
+                   "reason", alone.get("holds") is True and by_reason.get("admits") is False
+                   and "criterion c1" in why(by_reason, "bundle")
+                   and "only a person can see it" in why(by_reason, "bundle"),
+                   str(by_reason.get("fell_back")))
+        both = decided(answer=beside)
+        check_that("and it is named beside a criterion that is open",
+                   both.get("admits") is False and "criterion c1" in why(both, "bundle")
+                   and "criteria c2 open" in why(both, "bundle"), why(both, "bundle"))
+
+        of_eight: reader.Block = {**alone, "item": "8"}
+        unheld: reader.Block = {"item": "8", "holds": False, "open": ["c2"], "criteria": []}
+        unkept: reader.Block = {"item": "8", "holds": False, "why": "item 8 keeps none"}
+        for name, other, wanted in (
+            ("whose criterion no run showed", of_eight, "criterion c1 of item 8"),
+            ("whose bundle does not hold", unheld, "item 8's bundle does not hold: criteria c2"),
+            ("that keeps no ledger", unkept, "item 8 keeps none"),
+        ):
+            of_two = decided(others=(other,))
+            check_that(f"⛔ a second item the change carries, {name}, is put to the person",
+                       of_two.get("admits") is False and wanted in why(of_two, "bundle"),
+                       why(of_two, "bundle"))
+        proven_two = decided(others=({"item": "8", "holds": True, "criteria": []},))
+        check_that("and one whose evidence holds is admitted with the first",
+                   proven_two.get("admits") is True, str(proven_two.get("fell_back")))
+
+        uncompared = decide(_a_config(), "an-owner/a-repo#7", ItemState(
+            _held_answer(), _a_bundle(), HEAD, store, "repo-key"), _a_host())
+        check_that("a change whose merge settings nothing compared falls back",
+                   uncompared.get("admits") is False
+                   and "compared with nothing" in why(uncompared, "settings"),
+                   str(uncompared.get("fell_back")))
+        away = decided(tree_head=OTHER)
+        check_that("and so does one whose tree stands at another commit",
+                   "another commit" in why(away, "settings"), str(away.get("fell_back")))
+        setting_dir = os.path.join(scratch, "settings")
+        os.makedirs(setting_dir)
+        settled = plants._scratch_repository(setting_dir)  # noqa: SLF001
+        settings_file: reader.Block = {
+            "merge": {"mode": ASK}, "contract": {"scope": "none", "form": "x"},
+            "done": [{"check": GATE_GREEN}, {"check": MERGED}],
+            "host": {"kind": GITHUB, "repo": "an-owner/a-repo",
+                     "checks": [{"workflow": "Suite"}]},
+            "levels": {"radius": {"mode": "read", "uncounted": []}, "stated": "x"},
+            "product_documents": {"files": ["README.md"]},
+            "type_check": {"carrier": "none", "absent_reason": "planted"},
+            "e2e_register": {"carrier": "file"}, "test_tiers": {"tiers": [{"tier": "unit"}]},
+            "roots": {"code": {"one": {"path": ".", "host": {"checks": [{"workflow": "A"}]}}}},
+            "language": {"item": "en"}}
+
+        def with_value(path: str, value: reader.Value) -> str:
+            copied: object = json.loads(json.dumps(settings_file))
+            data = reader.as_block(reader.as_value(copied))
+            *above, last = path.split(".")
+            block = data
+            for part in above:
+                block = reader.as_block(block[part])
+            block[last] = value
+            return json.dumps(data, indent=1)
+
+        def commit(text: str) -> None:
+            plants._write(settled, reader.CONFIG_PATH, text)  # noqa: SLF001
+            plants._git(settled, "add", "-A")  # noqa: SLF001
+            plants._git(settled, "commit", "-q", "--allow-empty", "-m", "one")  # noqa: SLF001
+
+        def rewind() -> None:
+            plants._git(settled, "reset", "-q", "--hard", "origin/a-base")  # noqa: SLF001
+
+        commit(json.dumps(settings_file, indent=1))
+        plants._git(settled, "update-ref", "refs/remotes/origin/a-base", "HEAD")  # noqa: SLF001
+        planted_facts = reader.load_text(session_run, scratch).facts
+        settled_config = reader.Config(settings_file, settled, planted_facts)
+        moves: tuple[tuple[str, reader.Value], ...] = (
+            ("merge.mode", AUTO), ("merge.tiers", [{"name": "t", "paths": ["**"]}]),
+            ("contract.scope", "item"), ("done", [{"check": MERGED}]), ("host.checks", []),
+            ("type_check.carrier", "checker"), ("e2e_register.carrier", "none"),
+            ("test_tiers.tiers", []), ("host.repo", "an-owner/another"), ("host.kind", "gitlab"),
+            ("levels.radius.uncounted", ["**"]), ("product_documents.files", "none"),
+            ("qa_passes", 1),
+            ("roots.code.one.host.checks", []),
+        )
+        for path, value in moves:
+            commit(with_value(path, value))
+            said_moved = _moved_settings(settled_config, settled, "a-base")
+            top = next((one for one in ("merge", "type_check", "e2e_register", "test_tiers",
+                                        "levels.radius", "product_documents")
+                        if path.startswith(f"{one}.")), path)
+            check_that(f"⛔ a change that moves `{path}` is put to the person, the setting named",
+                       f"the change moves `{top}`," in said_moved, said_moved)
+            rewind()
+        commit(with_value("merge.mode", AUTO))
+        turned_on = decided(
+            settings_moved=lambda base: _moved_settings(settled_config, settled, base),
+            host=_a_host(state={"baseRefName": "a-base"}))
+        check_that("⛔ a change from `ask` to `auto_when_proven` is not admitted by the setting it "
+                   "brings", turned_on.get("admits") is False
+                   and "`merge`" in why(turned_on, "settings"), str(turned_on.get("fell_back")))
+        rewind()
+        plants._write(settled, reader.CONFIG_PATH, with_value("merge.mode", AUTO))  # noqa: SLF001
+        in_tree = _moved_settings(settled_config, settled, "a-base")
+        check_that("⛔ an edit of them in the working tree alone is put to the person",
+                   "the working tree states another `merge`" in in_tree, in_tree)
+        rewind()
+        for name, unmoved in (
+            ("a comment", "# a comment\n" + json.dumps(settings_file, indent=1)),
+            ("another setting", with_value("language.item", "fr")),
+            ("a contract key the policy does not read", with_value("contract.form", "y")),
+        ):
+            commit(unmoved)
+            untouched = _moved_settings(settled_config, settled, "a-base")
+            check_that(f"a change of {name} is not held back", untouched == "", untouched)
+            rewind()
+        def base_at(mode: str) -> None:
+            commit(with_value("merge.mode", mode))
+            plants._git(settled, "update-ref", "refs/remotes/origin/a-base",  # noqa: SLF001
+                        "HEAD")
+
+        base_at(AUTO)
+        plants._git(settled, "tag", "cut-here")  # noqa: SLF001
+        base_at(ASK)
+        plants._git(settled, "reset", "-q", "--hard", "cut-here")  # noqa: SLF001
+        withdrawn = _moved_settings(settled_config, settled, "a-base")
+        check_that("⛔ a branch cut before the base took the setting back is not admitted by it",
+                   "the base now states another `merge`" in withdrawn, withdrawn)
+        commit(with_value("merge.mode", ASK))
+        caught_up = _moved_settings(settled_config, settled, "a-base")
+        check_that("and one that states what the base states now moves nothing",
+                   caught_up == "", caught_up)
+        rewind()
+        for name, at, base in (("a base that is not there", settled, "no-such-base"),
+                               ("a tree in no repository", scratch, "a-base")):
+            unread_settings = _moved_settings(settled_config, at, base)
+            check_that(f"{name} leaves the settings unread, which admits nothing",
+                       "unread" in unread_settings, unread_settings)
+        commit("merge: [\n")
+        torn = _moved_settings(settled_config, settled, "a-base")
+        check_that("and so does a configuration that does not parse", "unread" in torn, torn)
+        rewind()
+        nowhere = os.path.join(scratch, "nowhere-kept")
+        plants._write(nowhere, reader.CONFIG_PATH, json.dumps(settings_file))  # noqa: SLF001
+        loose = _moved_settings(reader.Config(settings_file, nowhere, planted_facts), settled,
+                                "a-base")
+        check_that("and one kept in no repository", "in no repository" in loose, loose)
+        apart_dir = os.path.join(scratch, "apart")
+        os.makedirs(apart_dir)
+        skills_repo = plants._scratch_repository(apart_dir)  # noqa: SLF001
+        plants._write(skills_repo, reader.CONFIG_PATH, json.dumps(settings_file))  # noqa: SLF001
+        plants._git(skills_repo, "add", "-A")  # noqa: SLF001
+        plants._git(skills_repo, "commit", "-q", "-m", "two")  # noqa: SLF001
+        apart_config = reader.Config(settings_file, skills_repo, planted_facts)
+        elsewhere_clean = _moved_settings(apart_config, settled, "a-base")
+        plants._write(skills_repo, reader.CONFIG_PATH, with_value("done", []))  # noqa: SLF001
+        elsewhere_edited = _moved_settings(apart_config, settled, "a-base")
+        check_that("a configuration in another repository is held to its own last commit",
+                   elsewhere_clean == "" and "another `done`" in elsewhere_edited,
+                   elsewhere_clean + elsewhere_edited)
+        plants._git(skills_repo, "checkout", "-q", "--", ".")  # noqa: SLF001
+        plants._git(skills_repo, "update-ref", "refs/remotes/origin/HEAD", "HEAD")  # noqa: SLF001
+        plants._write(skills_repo, reader.CONFIG_PATH, with_value("merge.mode", AUTO))  # noqa: SLF001
+        plants._git(skills_repo, "commit", "-qam", "three")  # noqa: SLF001
+        elsewhere_ahead = _moved_settings(apart_config, settled, "a-base")
+        check_that("⛔ and to what has landed there, where it has a remote",
+                   "has not landed moves `merge`" in elsewhere_ahead, elsewhere_ahead)
+        plants._git(skills_repo, "update-ref", "-d", "refs/remotes/origin/HEAD")  # noqa: SLF001
+        plants._git(skills_repo, "update-ref", "refs/remotes/origin/topic", "HEAD")  # noqa: SLF001
+        elsewhere_unknown = _moved_settings(apart_config, settled, "a-base")
+        check_that("⛔ and one whose remote names no landing branch is unread",
+                   "unread" in elsewhere_unknown, elsewhere_unknown)
 
         # The other two readings.
         red = decided(host=_a_host(state={"statusCheckRollup": [
@@ -802,6 +1181,33 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              host=_a_host())
         check_that("and the policy exits 1 over it, the host's readings still taken",
                    bare_exit == 1 and '"threads": 1' in printed.getvalue(), printed.getvalue())
+        printed_answer: object = json.loads(printed.getvalue())
+        settings_said = reader.as_text(reader.as_block(reader.as_block(reader.as_block(
+            reader.as_value(printed_answer)).get("readings")).get("settings")).get("why"))
+        check_that("the command line compares the merge settings itself",
+                   "another commit" in settings_said, settings_said)
+        import merge_policy  # noqa: PLC0415
+        import unittest.mock  # noqa: PLC0415
+
+        handed: list[str] = []
+
+        def noting(_resolved: Reads, _change: str, _held: ItemState, _host: HostRun,
+                   _performance: Callable[[str], str] | None = None,
+                   _settle: Callable[[str, str], reader.Block] | None = None,
+                   checked: reader.Block | None = None,
+                   compared: Callable[[str], str] | None = None) -> reader.Block:
+            if checked == type_check.decide(flowing):
+                handed.append("the type check")
+            if compared is not None and "origin/main" in compared("main"):
+                handed.append("the settings")
+            return {"admits": False}
+
+        with unittest.mock.patch.object(merge_policy, "decide", noting), \
+                contextlib.redirect_stdout(io.StringIO()):
+            main(["--skills-root", flow_project, "decide", "--change", "an-owner/a-repo#7",
+                  "--item", "7", "--root", flow_repo], host=_a_host())
+        check_that("and hands the policy who answers the type check, and the comparison",
+                   handed == ["the type check", "the settings"], str(handed))
         flow_ledger = ledger.init(ledger.path_for(flowing, flow_repo, "7"), "7", ["it signs in"])
         tie_path = ties.path_for(flowing, flow_repo, "7")
 
@@ -821,7 +1227,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         import proof  # noqa: PLC0415
         import qa  # noqa: PLC0415
         import scenarios  # noqa: PLC0415
-        import unittest.mock  # noqa: PLC0415
 
         no_flow = proof.Proof(ledger.head(flow_repo), scenarios=(
             proof.Row("e2e/b.py", scenarios.DECLINED, owed=False),), notes=("a note",))
@@ -845,6 +1250,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("⛔ an item whose documents nobody read is named, and one read is not (§ 62)",
                    len(nobody) == 1 and "§ 62" in nobody[0] and reads is not None
                    and reads(base) == [], str(nobody))
+        with_second = _item_state(flowing, flow_repo, "7", "8").others
+        check_that("⛔ each other item the change carries is read beside the first",
+                   [reader.as_text(one.get("why"))[:36] for one in with_second]
+                   == ["item 8 keeps no criteria ledger, and"], str(with_second))
         moved_on = _item_state(flowing, flow_repo, "7")
         at_old = end_to_end_reading(moved_on.tied, moved_on.tree_head)
         check_that("and the same run does not admit once the head moved",

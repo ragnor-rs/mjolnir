@@ -5150,6 +5150,35 @@ def self_test() -> int:
         refused_at = _refused(diagram_tree)
         check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
 
+    second_row = _a_document_row(document="b-document.md", derived_from=["a-document.md"])
+    for label, governed_facet in (
+        ("a graph carrying no row", _a_documents_of(graph=[])),
+        ("a graph row leaving out the derivation record",
+         _a_documents_of(graph=[_a_document_row(derived_from=_ABSENT)])),
+        ("an enforced edge to a governed document with no row",
+         _a_documents_of(graph=[_a_document_row(may_name=["b-document.md"])])),
+        ("a derivation from a governed document with no row",
+         _a_documents_of(graph=[_a_document_row(derived_from=["b-document.md"])])),
+        ("a sentence quoted against a governed document with no row",
+         _a_documents_of(graph=[], quoted=[{"sentence": "a claim",
+                                            "document": "b-document.md"}])),
+        ("a diagram exemption in a governed document with no row",
+         _a_documents_of(graph=[], box_diagrams=_a_box_diagrams(
+             exempt=[_a_diagram_exemption(document="b-document.md")]))),
+        ("a full set of rows", _a_documents_of(
+            graph=[_a_document_row(may_name=["b-document.md"]), second_row])),
+        ("a full set of rows all stating null", _a_documents_of(
+            graph=[_a_document_row(may_name=None),
+                   _a_document_row(document="b-document.md", may_name=None)])),
+        ("an edge to a document that has a row and matches no glob", _a_documents_of(
+            graph=[_a_document_row(may_name=["docs/b-document.md"]),
+                   _a_document_row(document="docs/b-document.md")])),
+    ):
+        graph_tree = _a_valid_example()
+        graph_tree["documents"] = governed_facet
+        refused_at = _refused(graph_tree)
+        check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
+
     # ⛔ § 11's store, the green side of the committed arm: a `file` carrier with
     # no directory and `committed: false` loads, its store the default (issue 850).
     store_tree = _a_valid_example()
@@ -9571,8 +9600,6 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("documents", _a_documents_of(entry_points=["/a-document.md"]))),
         ("a graph that is not a list", "documents.graph",
          at("documents", _a_documents_of(graph={"document": "a-document.md"}))),
-        ("a graph carrying no row", "documents.graph",
-         at("documents", _a_documents_of(graph=[]))),
         ("a graph row that is not a block", "documents.graph[0]",
          at("documents", _a_documents_of(graph=["a-document.md"]))),
         ("a key § 38 declares on no graph row", "documents.graph[0].audience",
@@ -9603,10 +9630,7 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a graph row omitting the enforced edge", "documents.graph[0].may_name",
          at("documents", _a_documents_of(graph=[_a_document_row(may_name=_ABSENT)]))),
         # ⛔ `null` is admitted on the enforced edge and refused on the
-        # derivation record, which is the asymmetry § 38 states: a project may
-        # decline to enforce what a document names, and a derivation record
-        # that declined to say anything would leave the completeness rule with
-        # nothing to be about.
+        # derivation record, which a row with nothing to record leaves out.
         ("a derivation record written null", "documents.graph[0].derived_from",
          at("documents", _a_documents_of(graph=[_a_document_row(derived_from=None)]))),
         # § 38's spelling, both ways it can be unusable. ⚠️ The second is the one
@@ -9616,9 +9640,6 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("documents", _a_documents_of(graph=[_a_document_row(named_as="   ")]))),
         ("a spelling that is not a usable expression", "documents.graph[0].named_as",
          at("documents", _a_documents_of(graph=[_a_document_row(named_as="a(role")]))),
-        ("a graph row omitting the derivation record", "documents.graph[0].derived_from",
-         at("documents",
-            _a_documents_of(graph=[_a_document_row(derived_from=_ABSENT)]))),
         ("an enforced edge list that is not a list", "documents.graph[0].may_name",
          at("documents",
             _a_documents_of(graph=[_a_document_row(may_name="b-document.md")]))),
@@ -9638,18 +9659,16 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("documents", _a_documents_of(graph=[
              _a_document_row(may_name=["b-document.md", "b-document.md"]),
              _a_document_row(document="b-document.md")]))),
-        # ⛔ The two arms about the row set, neither of which a per-row marker
-        # could ask. The first is the one that reads as covered: a row naming a
-        # document the graph does not declare looks like an edge and is an edge
-        # out of the graph, and the document it points at is held to nothing.
-        ("an enforced edge to a document no row declares",
+        # ⛔ An edge out of the governed set, in both lists: it reads as covered,
+        # and the file it points at is one no check here reads.
+        ("an enforced edge to a document that is not governed",
          "documents.graph[0].may_name[0]",
-         at("documents",
-            _a_documents_of(graph=[_a_document_row(may_name=["b-document.md"])]))),
-        ("a derivation from a document no row declares",
+         at("documents", _a_documents_of(
+             graph=[_a_document_row(may_name=["docs/b-document.md"])]))),
+        ("a derivation from a document that is not governed",
          "documents.graph[0].derived_from[0]",
-         at("documents",
-            _a_documents_of(graph=[_a_document_row(derived_from=["b-document.md"])]))),
+         at("documents", _a_documents_of(
+             graph=[_a_document_row(derived_from=["docs/b-document.md"])]))),
         ("a derivation record that runs in a circle", "documents.graph",
          at("documents", _a_documents_of(graph=[
              _a_document_row(derived_from=["b-document.md"]),
@@ -9738,13 +9757,13 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a quoted entry with no sentence", "documents.quoted[0].sentence",
          at("documents",
             _a_documents_of(quoted=[{"document": "a-document.md"}]))),
-        # ⛔ The quoted entry's own row-set arm: a sentence quoted against a
+        # ⛔ The quoted entry's own governed-set arm: a sentence quoted against a
         # document outside the governed set is a check over a file nothing else
         # here reads, which is the kind's failure mode plus an unheld subject.
-        ("a sentence quoted against a document no row declares",
+        ("a sentence quoted against a document that is not governed",
          "documents.quoted[0].document",
          at("documents", _a_documents_of(
-             quoted=[{"sentence": "a claim", "document": "b-document.md"}]))),
+             quoted=[{"sentence": "a claim", "document": "docs/b-document.md"}]))),
         # § 38's `box_diagrams`, the one key under `documents` a project may leave
         # unstated. ⛔ Every arm below is a block somebody **did** state: a
         # diagram rule turned on and read by nothing is the failure, while the
@@ -9781,10 +9800,10 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("an exemption whose block is blank", "documents.box_diagrams.exempt[0].block",
          at("documents", _a_documents_of(
              box_diagrams=_a_box_diagrams(exempt=[_a_diagram_exemption(block="  ")])))),
-        ("an exemption in a document no row declares",
+        ("an exemption in a document that is not governed",
          "documents.box_diagrams.exempt[0].document",
          at("documents", _a_documents_of(box_diagrams=_a_box_diagrams(
-             exempt=[_a_diagram_exemption(document="b-document.md")])))),
+             exempt=[_a_diagram_exemption(document="docs/b-document.md")])))),
         ("an exemption whose block is not a usable expression",
          "documents.box_diagrams.exempt[0].block",
          at("documents", _a_documents_of(

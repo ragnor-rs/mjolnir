@@ -88,6 +88,7 @@ from typing import TYPE_CHECKING, Callable, Iterator, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import globs  # noqa: E402
 from _command_words import marked_calls, outermost, segments  # noqa: E402
 from _credentials import credentials  # noqa: E402
 from _values import (  # noqa: E402
@@ -10138,6 +10139,12 @@ def _a_document(value: Value, where: str, what: str, section: str = "§ 38") -> 
     return value
 
 
+def _is_governed(document: str, files: Sequence[Value], rows: dict[str, int]) -> bool:
+    return document in rows or any(
+        globs.glob(pattern).fullmatch(document) for pattern in files if isinstance(pattern, str)
+    )
+
+
 def _validate_documents(data: Block, facts: Facts) -> None:
     """§ 38's three lists, which no marker on the surface can reach.
 
@@ -10146,9 +10153,8 @@ def _validate_documents(data: Block, facts: Facts) -> None:
     *be* is here, which is the division §§ 31, 32, 33 and 34 already have.
 
     ⛔ **Every arm refuses rather than skipping**, and the direction is the one
-    this facet exists for: a row nobody could read is a document held to nothing
-    while the run that holds it stays green -- which is the state the governed
-    set's own completeness rule exists against, one level down.
+    this facet exists for: a row nobody could read is a restriction held by
+    nothing while the run that holds it stays green.
     """
     # ⛔ Before the carrier's arms: a project governing no document still has its rules files
     # carried by every session, so the two figures are held under either carrier.
@@ -10240,20 +10246,16 @@ def _validate_documents(data: Block, facts: Facts) -> None:
     if not isinstance(graph, list):
         raise ConfigError(
             "documents.graph",
-            "must be a list, one entry per governed document (§ 38). A mapping "
+            "must be a list, one entry per restricted document, `[]` where none is "
+            "restricted (§ 38). A mapping "
             "keyed on the document would make the row's own path a key, and § 38 "
             "states the path as a key *of* the row so that a row with no "
             "document is a refusal rather than an unnameable entry.",
         )
-    if not graph:
-        raise ConfigError(
-            "documents.graph",
-            "carries no row (§ 38). `graph: []` reads as a project that governs "
-            "documents and has not written its rows yet, which is the state this "
-            "facet most needs to tell apart from `carrier: none` -- and every "
-            "governed document would then be undeclared.",
-        )
-    declared = _documents_entries(as_block(_get(data, "documents")), "graph", facts)
+    declared = (
+        _documents_entries(as_block(_get(data, "documents")), "graph", facts) if graph else set()
+    )
+    files = as_list(_get(data, "documents.files"))
     rows: dict[str, int] = {}
     for index, entry in enumerate(graph):
         where = f"documents.graph[{index}]"
@@ -10303,21 +10305,21 @@ def _validate_documents(data: Block, facts: Facts) -> None:
                     "rather than met with a check that silently matches nothing.",
                 ) from None
         for key in ("may_name", "derived_from"):
+            if key not in entry and key == "derived_from":
+                continue
             if key not in entry:
                 raise ConfigError(
                     f"{where}.{key}",
-                    "required (§ 38). An omitted row is not an empty one, and not "
+                    "required (§ 38). An omitted key is not an empty one, and not "
                     "a null one either: `[]` is a document that may name nothing "
                     "at all, `null` is an edge this project does not enforce "
                     "here, and an omission would read as whichever the reader "
                     "guessed.",
                 )
             edges = entry[key]
-            # ⛔ `null` is admitted on the enforced edge alone, and the
-            # asymmetry is the facet's own: a project may decline to enforce
-            # what a document names, and a derivation record that declined to
-            # say anything would leave § 38's completeness rule with nothing to
-            # be about.
+            # ⛔ `null` is admitted on the enforced edge alone: a project may
+            # decline to enforce what a document names, and a row with no
+            # derivation to record leaves `derived_from` out.
             if edges is None and key == "may_name":
                 continue
             if not isinstance(edges, list):
@@ -10349,21 +10351,17 @@ def _validate_documents(data: Block, facts: Facts) -> None:
                     )
                 seen.add(named)
 
-    # ⛔ Both directions over the row set, which is the facet's own rule applied
-    # to its configuration: an edge naming a document no row declares is a row
-    # about a document outside the graph, and the governed-set check one level
-    # down would then report that document as undeclared while this row reads
-    # as covering it.
+    # ⛔ An edge reaches a governed document, with a row of its own or without
+    # one: an edge out of the governed set points at a file no check here reads.
     for index, entry in enumerate(graph):
         for key in ("may_name", "derived_from"):
-            for at, edge_named in enumerate(_walked(as_block(entry)[key])):
-                if not isinstance(edge_named, str) or edge_named not in rows:
+            for at, edge_named in enumerate(_walked(as_block(entry).get(key))):
+                if not isinstance(edge_named, str) or not _is_governed(edge_named, files, rows):
                     raise ConfigError(
                         f"documents.graph[{index}].{key}[{at}]",
-                        f"names {edge_named!r}, which no row of this graph declares "
-                        "(§ 38). Every governed document is a declared node, so an "
-                        "edge to one that is not declared is an edge out of the "
-                        "graph -- and the document it points at is held to nothing.",
+                        f"names {edge_named!r}, which is not a governed document (§ 38): no "
+                        "glob of `documents.files` matches it and no row of `graph` is about "
+                        "it. Correct the path, or widen `documents.files`.",
                     )
 
     # ⛔ Acyclic, and the cycle is **named** rather than reported as a count: a
@@ -10371,7 +10369,7 @@ def _validate_documents(data: Block, facts: Facts) -> None:
     # documents, and the walk already knows.
     cycle = _derivation_cycle(
         {
-            as_text(as_block(row)["document"]): as_texts(as_block(row)["derived_from"])
+            as_text(as_block(row)["document"]): as_texts(as_block(row).get("derived_from"))
             for row in graph
         }
     )
@@ -10451,19 +10449,23 @@ def _validate_documents(data: Block, facts: Facts) -> None:
         if key == "quoted":
             for index, entry in enumerate(value):
                 quoted_document = as_block(entry).get("document")
-                if not isinstance(quoted_document, str) or quoted_document not in rows:
+                if not isinstance(quoted_document, str) \
+                        or not _is_governed(quoted_document, files, rows):
                     raise ConfigError(
                         f"documents.quoted[{index}].document",
-                        f"is {quoted_document!r}, which no row of `graph` declares (§ 38). "
+                        f"is {quoted_document!r}, which is not a governed document (§ 38). "
                         "A sentence quoted against a document outside the governed "
-                        "set is a check over a file nothing else here reads.",
+                        "set is a check over a file nothing else here reads. Correct the "
+                        "path, or widen `documents.files`.",
                     )
 
-    _validate_box_diagrams(data, facts, rows)
+    _validate_box_diagrams(data, facts, files, rows)
     _validate_budget(data, facts)
 
 
-def _validate_box_diagrams(data: Block, facts: Facts, rows: dict[str, int]) -> None:
+def _validate_box_diagrams(
+    data: Block, facts: Facts, files: Sequence[Value], rows: dict[str, int]
+) -> None:
     """§ 38's `box_diagrams`, the one key under `documents` that may go unstated.
 
     ⛔ **Absent is admitted and every stated form is held**: the key arrived after
@@ -10544,12 +10546,13 @@ def _validate_box_diagrams(data: Block, facts: Facts, rows: dict[str, int]) -> N
         document = _a_document(
             entry["document"], f"{where}.document", "the document the block is in"
         )
-        if document not in rows:
+        if not _is_governed(document, files, rows):
             raise ConfigError(
                 f"{where}.document",
-                f"is {document!r}, which no row of `graph` declares (§ 38). A block "
+                f"is {document!r}, which is not a governed document (§ 38). A block "
                 "exempted in a document outside the governed set is an exemption "
-                "over a file this check never reads.",
+                "over a file this check never reads. Correct the path, or widen "
+                "`documents.files`.",
             )
         try:
             re.compile(as_text(entry["block"]))

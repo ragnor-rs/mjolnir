@@ -107,6 +107,9 @@ counts as a second implementation of its own kind.
 - **Which implementations ought to exist.** The runner reports what is installed. A kind the
   surface states and nothing implements is a work item, and the port already reports it apart from
   a project that needs no tracker.
+- **An implementation renamed to open on an underscore.** It stops being an implementation by the
+  package's own rule, so it leaves the discovered set and nothing reports it. A module that omits
+  `KIND` is reported.
 
 ### The one kind of plant that cannot be in-suite
 

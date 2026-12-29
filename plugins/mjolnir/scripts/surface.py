@@ -379,6 +379,7 @@ def self_test() -> int:
         nonlocal passed
         if ok:
             passed += 1
+            print(f"  ok  {name}")
         else:
             failures.append(f"{name}: {detail}")
 

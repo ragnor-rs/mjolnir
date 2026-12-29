@@ -74,14 +74,22 @@ class TypeCheckError(Exception):
 # --- who answers each entry -------------------------------------------------
 
 
-def _hosted(resolved: reader.Config) -> dict[str, tuple[str, str]]:
-    """Each command a host run mirrors, normalised, with the workflow and the check that run it."""
-    out: dict[str, tuple[str, str]] = {}
-    for record in reader.mirrored_runs(resolved.data):
+def on_a_change(triggers: reader.Value) -> bool:
+    stated = [triggers] if isinstance(triggers, str) else reader.as_texts(triggers)
+    return not stated or any(text.strip().startswith("pull_request") for text in stated)
+
+
+def _hosted(resolved: reader.Config) -> dict[str, tuple[str, str, str]]:
+    """Each command a host run mirrors, normalised, with the workflow, check and job that run it."""
+    out: dict[str, tuple[str, str, str]] = {}
+    listed = reader.mirrored_runs(resolved.data)
+    first = [one for one in listed if on_a_change(one.get("triggers"))]
+    for record in [*first, *listed]:
         command = reader.as_text(record.get("normalised"))
         workflow = reader.as_text(record.get("workflow"))
         if command and workflow:
-            out.setdefault(command, (workflow, reader.as_text(record.get("check")) or workflow))
+            out.setdefault(command, (workflow, reader.as_text(record.get("check")) or workflow,
+                                     reader.as_text(record.get("job"))))
     return out
 
 
@@ -109,7 +117,7 @@ def decide(resolved: reader.Config) -> reader.Block:
     for entry in reader.as_list(resolved.get(reader.TYPE_CHECK_CHECKERS)):
         block = reader.as_block(entry)
         command = reader.as_text(block.get("command"))
-        workflow, check = hosted.get(" ".join(command.split()), (None, None))
+        workflow, check, job = hosted.get(" ".join(command.split()), (None, None, ""))
         paths: list[reader.Value] = list(reader.as_texts(block.get("paths")))
         # ⚠️ Under a baseline no host run mirrors an entry: the reader refuses
         # one, since its exit stays red while any file is baselined.
@@ -120,6 +128,7 @@ def decide(resolved: reader.Config) -> reader.Block:
             "answered_by": HOST if workflow else LOCAL,
             "workflow": workflow,
             "check": check,
+            **({"job": job} if job else {}),
         })
     listed: list[reader.Value] = list(baseline)
     return {
@@ -949,6 +958,14 @@ def self_test() -> int:
             check_that("the entry is answered by the host run that mirrors it",
                        [(one["answered_by"], one["workflow"]) for one in entries]
                        == [(HOST, "A planted gate")], f"{decided}")
+            nightly = (f"    - workflow: \"Nightly\"\n      mirrors: \"{hosted_command}\"\n"
+                       "      triggers: \"push -> main\"\n")
+            by_job = ("    - workflow: \"Several jobs\"\n      triggers: \"pull_request -> *\"\n"
+                      f"      jobs: [{{job: \"types\", mirrors: \"{hosted_command}\"}}]\n")
+            of_two = reader.as_block(reader.as_list(decide(_resolved(
+                _checker(hosted_command), mirrored=nightly + by_job))["entries"])[0])
+            check_that("of two workflows running it, the one a change starts answers, by its job",
+                       (of_two["workflow"], of_two.get("job")) == ("Several jobs", "types"), f"{of_two}")
             ran = run(hosted, tree)
             check_that("and is never run a second time here",
                        [reader.as_block(one).get("verdict") for one in reader.as_list(ran["ran"])]

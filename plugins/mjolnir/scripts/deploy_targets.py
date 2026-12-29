@@ -329,13 +329,16 @@ def self_test() -> int:
     failures: list[str] = []
 
     def check(label: str, held: object, saw: object = "") -> None:
-        if not held:
+        if held:
+            print(f"  ok  {label}")
+        else:
             failures.append(f"{label}: {saw}")
 
     def refused(label: str, act: Callable[[], object]) -> None:
         try:
             act()
         except (Refused, config.ConfigError):
+            print(f"  ok  {label} is refused")
             return
         failures.append(f"{label}: not refused")
 

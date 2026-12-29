@@ -6,9 +6,20 @@ credential and no network. The rule is
 
 It has no subject in this repository: no tier this project states has a dependency § 16 makes a
 subject of, and the reader refuses `executed.carrier: command` beside a tier list naming none. A
-run here can still drop a block of assertions and exit zero; `.claude/mjolnir.yaml`'s own
-`test_tiers` comment names the sites, which is where what this leaves unheld is recorded. This
-project states `executed.carrier: none`, and pointed at a project in that position the check says
+run here can still drop a block of assertions and exit zero. A search on 2026-12-29 found seven
+suites that do, which is no proof that there are no others:
+
+| Suite | When it asserts less |
+|---|---|
+| `plugins/mjolnir/scripts/destinations/_file_suite.py` | run as the root user |
+| `plugins/mjolnir/scripts/_claim_suite.py` | `lsof` is not installed |
+| `plugins/mjolnir/scripts/_prune_suite.py` | the user can read a directory whatever its mode |
+| `plugins/mjolnir/scripts/_configure_suite.py` | `git init` fails, or `tools/check_no_project_names.py` is not in the tree |
+| `plugins/mjolnir/scripts/_port_suite.py` | the configured tracker kind cannot be made to fail |
+| `plugins/mjolnir/scripts/verify.py` | this repository's own configuration does not resolve |
+| `tools/check_nothing_deferred.py` | git cannot be reached |
+
+This project states `executed.carrier: none`, and pointed at a project in that position the check says
 the count is **unavailable** and exits without producing a verdict — a non-zero status, a runner
 having only two colours, meaning *do not mirror this command here*; the message names which entry
 a stated absence admits and which it does not. Never zero: zero executed is the failure the rule

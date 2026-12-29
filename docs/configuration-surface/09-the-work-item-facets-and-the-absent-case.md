@@ -81,7 +81,8 @@ on a project that is correctly configured.
 
   The absent case is not the exceptional one. A flat backlog ordered by its blockers and a tier
   plans nothing into anything, and the shipped examples carry `none` with a reason wherever the
-  tracker has nowhere to put one. This repository is itself such a project —
+  tracker has nowhere to put one. This repository plans in milestones, so the suites' fixtures are
+  what exercises that case —
   [`building-itself.md`](../building-itself.md#the-absent-facets-this-repository-depends-on)'s subject.
   Every key answers a question above rather than a shape that seemed likely, and a ref as the
   carrier is left off the surface.
