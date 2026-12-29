@@ -152,8 +152,8 @@ entries**, so a workflow name, a trigger pattern and a path filter each sit unde
 member's and not a path's. Three plants read those three facts out of the configuration and name
 each one in a carrier, which makes *no consumer carries a workflow name, a trigger pattern or a path
 filter of its own* a property of the search. The third plants the filter into the configuration as
-well, because no workflow in this repository filters by path; each half alone is green and the two
-together are red.
+well, because the filters of this repository name its own files, which a carrier may cite; each half
+alone is green and the two together are red.
 
 A fourth subtraction is every dotted key path the surface declares. [§
 28](../../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)

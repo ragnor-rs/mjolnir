@@ -168,7 +168,6 @@ jobs:
     name: Work item checks
     runs-on: ubuntu-latest
     steps:
-      # Two commits: the selection reads what the change touched against `HEAD^1`.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2

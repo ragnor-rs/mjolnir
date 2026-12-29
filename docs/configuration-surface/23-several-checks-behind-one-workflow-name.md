@@ -27,10 +27,10 @@ one, and the two then disagree about where a command's job and its filter live. 
 which states the nested form, refuses the list, and rules what the collision argument behind the
 workflow key does and does not reach.
 
-No workflow of this repository filters on paths, every entry of its own facet omitting the key. So
-the rule that a filter sits at the level the workflow file states it at is held by the reader's own
-planted violations and by the example that illustrates the form, and by no configuration this
-project runs on.
+No entry of this repository's own facet states `paths` for all of its events: its workflows filter
+pull requests alone, by what each check watches. So the rule that a filter sits at the level the
+workflow file states it at is held by the reader's own planted violations and by the example that
+illustrates the form, and by no configuration this project runs on.
 
 ### A task runner's suite, one of its tasks, and a run against the project's own database
 

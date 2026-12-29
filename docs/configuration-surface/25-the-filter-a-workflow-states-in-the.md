@@ -46,7 +46,8 @@ facet can spell would report drift on the strength of what was not read. And a p
 glob: read as a filter naming nothing, it is drift no edit clears, because the entry that would
 agree with such a file states an empty list and the reader refuses that at the key in either sense.
 
-No workflow here filters on paths at all, so the sense is held by the reader's planted violations,
-by the drift check's planted definitions in each direction, and by the example that illustrates the
-form, and by no configuration this project runs on.
+The filters here are all in the watching sense, written under `pull_request` from what each check
+watches, so the excluding sense is held by the reader's planted violations, by the drift check's
+planted definitions in each direction, and by the example that illustrates the form, and by no
+configuration this project runs on.
 
