@@ -1310,6 +1310,10 @@ SHARED_CHECKOUT_CITATION = "schema § 7 → A commit in the shared checkout with
 BRANCH_MODEL_KIND = "branch_model.kind"
 WORKTREE_KIND = "worktree"
 EXEMPT_DESTINATION = "loop_exempt.destination"
+TREE_DIR = "branch_model.tree_dir"
+HAND_MADE_CITATION = ("schema § 7 → A commit in a worktree made by hand, with no claim recorded "
+                      "for it")
+HARNESS_TREES = (".claude", "worktrees")
 COMMIT_VERB = "commit"
 CUT_FLAGS = ("-b", "-B", "-c", "-C", "--create", "--force-create")
 TRACK_FLAGS = ("-t", "--track")
@@ -1432,9 +1436,53 @@ def _claim_published(directory: str, remote: str, branch: str, git: GitRun) -> b
     return git(directory, ["rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}"])[0] == 0
 
 
+def hand_made_tree_guard(config: Configuration, directory: str, branch: str | None,
+                         git: GitRun) -> Block:
+    tree_dir = config.get(TREE_DIR)
+    root = str(config.code_root or "")
+    found = holder.tree_claim(directory, root) if isinstance(tree_dir, str) and tree_dir else None
+    if found is None or not isinstance(tree_dir, str):
+        return {}
+    tree, main, state = found
+    import _git_refs as refs  # noqa: PLC0415 -- read only for a commit in a linked tree
+
+    trees = refs.tree_root(tree_dir, str(main))
+    if (state == holder.CLAIMED or trees is None
+            or os.path.realpath(trees) == os.path.realpath(main.joinpath(*HARNESS_TREES))
+            or not refs.a_work_tree(str(tree), str(main), tree_dir)):
+        return {}
+    if branch and (branch == str(config.get(EXEMPT_DESTINATION) or "")
+                   or _held_name(directory, branch, config.get(PROTECTED), git)):
+        return {}
+    if state == holder.UNREAD:
+        return {"systemMessage": (
+            f"Whether a claim is recorded for the worktree {tree} could not be read, so this "
+            f"commit was not held ({HAND_MADE_CITATION}).")}
+    carrier = shlex.quote(str(Path(__file__).resolve().parent / "claim.py"))
+    main_at, old = shlex.quote(str(main)), shlex.quote(str(tree))
+    new = f"{shlex.quote(trees)}/<name>"
+    patch = f"{shlex.quote(tempfile.gettempdir())}/<name>.patch"
+    return _deny(
+        f"This command commits in the worktree {tree}, which was made by hand: no claim is "
+        f"recorded for it, so nothing says whose it is ({HAND_MADE_CITATION}). Nothing was "
+        "committed and the edits stay where they are. A change with an issue is taken through the "
+        "starting role (`start`). A change with no issue is claimed with this command, which makes "
+        "a new worktree on a new branch and cannot take over this one:\n"
+        f"  python3 {carrier} take --no-item --repo-root {main_at} --skills-root {main_at} "
+        f"--branch <branch> --tree {new}\n"
+        "Then carry the edits, and any commit already made here, into the new worktree:\n"
+        f"  git -C {old} add -A\n"
+        f"  git -C {old} diff --cached --binary --merge-base <branch> --output={patch}\n"
+        f"  git -C {new} apply --index {patch}\n"
+        "Enter the new worktree and commit there. Remove this one once the new one is seen to "
+        "hold the edits.")
+
+
 def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
                           git: GitRun | None = None) -> Block:
     """Refuse a commit, a push or a cut in the shared checkout with no claim, else `{}`.
+
+    A commit in a linked tree is `hand_made_tree_guard`'s, whose answer may be a message alone.
 
     Inert unless the branch model is `worktree`. ⛔ A branch the shared checkout
     may take with no claim is a held one -- the integration branch, a protected
@@ -1459,9 +1507,15 @@ def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
         for source, updated, _plus in push["updates"]:
             if not _a_tag(push["dir"], source, runner):
                 acts.append((PUSH, push["dir"], updated, push["remote"]))
+    unheld: Block = {}
     for act, directory, branch, remote in acts:
         shared = _shared_checkout(directory, root, runner)
         if shared is False:
+            answered = (hand_made_tree_guard(config, directory, branch, runner)
+                        if act == COMMIT_VERB else {})
+            if answered.get("hookSpecificOutput"):
+                return answered
+            unheld = unheld or answered
             continue
         if shared is None:
             if act != PUSH:
@@ -1485,7 +1539,7 @@ def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
             f"This command {what} `{branch}` in the shared checkout, and the branch model is "
             f"`worktree`: `{branch}` is not held, is not the exempt destination, and no claim of "
             f"that name is published on `{remote}` ({SHARED_CHECKOUT_CITATION}). {START_ROUTE}.")
-    return {}
+    return unheld
 
 
 # --- an item created by hand (§ 7) -----------------------------------------
@@ -3261,7 +3315,7 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     # ⛔ Item work outside an item's tree is held beside the direction, and
     # neither silences the other: where both refuse, both are named.
     shared = shared_checkout_guard(loaded, command, str(payload.get("cwd") or "."), git=git)
-    if shared:
+    if shared.get("hookSpecificOutput"):
         held = as_block(refused.get("hookSpecificOutput")) if refused else {}
         asked.clear()
         refused = shared if held.get("permissionDecision") != "deny" else _deny(
@@ -3322,11 +3376,9 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
         # here, and one recorded first would never reach the session at all.
         return held
     answered = _at_its_cadence(answered, standing, str(payload.get("session_id") or ""))
-    if not answered.get("systemMessage"):
-        return held
-    if not held.get("systemMessage"):
-        return answered
-    return {"systemMessage": str(answered["systemMessage"]) + " " + str(held["systemMessage"])}
+    said = [str(one["systemMessage"]) for one in (shared, answered, held)
+            if one.get("systemMessage")]
+    return {"systemMessage": " ".join(said)} if said else held
 
 
 # --- the branch against its base -------------------------------------------

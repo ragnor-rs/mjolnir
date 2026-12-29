@@ -38,7 +38,8 @@ from _test_fixtures import _bare_world  # noqa: E402
 from claim import (  # noqa: E402
     ASK_PERSON, ASSIGNEE_LINE, AUTHENTICATED, BeforeRemoval, CUT, EARLIER, FLIGHT_CITATION,
     FLIGHT_LINE, HELD, HELD_ON_TRACKER, HELD_UNREAD, Holder, InFlightAnswer,
-    ItemStatus, Liveness, MINOR_WORDS, NAMED, NOTHING_HELD, NOT_RELEASED_WHOLE, OVER_CEILING,
+    ItemStatus, Liveness, MINOR_WORDS, NAMED, NOTHING_HELD, NOT_RELEASED_WHOLE,
+    NO_ITEM_CITATION, OVER_CEILING,
     RESOURCE_UP_SECONDS, RETAKE_ATTEMPTS, SETTLE_SECONDS, SLUG_LINE, SLUG_MAX, STATUS_LINE,
     StackLeft, Status, TAKEN, TEARDOWN_FLOOR_SECONDS, UNDER_WAY, UNESTABLISHED, WordsReader,
     _identity_to_assign, _load_tracker_port, _open_values, _own_standing_claim, _refuse_occupied,
@@ -1060,7 +1061,7 @@ def _hold_in_flight(suite: Suite) -> None:
     setattr(this_module, "_load_tracker_port",
             _fake_tracker({"assign": assigns, "read_item": _free_item}))
     try:
-        for hold in (_hold_second_item, _hold_relative_tree, _hold_unrecorded_holder,
+        for hold in (_hold_second_item, _hold_no_item, _hold_relative_tree, _hold_unrecorded_holder,
                      _hold_failed_cut, _hold_handed_over, _hold_ended_items, _hold_grouping_run,
                      _hold_unread_flight):
             with tempfile.TemporaryDirectory() as tmp:
@@ -1211,6 +1212,106 @@ def _hold_second_item(suite: Suite, tmp: str) -> None:
     code, said = world.take(b, "7")
     suite.ok("while the held item is still refused to it, as the session's holding it",
              code == 1 and "this session already holds item 8" in said, said)
+
+
+def _stated_command(verb: str) -> list[str]:
+    surface = (HERE.parent / "config" / "schema" / "13-s10-branch-model.md").read_text(
+        encoding="utf-8")
+    section = surface.partition(f"### {NO_ITEM_CITATION.split('→ ')[1]}\n")[2].partition("\n### ")[0]
+    for block in re.findall(r"```bash\n(.*?)```", section, re.S):
+        words = shlex.split(block.replace("\\\n", " "))
+        if verb in words:
+            return words[words.index(verb):]
+    return []
+
+
+def _hold_no_item(suite: Suite, tmp: str) -> None:
+    import holder  # noqa: PLC0415 -- the suite's
+
+    this_module = claim
+    world = _Starts(tmp)
+
+    def run(session: str, verb: str, name: str, *extra: str) -> tuple[int, str]:
+        filled = {"<code-root>": world.one, "<skills-root>": world.one,
+                  "<branch>": f"chore/{name}", "<path>": str(world.trees / name),
+                  "<tree-dir>": str(world.trees)}
+        words = _stated_command(verb)
+        for blank, value in filled.items():
+            words = [word.replace(blank, value) for word in words]
+        return world.run(session, *words, *extra)
+
+    a = "session-a-1009"
+    for name in ("notes", "2026-notes"):
+        place, branch = world.trees / name, f"chore/{name}"
+        code, said = run(a, "take", name)
+        at = holder.record_path(place)
+        suite.ok(f"⛔ the rule's command, as written, claims `{branch}` and records the session",
+                 code == 0 and said.splitlines()[-1].startswith(STATUS_LINE)
+                 and f"claimed `{branch}`" in said and place.is_dir() and at is not None
+                 and (holder.read_record(at) or {}).get("session") == a, said)
+        code, said = world.run(a, "in-flight")
+        suite.ok(f"⛔ the next start names `{branch}` and says no issue is behind it",
+                 code == 0 and f"`{branch}`" in said and "has no issue behind it" in said
+                 and "unread" not in said and "item 2026" not in said, said)
+    code, said = world.take(a, "7")
+    suite.ok("⛔ and an issue is taken beside them, the same line said first",
+             code == 0 and "has no issue behind it" in said and "claimed `feature/7-x`" in said,
+             said)
+    code, said = world.run(a, "in-flight")
+    suite.ok("⛔ while that issue is still read as held",
+             code == 1 and "holds item 7" in said and "`chore/notes`" in said, said)
+
+    asked: list[str] = []
+    stepper = step_back_released
+
+    def noted(item: str, **_named: object) -> str:
+        asked.append(item)
+        return STATUS_LINE
+
+    setattr(this_module, "step_back_released", noted)
+    try:
+        for name in ("notes", "2026-notes"):
+            code, said = run(a, "release", name)
+            ref = git(world.origin, "rev-parse", "--verify", "--quiet",
+                      f"{REFS_PREFIX}chore/{name}", check=False).returncode
+            suite.ok(f"⛔ the rule's release removes the tree and the branch of `{name}`, here and "
+                     "on the remote",
+                     code == 0 and ref != 0 and not (world.trees / name).exists()
+                     and not _local_branch(world.one, f"chore/{name}"), said)
+            suite.ok(f"⛔ and says `chore/{name}` names no item", "names no item" in said, said)
+    finally:
+        setattr(this_module, "step_back_released", stepper)
+    suite.ok("⛔ with no issue asked to be moved back", asked == [], repr(asked))
+
+    code, said = run("", "take", "unnamed")
+    marked = holder.read_claim(world.trees / "unnamed")
+    suite.ok("⛔ a session with no readable identity leaves the claim's record and no holder",
+             code == 0 and "none recorded" in said and holder.names_no_item(marked), said)
+    code, said = run(a, "take", "both", "--item", "9")
+    suite.ok("⛔ the flag beside an issue is refused with nothing cut",
+             code == 1 and "--no-item" in said and not (world.trees / "both").exists(), said)
+    code, said = world.run(a, "take", "--no-item", "--repo-root", world.one,
+                           "--branch", "chore/no-tree")
+    suite.ok("⛔ and so is the flag with no path stated",
+             code == 1 and "`--tree`" in said and not _local_branch(world.one, "chore/no-tree"),
+             said)
+
+    writer = holder.write_claim
+
+    def unwritable(*_args: object, **_named: object) -> Path | None:
+        raise PermissionError("the record's directory is read-only")
+
+    setattr(holder, "write_claim", unwritable)
+    try:
+        code, said = world.take("session-w-1009", "8")
+    finally:
+        setattr(holder, "write_claim", writer)
+    suite.ok("⛔ a claim whose own record could not be written is given back, naming the cause",
+             code == 1 and "read-only" in said and world.left("8") == [], said)
+    code, said = world.run("session-h-1009", "take", "--repo-root", world.one, "--branch",
+                           "feature/11-by-hand", "--tree", str(world.trees / "11"))
+    suite.ok("⛔ without the flag a number in the branch is still read as the issue",
+             code == 0 and (holder.read_claim(world.trees / "11") or {}).get("item") == "11", said)
 
 
 @contextlib.contextmanager
@@ -1661,6 +1762,30 @@ def _hold_in_flight_text(suite: Suite) -> None:
     surface = (plugin / "config" / "schema" / "13-s10-branch-model.md").read_text(encoding="utf-8")
     suite.ok("the surface carries the section every refusal cites",
              f"### {FLIGHT_CITATION.split('→ ')[1]}, and the start it stops" in surface)
+    suite.ok("⛔ the starting role says what its reply carries for a claim with no issue",
+             "no issue behind it" in " ".join(body.split()))
+    release_role = plugin / "skills" / "cut-release"
+    cited = "#a-change-with-no-issue-and-the-claim-it-takes"
+
+    def lacking(texts: Mapping[str, str]) -> list[str]:
+        return [name for name, text in texts.items() if cited not in text]
+
+    steps = (release_role / "SKILL.md").read_text(encoding="utf-8")
+
+    def step(number: int) -> str:
+        return steps.partition(f"\n## {number}. ")[2].partition("\n## ")[0]
+
+    places = {
+        "the version": step(5), "the next development version": step(9),
+        "the announcement": (release_role / "references" / "announce.md").read_text(
+            encoding="utf-8"),
+        "fixes brought back": (release_role / "references" / "release-branch.md").read_text(
+            encoding="utf-8")}
+    suite.ok("⛔ the release role cites the claim at each place it has a change made",
+             lacking(places) == [], repr(lacking(places)))
+    suite.ok("and a place that drops the citation is caught",
+             all(lacking({**places, name: text.replace(cited, "")}) == [name]
+                 for name, text in places.items()))
 
 
 def _hold_concurrent_takes(suite: Suite) -> None:

@@ -54,7 +54,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" in-flight --skills-root <skills
   [--item <the item named>] [--grouping-run "<the grouping value named>"]
 ```
 
-Exit 0 ⇒ none is held, and the reply says nothing of it.
+Exit 0 ⇒ none is held, and the reply says nothing of it. Whatever it exits, a claim it prints as
+having no issue behind it is named in the reply by its branch and its tree, and stops nothing.
 ⛔ Read [`references/in-flight.md`](references/in-flight.md) when it exits with anything else, before
 step 2: on 1 this start stops there.
 

@@ -54,7 +54,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/announce.py" --skills-root <the skills ro
 
 ## 4. Land the section and the images
 
-In a tree on a branch of its own, cut from the default:
+In a tree on a branch of its own, cut from the default, claimed first and released once the change
+has landed, by
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/announce.py" --skills-root <the skills root> \

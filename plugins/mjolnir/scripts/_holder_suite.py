@@ -21,8 +21,9 @@ import _read_only_commands as read_only  # noqa: E402
 import holder  # noqa: E402
 from _test_fixtures import plant_repository  # noqa: E402
 from holder import (  # noqa: E402
-    CRASHED, ENDED, FREE, GUARDED_TOOLS, HANDED_OVER, HELD, HERE, HOLDS, HolderError, InFlight,
+    CLAIMED, CLAIM_NAME, CRASHED, ENDED, FREE, GUARDED_TOOLS, HANDED_OVER, HELD, HERE, HOLDS, HolderError, InFlight,
     LANDED, LEASE_SECONDS, NO_IDENTITY, OTHER, RECORD_NAME, SESSION_ENV, TAKEN_OVER, TOOK_OVER,
+    UNCLAIMED, UNREAD, claimed, names_no_item, read_claim, tree_claim, write_claim,
     _block, _held_for, _list, _locked, _now, _stamp, _write, adopt, forget, goes_back, guard,
     guard_answer, hand_over, hook, identity, in_flight, item_of, mark_ended, read_record, record,
     record_path, records_from, refresh, require, sessions_path, standing, tree_of, unread,
@@ -289,6 +290,66 @@ def _hold_standing(check: Checker) -> None:
         check("a branch that is no claim names no item",
               [item_of(one) for one in ("chore/bump-3-deps", "feature/12-x", "main")]
               == ["", "12", ""] and keyed == "-".join(("KEY", "9")), keyed)
+
+
+def _hold_claim_mark(check: Checker) -> None:
+    def git(root: Path, *args: str) -> None:
+        subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+
+    with tempfile.TemporaryDirectory() as raw:
+        main, tree = plant_repository(Path(raw))
+        at = record_path(tree)
+        if at is None:
+            check("the fixture's record is where it is read", False)
+            return
+        mark = at.with_name(CLAIM_NAME)
+        check("⛔ a tree with neither record is unclaimed", claimed(at) == UNCLAIMED)
+        check("and the claim is read for a path in it, with its main checkout",
+              tree_claim(tree / "a", main) == (tree.resolve(), main.resolve(), UNCLAIMED),
+              str(tree_claim(tree / "a", main)))
+        check("the main checkout is no claimed tree", tree_claim(main, main) is None)
+        with tempfile.TemporaryDirectory() as elsewhere:
+            other, _ = plant_repository(Path(elsewhere))
+            check("nor is a tree of another repository", tree_claim(tree, other) is None)
+        write_claim(tree, "chore/notes", None)
+        check("⛔ the claim's own record alone is a claim, no holder recorded",
+              claimed(at) == CLAIMED and names_no_item(read_claim(tree)))
+        mark.unlink()
+        at.write_text("{", encoding="utf-8")
+        check("⛔ a record that is there and does not parse is a claim", claimed(at) == CLAIMED)
+        at.unlink()
+        mark.symlink_to(mark.name)
+        check("⛔ one that cannot be looked at is unread, never unclaimed", claimed(at) == UNREAD)
+        mark.unlink()
+        check("⛔ and so is a metadata directory that is not there",
+              claimed(at.parent / "gone" / RECORD_NAME) == UNREAD)
+
+        a, b = "session-a", "session-b"
+        places = {"notes": "chore/notes", "2026-notes": "chore/2026-notes"}
+        for leaf, branch in places.items():
+            place = tree.parent / leaf
+            git(main, "worktree", "add", "-q", str(place), "-b", branch)
+            write_claim(place, branch, None)
+            record(place, a)
+            held = in_flight(a, main)
+            told = (branch, str(place.resolve()))
+            check(f"⛔ a claim on no item in `{leaf}` is named as one, and nothing is unread",
+                  held.held == [] and held.unread == [] and told in held.without_item, str(held))
+            check(f"⛔ and `{leaf}` stands on no item", standing(a, [main]) == [],
+                  str(standing(a, [main])))
+            git(place, "checkout", "-q", "--detach")
+            held = in_flight(a, main)
+            check(f"⛔ with its HEAD detached `{leaf}` is still named by its branch",
+                  held.held == [] and told in held.without_item, str(held))
+        check("and none of them is another session's", in_flight(b, main) == InFlight([], [], {}))
+        write_claim(tree, "feature/7-x", "7")
+        record(tree, b)
+        check("a claim that names its item is held on that item",
+              [one.item for one in in_flight(b, main).held] == ["7"]
+              and in_flight(b, main).without_item == ())
+        git(tree, "checkout", "-q", "-b", "chore/by-hand")
+        check("whatever branch its tree is moved to",
+              [one.item for one in in_flight(b, main).held] == ["7"], str(in_flight(b, main)))
 
 
 def _hold_in_flight(check: Checker) -> None:
@@ -755,6 +816,9 @@ def self_test() -> int:
         held = read_record(record_path(tree) or Path("/nonexistent")) or {}
         check("SessionEnd marks it ended", bool(held.get("ended")), str(held))
         check("a payload that does not parse is swallowed", hook(_Stream("{nope")) == 0)
+
+    print("\nWhat a claim records of itself, holder or none:")
+    _hold_claim_mark(check)
 
     print("\nWhat a session holds or has landed:")
     _hold_standing(check)

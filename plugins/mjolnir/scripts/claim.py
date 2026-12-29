@@ -1501,6 +1501,7 @@ def slug_title(title: str, skills_root: str | Path = ".") -> tuple[str, str | No
 # The surface's statement of the rule, and the two openings a caller tells the answers apart by.
 FLIGHT_CITATION = "schema.md § 10 → An item in flight in the session"
 FLIGHT_LINE = "in flight:"
+NO_ITEM_CITATION = "schema.md § 10 → A change with no issue, and the claim it takes"
 
 NOTHING_HELD, ITEM_HELD, HELD_UNREAD = "none", "held", "unread"
 
@@ -1512,6 +1513,7 @@ FLIGHT_EXITS = {NOTHING_HELD: 0, ITEM_HELD: 1, HELD_UNREAD: 3}
 class InFlightAnswer:
     kind: str
     text: str
+    without_item: bool = False
 
 
 def claim_ended(
@@ -1621,10 +1623,13 @@ def in_flight_answer(
     missing = [unread] if unread else []
     if not roots:
         missing.append("no repository whose claims could be read was found")
+    without_item: list[str] = []
     held: list[tuple[holder.Stood, str, str]] = []
     for root in roots:
         found = holder.in_flight(asker, root)
         missing += [line for line in found.unread if line not in missing]
+        without_item += [f"  this session holds branch `{branch}` in {at}, and it has no issue "
+                         "behind it." for branch, at in found.without_item]
         for stood in found.held:
             if grouping_run and recorded_run(root, stood.branch) == grouping_run:
                 continue
@@ -1633,11 +1638,13 @@ def in_flight_answer(
                 held.append((stood, found.previous.get(stood.tree, ""), why))
     if not held:
         if missing:
-            return InFlightAnswer(HELD_UNREAD, (
+            return InFlightAnswer(HELD_UNREAD, "\n".join([
                 f"{FLIGHT_LINE} unread: {'; '.join(missing)}. Whether this session already holds "
-                f"an unfinished item is unknown ({FLIGHT_CITATION})."))
-        return InFlightAnswer(NOTHING_HELD, (
-            f"{FLIGHT_LINE} none: this session holds no unfinished item."))
+                f"an unfinished item is unknown ({FLIGHT_CITATION}).", *without_item]),
+                bool(without_item))
+        return InFlightAnswer(NOTHING_HELD, "\n".join([
+            f"{FLIGHT_LINE} none: this session holds no unfinished item.", *without_item]),
+            bool(without_item))
     # By the one test of whether a claim is an item's: a keyed item's may carry its number alone.
     own = next((stood for stood, _, _ in held
                 if item and (stood.item == str(item) or ref_is_for_item(stood.item, str(item)))),
@@ -1658,6 +1665,7 @@ def in_flight_answer(
         if why:
             lines.append(f"    unread: {why}.")
     lines += [f"  unread: {line}." for line in missing]
+    lines += without_item
     lines.append(_resume_line(own or held[0][0]))
     if own is None:
         lines.append("To start another item, land or release the one held first, hand its claim "
@@ -1743,6 +1751,7 @@ def take(
     earlier_on_default: bool = False,
     rules_split: bool = False,
     grouping_run: str | None = None,
+    no_item: bool = False,
     session: str | None = None,
     _lease: bool = True,
     _require_created: bool = True,
@@ -1809,7 +1818,9 @@ def take(
     tree = tree_at(root, tree)
     # Where the caller named no item, one is recovered from the branch where that can be done
     # without guessing -- so a role that already holds a name still gets the guard.
-    item = str(item) if item else item_in_branch(branch)
+    if no_item:
+        _require_no_item(item, branch, tree)
+    item = None if no_item else str(item) if item else item_in_branch(branch)
 
     # ⛔ § 10's base, resolved once: the grouping's branch where the item's grouping value names
     # one, the remote's default otherwise. `integration` is the revision every reading below is
@@ -1982,7 +1993,7 @@ def take(
                         root, branch, tree, remote, stated_base,
                         item=item, grouping_value=grouping_value, grouping=grouping,
                         skills_root=skills_root, earlier_on_default=earlier_on_default,
-                        rules_split=rules_split, grouping_run=grouping_run,
+                        rules_split=rules_split, grouping_run=grouping_run, no_item=no_item,
                         session=session, _lease=_lease, _require_created=_require_created,
                         _release_on_tree_failure=_release_on_tree_failure,
                         _item_precheck=_item_precheck, _item_postcheck=_item_postcheck,
@@ -2040,6 +2051,7 @@ def take(
             record_split(root, branch)
         if grouping_run:
             record_run(root, branch, grouping_run)
+        _record_claim(tree, branch, item, no_item=no_item)
         # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
         # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
         holding_line = _record_holder(tree, session)
@@ -2102,6 +2114,34 @@ def _not_whole(left: list[str]) -> str:
                       *(f"- {one}." for one in left)])
 
 
+def _require_no_item(item: str | None, branch: str | None, tree: str | None) -> None:
+    if item:
+        raise ClaimError(f"refused: `--no-item` says the claim has no issue behind it, and "
+                         f"`--item {item}` names one ({NO_ITEM_CITATION}).")
+    if not (branch and tree):
+        raise ClaimError("refused: `--no-item` derives no name, so it needs `--branch` and "
+                         f"`--tree` ({NO_ITEM_CITATION}).")
+
+
+def _record_claim(tree: str | Path, branch: str, item: str | None, *, no_item: bool) -> None:
+    import holder  # noqa: PLC0415 -- the one writer of what a claimed tree records
+
+    named = None if no_item else item or holder.item_of(branch) or None
+    try:
+        written = holder.write_claim(tree, branch, named)
+    except OSError as failed:
+        raise ClaimError(
+            f"the claim's own record could not be written ({type(failed).__name__}: {failed})"
+        ) from failed
+    if written is None:
+        raise ClaimError(_unplaced(tree))
+
+
+def _unplaced(tree: str | Path) -> str:
+    return (f"{tree} is there, and git's metadata directory for it could not be read"
+            if Path(tree).exists() else f"nothing is at {tree}")
+
+
 def _record_holder(tree: str | Path, session: str | None) -> str:
     """Record the taking session as the tree's holder, and the `holder:` line saying so."""
     import holder  # noqa: PLC0415 -- the one writer of the holder record
@@ -2118,10 +2158,7 @@ def _record_holder(tree: str | Path, session: str | None) -> str:
             f"the holder record could not be written ({type(failed).__name__}: {failed})"
         ) from failed
     if written is None:
-        raise ClaimError(
-            f"{tree} is there, and git's metadata directory for it could not be read"
-            if Path(tree).exists() else f"nothing is at {tree}"
-        )
+        raise ClaimError(_unplaced(tree))
     return (f"holder: this session ({holder.short(asker)}) is recorded as holding the claim; only "
             f"it enters the tree and writes the item's stores ({holder.CITATION}).")
 
@@ -2906,8 +2943,16 @@ def given_up(root: str | Path, branch: str, landed: bool | None) -> None:
         holder.forget(root, branch)
 
 
+def claimed_without_item(root: str | Path, branch: str, tree: str | None) -> bool:
+    import holder  # noqa: PLC0415 -- the one reader of what a claimed tree records
+
+    at = _checked_out_at(root, branch) or tree
+    return bool(at) and holder.names_no_item(holder.read_claim(tree_at(root, str(at))))
+
+
 def released_status_line(
-    branch: str, landed: bool | None, *, keep_ref: bool, skills_root: str | Path = "."
+    branch: str, landed: bool | None, *, keep_ref: bool, skills_root: str | Path = ".",
+    no_item: bool = False,
 ) -> str:
     """The status line a release prints: the step back where one is owed, or why none was asked.
 
@@ -2915,7 +2960,7 @@ def released_status_line(
     moved by the merge's own route, a kept ref is a claim still standing, and a landing nobody
     could read is no ground for a move.
     """
-    item = item_in_branch(branch)
+    item = None if no_item else item_in_branch(branch)
     if not item:
         return f"{STATUS_LINE} not moved: `{branch}` names no item to step back."
     if landed:
@@ -3857,6 +3902,7 @@ class _Arguments:
     earlier_on_default: bool
     rules_split: bool
     grouping_run: str | None
+    no_item: bool
     reply: str | None
     resource: str | None
     why: str | None
@@ -4028,6 +4074,12 @@ def main(argv: list[str]) -> int:
             )
         if name == "take":
             node.add_argument(
+                "--no-item",
+                action="store_true",
+                help="the change has no issue behind it: --branch and --tree are stated, and no "
+                "number in either is read as an issue (§ 10)",
+            )
+            node.add_argument(
                 "--branch-prefix", default=None, help="with --item and --title, derives --branch"
             )
             node.add_argument(
@@ -4185,7 +4237,9 @@ def main(argv: list[str]) -> int:
             # claim counted as an item once it is taken is counted as one here.
             import holder  # noqa: PLC0415 -- the one reading of what names a held item
 
-            wanted = args.item or holder.item_of(args.branch or "")
+            if args.no_item:
+                _require_no_item(args.item, args.branch, args.tree)
+            wanted = args.item or ("" if args.no_item else holder.item_of(args.branch or ""))
             if wanted:
                 roots, unread_roots = claim_roots(args.repo_root, args.skills_root)
                 answer = in_flight_answer(
@@ -4194,7 +4248,7 @@ def main(argv: list[str]) -> int:
                 )
                 if answer.kind == ITEM_HELD:
                     raise ClaimError(answer.text)
-                if answer.kind == HELD_UNREAD:
+                if answer.kind == HELD_UNREAD or answer.without_item:
                     print(answer.text)
             already_ours: list[str] = []
             print(
@@ -4214,6 +4268,7 @@ def main(argv: list[str]) -> int:
                     earlier_on_default=args.earlier_on_default,
                     rules_split=args.rules_split,
                     grouping_run=args.grouping_run,
+                    no_item=args.no_item,
                     before_publish=_tracker_gate(args, already_ours),
                     _settle=SETTLE_SECONDS,
                 )
@@ -4252,6 +4307,7 @@ def main(argv: list[str]) -> int:
             landed = landed_before_release(
                 args.repo_root, args.branch or "", args.remote, args.integration, args.tree_dir
             )
+            no_item = claimed_without_item(args.repo_root, args.branch or "", args.tree)
             # `--branch` is required by `release`'s parser, and `--tree` is one of its arguments.
             try:
                 said = release(
@@ -4276,7 +4332,8 @@ def main(argv: list[str]) -> int:
                     given_up(args.repo_root, args.branch or "", landed)
                 if str(stopped).startswith(NOT_RELEASED_WHOLE) and not args.keep_ref:
                     line = released_status_line(
-                        args.branch or "", landed, keep_ref=False, skills_root=args.skills_root
+                        args.branch or "", landed, keep_ref=False, skills_root=args.skills_root,
+                        no_item=no_item,
                     )
                     raise ClaimError(f"{stopped}\n{line}") from stopped
                 raise
@@ -4286,7 +4343,7 @@ def main(argv: list[str]) -> int:
             print(
                 released_status_line(
                     args.branch or "", landed, keep_ref=args.keep_ref,
-                    skills_root=args.skills_root,
+                    skills_root=args.skills_root, no_item=no_item,
                 )
             )
         else:

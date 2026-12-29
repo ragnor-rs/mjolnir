@@ -62,6 +62,8 @@ PAYLOAD_KEY = "session_id"
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
 
 RECORD_NAME = "mjolnir-holder.json"
+CLAIM_NAME = "mjolnir-claim.json"
+CLAIMED, UNCLAIMED, UNREAD = "claimed", "unclaimed", "unread"
 
 # Where the claims a session took are kept, under the clone's common directory: one file a session.
 # The holder record above dies with its tree, and what a session held or landed is asked after that.
@@ -303,6 +305,45 @@ def record(tree: str | Path, session: str, now: datetime | None = None) -> Path 
     return path
 
 
+def write_claim(tree: str | Path, branch: str, item: str | None,
+                now: datetime | None = None) -> Path | None:
+    beside = record_path(tree)
+    if beside is None:
+        return None
+    path = beside.with_name(CLAIM_NAME)
+    _write(path, {"branch": branch, "item": item, "taken": _stamp(now or _now())})
+    return path
+
+
+def read_claim(tree: str | Path) -> dict[str, object] | None:
+    beside = record_path(tree)
+    return read_record(beside.with_name(CLAIM_NAME)) if beside is not None else None
+
+
+def names_no_item(claim: Mapping[str, object] | None) -> bool:
+    return claim is not None and "item" in claim and claim["item"] is None
+
+
+def claimed(record_at: Path) -> str:
+    for path in (record_at, record_at.with_name(CLAIM_NAME)):
+        try:
+            path.stat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return UNREAD
+        return CLAIMED
+    return UNCLAIMED if record_at.parent.is_dir() else UNREAD
+
+
+def tree_claim(path: str | Path, root: str | Path) -> tuple[Path, Path, str] | None:
+    found = tree_of(path)
+    common = _common_of(found[1].parent) if found else None
+    if found is None or common is None or common.name != ".git" or _common_dir(root) != common:
+        return None
+    return found[0], common.parent, claimed(found[1])
+
+
 # --- the claims a session took ------------------------------------------------
 #
 # ⛔ The state is derived where it is read and never written: a teardown, a sweep and a tree removed
@@ -314,6 +355,13 @@ def item_of(branch: str) -> str:
     """The item a branch is a claim on, by the shape of its leaf. Empty where it is none."""
     found = CLAIM_LEAF.match(branch.rsplit("/", 1)[-1])
     return found.group("item") if found else ""
+
+
+def _item_at(gitdir: Path, name: str) -> str:
+    claim = read_record(gitdir / CLAIM_NAME)
+    if names_no_item(claim):
+        return ""
+    return _text((claim or {}).get("item")) or item_of(name)
 
 
 def _branch_at(gitdir: Path) -> str:
@@ -357,9 +405,10 @@ def _note_taken(record_at: Path, session: str, at: datetime, previous: str = "")
     gitdir = record_at.parent
     common, branch = _common_of(gitdir), _branch_at(gitdir)
     path = _sessions_in(common, session) if common is not None else None
-    if common is None or path is None or not item_of(branch):
+    item = _item_at(gitdir, branch) if branch else ""
+    if common is None or path is None or not item:
         return
-    entry: dict[str, object] = {"item": item_of(branch), "branch": branch,
+    entry: dict[str, object] = {"item": item, "branch": branch,
                                 "tree": _tree_at(gitdir), "taken": _stamp(at)}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -438,10 +487,10 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
         seen.add(common)
         for path in sorted((common / "worktrees").glob(f"*/{RECORD_NAME}")):
             holding, branch = read_record(path) or {}, _branch_at(path.parent)
-            if _held_for(holding, session) and item_of(branch):
-                found[(str(common), item_of(branch))] = Stood(
-                    item_of(branch), HELD, branch, _tree_at(path.parent),
-                    _text(holding.get("taken")))
+            item = _item_at(path.parent, branch) if branch else ""
+            if _held_for(holding, session) and item:
+                found[(str(common), item)] = Stood(
+                    item, HELD, branch, _tree_at(path.parent), _text(holding.get("taken")))
         kept = _sessions_in(common, session)
         # The newest first: an item taken again under another branch stands as it was last taken.
         for entry in reversed(_claims(kept)) if kept is not None else []:
@@ -480,6 +529,7 @@ class InFlight:
     unread: list[str]
     # The session a held claim was taken over from, by the tree's path, where it was taken over.
     previous: dict[str, str]
+    without_item: tuple[tuple[str, str], ...] = ()
 
 
 def in_flight(session: str, root: str | Path) -> InFlight:
@@ -500,6 +550,7 @@ def in_flight(session: str, root: str | Path) -> InFlight:
     held = [one for one in standing(session, [root]) if one.held]
     missing: list[str] = []
     previous: dict[str, str] = {}
+    without_item: list[tuple[str, str]] = []
     damaged = unread(session, [root])
     if damaged is not None:
         missing.append(f"the record of what this session took, {damaged}, could not be read")
@@ -516,9 +567,13 @@ def in_flight(session: str, root: str | Path) -> InFlight:
                 previous[tree] = _text(holding.get("previous"))
             if any(one.tree == tree for one in held):
                 continue
+            claim = read_record(path.with_name(CLAIM_NAME))
+            if names_no_item(claim):
+                without_item.append((branch or _text((claim or {}).get("branch")), tree))
+                continue
             # A detached HEAD, or a branch named by hand, names no item and has no entry: the
             # tree's leaf does.
-            item = item_of(Path(tree).name) if tree else ""
+            item = _item_at(path.parent, Path(tree).name) if tree else ""
             if item:
                 held.append(Stood(item, HELD, branch, tree, _text(holding.get("taken"))))
             else:
@@ -529,7 +584,8 @@ def in_flight(session: str, root: str | Path) -> InFlight:
             if entry is not None and _text(entry.get("item")):
                 held.append(Stood(_text(entry.get("item")), HELD, _text(entry.get("branch")), tree,
                                   _text(entry.get("taken"))))
-    return InFlight(sorted(held, key=_taken_at, reverse=True), missing, previous)
+    return InFlight(sorted(held, key=_taken_at, reverse=True), missing, previous,
+                    tuple(without_item))
 
 
 def _taken_at(one: Stood) -> str:
