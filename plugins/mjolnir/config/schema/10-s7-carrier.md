@@ -1179,7 +1179,8 @@ takes the fallback the port states and says in its reply which one it took.
 [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#the-hidden-half-is-shown-before-a-role-acts-on-the-text)) before the role acts on it. A run
 that found nothing is not a clearance: the reply says the step ran, never that the text was clean.
 
-**The reply** is held to [§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role). It opens with the position
+**The reply** is held to [§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role). Except
+where the next section cited says a reply opens without them, it opens with the position
 statement, then the item's goal, then the outcome, then anything the person must decide
 ([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)), and what else the role owes takes the
 form and the place

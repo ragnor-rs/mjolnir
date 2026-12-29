@@ -18,6 +18,11 @@ agent included. The rows sum to every request and every token.
 It also holds which shell commands count as reading, for the share of lone consecutive reads: a
 command is one only where every part of it is in a list of what reads, and a redirection into a file
 ends it.
+`session_figures.py openings` counts how many replies open with
+[the lines a reply opens with](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else),
+by what started the turn. A reply of the restoring role with no claim taken, and an answer to a side
+question, are counted apart. The suite holds each group, each start and each form of the header to
+counts worked out by hand. The header's name is read from the table and not written in the script.
 Which role reads a criterion held on sessions is `held.py`'s, in the `Held criteria carrier` run.
 
 ### What this check deliberately does not hold
@@ -39,5 +44,9 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
 - **Where a skill's work ended.** A skill is in force until the next one is entered, so the last
   one of a session also collects what was talked about after it. Its row says how much came after
   a later prompt of the person's.
+- **What a side question is, in the words of the rule.** `openings` takes a typed prompt that is no
+  slash command and whose turn only read. A question that a person would call one can be missed, and
+  a reply that moved the work on without a write can be taken for one. Two ranges are read alike, so
+  they are compared with each other and never with the rule.
 - **What an issue cost.** Subagents are counted by type and model over a range. The issues landed in
   it are counted at the tracker, by whoever divides the one by the other.

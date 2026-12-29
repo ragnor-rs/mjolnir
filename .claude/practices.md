@@ -218,6 +218,22 @@ issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and
 Looked up at:
 https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
 
+## A prompt-submit hook exits 0 on its own failure, since exit code 2 rejects the prompt
+
+Applies to: a Claude Code UserPromptSubmit hook
+
+issue 998: the header reminder prints nothing and exits 0 whatever it could not read
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A SessionStart hook with the matcher compact restores context a compaction removed
+
+Applies to: text a session must still hold after its window is compacted
+
+issue 998: the header reminder is registered there beside the prompt-submit event
+
+Looked up at: https://code.claude.com/docs/en/hooks-guide
+
 ## A hook's network read is bounded below the hook's timeout, and a read cut short reads unread
 
 issue 700: the session-start sweep and the Stop hook's goal arm reading an item's route from the
