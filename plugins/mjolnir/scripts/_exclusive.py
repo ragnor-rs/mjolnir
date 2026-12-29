@@ -289,8 +289,8 @@ def _rewrite(path: Path, lease: Block) -> None:
 
 def _process_ended(lease: Block, table: Table | None, started: Started) -> tuple[bool, str]:
     """(whether every process recorded on this lease has ended, or why not known)."""
-    processes = as_list(lease.get("processes"))
-    if lease.get("unidentified") or not (processes or lease.get("looked_for")):
+    processes = [*as_list(lease.get("processes")), *as_list(lease.get("begun_since"))]
+    if lease.get("unidentified") or not (processes or "begun_since" in lease):
         return False, "the process it started was not identified"
     if table is None:
         return False, "the processes here could not be read"
@@ -355,7 +355,7 @@ def end_background(stated: list[Block], store: Path, now: float, root: str | Pat
         if mode not in ("process", "probe"):
             continue
         if mode == "process":
-            if table is None and not read and lease.get("processes"):
+            if table is None and not read and (lease.get("processes") or "begun_since" in lease):
                 table, read = process_table(), True
             ended, why = _process_ended(lease, table, started)
         elif shared and lease.get("project_id") != _whose(entry):

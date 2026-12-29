@@ -517,14 +517,23 @@ def _begun_at(listed: str) -> float | None:
         return None
 
 
+def _harness(table: Table, me: int) -> int:
+    pid = table[me][0] if me in table else me
+    passed = {me}
+    while pid in table and pid not in passed and Path(__file__).name in table[pid][2]:
+        passed.add(pid)
+        pid = table[pid][0]
+    return pid
+
+
 def begun_since(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int, taken: float,
                 started: Started = _started) -> list[list[Value]] | None:
-    line = _descent(table, me)
+    line, harness = _descent(table, me), _harness(table, me)
     wanted = _unquoted(command)
     found: list[list[Value]] = []
     for pid, (parent, listed, arguments) in table.items():
         carries = wanted in _unquoted(arguments)
-        if pid in line or not (carries or parent in line):
+        if pid in line or not (carries or parent == harness):
             continue
         one: list[Value] = [pid, started(pid, listed)]
         if tuple(one) in recorded:
@@ -546,7 +555,7 @@ def _launches(held: Held, entry: Block, session: str, command: str,
 
     waiting = sorted(((path, lease) for path, lease in held
                       if alike(lease) and lease.get("background")
-                      and not lease.get("processes") and not lease.get("looked_for")),
+                      and not lease.get("processes") and "begun_since" not in lease),
                      key=_oldest_first)
     mine = _of_call([one for one in waiting if not one[1].get("unidentified")], session, command,
                     call, lambda: _whose(entry))
@@ -596,8 +605,7 @@ def record_process(stated: list[Block], store: Path, session: str, cwd: str, com
                 command, read, recorded, os.getpid() if me is None else me,
                 _number(lease.get("taken")), started)
             if since is not None:
-                lease["processes"] = [*as_list(lease.get("processes")), *since]
-                lease["looked_for"] = True
+                lease["begun_since"] = [*as_list(lease.get("begun_since")), *since]
                 lease["space"] = _process_space()
             elif found is None:
                 # ⛔ Kept on the lease: a tree's place may cover work that was

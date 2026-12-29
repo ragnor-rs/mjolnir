@@ -2579,6 +2579,33 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               and after("unread", others, {15: others[15]}) == 1)
         check("and it does once that has ended",
               after("then", others, {13: others[13], 14: others[14]}) == 0)
+        where = fresh("background-early-machine")
+        config = _a_config([_a_resource(cap=1, ttl=120, background_end="process")])
+        guard_answer(_call(command, background=True), config=config, now=1000.0, store=where)
+        record_process(resources(config), where, "a-session", ".", command, 1000.0, line, 10, same)
+        end_background(resources(config), where, 1001.0, ".")
+        check("and with nothing else begun it is free on a reading of the machine's own table",
+              not live_leases(where, 1001.0))
+        above: Table = {1: (0, "s", "the first process"), 17: (1, listed, "a system service")}
+        check("what the harness's own parents start holds no place", after("above", above, above) == 0)
+        behind: Table = {10: (18, "s", "the hook"), 18: (9, "s", "sh -c 'python3 enforce.py release'")}
+        check("⛔ and the harness is found behind the shell a hook runs in",
+              after("behind", {**behind, 12: others[12]}, {12: others[12]}) == 1)
+
+        where = fresh("background-early-beside")
+        config = _a_config([_a_resource(name=name, cap=1, ttl=120, background_end="process",
+                                        claimed_by=[{"command": name}])
+                            for name in ("claim-one", "claim-two")])
+        both: Table = {**line, 11: (9, listed, "sh -c claim-two")}
+        for name in ("claim-one", "claim-two"):
+            guard_answer(_call(name, background=True), config=config, now=1000.0, store=where)
+        for name in ("claim-one", "claim-two"):
+            record_process(resources(config), where, "a-session", ".", name, 1000.0, both, 10, same)
+        end_background(resources(config), where, 1001.0, ".", table=both, started=same)
+        check("⛔ a launch that ended early takes no other launch's process from it",
+              [[11, listed]] in [lease.get("processes")
+                                 for _path, lease in live_leases(where, 1001.0)])
+
         elsewhere: Table = {16: (7, listed, shell)}
         check("⛔ and not while a process of another parent, begun since then, carries the command",
               after("elsewhere", elsewhere, elsewhere) == 1
@@ -2664,7 +2691,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         release_answer(launched, config=config, now=1000.0, store=where)
         path, lease = live_leases(where, 1000.0)[0]
         check("a launch that claims through a listed launcher is looked for too",
-              lease.get("looked_for") is True, repr(lease))
+              "begun_since" in lease, repr(lease))
+        lease.pop("begun_since", None)
         lease.update(processes=[[os.getpid(), "another start"]], space=_process_space())
         _rewrite(path, lease)
         check("and its ended work frees the place for a call through one",

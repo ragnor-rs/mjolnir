@@ -135,8 +135,9 @@ states the path's status.
 A backgrounded call is the path no event can close. The suite asserts the full sequence: the place
 is taken, every one of the release events leaves it alone, and it is gone once its work is read as
 ended or its lifetime is up. The process half is run against a process the suite starts; which
-process the harness starts for a call is read off its own arguments, and a harness that stops
-putting the command there leaves every such place to its `ttl`, reported.
+process the harness starts for a call is read off its own arguments. Where none carries the command,
+because the work has ended already or the harness stopped putting it there, the place waits for all
+that began since it was taken, and the suite plants both.
 
 **The arithmetic is a sum.** With a cap of two, a probe reporting one, and one lease too young for
 that probe to see, the sum is two and the next call is refused, while the maximum of the two is one
