@@ -61,8 +61,9 @@ What it holds:
   standing in its own item's work tree holds that item where its claim could not be read, a
   session in a work tree nested under the main one holds its own item only, a merged item a
   session still stands in is that session's, a claim named by a tracker's key is
-  listed, and a work tree on no branch is said. The next item is the ordering's first candidate
-  nothing in flight names: a held candidate and a merged one are each passed over and named, and
+  listed, and a work tree on no branch is said. The next item is the first candidate of the
+  current milestone nothing in flight names, a later milestone's never named and one the order
+  leaves out offering nothing: a held candidate and a merged one are each passed over and named, and
   an ordering that could not be read is unread. `brief` itself is run over the same clone through
   a stand-in configuration, from the main copy and from an item's work tree, with and without a
   recorded plan, and once with the changes, a title, the iteration and the ordering each unread,

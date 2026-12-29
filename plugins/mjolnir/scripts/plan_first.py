@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Read the person's recorded plan before a start with nothing named reads the ordering.
+"""Decide which item a start with nothing named takes, or that it ends.
 
-The rule, its four cases and the question it puts are
-`plugins/mjolnir/config/schema.md § 12 -> A start with nothing named, and the plan the person
-stated`. None of it is restated here: this module performs that subsection's table, reading the
-plan through `save.read_plan` -- the one reading the restoring role uses -- and, only where a plan
-is recorded, the ordering after it, through the one runner of that command (`milestone.ordering`).
+The rule is `plugins/mjolnir/config/schema.md § 12 -> A start with nothing named, and the plan the
+person stated`, and none of it is restated here: this module performs that subsection's tables. The
+current milestone is read through `_readiness.current_value`, the plan through `save.read_plan`,
+the one reading the restoring role uses, and the ordering through the one runner of its command.
 
-What the module adds is how an item's identifier is found in a step's text and which one is
-recommended, which the surface does not carry and which is stated at the functions that do it.
+What the module adds is how an item's identifier is found in a step's text, which the surface does
+not carry and which is stated at the functions that do it.
 
 Usage:
     plan_first.py read --root DIR [--named ITEM]
@@ -18,19 +17,19 @@ Usage:
 checkout's, and the ordering is the one its configuration states. `--named` is the item the
 invocation named, where it named one.
 
-Exit status: 0 the start goes on -- on the named item, on the ordering with no plan recorded, or
-on `take` where the plan's current step names a grouping value and the plan was stated after the
-latest landing where that value's work lands; 3 a plan is recorded, and the question it carries is
-put before any claim -- `plan_stale` where that step was stated before such a landing, an answer
-carrying `records` having that command run before the plan is read again; 4 the plan could not be
-read, and the start asks for an item; 2 the command line was refused. Any other status is the
-carrier failing, which the start reads as a stop and never as no plan.
+Exit status: 0 the start goes on, on the named item or on `take`, with `fall_through` the items a
+refused claim or gate goes to next; 3 the start ends, claiming nothing and asking nothing, and
+`report` says why; 4 the project keeps no ordering, so an item is asked for by its identifier; 2
+the command line was refused. Any other status is the carrier failing, which the start reads as a
+stop.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import contextlib
+import dataclasses
 import datetime
 import io
 import json
@@ -42,7 +41,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional, Protocol, TypedDict
+from typing import TYPE_CHECKING, Optional, Protocol, TypedDict, TypeVar
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -65,35 +64,22 @@ CITATION = "schema.md § 12 → A start with nothing named, and the plan the per
 
 GOES_ON = 0
 USAGE = 2
-ASKS = 3
-UNREAD = 4
+ENDS = 3
+ASKS_ITEM = 4
 
 NAMED = "named"
 NO_PLAN = "no_plan"
 UNREAD_PLAN = "unread"
 RECORDED = "recorded"
-TAKES = "plan_takes"
-STALE = "plan_stale"
 
-# How an answer's item enters the start's gate and claim (§ 12 → An item picked from the
-# question). An item the question offered is the start's own pick, the person having accepted it:
-# a refusal, a gate stop or a taken claim on it falls through to the option's `then`. An item the
-# person types in is named, and a refusal on it stops and asks.
-AUTO_PICKED = "auto-picked"
-NAMED_PICK = "named"
-PERSON_NAMES = "Take an item the person names"
-# The most options the harness's question tool takes in one question. The tool adds a free-text
-# answer of its own, which is where `PERSON_NAMES` goes once two items are offered.
-OPTIONS_MOST = 4
-RETIRES = "Retire the plan: the start goes on as if it were not recorded"
-# What a command recording an answer is filled with (§ 24).
-ANSWERED = "<when the person answered, ISO 8601 with its zone>"
-TYPED = "An item no answer here offers is taken by typing its identifier as the answer."
-UNFINISHABLE = ("No step names an item or a grouping value, so no reading can finish this plan: it "
-                "stays until the person retires or replaces it.")
+ROW_ISSUE = "issue"
+ROW_MILESTONE = "milestone"
+ROW_OLDER = "older"
+ROW_NEITHER = "neither"
 
 # The remote a claim is published to, as `claim.py take` defaults it.
 REMOTE = "origin"
+AT_ONCE = 6
 # How long the landing's fetch may take before it reads unread, so a start never hangs on it.
 LANDING_TIMEOUT = 30.0
 
@@ -101,8 +87,7 @@ LANDING_TIMEOUT = 30.0
 # tracker numbering its items is written in prose, or a key of capitals, a hyphen and a number,
 # which is how a tracker prefixing its numbers with a project key is written. ⚠️ The pattern
 # alone also matches what is no item -- a change's number, a token such as an encoding's name --
-# so what it finds is never recommended on its own where the ordering was read: `recommend`
-# keeps only what the ordering offers.
+# so what it finds counts as an item only where the ordering offers it or the tracker titles it.
 IDENTIFIER = re.compile(r"(?<![\w&])#(?P<number>\d+)\b|\b(?P<key>[A-Z][A-Z0-9]+-\d+)\b")
 
 Reader = Callable[[str], save.PlanReading]
@@ -116,7 +101,6 @@ Titler = Callable[[str], "tuple[Optional[str], Optional[str]]"]
 Gate = Callable[[str], "tuple[list[str], list[str], Optional[str]]"]
 # The gate the configuration at a root states, or None with why no gate could be read.
 Gating = Callable[[str], "tuple[Optional[Gate], str]"]
-UNGATED = "no readiness list was read for it"
 # Whether an item is done: the status it stands in where the tracker places it at the terminal
 # role (§ 4.2), else None -- not done, or not read, which a finished step never rests on.
 Finished = Callable[[str], Optional[str]]
@@ -163,16 +147,16 @@ class _GroupingReader(Protocol):
 
 
 class Member(TypedDict):
-    """One item the tracker holds in a grouping value, as the grouping arm reads it."""
+    """One item the tracker holds in a grouping value."""
 
     item: str
     open: bool
     routed: Optional[str]
-    mine: bool
+    unplaced: bool
 
 
 class Grouping(TypedDict):
-    """The values a plan step can name, and a reading of who is in one of them."""
+    """The values a plan step can name, and how the reading of them went."""
 
     values: list[str]
     why: str
@@ -181,28 +165,6 @@ class Grouping(TypedDict):
 Grouper = Callable[[str], Grouping]
 # The members of one value, or None with why they could not be read.
 Members = Callable[[str, str], tuple[Optional[list[Member]], str]]
-
-
-class _OptionBase(TypedDict):
-    label: str
-    claims: Optional[str]
-    recommended: bool
-
-
-class Option(_OptionBase, total=False):
-    """One answer the question offers.
-
-    `records` is the command the start runs on that answer before anything else, filled with
-    when the person answered and, for a retire, their words; the start then reads the plan again.
-    `enters` is how the answer's item enters the gate and the claim: `auto-picked` on an option
-    that claims an item the question offered, `named` on the one taking an item the person types
-    in, and absent where nothing is claimed. `then` is, on an auto-picked option, the candidates a
-    refusal, a gate stop or a taken claim falls through to, in order (§ 12).
-    """
-
-    records: str
-    enters: str
-    then: list[str]
 
 
 class Landing(TypedDict):
@@ -219,57 +181,28 @@ class Landing(TypedDict):
 Lander = Callable[[str, "Optional[datetime.datetime]"], Landing]
 
 
-class Question(TypedDict):
-    """The one question a recorded plan puts before any claim.
-
-    `typed_enters` is how an item the person types as the answer enters the gate and the claim,
-    whether or not an option offers taking one.
-    """
-
-    question: str
-    options: list[Option]
-    typed_enters: str
-    recommended_item: Optional[str]
-    recommended_from_step: Optional[int]
-    recommended_unchecked: bool
-    recommended_stopped: list[str]
-    named_not_offered: list[str]
-    finished: list[str]
-    offered_item: Optional[str]
-    offered_unchecked: Optional[str]
-    passed_over: list[str]
-    offered_cut: bool
-
-
-class Dropped(TypedDict):
-    """A candidate the ordering offered that no answer offers, and why."""
-
+class Stopped(TypedDict):
     item: str
-    state: str
+    named: str
     why: str
 
 
 class Decision(TypedDict):
-    """Which case the start is in, what it read, and what it does next."""
 
     case: str
     exit: int
+    row: Optional[str]
     plan: Optional[save.Plan]
     plan_path: Optional[str]
     stated_on: Optional[str]
     from_checkout: bool
     unestablished: Optional[str]
-    candidates: list[str]
-    dropped: list[Dropped]
-    candidates_named: list[str]
     steps_named: list[str]
-    ordering_unread: Optional[str]
+    milestone: Optional[str]
     take: Optional[str]
     take_step: Optional[int]
-    takeable: list[str]
-    question: Optional[Question]
     fall_through: list[str]
-    fall_through_from: str
+    held: list[Stopped]
     report: list[str]
 
 
@@ -298,40 +231,6 @@ def _not_done(finished: Optional[Finished]) -> Callable[[str], bool]:
     return lambda one: finished is None or finished(_bare(one)) is None
 
 
-def recommend(
-    steps: list[str], candidates: Optional[list[str]], finished: Optional[Finished] = None,
-) -> tuple[Optional[str], Optional[int], bool, list[str]]:
-    """(the item recommended, its step from one, whether it went unchecked, named and not offered).
-
-    ⛔ Where the ordering was read, only an identifier it offers is recommended: the ordering is
-    what lists the takeable items (§ 12), so a step naming a change, an item not takeable now, or a
-    token that only looks like a key recommends nothing. Where it could not be read there is
-    nothing to check against, so the first identifier named is recommended and said to be
-    unchecked. ⛔ An item `finished` reads as done is never recommended, whatever the ordering's
-    state: no work is left on it to claim (§ 12).
-    """
-    open_one = _not_done(finished)
-    named: list[tuple[str, int]] = []
-    for place, step in enumerate(steps, start=1):
-        named.extend((one, place) for one in identifiers_in(step) if open_one(one))
-    if candidates is None:
-        if named:
-            return named[0][0], named[0][1], True, []
-        return None, None, False, []
-    offered = {_bare(one): one for one in candidates}
-    chosen: Optional[tuple[str, int]] = None
-    missing: list[str] = []
-    for one, place in named:
-        if _bare(one) in offered:
-            if chosen is None:
-                chosen = (offered[_bare(one)], place)
-        elif one not in missing:
-            missing.append(one)
-    if chosen is None:
-        return None, None, False, missing
-    return chosen[0], chosen[1], False, missing
-
-
 Namer = Callable[[str], str]
 
 
@@ -357,11 +256,6 @@ def namer_from(titles: Titler) -> Namer:
     return name
 
 
-def _unasked(identifier: str) -> str:
-    """An identifier named where no tracker was asked: its title said to be unread."""
-    return item_names.named(_bare(identifier), None, "no tracker was asked")
-
-
 def read_titles(root: str) -> Titler:
     """Each item's title through the tracker port's `read_item`, by the restoring role's reading.
 
@@ -382,7 +276,7 @@ def _steps_named(steps: list[str], titles: Titler, key: Optional[str]) -> list[s
     """The plan's steps with every piece of work they name followed by its title.
 
     ⛔ Found by the grammar the question guard reads (`named_work`), never by `IDENTIFIER`: that
-    pattern also matches what is no item (an encoding's name), which `recommend` alone filters,
+    pattern also matches what is no item (an encoding's name), which only the tracker's titles filter,
     and it misses work named in words (*PR 598*), so a step shown through it is either asked
     about a token or left bare.
     """
@@ -400,207 +294,13 @@ def _stops(gate: Gate, item: str, naming: Namer) -> tuple[list[str], Optional[st
     return held, unread
 
 
-def finished_steps(steps: list[str], finished: Optional[Finished],
-                   naming: Namer, values: Sequence[str] = (),
-                   released: Optional[Released] = None,
-                   offered: Optional[Sequence[str]] = None) -> list[str]:
-    """Each finished step, said with every item and its status, or with its value and the reading.
-
-    ⛔ Done is the tracker's terminal role (`read_finished`), never a status word matched here. A
-    step with one item not done, or not read, is not finished. ⛔ A step naming one value of
-    `values` and no item is finished where `released` reads the value released (§ 12); it is said
-    in one clause, with no colon, so the question's line carries the value and the reading. ⛔ An
-    item there is one `offered` lists, by `current_step`'s own reading, so the two agree on which
-    steps name a value and no item; with `offered` None every identifier counts, as there.
-    """
-    items = None if offered is None else {_bare(one) for one in offered}
-    said: list[str] = []
-    for place, step in enumerate(steps, start=1):
-        named = identifiers_in(step)
-        valued = values_in(step, list(values))
-        offered_here = [one for one in named if items is None or _bare(one) in items]
-        if not offered_here and len(valued) == 1 and released is not None:
-            reading = released(valued[0])
-            if reading is not None:
-                said.append(f"step {place} is done, {valued[0]} {reading}")
-            continue
-        if finished is None:
-            continue
-        done = [(one, finished(_bare(one))) for one in named]
-        if named and all(status is not None for _one, status in done):
-            said.append(f"step {place} is done: " + ", ".join(
-                f"{naming(one)} is {done_phrase(status)}" for one, status in done
-                if status is not None))
-    return said
+_Asked = TypeVar("_Asked")
+_Answer = TypeVar("_Answer")
 
 
-def retire_option(home: str) -> Option:
-    """The answer that retires the plan: it claims nothing and records the person's word (§ 24)."""
-    save_py = str(HERE / "save.py")
-    return {"label": RETIRES, "claims": None, "recommended": False,
-            "records": f'python3 "{save_py}" retire-plan --standing-in "{home}" '
-                       f'--said "{ANSWERED}" --word "<the person\'s words>"'}
-
-
-def question_for(plan: save.Plan, candidates: Optional[list[str]],
-                 name: Optional[Namer] = None, gate: Optional[Gate] = None,
-                 ungated: str = UNGATED, yielding: Sequence[str] = (),
-                 finished: Optional[Finished] = None,
-                 titles: Optional[Titler] = None, key: Optional[str] = None,
-                 held: Optional[tuple[str, Sequence[tuple[str, str]]]] = None,
-                 values: Sequence[str] = (), released: Optional[Released] = None,
-                 ordered: Optional[Sequence[str]] = None,
-                 home: str = ".", unfinishable: bool = False) -> Question:
-    """The question a recorded plan puts: the plan's item, the ordering's candidate, an item the
-    person names, other work, or retiring the plan.
-
-    ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
-    person's call on their own words (§ 12). ⛔ Whether a step is done is read, by `finished`: a
-    done item is never a `claims` value of any option, and a step whose items are all done is said
-    done rather than offered. A stop a person can lift -- a blocker, a label, an item in progress --
-    keeps its option, marked with the stop.
-    ⛔ Every item an option names carries its title, or says it is unread (§ 8).
-    ⛔ An item offered to claim is one the readiness list admits, by the restoring role's own
-    walk (`load.next_offered`), or it is said not to have been gated and why: the ordering offers
-    and does not gate, so its first line can be an item the start would stop on (§ 12). `gate` is
-    None where no list was read, and `ungated` then says why. ⛔ A candidate held only by a label
-    in `yielding` is offered once nothing else is, saying the start reads its grouping (§ 5).
-    ⛔ `held` confines the question to the grouping value the plan's current step names, where
-    none of its items can be taken: a heading line, then each item with why it cannot be taken
-    (titled there, and pointed at from a step naming it), and no item of the ordering or of
-    the plan is offered, and the only answers are an item the person names, other work, or
-    retiring the plan (§ 12).
-    ⛔ At most `OPTIONS_MOST` options: where two items are offered, taking an item the person names
-    is left to the question tool's free-text answer, and the question says so. Retiring the plan,
-    run at `home`, is never the answer left out. `unfinishable` says no reading can finish it.
-    """
-    naming = name or _unasked
-    if held is not None:
-        candidates = []
-    item, place, unchecked, missing = recommend(plan["steps"], candidates, finished)
-    if held is not None:
-        item, missing = None, []
-    done_steps = finished_steps(plan["steps"], finished, naming, values, released, ordered)
-    first: Optional[str] = None
-    first_unchecked: Optional[str] = None
-    passed_over: list[str] = []
-    cut = False
-    walk_gate: Optional[Gate] = gate
-    if finished is not None:
-        reading = finished
-
-        def walk_gate(one: str) -> tuple[list[str], list[str], Optional[str]]:
-            # ⛔ A done candidate is passed over like one the gate stops, and the walk goes on.
-            status = reading(_bare(one))
-            if status is not None:
-                return [f"already done, {done_phrase(status)}"], [], None
-            return gate(one) if gate is not None else ([], [], None)
-
-    if candidates:
-        walked = starts.next_offered("", [], orderer=lambda _root: (list(candidates), "read"),
-                                     gate=walk_gate, namer=naming, yielding=yielding)
-        first, passed_over = walked["item"], walked["passed_over"]
-        first_unchecked = ungated if gate is None else walked["unchecked"]
-        if walked["yielded"]:
-            first_unchecked = (
-                f"it carries {', '.join(f'`{one}`' for one in walked['yielded'])}, which "
-                "yields only where nothing else in its grouping is takeable; nothing else in the "
-                f"order was, and the start reads its grouping before it claims ({first_unchecked})")
-        cut = walked["cut"]
-        if cut:
-            first_unchecked = None
-            passed_over.append(f"the rest, past the first {starts.CANDIDATES_READ} asked, "
-                               "were not checked")
-    stopped: list[str] = []
-    item_unread: Optional[str] = ungated if gate is None else None
-    if item is not None:
-        if gate is None:
-            unchecked = True
-        else:
-            stopped, item_unread = _stops(gate, item, naming)
-            unchecked = unchecked or (item_unread is not None and not stopped)
-    recommended = item is not None and not stopped
-    options: list[Option] = []
-    if item is not None and first is not None and _bare(item) == _bare(first):
-        # ⛔ One item is one answer. A stopped one is here only where a yielding label is all that
-        # holds it, so it is not said to be admitted.
-        gated = f" (not gated: {first_unchecked})" if first_unchecked else ""
-        admits = "" if stopped else " the readiness list admits"
-        options.append({
-            "label": f"Take {naming(first)}: step {place} of the plan names it and it is the "
-                     f"ordering's first candidate{admits}{gated}",
-            "claims": first, "recommended": recommended,
-        })
-    else:
-        if item is not None:
-            checked = " (the ordering could not be read to check it)" if candidates is None else ""
-            if stopped:
-                checked += "; the readiness list would stop it: " + "; ".join(stopped)
-            elif item_unread:
-                checked += f" (not gated: {item_unread})"
-            options.append({
-                "label": f"Take {naming(item)}, which step {place} of the plan names{checked}",
-                "claims": item, "recommended": recommended,
-            })
-        if first is not None:
-            gated = (f" (not gated: {first_unchecked})" if first_unchecked
-                     else " that the readiness list admits")
-            options.append({
-                "label": f"Take {naming(first)}, the ordering's first candidate{gated}",
-                "claims": first, "recommended": False,
-            })
-    folded = len(options) + 3 > OPTIONS_MOST
-    if not folded:
-        options.append({
-            "label": PERSON_NAMES, "claims": None, "recommended": False,
-        })
-    options.append({
-        "label": "Do other work the plan names; nothing is claimed",
-        "claims": None, "recommended": False,
-    })
-    options.append(retire_option(home))
-    # ⛔ Laid out in lines, the ask last and alone (§ 8, a question laid out in lines): the
-    # steps are what the choice turns on, so they are shown. Each item a step names is titled
-    # once: an item an option offers is titled there, and its step points at it.
-    offered = {_bare(str(one["claims"])) for one in options if one["claims"]}
-    listed = {_bare(one) for one, _why in (held[1] if held else [])}
-
-    def title_of(identifier: str) -> str:
-        if _bare(identifier) in offered:
-            return "(offered below)"
-        if _bare(identifier) in listed:
-            return "(listed below)"
-        return item_names.title_part(*titles(identifier)) if titles else ""
-
-    steps = [item_names.titled_text(step, title_of, key) if titles else step
-             for step in plan["steps"]]
-    lines = [f"A plan stated {plan['stated']} is recorded:"]
-    lines += [f"{place}. {step}" for place, step in enumerate(steps, start=1)]
-    lines += [f"Of these, {one.split(':')[0]}." for one in done_steps]
-    if unfinishable:
-        lines.append(UNFINISHABLE)
-    if held:
-        # A second group, so a blank line sets it apart from the plan's (§ 8, grouped).
-        lines += ["", held[0]]
-        lines += [f"- {naming(one)}: {why}" for one, why in held[1]]
-    if folded:
-        lines += ["", TYPED]
-    lines += ["", "Which work does this start take?"]
-    return {
-        "question": "\n".join(lines),
-        "options": options,
-        "typed_enters": NAMED_PICK,
-        "recommended_item": item if recommended else None,
-        "recommended_from_step": place if recommended else None,
-        "recommended_unchecked": recommended and unchecked,
-        "recommended_stopped": stopped,
-        "named_not_offered": missing,
-        "finished": done_steps,
-        "offered_item": first,
-        "offered_unchecked": first_unchecked,
-        "passed_over": passed_over,
-        "offered_cut": cut,
-    }
+def at_once(read: Callable[[_Asked], _Answer], asked: Sequence[_Asked]) -> list[_Answer]:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
+        return list(pool.map(read, asked))
 
 
 def read_claims(root: str, candidates: list[str]) -> ClaimReading:
@@ -608,10 +308,10 @@ def read_claims(root: str, candidates: list[str]) -> ClaimReading:
 
     ⛔ Held is `claim.ItemStatus.contending`'s answer and never a second rule: taken and not
     landed. A candidate whose claim could not be read is `unread`, never free. ⚠️ The namespace is
-    listed once and the host is asked only about refs that name a candidate, serially, so a start
-    over a long ordering spends one listing rather than one per item.
+    listed once and the host is asked only about refs that name a candidate, so a start over a long
+    ordering spends one listing rather than one per item.
     """
-    import claim  # noqa: PLC0415 -- only a recorded plan reads claims
+    import claim  # noqa: PLC0415
     import config  # noqa: PLC0415
 
     tree_dir: Optional[str] = None
@@ -624,38 +324,24 @@ def read_claims(root: str, candidates: list[str]) -> ClaimReading:
     except Exception as error:  # noqa: BLE001 -- any failure is an unread claim, never free
         why = f"the claims could not be listed ({type(error).__name__})"
         return {one: (UNREAD_CLAIM, why) for one in candidates}
-    got: ClaimReading = {}
-    for one in candidates:
+
+    def reading_of(one: str) -> tuple[str, str]:
         number = _bare(one)
         try:
             readings = [(branch, claim.status(root, branch, tree_dir=tree_dir))
                         for branch, _sha in sorted(refs) if claim.ref_is_for_item(branch, number)]
         except Exception as error:  # noqa: BLE001
-            got[one] = (UNREAD_CLAIM, f"its claim could not be read ({type(error).__name__})")
-            continue
+            return UNREAD_CLAIM, f"its claim could not be read ({type(error).__name__})"
         held = claim.ItemStatus(item=number, readings=readings, local_only=local_only)
         contending = held.contending()
         if contending:
             branch, status = contending[0]
-            got[one] = (HELD, f"claimed by `{branch}` ({status.holder.describe()})")
-        elif any(status.taken for _branch, status in readings):
-            got[one] = (LANDED, "its claim has landed")
-        else:
-            got[one] = (FREE, "free")
-    return got
+            return HELD, f"claimed by `{branch}` ({status.holder.describe()})"
+        if any(status.taken for _branch, status in readings):
+            return LANDED, "its claim has landed"
+        return FREE, "free"
 
-
-def free_only(candidates: list[str], claims: ClaimReading) -> tuple[list[str], list[Dropped]]:
-    """The candidates whose claim is free, and every other one named with why."""
-    kept: list[str] = []
-    dropped: list[Dropped] = []
-    for one in candidates:
-        state, why = claims.get(one, (UNREAD_CLAIM, "its claim was not read"))
-        if state == FREE:
-            kept.append(one)
-        else:
-            dropped.append({"item": one, "state": state, "why": why})
-    return kept, dropped
+    return dict(zip(candidates, at_once(reading_of, candidates)))
 
 
 _EDGE = r"(?<![\w.-]){}(?![\w-]|\.\w)"
@@ -682,8 +368,8 @@ def current_step(
 
     The current step is the first that names an item or a grouping value: a step naming neither --
     *wait*, *then the release* -- chooses no work for a start to take. ⚠️ An identifier is an
-    item here only where the ordering offered it, claimed or not, for `recommend`'s reason: the
-    pattern alone also matches a change's number or a token such as an encoding's name. Where the
+    item here only where `offered` holds it: the pattern alone also matches a token such as an
+    encoding's name. Where the
     ordering was not read (`offered` None), every identifier counts. ⛔ A step naming items and no
     value, every one of them read done by `finished`, is finished and passed over (§ 12). ⛔ So is
     a step naming one value and no item where `released` reads that value released, under any
@@ -759,20 +445,6 @@ def spent_values(grouping: Grouping) -> Optional[list[str]]:
     return grouping["values"] if grouping["why"] in ("read", NO_GROUPING) else None
 
 
-def names_no_work(steps: Sequence[str], values: Optional[Sequence[str]],
-                  key: Optional[str] = None) -> bool:
-    """Whether no step names an item or a grouping value, so no reading can finish the plan (§ 24).
-
-    ⛔ Over every identifier a step names, as `spent` reads them, so a plan `spent` can finish is
-    never one of these, and over the work the question titles (`named_work`, *issue 5*), so it
-    never says a step it titles names none. With the values unread (None) a step may name one, so
-    the answer is no.
-    """
-    return values is not None and not any(
-        identifiers_in(step) or item_names.occurrences(step, key)
-        or values_in(step, list(values)) for step in steps)
-
-
 def where_stated(stated_on: Optional[str], from_checkout: bool) -> str:
     """Which branch a plan was read from, as the start and the load each say it (§ 24)."""
     return (f"in the main checkout, on `{stated_on}`, this branch having none of its own"
@@ -831,14 +503,23 @@ def _placed(item: Mapping[str, object]) -> str:
     return ""
 
 
-def read_members(root: str, value: str,
-                 grouping: Optional[str] = None) -> tuple[Optional[list[Member]], str]:
+def read_routes(root: str, items: Sequence[str]) -> dict[str, Optional[str]]:
+    import config  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
+
+    try:
+        route_of = starts.route_reader(config.load(root), port.load(root))
+    except Exception:  # noqa: BLE001
+        return {_bare(one): starts.ROUTE_UNREAD for one in items}
+    if route_of is None:
+        return {}
+    return dict(zip([_bare(one) for one in items], at_once(route_of, items)))
+
+
+def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
     """The items the tracker holds in `value` of the record's grouping, each with its route.
 
-    `grouping` names another of the project's groupings, where the value was read in one the
-    ordering record does not name (`read_current`).
-
-    ⛔ An item a `carrier_routes` entry matches (§ 7) is not the loop's work, so the grouping arm
+    ⛔ An item a `carrier_routes` entry matches (§ 7) is not the loop's work, so a start
     never takes it: an item kept for the person's own hands is one the project routes so.
     """
     import config  # noqa: PLC0415
@@ -847,215 +528,29 @@ def read_members(root: str, value: str,
     try:
         resolved = config.load(root)
         tracker = port.load(root)
-        grouping = grouping or config.as_text(resolved.get("ordering.record.grouping"))
+        grouping = config.as_text(resolved.get("ordering.record.grouping"))
         outcome = tracker.items_in(grouping or None, value)
         if outcome.failed or not outcome.performed:
             return None, f"the items in {value!r} could not be read: {outcome.detail}"
         listing = config.as_block(config.as_value(outcome.result))
+        if listing.get("at_limit"):
+            return None, f"the tracker cut its listing of the items in {value!r}"
         items = config.as_blocks(listing.get("items"))
         # ⛔ Open is the port's placing against `statuses` (§ 4.2), never a state word compared
-        # here: one tracker's word is not every project's. An item it could not place is not open.
+        # here: one tracker's word is not every project's.
         placed = tracker.short_of("terminal", [*items])
         short = {_placed(config.as_block(one)) for one in config.as_list(placed.get("short"))}
-        # ⚠️ A listing need not carry an item's type -- GitHub's milestone listing does not -- so
-        # where a route reads a type that is not a label, the type is read off the item itself.
-        by_type = resolved.get("work_item.type.carrier") != "label" and any(
-            entry.get("type") is not None
-            for entry in config.as_blocks(resolved.get("carrier_routes")))
-        me = _identity(resolved, tracker)
-        members: list[Member] = []
-        for one in items:
-            number = _placed(one)
-            labels = [config.as_text(config.as_block(label).get("name")) or str(label)
-                      for label in config.as_list(one.get("labels"))]
-            kind = config.as_text(one.get("type"))
-            routed: Optional[str] = None
-            if by_type and not kind and number in short:
-                read = tracker.invoke("read_item", number)
-                if read.failed or not read.performed:
-                    routed = "a type route, and the item's type could not be read"
-                else:
-                    kind = config.as_text(
-                        config.as_block(config.as_value(read.result)).get("type"))
-            try:
-                route = resolved.route_for([*labels, kind])
-                if route.get("routed") and routed is None:
-                    routed = config.as_text(route.get("carrier")) or (
-                        "the person" if route.get("kind") == "person" else "a carrier")
-            except config.ConfigError:
-                # ⛔ A route the reader refuses is still a route: the item is not the loop's.
-                routed = "a route the reader refused"
-            members.append({"item": number, "open": number in short, "routed": routed,
-                            "mine": _held_by(one, me)})
+        unplaced = {_placed(config.as_block(one))
+                    for one in config.as_list(placed.get("unanswered"))}
+        route_of = starts.router(resolved, tracker)
+        members: list[Member] = [
+            {"item": number, "open": number in short or number in unplaced,
+             "unplaced": number in unplaced,
+             "routed": route_of(one, number if number in short else None)}
+            for one, number in ((one, _placed(one)) for one in items)]
     except Exception as error:  # noqa: BLE001 -- members unread take nothing
         return None, f"the items in {value!r} could not be read ({type(error).__name__})"
     return members, "read"
-
-
-def _identity(resolved: "config.Config", tracker: "port.Port") -> Optional[Mapping[str, object]]:
-    """Who a claim taken now would write, in an assignee's shape, or None where that is unread.
-
-    ⛔ The claim carrier's own reading -- the role-to-person map's handle where one is mapped,
-    else the identity the tracker authenticates as -- so the person's own items are the ones a
-    claim would read as theirs, never a second reading of who the person is.
-    """
-    import claim  # noqa: PLC0415 -- the one reading of who takes an item
-
-    who, _unestablished = claim.claiming_identity(resolved, tracker, None)
-    return who or None
-
-
-def _held_by(item: Mapping[str, object], me: Optional[Mapping[str, object]]) -> bool:
-    """Whether a listed item is assigned to `me`, through the claim carrier's one person match."""
-    import claim  # noqa: PLC0415 -- the one match of an assignee to a person
-    import config  # noqa: PLC0415
-
-    if me is None:
-        return False
-    people = [*config.as_blocks(config.as_value(item.get("assignees"))),
-              *config.as_blocks([config.as_value(item.get("assignee"))])]
-    return any(claim.same_person(one, me) for one in people)
-
-
-def current_grouping(groupings: Mapping[str, Mapping[str, object]],
-                     record: Optional[str]) -> tuple[Optional[str], str]:
-    """Which of the project's groupings the current value is read in, or None with why (§ 4.8).
-
-    The ordering record's grouping, else the only one, else the one grouping whose tracker marks
-    a value current (`current: discoverable`). ⛔ Of several with none or more than one marked so,
-    none is chosen: the first of them would be the guess § 4.8 forbids.
-    """
-    if record:
-        return record, "read"
-    if len(groupings) == 1:
-        return next(iter(groupings)), "read"
-    if not groupings:
-        return None, "the project plans in no grouping"
-    marked = [name for name, block in groupings.items() if block.get("current") == "discoverable"]
-    if len(marked) == 1:
-        return marked[0], "read"
-    return None, (f"the project carries {len(groupings)} groupings and "
-                  f"{'none' if not marked else len(marked)} the tracker marks a value current in, "
-                  "so none is the current one")
-
-
-def read_current(root: str) -> tuple[list[str], str, Optional[str]]:
-    """The project's own grouping values, where no ordering record names any (§ 4.8, § 12).
-
-    In the grouping `current_grouping` reads: the value the tracker marks current under
-    `current: discoverable`, else its open values in the tracker's own order. The third element
-    names that grouping.
-    """
-    import config  # noqa: PLC0415
-    import _ports as port  # noqa: PLC0415
-
-    try:
-        resolved = config.load(root)
-        name, why = current_grouping(
-            resolved.groupings, config.as_text(resolved.get("ordering.record.grouping")) or None)
-        if name is None:
-            return [], why, None
-        block = resolved.grouping(name)
-        tracker = port.load(root)
-        discoverable = block.get("current") == "discoverable"
-        listed = tracker.current_in(name) if discoverable else tracker.open_in(name)
-    except Exception as error:  # noqa: BLE001 -- a grouping unread names no value
-        return [], f"the grouping could not be read ({type(error).__name__})", None
-    if listed.failed or not listed.performed:
-        return [], f"the grouping's values could not be read: {listed.detail}", name
-    held = config.as_value(listed.result)
-    if discoverable:
-        value = config.as_block(held).get("name") if isinstance(held, Mapping) else held
-        return ([str(value)] if value not in (None, "") else []), "read", name
-    block = config.as_block(held)
-    return [config.as_text(one.get("name")) or str(one.get("value"))
-            for key in ("open", "unplaced") for one in config.as_blocks(block.get(key))], \
-        "read", name
-
-
-# The project's own grouping values, or none with why, and the grouping they are values of.
-Current = Callable[[str], tuple[list[str], str, Optional[str]]]
-# The members of a value of a named grouping, where the values were read in one.
-MembersIn = Callable[[Optional[str]], Members]
-
-
-def grouping_pool(
-    root: str, named: Optional[str], values: Sequence[str], members: Members, claims: Claims,
-    released: Released, current: Optional[Current] = None,
-    members_in: Optional[MembersIn] = None,
-) -> tuple[list[str], str]:
-    """What an offered pick falls through to where the ordering gave no candidates (§ 12).
-
-    The open items of the current grouping value -- the one the plan's current step names, else
-    the first value not read released -- that no route takes away, the person's own first and
-    each whose claim is free. Empty, with why, where none is: only then does a refused pick ask
-    for an item by its identifier.
-    """
-    pool = list(values)
-    grouping: Optional[str] = None
-    if named is None and not pool:
-        pool, why, grouping = (current or read_current)(root)
-        if not pool:
-            return [], f"no grouping value could be read ({why})"
-    value = named or next((one for one in pool if released(one) is None), None)
-    if value is None:
-        return [], "every grouping value reads released"
-    reading = members_in(grouping) if grouping is not None and members_in is not None else members
-    listed, why = reading(root, value)
-    if listed is None:
-        return [], f"the items of {value} could not be read ({why})"
-    open_ones = [one for one in listed if one["open"] and not one["routed"]]
-    ordered = [one["item"] for one in open_ones if one.get("mine")] + [
-        one["item"] for one in open_ones if not one.get("mine")]
-    free, _dropped = free_only(ordered, claims(root, ordered)) if ordered else ([], [])
-    if not free:
-        return [], f"no open item of {value} is free to claim"
-    return free, (f"the open items of {value} whose claim is free, the person's own first: "
-                  "the ordering gave no candidates")
-
-
-def _members_in(grouping: Optional[str]) -> Members:
-    """`read_members` in a named grouping."""
-    return lambda root, value: read_members(root, value, grouping)
-
-
-def entered(question: Optional[Question], pool: Sequence[str]) -> None:
-    """Mark each option with how its item enters the gate and the claim (§ 12).
-
-    ⛔ An option claiming an item the question offered is the start's own pick, so it is
-    auto-picked and carries `then`: the pool without its own item. The answer taking an item the
-    person types in is named. An answer claiming nothing carries neither.
-    """
-    if question is None:
-        return
-    for one in question["options"]:
-        if one["claims"]:
-            one["enters"] = AUTO_PICKED
-            one["then"] = [other for other in pool if _bare(other) != _bare(str(one["claims"]))]
-        elif one["label"] == PERSON_NAMES:
-            one["enters"] = NAMED_PICK
-
-
-def grouping_take(
-    candidates: list[str], value: str, members: Optional[list[Member]],
-) -> tuple[list[str], list[Dropped]]:
-    """The free candidates in `value` no route takes away, in order, and every routed one named."""
-    if members is None:
-        return [], []
-    held = {_bare(one["item"]): one for one in members if one["open"]}
-    skipped: list[Dropped] = []
-    takeable: list[str] = []
-    for one in candidates:
-        member = held.get(_bare(one))
-        if member is None:
-            continue
-        if member["routed"]:
-            skipped.append({"item": one, "state": "routed",
-                            "why": f"routed to `{member['routed']}` by `carrier_routes` (§ 7), so "
-                                   "it is not the loop's to take"})
-            continue
-        takeable.append(one)
-    return takeable, skipped
 
 
 def read_released(root: str) -> Released:
@@ -1152,7 +647,7 @@ def finished_from(tracker: ItemReader, root: str) -> Finished:
 
 def read_yielding(root: str) -> list[str]:
     """The labels the configuration at `root` states yield once their grouping is exhausted (§ 5)."""
-    import config  # noqa: PLC0415 -- only a recorded plan reads the gate
+    import config  # noqa: PLC0415
     try:
         return starts.yielding_labels(config.load(root).get("readiness"))
     except (config.ConfigError, OSError, ValueError):
@@ -1164,9 +659,9 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
 
     ⛔ One reading of what a start stops on (`load.gate_from` over the project's own list), never
     a second one here. A configuration or a tracker that cannot be loaded leaves no gate, and the
-    question then says each item it offers was not gated, with why.
+    report then says the item taken was not gated here, with why.
     """
-    import config  # noqa: PLC0415 -- only a recorded plan reads the gate
+    import config  # noqa: PLC0415
     import _ports as port  # noqa: PLC0415
 
     try:
@@ -1250,70 +745,9 @@ def read_landing(root: str) -> Lander:
 
 
 def landed_since(landing: Landing, since: Optional[datetime.datetime]) -> bool:
-    """Whether the start asks: a change landed after `since`, or either side went unread."""
+    """Whether a change landed after `since`, an unread side counting as one that did."""
     at = save.zoned_time(landing["at"] or "")
     return since is None or at is None or at > since
-
-
-def stale_question(plan: save.Plan, where: str, place: int, value: str, take: str,
-                   since: tuple[Optional[datetime.datetime], str], landing: Landing,
-                   name: Namer, home: str, titles: Optional[Titler] = None,
-                   key: Optional[str] = None) -> Question:
-    """The one question a start puts where its plan's value step was stated before a landing (§ 12).
-
-    Laid out in groups, the ask last and alone (§ 8). Its answers: the plan stands, which takes
-    `take` as the start would have and records the confirmation; retire the plan; or an item
-    the person names. ⛔ No item of another value is offered.
-    """
-    save_py = str(HERE / "save.py")
-
-    def title_of(identifier: str) -> str:
-        if _bare(identifier) == _bare(take):
-            return "(offered below)"
-        return item_names.title_part(*titles(identifier)) if titles else ""
-
-    steps = [item_names.titled_text(step, title_of, key) if titles else step
-             for step in plan["steps"]]
-    stated = plan["stated"]
-    lines = [f"A plan stated {stated} is recorded {where}:"]
-    lines += [f"{number}. {step}" for number, step in enumerate(steps, start=1)]
-    confirmed = plan.get("confirmed")
-    if confirmed:
-        lines.append(f"The person said it still stands {confirmed['said']}.")
-    lines.append("")
-    # What the count runs from: the statement, or the person's later word that it stands.
-    moment = ("it was stated" if confirmed is None or since[1] != confirmed["said"]
-              else "the person said it stands")
-    if since[0] is None:
-        lines.append(f"Step {place} names {value}. When the plan was stated, `{since[1]}`, is "
-                     "not a time with its zone, so whether anything landed since is unread.")
-    elif landing["why"] is not None:
-        lines.append(f"Step {place} names {value}. Whether anything landed since {since[1]} is "
-                     f"unread: {landing['why']}.")
-    elif landing["count"] is not None:
-        lines.append(f"Step {place} names {value}. {landing['count']} change(s) have landed on "
-                     f"`{landing['branch']}` since {moment}, the latest at {landing['at']}.")
-    else:
-        lines.append(f"Step {place} names {value}. The latest landing on `{landing['branch']}` "
-                     f"is at {landing['at']}, after {moment}.")
-    lines += ["", f"Does the plan stated {stated} still stand?"]
-    return {
-        "question": "\n".join(lines),
-        "options": [
-            {"label": f"It stands: take {name(take)}, which step {place} names, and record that "
-                      "the plan stands",
-             "claims": take, "recommended": False,
-             "records": f'python3 "{save_py}" confirm-plan --standing-in "{home}" '
-                        f'--said "{ANSWERED}"'},
-            retire_option(home),
-            {"label": PERSON_NAMES, "claims": None, "recommended": False},
-        ],
-        "typed_enters": NAMED_PICK,
-        "recommended_item": None, "recommended_from_step": None,
-        "recommended_unchecked": False, "recommended_stopped": [], "named_not_offered": [],
-        "finished": [], "offered_item": take, "offered_unchecked": None, "passed_over": [],
-        "offered_cut": False,
-    }
 
 
 def plan_home(root: str, from_checkout: bool) -> str:
@@ -1326,269 +760,418 @@ def plan_home(root: str, from_checkout: bool) -> str:
     return os.path.dirname(os.path.normpath(common)) if common else root
 
 
-def decide(
-    root: str, named: Optional[str], reader: Optional[Reader] = None,
-    orderer: Optional[Orderer] = None, titles: Optional[Titler] = None,
-    gating: Optional[Gating] = None, claims: Optional[Claims] = None,
-    grouper: Optional[Grouper] = None, members: Optional[Members] = None,
-    finished: Optional[Finished] = None, released: Optional[Released] = None,
-    landing: Optional[Lander] = None, current: Optional[Current] = None,
-) -> Decision:
-    """`_decide`, each option of the question it carries marked with how its item enters (§ 12)."""
-    got = _decide(root, named, reader, orderer, titles, gating, claims, grouper, members,
-                  finished, released, landing, current)
-    entered(got["question"], got["fall_through"])
+def read_current(root: str) -> starts.Current:
+    import config  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
+
+    got: starts.Current = {"state": starts.ORDER_UNREAD, "value": None, "names": {}, "open": [],
+                           "missing": [], "why": ""}
+    try:
+        resolved = config.load(root)
+        if resolved.get("ordering.carrier") != "command":
+            return {**got, "state": starts.NO_ORDERING,
+                    "why": "the project keeps no ordering of its issues"}
+        return starts.current_value(resolved, port.load(root))
+    except Exception as error:  # noqa: BLE001
+        return {**got, "why": f"the configuration or the tracker could not be read "
+                              f"({type(error).__name__}: {error})"}
+
+
+def read_branching(root: str, value: str) -> Optional[str]:
+    import _git_refs as git_refs  # noqa: PLC0415
+    import claim  # noqa: PLC0415
+    import config  # noqa: PLC0415
+
+    try:
+        resolved = config.load(root)
+        grouping = config.as_text(resolved.get("ordering.record.grouping")) or None
+        code = plan_home(resolved.code_root, True)
+        _branch, _tip, composed = git_refs._claim_base(  # noqa: SLF001
+            code, REMOTE, grouping_value=value, grouping=grouping, skills_root=root,
+            timeout=LANDING_TIMEOUT)
+        if (composed or not git_refs.grouping_ref(root, value, grouping)
+                or not git_refs.absent_takes_default(root, grouping)):
+            return None
+        earlier, _note = claim.earlier_unbranched(
+            code, REMOTE, grouping_value=value, grouping=grouping, skills_root=root)
+    except Exception as error:  # noqa: BLE001
+        return f"whether a claim in {value} would ask about its branch went unread ({error})"
+    if not earlier:
+        return None
+    return (f"{', '.join(earlier)} is open before {value} and has no branch of its own, so a claim "
+            "in it would first ask which branch the two land on (§ 10)")
+
+
+@dataclasses.dataclass
+class Readings:
+    plan: Reader = save.read_plan
+    current: Callable[[str], starts.Current] = read_current
+    orderer: Orderer = read_ordering
+    titles: Callable[[str], Titler] = read_titles
+    gating: Gating = read_gate
+    yielding: Callable[[str], list[str]] = read_yielding
+    claims: Claims = read_claims
+    grouper: Grouper = read_grouping
+    members: Members = read_members
+    routes: Callable[[str, Sequence[str]], dict[str, Optional[str]]] = read_routes
+    finished: Callable[[str], Finished] = read_finished
+    released: Callable[[str], Released] = read_released
+    landing: Callable[[str], Lander] = read_landing
+    branching: Callable[[str, str], Optional[str]] = read_branching
+
+
+def _within(candidates: Sequence[str], members: Sequence[Member]) -> list[str]:
+    held = {_bare(one["item"]) for one in members if one["open"]}
+    return [one for one in candidates if _bare(one) in held]
+
+
+class _Free(TypedDict):
+    free: list[str]
+    labelled: dict[str, str]
+    held: list[Stopped]
+    unread: Optional[str]
+    cut: bool
+
+
+class _Work:
+    def __init__(self, root: str, ask: Readings, candidates: Optional[list[str]],
+                 name: Namer) -> None:
+        self.root, self.ask, self.candidates, self.name = root, ask, candidates, name
+        self.gate, self.ungated = ask.gating(root)
+        self.yielding = ask.yielding(root)
+        self.members: dict[str, tuple[Optional[list[Member]], str]] = {}
+
+    def members_of(self, value: str) -> tuple[Optional[list[Member]], str]:
+        if value not in self.members:
+            self.members[value] = self.ask.members(self.root, value)
+        return self.members[value]
+
+    def sift(self, items: Sequence[str], routed: Mapping[str, Optional[str]],
+             most: Optional[int] = None) -> _Free:
+        got: _Free = {"free": [], "labelled": {}, "held": [], "unread": None, "cut": False}
+        claims = self.ask.claims(self.root, [one for one in items if not routed.get(_bare(one))])
+        open_ones = [one for one in items if not routed.get(_bare(one))
+                     and claims.get(one, (UNREAD_CLAIM, ""))[0] == FREE]
+        if most is not None and len(open_ones) > most:
+            got["cut"] = True
+            items = items[:items.index(open_ones[most])]
+            open_ones = open_ones[:most]
+        gate = self.gate
+        stopped = {} if gate is None else dict(zip(open_ones, at_once(
+            lambda one: _stops(gate, one, self.name), open_ones)))
+        last: list[str] = []
+        held: list[tuple[str, str]] = []
+        for one in items:
+            route = routed.get(_bare(one))
+            if one not in open_ones:
+                held.append((one, f"routed to `{route}` by the project (§ 7)" if route else
+                             claims.get(one, (UNREAD_CLAIM, "its claim was not read"))[1]))
+                continue
+            stops, unread = stopped.get(one, ([], None))
+            only = [label for label in self.yielding if f"held back by `{label}`" in stops]
+            if not stops and not unread:
+                got["free"].append(one)
+            elif stops and len(only) == len(stops):
+                last.append(one)
+                got["labelled"][one] = "; ".join(stops)
+            else:
+                held.append((one, "; ".join(stops) or f"what holds it went unread: {unread}"))
+        named = at_once(self.name, [one for one, _why in held])
+        got["held"] = [{"item": _bare(one), "named": shown, "why": why}
+                       for (one, why), shown in zip(held, named)]
+        got["free"].extend(last)
+        return got
+
+    def unoffered(self, found: _Free, items: Sequence[str]) -> list[Stopped]:
+        return [{"item": _bare(one), "named": self.name(one), "why": "; ".join(
+            [*filter(None, [found["labelled"].get(one)]), "the ordering does not offer it"])}
+                for one in items]
+
+    def in_milestone(self, value: str) -> _Free:
+        members, why = self.members_of(value)
+        if members is None:
+            return {"free": [], "labelled": {}, "held": [], "unread": why, "cut": False}
+        routed = {_bare(one["item"]): one["routed"] for one in members}
+        unplaced = [one["item"] for one in members if one["unplaced"]]
+        members = [one for one in members if not one["unplaced"]]
+        offered = _within(self.candidates or [], members)
+        got = self.sift(offered, routed)
+        seen = {_bare(one) for one in offered}
+        rest = [one["item"] for one in members if one["open"] and _bare(one["item"]) not in seen]
+        left = self.sift(rest, routed)
+        got["held"].extend(left["held"])
+        got["held"].extend(self.unoffered(left, left["free"]))
+        got["held"].extend({"item": _bare(one), "named": self.name(one),
+                            "why": "its status could not be placed, so whether it is done is unread"}
+                           for one in unplaced)
+        return got
+
+    def anywhere(self) -> _Free:
+        candidates = self.candidates or []
+        return self.sift(candidates, self.ask.routes(self.root, candidates),
+                         starts.CANDIDATES_READ)
+
+    def named(self, items: Sequence[str], current: starts.Current) -> _Free:
+        offered = None if self.candidates is None else {_bare(one) for one in self.candidates}
+        routed = self.ask.routes(self.root, items)
+        asks: dict[str, str] = {}
+        planned: set[str] = set()
+        unread: list[str] = []
+        for value in current["open"]:
+            members, why = self.members_of(value)
+            if members is None:
+                unread.append(f"whether it is planned into {_called(current, value)} is unread: "
+                              f"{why}")
+            here = [one for one in members or [] if any(_bare(one["item"]) == _bare(item)
+                                                        for item in items)]
+            for one in here:
+                routed[_bare(one["item"])] = one["routed"]
+                planned.add(_bare(one["item"]))
+            if here and value != current["value"]:
+                blocked = self.ask.branching(self.root, value)
+                if blocked:
+                    asks.update({_bare(one["item"]): blocked for one in here})
+        if unread:
+            asks.update({_bare(one): "; ".join(unread) for one in items
+                         if _bare(one) not in planned})
+        got = self.sift([one for one in items if _bare(one) not in asks], routed)
+        got["held"].extend({"item": _bare(one), "named": self.name(one), "why": asks[_bare(one)]}
+                           for one in items if _bare(one) in asks)
+        if offered is not None:
+            got["held"].extend(self.unoffered(
+                got, [one for one in got["free"] if _bare(one) not in offered]))
+            got["free"] = [one for one in got["free"] if _bare(one) in offered]
+        return got
+
+
+def _same(one: Optional[str], other: Optional[str]) -> bool:
+    return (one or "").casefold() == (other or "").casefold()
+
+
+def _called(current: starts.Current, value: str) -> str:
+    return current["names"].get(value, value)
+
+
+def _older(landing: Landing, since: tuple[Optional[datetime.datetime], str]) -> Optional[str]:
+    if not landed_since(landing, since[0]):
+        return None
+    if since[0] is None:
+        return (f"when the plan was stated, `{since[1]}`, is not a time with its zone, so whether "
+                "a change has landed since is unread")
+    if landing["why"] is not None:
+        return f"whether a change has landed since the plan is unread: {landing['why']}"
+    counted = "a change has" if landing["count"] is None else f"{landing['count']} change(s) have"
+    return (f"the plan is older than the latest change: {counted} landed on "
+            f"`{landing['branch']}` since {since[1]}, the latest at {landing['at']}")
+
+
+def _plan_shown(plan: save.Plan, steps: Sequence[str], where: str, home: str) -> list[str]:
+    confirmed = plan.get("confirmed")
+    stands = f", said to still stand {confirmed['said']}," if confirmed else ""
+    return [
+        f"A plan stated {plan['stated']}{stands} is recorded {where}:",
+        *(f"{place}. {step}" for place, step in enumerate(steps, start=1)),
+        "The start left the plan as it is. The person drops it by saying so, and their word is "
+        f'recorded with `python3 "{HERE / "save.py"}" retire-plan --standing-in "{home}" '
+        '--said "<when they said it, ISO 8601 with its zone>" --word "<their words>"`.',
+    ]
+
+
+def _held_lines(held: Sequence[Stopped]) -> list[str]:
+    return [f"- {one['named']}: {one['why']}." for one in held]
+
+
+def _takes(got: Decision, found: _Free, why: str, name: Namer) -> Decision:
+    got["take"], got["fall_through"] = found["free"][0], found["free"][1:]
+    got["exit"], got["held"] = GOES_ON, found["held"]
+    got["report"].append(f"The start takes {name(found['free'][0])}, {why}.")
+    if found["held"]:
+        got["report"].extend(["Not taken:", *_held_lines(found["held"])])
     return got
 
 
-def _decide(
-    root: str, named: Optional[str], reader: Optional[Reader] = None,
-    orderer: Optional[Orderer] = None, titles: Optional[Titler] = None,
-    gating: Optional[Gating] = None, claims: Optional[Claims] = None,
-    grouper: Optional[Grouper] = None, members: Optional[Members] = None,
-    finished: Optional[Finished] = None, released: Optional[Released] = None,
-    landing: Optional[Lander] = None, current: Optional[Current] = None,
-) -> Decision:
-    """Which of § 12's four cases a start is in, the plan read before the ordering.
+def _ends(got: Decision, *why: str) -> Decision:
+    got["take"], got["take_step"], got["fall_through"] = None, None, []
+    got["exit"] = ENDS
+    got["report"].extend([*why, "The start ends here. Nothing was claimed."])
+    return got
 
-    ⛔ An item named is never read against the plan, and the ordering is read here only where a
-    plan is recorded: with none, the start reads it as it always has. Titles are read only there
-    too, for every candidate and every identifier the plan names (§ 8). ⛔ Where it is read, a
-    candidate whose claim is not free is dropped before anything is offered or taken.
-    """
-    blank: Decision = {
-        "case": NAMED, "exit": GOES_ON, "plan": None, "plan_path": None, "stated_on": None,
-        "from_checkout": False, "unestablished": None, "candidates": [], "dropped": [],
-        "candidates_named": [], "steps_named": [],
-        "ordering_unread": None, "take": None, "take_step": None, "takeable": [], "question": None,
-        "fall_through": [], "fall_through_from": "", "report": [],
+
+def _milestone_ends(got: Decision, value: str, found: _Free, current: bool) -> Decision:
+    got["held"] = found["held"]
+    is_it = f"{value} is the current milestone" if current else f"The plan names {value}"
+    if found["unread"] is not None:
+        return _ends(got, f"{is_it}, and its issues could not be read: {found['unread']}.")
+    if not found["held"]:
+        return _ends(got, f"{is_it}. It has no open issue left and is not closed yet. Closing it "
+                          "is what moves the work on.")
+    return _ends(got, f"{is_it}, and none of its open issues can be taken:",
+                 *_held_lines(found["held"]))
+
+
+def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Current,
+             values: list[str], read: Titler, done: Finished,
+             released: Released) -> Optional[Decision]:
+    ask, name = work.ask, work.name
+    prefix = f"{item_names.project_key(work.root)}-"
+    real = [*(work.candidates or []),
+            *(one for step in plan["steps"] for one in identifiers_in(step)
+              if one.isdigit() or one.startswith(prefix) or read(one)[0] is not None)]
+    place, items, valued = current_step(plan["steps"], values, real, done, released)
+    got["row"] = ROW_NEITHER
+    if place is None:
+        got["report"].append("No step of it names an issue or a milestone still to work, so the "
+                             "start did not act on it.")
+        return None
+    if items:
+        found = work.named(items, current)
+        if found["free"]:
+            got["row"], got["take_step"] = ROW_ISSUE, place
+            taken = _takes(got, found, f"which step {place} of the plan names", name)
+            seen = {_bare(one) for one in found["free"]}
+            if current["state"] == starts.NO_ORDER:
+                taken["fall_through"].extend(
+                    one for one in work.anywhere()["free"] if _bare(one) not in seen)
+            if current["value"] is not None:
+                others = work.in_milestone(current["value"])
+                if others["unread"] is not None:
+                    taken["report"].append(
+                        f"No other issue is left to go on to if this one is refused: the issues of "
+                        f"{_called(current, current['value'])}, the current milestone, could not be "
+                        f"read: {others['unread']}.")
+                taken["fall_through"].extend(
+                    one for one in others["free"] if _bare(one) not in seen)
+            return taken
+        got["report"].extend([f"The start did not act on step {place} of the plan. Nothing it "
+                              "names can be taken:", *_held_lines(found["held"])])
+        return None
+    if len(valued) != 1:
+        got["report"].append(f"The start did not act on step {place} of the plan, which names "
+                             f"{', '.join(valued)} and does not say which is the work.")
+        return None
+    if current["state"] == starts.NO_ORDERING:
+        got["report"].append(f"The start did not act on step {place} of the plan, which names "
+                             f"{valued[0]}: the project keeps no ordering to take its issues in.")
+        return None
+    value = next((one for one in current["open"]
+                  if _same(one, valued[0]) or _same(_called(current, one), valued[0])), None)
+    if current["state"] == starts.ORDER_READ and value is None:
+        got["report"].append(f"The start did not act on step {place} of the plan: {valued[0]}, "
+                             "which it names, is not open.")
+        return None
+    value = value or valued[0]
+    called = _called(current, value)
+    since = plan_since(plan)
+    older = _older(ask.landing(work.root)(value, since[0]), since)
+    if older is not None:
+        got["row"] = ROW_OLDER
+        got["report"].append(f"The start did not act on step {place} of the plan, which names "
+                             f"{called}: {older}.")
+        return None
+    if not _same(value, current["value"]):
+        blocked = ask.branching(work.root, value)
+        if blocked:
+            got["report"].append(f"The start did not act on step {place} of the plan, which names "
+                                 f"{called}: {blocked}.")
+            return None
+    got["row"], got["take_step"], got["milestone"] = ROW_MILESTONE, place, value
+    found = work.in_milestone(value)
+    if not found["free"]:
+        return _milestone_ends(got, called, found, _same(value, current["value"]))
+    return _takes(got, found, f"the first free issue of {called}, which step {place} of the plan "
+                              "names", name)
+
+
+def decide(root: str, named: Optional[str] = None, readings: Optional[Readings] = None) -> Decision:
+    ask = readings or Readings()
+    got: Decision = {
+        "case": NAMED, "exit": GOES_ON, "row": None, "plan": None, "plan_path": None,
+        "stated_on": None, "from_checkout": False, "unestablished": None, "steps_named": [],
+        "milestone": None, "take": None, "take_step": None, "fall_through": [], "held": [],
+        "report": [],
     }
     if named:
-        blank["report"] = [
-            "The item named on the invocation already chose the work: the plan is not read "
-            f"against it ({CITATION})."
-        ]
-        return blank
-    found = (reader or save.read_plan)(root)
-    blank["plan_path"] = found["path"]
-    blank["stated_on"] = found["stated_on"]
-    blank["from_checkout"] = found["from_checkout"]
+        got["report"] = ["The item named on the invocation chose the work: neither the plan nor "
+                         f"the order of milestones is read against it ({CITATION})."]
+        return got
+    found = ask.plan(root)
+    got["plan_path"], got["stated_on"] = found["path"], found["stated_on"]
+    got["from_checkout"] = found["from_checkout"]
     unread = found["unestablished"]
     if unread is None and found["path"] is None:
         # ⛔ Where git placed no repository at the skills root, whether a plan is recorded could
-        # not be asked, which is not a plan known to be absent: the start runs in a repository,
-        # and git failing to say so reads exactly like one with no plan.
+        # not be asked, which is not a plan known to be absent.
         unread = (f"git placed no repository at {root!r}, so whether a plan is recorded there "
                   "could not be asked")
-    blank["unestablished"] = unread
+    current = ask.current(root)
     if unread:
-        blank["case"] = UNREAD_PLAN
-        blank["exit"] = UNREAD
-        blank["report"] = [
-            f"The plan could not be read: {unread}. ⛔ Not *no plan*: whether the ordering's "
-            "choice agrees with it is unknown, so the start asks for an item by its identifier "
-            f"and claims nothing ({CITATION})."
-        ]
-        return blank
-    plan = found["plan"]
-    if plan is None:
-        blank["case"] = NO_PLAN
-        blank["report"] = ["No plan is recorded, so the start goes on the ordering."]
-        return blank
-    where = where_stated(found["stated_on"], found["from_checkout"])
-    done = finished or read_finished(root)
-    grouping = (grouper or read_grouping)(root)
-    values = grouping["values"]
-    read = held_titles(titles or read_titles(root))
+        got["case"], got["unestablished"] = UNREAD_PLAN, unread
+        why = [f"The plan could not be read: {unread}. That is not *no plan*."]
+        if current["state"] in (starts.ORDER_MISSING, starts.ORDER_UNREAD):
+            why.append(f"The order of milestones could not be read: {current['why']}.")
+        return _ends(got, *why)
+    read = held_titles(ask.titles(root))
     name = namer_from(read)
-    shipped = released or read_released(root)
-    all_done = spent(plan["steps"], spent_values(grouping), done, shipped)
-    if all_done is not None:
-        # ⛔ A spent plan is the *No plan is recorded* case: the start goes on the ordering, and
-        # the plan file is left as it is (§ 12, § 24).
-        blank["case"] = NO_PLAN
-        blank["report"] = [spent_said(plan, where, all_done, name)
-                           + " So the start goes on the ordering."]
-        return blank
-    home = plan_home(root, found["from_checkout"])
-    unfinishable = names_no_work(plan["steps"], spent_values(grouping),
-                                 item_names.project_key(root))
-    candidates, why = (orderer or read_ordering)(root)
-    blank["plan"] = plan
-    blank["ordering_unread"] = None if candidates is not None else why
-    free: Optional[list[str]] = None
-    if candidates is not None:
-        free, blank["dropped"] = free_only(
-            list(candidates), (claims or read_claims)(root, list(candidates)))
-    blank["candidates"] = list(free or [])
-    blank["candidates_named"] = [name(one) for one in blank["candidates"]]
-    blank["steps_named"] = _steps_named(plan["steps"], read, item_names.project_key(root))
-    gate, ungated = (gating or read_gate)(root)
-    # The question is built whatever arm is taken: where the start takes an item and the gate
-    # then stops every one it may take, this is the question it puts.
-    question = question_for(plan, free, name, gate, ungated or UNGATED,
-                            read_yielding(root) if gating is None else (), done,
-                            read, item_names.project_key(root), values=values, released=shipped,
-                            ordered=candidates, home=home, unfinishable=unfinishable)
-    blank["question"] = question
-    confined_to: Optional[str] = None
-    dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
-                     for one in blank["dropped"]]
-    place, named_here, valued = current_step(plan["steps"], values, candidates, done, shipped)
-    if free is not None:
-        blank["fall_through"] = list(free)
-        blank["fall_through_from"] = "the ordering's free candidates, in its order"
+    plan = found["plan"]
+    done, released = ask.finished(root), ask.released(root)
+    values: list[str] = []
+    if plan is None:
+        got["case"] = NO_PLAN
+        got["report"].append("No plan is recorded.")
     else:
-        blank["fall_through"], blank["fall_through_from"] = grouping_pool(
-            root, valued[0] if place is not None and len(valued) == 1 else None, values,
-            members or read_members, claims or read_claims, shipped, current,
-            None if members is not None else _members_in)
-    passed_over: list[str] = []
-    if place is not None and len(valued) > 1 and not named_here:
-        # A step naming two values -- *leave 0.2.0 for 0.3.0* -- has not said which one is the work.
-        passed_over.append(f"Step {place} names {', '.join(valued)}, more than one value, so it "
-                           "has not chosen the work and the question is put.")
-    elif place is not None and valued and not named_here and free is not None:
-        value = valued[0]
-        listed, listed_why = (members or read_members)(root, value)
-        takeable, routed = grouping_take(free, value, listed)
-        passed_over = [f"Candidate {name(one['item'])} is not taken: {one['why']}."
-                       for one in routed]
-        why_not = {_bare(one["item"]): one["why"] for one in [*blank["dropped"], *routed]}
-        if gate is not None:
-            # ⛔ The readiness list the question is gated by gates what is taken too: an item it
-            # would stop -- a label keeping it for the person, a blocker -- is never taken here.
-            admitted: list[str] = []
-            for one in takeable:
-                stops, unread_gate = _stops(gate, one, name)
-                if stops or unread_gate:
-                    stop = f"the readiness list would stop it ({'; '.join(stops) or unread_gate})"
-                    passed_over.append(f"Candidate {name(one)} is not taken: {stop}.")
-                    why_not[_bare(one)] = stop
-                else:
-                    admitted.append(one)
-            takeable = admitted
-        # ⛔ With no item of the value left to take, the question stays inside the value: an item
-        # of a later value -- the next milestone -- is reached only by the person naming it
-        # or retiring the plan (§ 12). Each open item of the value is named with what keeps it from
-        # being taken.
-        offered = {_bare(one) for one in candidates or []}
-        for one in takeable:
-            why_not[_bare(one)] = "the readiness list stopped it when the start came to claim it"
-        items: list[tuple[str, str]] = []
-        if listed is None:
-            heading = f"Step {place} names {value}, and its items could not be read ({listed_why})."
+        where = where_stated(found["stated_on"], found["from_checkout"])
+        grouping = ask.grouper(root)
+        values = grouping["values"]
+        all_done = spent(plan["steps"], spent_values(grouping), done, released)
+        if all_done is not None:
+            got["case"] = NO_PLAN
+            got["report"].append(spent_said(plan, where, all_done, name))
+            plan = None
         else:
-            for one in [member["item"] for member in listed if member["open"]]:
-                why_it = why_not.get(_bare(one))
-                if why_it is None and gate is not None:
-                    # An item the ordering leaves out is read through the same gate, so a blocker
-                    # is named as the blocker rather than as the ordering's silence.
-                    stops, unread_gate = _stops(gate, one, name)
-                    if stops or unread_gate:
-                        why_it = ("the readiness list would stop it "
-                                  f"({'; '.join(stops) or unread_gate})")
-                        passed_over.append(f"Candidate {name(one)} is not taken: {why_it}.")
-                if why_it is None:
-                    why_it = "held" if _bare(one) in offered else "the ordering does not offer it"
-                items.append((one, why_it))
-            heading = (f"Step {place} names {value}, and none of its items can be taken:" if items
-                       else f"Step {place} names {value}, which holds no open item.")
-        question = question_for(plan, free, name, gate, ungated or UNGATED,
-                                read_yielding(root) if gating is None else (), done,
-                                read, item_names.project_key(root), held=(heading, items),
-                                values=values, released=shipped, ordered=candidates, home=home)
-        confined_to = value
-        blank["question"] = question
-        take = takeable[0] if takeable else None
-        # ⛔ Inside the value: a pick refused here falls through to the next item of the value the
-        # gate admits, never to the ordering's next item outside it (§ 12).
-        blank["fall_through"] = list(takeable)
-        blank["fall_through_from"] = (f"the free candidates the ordering offers in {value} that "
-                                      "the readiness list admits")
-        if take is not None:
-            since = plan_since(plan)
-            landed = (landing or read_landing(root))(value, since[0])
-            if landed_since(landed, since[0]):
-                # ⛔ Stated before the latest landing where the value's work lands, or either
-                # side unread: the step has not answered which work by itself, so the person is
-                # asked whether the plan still stands before any claim (§ 12, § 24).
-                blank.update({"case": STALE, "exit": ASKS, "take": take, "take_step": place,
-                              "takeable": takeable})
-                blank["question"] = stale_question(
-                    plan, where, place, value, take, since, landed, name,
-                    home, read, item_names.project_key(root))
-                why = (f"`stated` ({since[1]}) is not a time with its zone" if since[0] is None
-                       else f"the landing went unread ({landed['why']})" if landed["why"]
-                       else f"`{landed['branch']}` moved at {landed['at']}, after {since[1]}")
-                blank["report"] = [
-                    f"A plan the person stated {plan['stated']} is recorded {where}. Its step "
-                    f"{place} names {value}, and {why}, so the start asks whether the plan still "
-                    f"stands before it takes {name(take)} ({CITATION}).",
-                    *dropped_lines, *passed_over,
-                ]
-                return blank
-            blank.update({"case": TAKES, "exit": GOES_ON, "take": take, "take_step": place,
-                          "takeable": takeable})
-            blank["report"] = [
-                f"A plan the person stated {plan['stated']} is recorded {where}. Its step "
-                f"{place} reads \"{plan['steps'][place - 1]}\", which names {value}, so the start "
-                f"takes {name(take)}, the first free candidate the ordering offers in {value}, "
-                f"without a question ({CITATION}). Where the gate stops it, the next of "
-                f"{'; '.join(name(one) for one in takeable[1:]) or 'none'} is tried, and with "
-                f"none left the question carried here is put, offering no item outside {value}.",
-                *dropped_lines, *passed_over,
-            ]
-            return blank
-        passed_over.append(
-            f"Step {place} names {value}, and no free candidate of the ordering is in it"
-            + ("" if listed is not None else f" that could be read ({listed_why})")
-            + f", so the question is put. It offers no item outside {value}: a later value is "
-            "reached only by an item the person names, or by retiring the plan.")
-    blank["case"] = RECORDED
-    blank["exit"] = ASKS
-    said = [
-        f"A plan the person stated {plan['stated']} is recorded {where} "
-        f"({len(plan['steps'])} step(s)). The start shows it, its date and the ordering's "
-        "candidates, and puts the question below before any claim. ⛔ Whether the ordering's "
-        f"candidate serves the plan is the person's call ({CITATION})."
-    ] if confined_to is None else [
-        f"A plan the person stated {plan['stated']} is recorded {where} "
-        f"({len(plan['steps'])} step(s)). The start shows it and each open item of "
-        f"{confined_to} with what keeps it from being taken, and puts the question below before "
-        f"any claim, offering no item outside {confined_to} ({CITATION})."
-    ]
-    if candidates is None:
-        said.append(f"The ordering was not read: {why}. The question offers no candidate of it.")
-    said.extend(dropped_lines)
-    said.extend(passed_over)
-    if question["finished"]:
-        said.append("Finished, so passed over and offered to nobody: "
-                    + "; ".join(question["finished"]) + ".")
-    if question["passed_over"]:
-        said.append("Passed over before the candidate offered, by the readiness list or as "
-                    "already done: "
-                    + "; ".join(question["passed_over"]) + ".")
-    if question["offered_cut"]:
-        said.append(f"None of the first {starts.CANDIDATES_READ} candidates asked is one the "
-                    "readiness list admits and the rest were not asked, so the question offers "
-                    "none of them.")
-    elif candidates and question["offered_item"] is None and confined_to is None:
-        said.append("No candidate of the ordering is one the readiness list admits and that is "
-                    "not done, so the question offers none of them.")
-    if question["offered_unchecked"]:
-        said.append(f"The candidate offered was not gated: {question['offered_unchecked']}.")
-    if question["recommended_stopped"]:
-        said.append("The plan's item is not recommended: the readiness list would stop it ("
-                    + "; ".join(question["recommended_stopped"]) + ").")
-    if question["named_not_offered"]:
-        said.append(
-            "The plan names " + ", ".join(name(one) for one in question["named_not_offered"])
-            + ", which the ordering does not offer free, so none of them is recommended: each "
-            "is a change, an item claimed or not takeable now, or no item at all."
-        )
-    blank["report"] = said
-    return blank
+            got["case"], got["plan"] = RECORDED, plan
+            got["steps_named"] = _steps_named(plan["steps"], read, item_names.project_key(root))
+            got["report"].extend(_plan_shown(plan, got["steps_named"], where,
+                                             plan_home(root, found["from_checkout"])))
+    if current["state"] == starts.ORDER_MISSING:
+        return _ends(got, f"The order of milestones cannot be used: {current['why']}.")
+    if current["state"] == starts.ORDER_UNREAD:
+        return _ends(got, f"The order of milestones could not be read: {current['why']}.")
+    candidates: Optional[list[str]] = None
+    if current["state"] != starts.NO_ORDERING:
+        candidates, why_unread = ask.orderer(root)
+        if candidates is None:
+            return _ends(got, f"The ordering could not be read: {why_unread}.")
+    work = _Work(root, ask, candidates, name)
+    if work.gate is None and work.ungated:
+        got["report"].append("What the project's readiness list stops on was not checked here: "
+                             f"{work.ungated}. The start's own gate still asks it.")
+    got["milestone"] = current["value"]
+    if plan is not None:
+        answered = _by_plan(got, plan, work, current, values, read, done, released)
+        if answered is not None:
+            return answered
+        got["milestone"] = current["value"]
+    if current["state"] == starts.NO_ORDERING:
+        got["exit"] = ASKS_ITEM
+        got["report"].append("The project keeps no ordering, so there is no first issue to take, "
+                             f"and an item is asked for by its identifier ({CITATION}).")
+        return got
+    if current["state"] == starts.NO_ORDER:
+        anywhere = work.anywhere()
+        if anywhere["free"]:
+            return _takes(got, anywhere, "the first free issue of the ordering", name)
+        got["held"] = anywhere["held"]
+        past = ([f"The rest, past the first {starts.CANDIDATES_READ} asked, were not checked."]
+                if anywhere["cut"] else [])
+        return _ends(got, "The ordering offers no issue that can be taken" + (
+            ":" if anywhere["held"] else "."), *_held_lines(anywhere["held"]), *past)
+    if current["value"] is None:
+        return _ends(got, "No milestone is open, so there is no current one to work.")
+    in_it = work.in_milestone(current["value"])
+    if not in_it["free"]:
+        return _milestone_ends(got, _called(current, current["value"]), in_it, True)
+    return _takes(got, in_it, f"the first free issue of {_called(current, current['value'])}, the "
+                              "current milestone", name)
 
 
 # ---- The suite. Each case is held by a check that is first shown a planted violation. ----
@@ -1619,9 +1202,6 @@ def _repository(tmp: str) -> tuple[str, str]:
     side = os.path.join(tmp, "side")
     _git(main, "worktree", "add", "--quiet", "-b", "feature/1-side", side)
     return main, side
-
-
-Decider = Callable[[str, Optional[str], Optional[Reader], Optional[Orderer]], Decision]
 
 
 def _ordering_of(lines: Optional[list[str]], asked: Optional[list[str]] = None) -> Orderer:
@@ -1656,189 +1236,6 @@ def _plan(*steps: str) -> save.Plan:
             "replaced": None}
 
 
-def _holds_named(decider: Decider) -> bool:
-    """An item named: neither the plan nor the ordering is read, and the start goes on."""
-    asked: list[str] = []
-
-    def reader(root: str) -> save.PlanReading:
-        asked.append(root)
-        return {"path": None, "plan": None, "stated_on": None, "from_checkout": False,
-                "unestablished": "planted: a reader that must not be reached"}
-
-    got = decider("/nowhere", "7", reader, _ordering_of(["1"], asked))
-    return not asked and got["case"] == NAMED and got["exit"] == GOES_ON and got["question"] is None
-
-
-def _holds_no_plan(decider: Decider, root: str) -> bool:
-    """No plan recorded: the start goes on the ordering, with one line saying so and no question."""
-    got = decider(root, None, None, _ordering_of(["1", "2"]))
-    return (got["case"] == NO_PLAN and got["exit"] == GOES_ON and got["question"] is None
-            and len(got["report"]) == 1 and "No plan is recorded" in got["report"][0])
-
-
-def _holds_unread(decider: Decider, root: str) -> bool:
-    """A plan that could not be read: reported unread, an item asked for, never *no plan*."""
-    asked: list[str] = []
-    got = decider(root, None, None, _ordering_of(["1"], asked))
-    return (got["case"] == UNREAD_PLAN and got["exit"] == UNREAD and not asked
-            and got["unestablished"] is not None and got["question"] is None)
-
-
-def _holds_recorded(decider: Decider, root: str) -> bool:
-    """A plan recorded: read before the ordering, one question, the plan's offered item first."""
-    order: list[str] = []
-
-    def reader(where: str) -> save.PlanReading:
-        order.append("plan")
-        return save.read_plan(where)
-
-    def orderer(where: str) -> OrderingReading:
-        order.append("ordering")
-        return ["5", "12"], "read"
-
-    got = decider(root, None, reader, orderer)
-    question = got["question"]
-    if got["case"] != RECORDED or got["exit"] != ASKS or question is None or got["plan"] is None:
-        return False
-    options = question["options"]
-    recommended = [one for one in options if one["recommended"]]
-    return (
-        order == ["plan", "ordering"]
-        and len(recommended) == 1 and recommended[0]["claims"] == "12"
-        and options[0] is recommended[0]
-        and any(one["claims"] == "5" for one in options)
-        and any(one["claims"] is None and "nothing is claimed" in one["label"] for one in options)
-    )
-
-
-def _holds_offered_only(question: Callable[[save.Plan, Optional[list[str]]], Question]) -> bool:
-    """Only an item the ordering offers is recommended, wherever the ordering was read."""
-    change = question(_plan("land PR #598, then the release"), ["5"])
-    token = question(_plan("convert the export to " + "UTF" + "-8, then #12"), ["12"])
-    printed = question(_plan("then #12"), ["#12"])
-    unread = question(_plan("then #12"), None)
-    return (
-        change["recommended_item"] is None and change["named_not_offered"] == ["598"]
-        and token["recommended_item"] == "12"
-        and sum(1 for one in printed["options"] if one["claims"] is not None) == 1
-        and unread["recommended_item"] == "12" and unread["recommended_unchecked"]
-        and not any(one["claims"] is not None and not one["recommended"]
-                    for one in unread["options"])
-    )
-
-
-Questioner = Callable[[save.Plan, Optional[list[str]], Optional[Gate]], Question]
-
-
-def _gate(item: str) -> tuple[list[str], list[str], Optional[str]]:
-    """A readiness list holding 65 by a label, 66 behind 65, unable to read 79, admitting the rest."""
-    return {"65": (["held back by `hands-on`"], [], None), "66": ([], ["65"], None),
-            "79": ([], [], "planted: the tracker said no")}.get(item, ([], [], None))
-
-
-def _holds_gated(question: Questioner) -> bool:
-    """The candidate offered to claim is the first the gate admits, each one passed over named."""
-    got = question(_plan("upkeep"), ["65", "66", "78"], _gate)
-    claims = [one["claims"] for one in got["options"] if one["claims"] is not None]
-    over = got["passed_over"]
-    return (claims == ["78"] and got["offered_item"] == "78" and got["offered_unchecked"] is None
-            and len(over) == 2 and "#65" in over[0] and "hands-on" in over[0]
-            and "#66" in over[1] and "blocked by #65" in over[1])
-
-
-def _holds_said_ungated(question: Questioner) -> bool:
-    """A candidate offered with no gate, or one whose standing went unread, is said not gated."""
-    none = question(_plan("upkeep"), ["65"], None)
-    unread = question(_plan("upkeep"), ["79"], _gate)
-    later = question(_plan("then #79"), ["78", "79"], _gate)
-    return all(
-        got["offered_unchecked"] and any(
-            one["claims"] == offered and "not gated" in one["label"] for one in got["options"])
-        for got, offered in ((none, "65"), (unread, "79"))) and any(
-            one["claims"] == "79" and "not gated: planted" in one["label"]
-            for one in later["options"])
-
-
-def _holds_plan_item_gated(question: Questioner) -> bool:
-    """The plan's item is gated too: unread, it is recommended unchecked; stopped, not recommended."""
-    unread = question(_plan("then #79"), ["79", "78"], _gate)
-    blocked = question(_plan("then #66"), ["66", "78"], _gate)
-    return (unread["recommended_item"] == "79" and unread["recommended_unchecked"]
-            and blocked["recommended_item"] is None and blocked["recommended_stopped"] != []
-            and not any(one["recommended"] for one in blocked["options"])
-            and any(one["claims"] == "66" and "would stop it" in one["label"]
-                    for one in blocked["options"]))
-
-
-def _holds_cut_said(report: Callable[[list[str]], list[str]]) -> bool:
-    """A walk cut at its bound with every candidate asked stopped says the rest went unasked."""
-    said = "\n".join(report([str(100 + one) for one in range(starts.CANDIDATES_READ + 2)]))
-    empty = "\n".join(report([]))
-    return ("the rest were not asked" in said and "No candidate of the ordering" not in said
-            and "readiness list admits" not in empty)
-
-
-def _gated_question(plan: save.Plan, candidates: Optional[list[str]],
-                    gate: Optional[Gate]) -> Question:
-    return question_for(plan, candidates, None, gate)
-
-
-_TITLES = {"5": "Pace the waits", "12": "Read the plan first", "13": "Name work by title"}
-
-
-def _titles(identifier: str) -> tuple[Optional[str], Optional[str]]:
-    """A tracker holding three titles, and saying no for any other item."""
-    held = _TITLES.get(identifier)
-    return (held, None) if held else (None, "planted: the tracker said no")
-
-
-def _put_to_the_person(got: Decision) -> str:
-    """Every line the start shows or asks from this decision, as the person reads them."""
-    question = got["question"]
-    said = list(got["report"]) + got["candidates_named"] + got["steps_named"]
-    if question is not None:
-        said.append(question["question"])
-        said.extend(one["label"] for one in question["options"])
-    return "\n".join(said)
-
-
-def _holds_titled(decider: Decider, root: str) -> bool:
-    """A recorded plan: every candidate, option, step and report line names its work by title.
-
-    ⚠️ Each candidate and each step is held alone as well as the whole: the check reads a reference
-    as named where any occurrence carries a title, and a step's items are titled in an option or
-    the report too, so the whole alone would pass a step shown bare.
-    """
-    got = decider(root, None, None, _ordering_of(["5", "12", "77"]))
-    shown = _put_to_the_person(got)
-    lines = got["candidates_named"] + got["steps_named"]
-    question = got["question"]
-    # ⛔ The payload the question tool is handed is held alone, as the hook reads it: the report
-    # and `steps_named` titling a step's item do not title it in the question.
-    payload = "\n".join([question["question"], *(one["label"] for one in question["options"])]
-                        ) if question is not None else ""
-    return (question is not None and item_names.bare(shown) == []
-            and item_names.bare(payload) == []
-            and all(item_names.bare(line) == [] for line in lines)
-            and '#12 "Read the plan first"' in shown and '#13 "Name work by title"' in shown
-            and f"#77 ({item_names.UNREAD}: planted: the tracker said no)" in shown)
-
-
-def _real(root: str, named: Optional[str], reader: Optional[Reader],
-          orderer: Optional[Orderer]) -> Decision:
-    return decide(root, named, reader, orderer, _titles)
-
-
-# The plan arms over claims and a grouping: a decider handed every reader it reads.
-Full = Callable[[Reader, Orderer, Claims, Grouper, Members], Decision]
-
-
-def _full_real(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-               members: Members) -> Decision:
-    return decide("/nowhere", None, reader, orderer, titles=_titles, claims=claims,
-                  grouper=grouper, members=members, landing=_landed(_BEFORE))
-
-
 def _recorded(*steps: str) -> Reader:
     def reader(root: str) -> save.PlanReading:
         return {"path": "/planted/plan.json", "plan": _plan(*steps), "stated_on": "main",
@@ -1866,228 +1263,10 @@ def _members(by_value: dict[str, list[Member]], asked: Optional[list[str]] = Non
     return members
 
 
-def _in(*items: str, routed: tuple[str, ...] = (), mine: tuple[str, ...] = ()) -> list[Member]:
-    return [{"item": one, "open": True, "routed": "planted-carrier" if one in routed else None,
-             "mine": one in mine} for one in items]
-
-
-def _holds_offered_enters(decider: Full, stale: "StaleDecider") -> bool:
-    """An item the question offers enters auto-picked, falling through; a typed one is named.
-
-    The defect measured on 2026-12-18 (#771): the person accepted the plan's next item, its take
-    was refused by a sibling claiming it in the same second, and the start stopped and asked
-    instead of taking the next candidate.
-    """
-    got = decider(_recorded("then #5"), _ordering_of(["5", "12", "30"]),
-                  _claims({"30": "feature/30-x"}), _grouping(), _members({}))
-    question = got["question"]
-    if question is None:
-        return False
-    by_claim = {one["claims"]: one for one in question["options"] if one["claims"]}
-    typed = [one for one in question["options"] if one["label"] == PERSON_NAMES]
-    rest = [one for one in question["options"]
-            if not one["claims"] and one["label"] != PERSON_NAMES]
-    held_stale = stale(_recorded(_STEP, "cut 0.2.0 and switch to 0.3.0"), _landed(_AFTER))
-    stands = (held_stale["question"] or {"options": []})["options"]
-    stale_typed = [one for one in stands if one["label"] == PERSON_NAMES]
-    return (
-        set(by_claim) == {"5"}
-        and by_claim["5"].get("enters") == AUTO_PICKED and by_claim["5"].get("then") == ["12"]
-        and len(typed) == 1 and typed[0].get("enters") == NAMED_PICK and "then" not in typed[0]
-        and bool(rest) and all("enters" not in one and "then" not in one for one in rest)
-        and got["fall_through"] == ["5", "12"]
-        # The value arm: the pick is the value's, and a refusal stays inside the value.
-        and held_stale["case"] == STALE and bool(stands)
-        and stands[0].get("enters") == AUTO_PICKED and stands[0].get("then") == []
-        and held_stale["fall_through"] == ["12"]
-        and len(stale_typed) == 1 and stale_typed[0].get("enters") == NAMED_PICK
-    )
-
-
-def _holds_current_grouping(reading: Callable[[Mapping[str, Mapping[str, object]],
-                                                 Optional[str]], tuple[Optional[str], str]]
-                            ) -> bool:
-    """The grouping a current value is read in: the record's, the only one, or the one marked.
-
-    A project keeping a sprint the tracker marks current and a fix version it does not, and no
-    ordering record, reads the sprint; two marked, or none, choose neither.
-    """
-    sprint = {"current": "discoverable"}
-    version = {"current": "stated"}
-    return (
-        reading({"sprint": sprint, "fix_version": version}, None)[0] == "sprint"
-        and reading({"sprint": sprint, "fix_version": version}, "fix_version")[0] == "fix_version"
-        and reading({"grouping": version}, None)[0] == "grouping"
-        and reading({"a": sprint, "b": sprint}, None)[0] is None
-        and reading({"a": version, "b": version}, None)[0] is None
-        and reading({}, None)[0] is None
-    )
-
-
-# A start over a plan with the ordering unread, handed the members and the project's values.
-Unordered = Callable[[Grouper, Members, Claims, Current], Decision]
-
-
-def _unordered_real(grouper: Grouper, members: Members, claims: Claims,
-                    current: Current) -> Decision:
-    return decide("/nowhere", None, _recorded("take #7 next"), _ordering_of(None),
-                  titles=_titles, claims=claims, grouper=grouper, members=members,
-                  released=lambda value: "reads released" if value == "0.1.0" else None,
-                  landing=_landed(_BEFORE), current=current)
-
-
-def _holds_unordered_pool(decider: Unordered) -> bool:
-    """With no ordering, a refused pick falls through to the current value's free open items.
-
-    The person's own first, a routed or claimed one never, and a released value passed over;
-    with no record naming a value, the project's own current value is read.
-    """
-    members = _members({"0.2.0": [*_in("3", "8", "7", "9", mine=("8", "9")),
-                                  *_in("4", routed=("4",))],
-                        "0.1.0": _in("1"), "V1": _in("2", "6", mine=("6",))})
-    claims = _claims({"9": "feature/9-x"})
-    got = decider(_grouping("0.1.0", "0.2.0"), members, claims,
-                  lambda _root: ([], "planted", None))
-    question = got["question"]
-    picked = [one for one in (question or {"options": []})["options"] if one["claims"] == "7"]
-    by_project = decider(_grouping(), members, claims, lambda _root: (["V1"], "read", None))
-    none_left = decider(_grouping("0.2.0"), _members({"0.2.0": _in("7")}), _claims({}),
-                        lambda _root: ([], "planted", None))
-    none_picked = [one for one in (none_left["question"] or {"options": []})["options"]
-                   if one["claims"] == "7"]
-    return (
-        got["fall_through"] == ["8", "3", "7"]
-        and len(picked) == 1 and picked[0].get("enters") == AUTO_PICKED
-        and picked[0].get("then") == ["8", "3"]
-        and "0.2.0" in got["fall_through_from"]
-        and by_project["fall_through"] == ["6", "2"]
-        # Only once nothing else is claimable does a refused pick ask for an item by number.
-        and len(none_picked) == 1 and none_picked[0].get("then") == []
-    )
-
-
-def _holds_claimed_dropped(decider: Full) -> bool:
-    """A claimed candidate is offered by no answer, recommended by none, and named with its ref."""
-    got = decider(_recorded("then #5"), _ordering_of(["5", "12"]), _claims({"5": "feature/5-x"}),
-                  _grouping(), _members({}))
-    question = got["question"]
-    return (
-        question is not None and got["exit"] == ASKS
-        and not any(one["claims"] == "5" for one in question["options"])
-        and question["recommended_item"] is None
-        and any(one["claims"] == "12" for one in question["options"])
-        and [one["item"] for one in got["dropped"]] == ["5"]
-        and any("feature/5-x" in line for line in got["report"])
-    )
-
-
-def _holds_grouping_takes(decider: Full) -> bool:
-    """A current step naming a grouping takes its first free candidate, asking nothing."""
-    step = "now let's wait while claude works on 0.2.0."
-    got = decider(_recorded(step, "cut 0.2.0 and switch to 0.3.0"),
-                  _ordering_of(["5", "30", "12"]), _claims({"5": "feature/5-x"}),
-                  _grouping("0.2.0", "0.3.0"), _members({"0.2.0": _in("5", "12")}))
-    question = got["question"]
-    return (got["case"] == TAKES and got["exit"] == GOES_ON and got["take"] == "12"
-            and got["take_step"] == 1 and any(step in line for line in got["report"])
-            # The question is carried for the gate stopping every item it may take, never put,
-            # and it stays inside the value: "30" is in no value the step names.
-            and question is not None and _confined(question))
-
-
-def _confined(question: Question) -> bool:
-    """Nothing is offered to claim: only an item the person names, other work, or retiring."""
-    return [one["label"] for one in question["options"]] == [
-        "Take an item the person names", "Do other work the plan names; nothing is claimed",
-        "Retire the plan: the start goes on as if it were not recorded",
-    ] and not any(one["claims"] for one in question["options"])
-
-
-def _holds_value_confined(decider: Full) -> bool:
-    """A step naming 0.2.0 with its one item claimed offers nothing of 0.3.0, as on 2026-12-18."""
-    got = decider(_recorded("now let's wait while claude works on 0.2.0.", "then land #5",
-                            "cut 0.2.0 and switch to 0.3.0", "then start #13"),
-                  _ordering_of(["5", "12"]), _claims({"5": "feature/5-x"}),
-                  _grouping("0.2.0", "0.3.0"),
-                  _members({"0.2.0": _in("5"), "0.3.0": _in("12", "13")}))
-    question = got["question"]
-    text = "" if question is None else question["question"]
-    said = "\n".join(got["report"])
-    return (got["case"] == RECORDED and got["exit"] == ASKS and got["take"] is None
-            and question is not None and _confined(question)
-            and question["offered_item"] is None and question["recommended_item"] is None
-            and "ordering's first candidate" not in text
-            and '- #5 "Pace the waits": claimed by `feature/5-x`' in text
-            # Titled once (§ 8): the step naming #5 points at the line listing it.
-            and text.count("Pace the waits") == 1 and "then land #5 (listed below)" in text
-            and text.rstrip().endswith("Which work does this start take?")
-            and '#5 "Pace the waits" is not offered: claimed by `feature/5-x`' in said
-            and "serves the plan" not in said
-            and any("no item outside 0.2.0" in line for line in got["report"]))
-
-
-def _holds_value_names_stops(gating: Gating) -> bool:
-    """An item of the value the ordering leaves out is named with the stop the gate reads."""
-    got = decide("/nowhere", None, _recorded("work 0.2.0"), _ordering_of(["5", "12"]),
-                 titles=_titles, gating=gating, claims=_claims({"5": "feature/5-x"}),
-                 grouper=_grouping("0.2.0", "0.3.0"),
-                 members=_members({"0.2.0": _in("5", "13"), "0.3.0": _in("12")}),
-                 landing=_landed(_BEFORE))
-    question = got["question"]
-    stop = 'the readiness list would stop it (blocked by #5 "Pace the waits")'
-    return (question is not None and _confined(question)
-            and f'- #13 "Name work by title": {stop}' in question["question"]
-            and f'#13 "Name work by title" is not taken: {stop}' in "\n".join(got["report"]))
-
-
-def _holds_take_gated(gating: Optional[Gating]) -> bool:
-    """An item the readiness list would stop is never taken, and is named; the next one is."""
-    got = decide("/nowhere", None, _recorded("work 0.2.0"), _ordering_of(["65", "78"]),
-                 titles=_titles, gating=gating, claims=_claims({}), grouper=_grouping("0.2.0"),
-                 members=_members({"0.2.0": _in("65", "78")}),
-                 landing=_landed(_BEFORE))
-    return got["take"] == "78" and any("hands-on" in line for line in got["report"])
-
-
-def _holds_step_chooses(decider: Full) -> bool:
-    """A token that is no item never makes a step current, and a step naming two values asks."""
-    token = decider(_recorded("fix the " + "UTF" + "-8 export", "then work 0.2.0"),
-                    _ordering_of(["12"]), _claims({}), _grouping("0.2.0"),
-                    _members({"0.2.0": _in("12", "13")}))
-    two = decider(_recorded("leave 0.2.0 and switch to 0.3.0"), _ordering_of(["12", "40"]),
-                  _claims({}), _grouping("0.2.0", "0.3.0"),
-                  _members({"0.2.0": _in("12"), "0.3.0": _in("40")}))
-    fallback = decider(_recorded("work 0.2.0"), _ordering_of(["12", "13"]), _claims({}),
-                       _grouping("0.2.0"), _members({"0.2.0": _in("12", "13")}))
-    return (token["take"] == "12" and token["take_step"] == 2
-            and two["take"] is None and two["exit"] == ASKS
-            and fallback["takeable"] == ["12", "13"]
-            and any("#13 \"Name work by title\"" in line for line in fallback["report"]))
-
-
-def _holds_routed_not_taken(decider: Full) -> bool:
-    """An item a route takes away is never taken by the grouping arm, and is named."""
-    some = decider(_recorded("work 0.2.0"), _ordering_of(["12", "13"]), _claims({}),
-                   _grouping("0.2.0"), _members({"0.2.0": _in("12", "13", routed=("12",))}))
-    every = decider(_recorded("work 0.2.0"), _ordering_of(["12"]), _claims({}),
-                    _grouping("0.2.0"), _members({"0.2.0": _in("12", routed=("12",))}))
-    return (some["take"] == "13" and any("planted-carrier" in line for line in some["report"])
-            and every["take"] is None and every["exit"] == ASKS)
-
-
-def _holds_nothing_named(decider: Full) -> bool:
-    """A plan naming neither an item nor a grouping value puts the question, unchanged."""
-    asked: list[str] = []
-    got = decider(_recorded("upkeep", "then the release"), _ordering_of(["5"]), _claims({}),
-                  _grouping("0.2.0"), _members({"0.2.0": _in("5")}, asked))
-    question = got["question"]
-    return (got["case"] == RECORDED and got["exit"] == ASKS and got["take"] is None
-            and question is not None and question["options"][0]["claims"] == "5" and not asked)
-
-
-# The value arm over a plan and a landing: a decider handed both.
-StaleDecider = Callable[[Reader, Lander], Decision]
-_STEP = "now let's wait while claude works on 0.2.0."
+def _in(*items: str, routed: tuple[str, ...] = ()) -> list[Member]:
+    return [{"item": one, "open": True, "unplaced": False,
+             "routed": "planted-carrier" if one in routed else None}
+            for one in items]
 
 
 def _recorded_at(stated: str, *steps: str, confirmed: Optional[str] = None) -> Reader:
@@ -2099,75 +1278,6 @@ def _recorded_at(stated: str, *steps: str, confirmed: Optional[str] = None) -> R
         return {"path": "/planted/plan.json", "plan": plan, "stated_on": "main",
                 "from_checkout": False, "unestablished": None}
     return reader
-
-
-def _stale_real(reader: Reader, landing: Lander, root: str = "/nowhere") -> Decision:
-    """The value arm with 0.2.0 holding #5 (claimed) and #12, and #30 in 0.3.0."""
-    return decide(root, None, reader, _ordering_of(["5", "30", "12"]), titles=_titles,
-                  claims=_claims({"5": "feature/5-x"}), grouper=_grouping("0.2.0", "0.3.0"),
-                  members=_members({"0.2.0": _in("5", "12"), "0.3.0": _in("30")}),
-                  landing=landing)
-
-
-def _holds_stale(decider: StaleDecider) -> bool:
-    """A plan stated before a landing on its value's branch asks whether it still stands.
-
-    The defect measured on 2026-12-18: a start took a 0.2.0 item off a four-day-old plan's step
-    with 57 changes landed since, asking nothing.
-    """
-    got = decider(_recorded(_STEP, "cut 0.2.0 and switch to 0.3.0"), _landed(_AFTER, count=57))
-    question = got["question"]
-    if question is None or got["case"] != STALE:
-        return False
-    lines = question["question"].split("\n")
-    options = question["options"]
-    labels = [one["label"] for one in options]
-    return (
-        got["exit"] == ASKS and got["take"] == "12" and got["take_step"] == 1
-        and lines[-1] == f"Does the plan stated {PLANTED_STATED} still stand?" and lines[-2] == ""
-        and f"1. {_STEP}" in lines
-        and "Step 1 names 0.2.0. 57 change(s) have landed on `origin/main` since it was stated, "
-            f"the latest at {_AFTER}." in lines
-        and len(options) == 3
-        and labels[0].startswith('It stands: take #12 "Read the plan first"')
-        and options[0]["claims"] == "12" and "confirm-plan" in options[0].get("records", "")
-        and labels[1].startswith("Retire the plan") and options[1]["claims"] is None
-        and "retire-plan" in options[1].get("records", "")
-        and labels[2] == "Take an item the person names" and options[2]["claims"] is None
-        and "#30" not in question["question"]
-        and item_names.bare("\n".join([question["question"], *labels])) == []
-        and any("asks whether the plan still stands" in line for line in got["report"])
-    )
-
-
-def _holds_fresh(decider: StaleDecider) -> bool:
-    """A plan stated after the latest landing takes off its value step, asking nothing."""
-    got = decider(_recorded(_STEP, "cut 0.2.0 and switch to 0.3.0"), _landed(_BEFORE))
-    return got["case"] == TAKES and got["exit"] == GOES_ON and got["take"] == "12"
-
-
-def _holds_unread_stale(decider: StaleDecider) -> bool:
-    """A `stated` with no zone, and a landing whose read failed, each ask, naming what is unread."""
-    unzoned = decider(_recorded_at("2026-12-14 20:14", _STEP), _landed(_BEFORE))
-    failed = decider(_recorded(_STEP), _landed(None, "planted: the fetch failed"))
-    return (unzoned["case"] == STALE and unzoned["exit"] == ASKS
-            and any("is not a time with its zone" in line for line in unzoned["report"])
-            and failed["case"] == STALE and failed["exit"] == ASKS
-            and any("planted: the fetch failed" in line for line in failed["report"]))
-
-
-def _holds_confirmed(decider: StaleDecider) -> bool:
-    """A confirmation after the landing takes, over an unzoned `stated` too; a landing after it asks
-    again, counting from the confirmation."""
-    said = "2026-12-19T10:00:00+00:00"
-    over = decider(_recorded_at(PLANTED_STATED, _STEP, confirmed=said), _landed(_AFTER))
-    later = decider(_recorded_at(PLANTED_STATED, _STEP, confirmed=said),
-                    _landed("2026-12-19T12:00:00+00:00"))
-    unzoned = decider(_recorded_at("2026-12-14", _STEP, confirmed=said), _landed(_AFTER))
-    later_asked = later["question"]
-    return (over["case"] == TAKES and later["case"] == STALE and unzoned["case"] == TAKES
-            and later_asked is not None
-            and "since the person said it stands" in later_asked["question"])
 
 
 def _commit_at(where: str, when: str, message: str) -> None:
@@ -2206,40 +1316,6 @@ def _landing_world(tmp: str, *, absent_default: bool) -> tuple[str, str, str]:
     return origin, one, two
 
 
-SpentDecider = Callable[[Reader, Finished], Decision]
-
-
-def _spent_real(reader: Reader, finished: Finished) -> Decision:
-    return decide("/nowhere", None, reader, _ordering_of(["5"]), titles=_titles,
-                  gating=lambda _root: (_gate_done, ""), claims=_claims({}),
-                  grouper=_grouping("0.2.0"), members=_members({}), finished=finished)
-
-
-def _holds_spent(decider: SpentDecider) -> bool:
-    """A plan whose every work step is finished reads as no plan, said spent; no other does.
-
-    § 24 → A spent plan: measured on 2026-12-18 (issue 768), a plan carried out in full stopped
-    every later start with nothing named on a question offering no claim for it.
-    """
-    both = decider(_recorded("finish #1", "then #2"), _finished({"1": "Done", "2": "Done"}))
-    said = "\n".join(both["report"])
-    if not (both["case"] == NO_PLAN and both["exit"] == GOES_ON and both["question"] is None
-            and both["take"] is None and "is spent" in said and f"stated {PLANTED_STATED}," in said
-            and "#1" in said and "#2" in said and said.count("in `Done`") == 2):
-        return False
-    shapes: list[tuple[tuple[str, ...], dict[str, str], bool]] = [
-        (("finish #1", "then #2"), {"1": "Done"}, False),
-        (("finish #1", "then the release"), {"1": "Done"}, False),
-        (("wait for the run", "then #1"), {"1": "Done"}, True),
-        (("finish #1", "then 0.2.0"), {"1": "Done"}, False),
-        (("upkeep", "then the release"), {}, False),
-    ]
-    return (all((decider(_recorded(*steps), _finished(done))["case"] == NO_PLAN) is reads_spent
-                for steps, done, reads_spent in shapes)
-            and spent(["work 0.2.0", "then #1"], None, _finished({"1": "Done"})) is None
-            and spent(["work 0.2.0", "then #1"], [], _finished({"1": "Done"})) is not None)
-
-
 SpentReading = Callable[[list[str], list[str], Optional[Finished]],
                         Optional[list[tuple[str, str]]]]
 
@@ -2250,260 +1326,9 @@ def _never_spent(steps: list[str], values: list[str], finished: Optional[Finishe
     return None
 
 
-def _kept_current(reader: Reader, finished: Finished) -> Decision:
-    """The planted violation: a reading that keeps a spent plan current."""
-    module = sys.modules[__name__]
-    held: SpentReading = spent
-    setattr(module, "spent", _never_spent)  # noqa: B010 -- the planted reading, put back below
-    try:
-        return _spent_real(reader, finished)
-    finally:
-        setattr(module, "spent", held)  # noqa: B010
-
-
-# A plan whose step 2 names an item already done, as measured on 2026-12-16 (issue 745).
-_DONE_PLAN = ("before all, test basic functions locally", "complete #12",
-              "then deploy staging", "then smoke both")
-
-DoneQuestioner = Callable[[save.Plan, Optional[list[str]], Optional[Finished]], Question]
-
-
 def _finished(done: Mapping[str, str]) -> Finished:
     """A tracker placing each item in `done` at its terminal role, under the status word given."""
     return lambda identifier: done.get(_bare(identifier))
-
-
-def _gate_done(item: str) -> tuple[list[str], list[str], Optional[str]]:
-    """The restoring role's gate as it reads a done item and one in progress: both `already in`."""
-    return {"12": (["already in `Done`"], [], None),
-            "67": (["already in `In Progress`"], [], None)}.get(item, ([], [], None))
-
-
-def _done_question(plan: save.Plan, candidates: Optional[list[str]],
-                   finished: Optional[Finished]) -> Question:
-    return question_for(plan, candidates, None, _gate_done, finished=finished)
-
-
-def _holds_laid_out(question: DoneQuestioner) -> bool:
-    """The question is in lines: each step numbered, a done step its own line, the ask last alone.
-
-    § 8, a question laid out in lines: the measured question ran the plan, the items and the ask
-    into one paragraph, the ask buried at its end.
-    """
-    got = question(_plan(*_DONE_PLAN), None, _finished({"12": "Done"}))["question"]
-    lines = got.split("\n")
-    return (lines[-1] == "Which work does this start take?" and lines[-2] == ""
-            and all(f"{place}. {step}" in lines
-                    for place, step in enumerate(_DONE_PLAN, start=1))
-            and any(line.startswith("Of these, step 2 is done") for line in lines))
-
-
-HeldQuestioner = Callable[[save.Plan, tuple[str, Sequence[tuple[str, str]]]], Question]
-
-_HELD_HEADING = "Step 1 names 0.9.0, and none of its items can be taken:"
-
-
-def _held_question(plan: save.Plan, held: tuple[str, Sequence[tuple[str, str]]]) -> Question:
-    return question_for(plan, [], None, _gate_done, held=held)
-
-
-def _holds_grouped(question: HeldQuestioner) -> bool:
-    """The plan's steps and a step's held items are two groups: the heading labels its items once,
-    each a list item under it, and a blank line sets it apart from the steps (§ 8, grouped).
-
-    Measured on this toolkit: a start ran its plan, a held item and two blocked ones into one run,
-    no group set apart from the next.
-    """
-    held = (_HELD_HEADING, [("5", "held"), ("6", "the ordering does not offer it")])
-    lines = question(_plan("work 0.9.0"), held)["question"].split("\n")
-    if _HELD_HEADING not in lines:
-        return False
-    at = lines.index(_HELD_HEADING)
-    members = lines[at + 1:at + 3]
-    return (lines[at - 1] == "" and len(members) == 2
-            and members[0].startswith("- #5") and members[0].endswith(": held")
-            and members[1].startswith("- #6")
-            and members[1].endswith(": the ordering does not offer it")
-            and sum(_HELD_HEADING in line for line in lines) == 1
-            and lines[-1] == "Which work does this start take?" and lines[-2] == "")
-
-
-Held = Optional[tuple[str, Sequence[tuple[str, str]]]]
-# An arm of `question_for`: the plan, the ordering's candidates, the value it is confined to.
-ArmQuestioner = Callable[[save.Plan, Optional[list[str]], Held], Question]
-
-
-def _arm_question(plan: save.Plan, candidates: Optional[list[str]], held: Held) -> Question:
-    return question_for(plan, candidates, None, _gate, held=held)
-
-
-def _retiring(question: Question) -> list[Option]:
-    """The options of a question whose command retires the plan."""
-    return [one for one in question["options"] if "retire-plan" in one.get("records", "")]
-
-
-def _holds_retire_offered(question: ArmQuestioner) -> bool:
-    """Every arm offers retiring the plan, last, within the four options the question tool takes.
-
-    Where two items are offered, taking an item the person names is left to the tool's free-text
-    answer, and the question says so; an item typed in enters as named either way.
-    """
-    held: Held = (_HELD_HEADING, [("5", "held")])
-    arms: list[tuple[save.Plan, Optional[list[str]], Held, list[str]]] = [
-        (_plan("then #12"), ["12", "5"], None, ["12"]),
-        (_plan("then #12"), ["5", "12"], None, ["12", "5"]),
-        (_plan("then #65"), ["65", "78"], None, ["65", "78"]),
-        (_plan("then #12"), None, None, ["12"]),
-        (_plan("upkeep"), ["5"], None, ["5"]),
-        (_plan("upkeep"), [], None, []),
-        (_plan("work 0.9.0", "then #12"), ["12"], held, []),
-    ]
-    for plan, candidates, confined, claims in arms:
-        got = question(plan, candidates, confined)
-        options, retiring = got["options"], _retiring(got)
-        listed = any(one["label"] == PERSON_NAMES for one in options)
-        if not (2 <= len(options) <= 4 and len(retiring) == 1 and options[-1] is retiring[0]
-                and retiring[0]["claims"] is None and not retiring[0]["recommended"]
-                and [one["claims"] for one in options if one["claims"]] == claims
-                and any("nothing is claimed" in one["label"] for one in options)
-                and listed is (len(claims) < 2)
-                and ("typing its identifier" in got["question"]) is not listed
-                and got.get("typed_enters") == NAMED_PICK):
-            return False
-    return True
-
-
-def _holds_yielding_once(question: Question) -> bool:
-    """An item a yielding label holds, named by the plan and first in the order: one answer."""
-    claimed = [one for one in question["options"] if one["claims"]]
-    return (len(claimed) == 1 and claimed[0]["claims"] == "65" and not claimed[0]["recommended"]
-            and "yields only where" in claimed[0]["label"]
-            and any(one["label"] == PERSON_NAMES for one in question["options"])
-            and len(_retiring(question)) == 1)
-
-
-def _holds_unfinishable_said(decider: Full) -> bool:
-    """A plan naming no work says no reading can finish it; one naming any, or unread, does not."""
-    cases: list[tuple[tuple[str, ...], Grouper, bool]] = [
-        (("upkeep", "then the release"), _grouping("0.2.0"), True),
-        (("upkeep",), lambda _root: {"values": [], "why": NO_GROUPING}, True),
-        (("upkeep", "then #99"), _grouping("0.2.0"), False),
-        # Named in words, as the question titles it, which `identifiers_in` does not read.
-        (("finish issue 5",), _grouping("0.2.0"), False),
-        (("work 0.2.0",), _grouping("0.2.0"), False),
-        # Two values put the general question, where one puts the confined one.
-        (("leave 0.2.0 for 0.3.0",), _grouping("0.2.0", "0.3.0"), False),
-        (("upkeep",), lambda _root: {"values": [], "why": "planted: unread"}, False),
-    ]
-    for steps, grouper, wanted in cases:
-        got = decider(_recorded(*steps), _ordering_of(["5"]), _claims({}), grouper, _members({}))
-        question = got["question"]
-        if question is None or got["exit"] != ASKS or len(_retiring(question)) != 1 \
-                or ("no reading can finish this plan" in question["question"]) is not wanted:
-            return False
-    return True
-
-
-# A start over the plan the store holds, asked from one root.
-StoreDecider = Callable[[str], Decision]
-
-
-def _store_real(root: str) -> Decision:
-    return decide(root, None, None, _ordering_of(["5"]), titles=_titles,
-                  gating=lambda _root: (None, "planted: no list read"), claims=_claims({}),
-                  grouper=_grouping("0.2.0"), members=_members({}), finished=_finished({}),
-                  released=lambda _value: None)
-
-
-def _holds_retired(decider: StoreDecider, tmp: str) -> bool:
-    """A tree shown the checkout's plan retires it there, and no later start asks about it.
-
-    The command is run as the question printed it, its two placeholders filled. Asking leaves the
-    plan's file as it was.
-    """
-    main, side = _repository(tmp)
-    save.record_plan(main, ["pause for today", "then go on with the work in flight"],
-                     PLANTED_STATED, "r")
-    located = Path(str(save.plan_path(main)))
-    before = located.read_bytes()
-    got = decider(side)
-    question = got["question"]
-    if question is None or got["exit"] != ASKS or located.read_bytes() != before:
-        return False
-    retiring = _retiring(question)
-    if len(retiring) != 1 or retiring[0]["claims"] is not None:
-        return False
-    words = shlex.split(retiring[0].get("records", ""))
-    place = words[words.index("--standing-in") + 1]
-    answered = {"--said": "2026-12-22T10:00:00+00:00", "--word": "drop that plan"}
-    filled = [answered.get(words[at - 1], word) for at, word in enumerate(words)]
-    ran = subprocess.run([sys.executable, *filled[1:]], capture_output=True, text=True, check=False)
-    after = [decider(side), decider(main)]
-    # Real paths, since git prints a resolved one where the temporary directory is a link.
-    return (os.path.realpath(place) == os.path.realpath(main) and ran.returncode == 0
-            and all(one["case"] == NO_PLAN and one["exit"] == GOES_ON for one in after))
-
-
-TitledQuestioner = Callable[[save.Plan, list[str], Finished, Titler], Question]
-
-
-def _titled_question(plan: save.Plan, candidates: list[str], finished: Finished,
-                     titles: Titler) -> Question:
-    return question_for(plan, candidates, namer_from(titles), _gate_done, finished=finished,
-                        titles=titles)
-
-
-def _holds_titled_once(question: TitledQuestioner) -> bool:
-    """Each item the question names carries its title once: in its option where one offers it,
-    in its step otherwise, and a done step is said done without its items again (§ 8)."""
-    got = question(_plan("complete #12", "then #13", "then #5"), ["13"],
-                   _finished({"12": "Done"}), held_titles(_titles))
-    text = got["question"]
-    shown = "\n".join([text, *(one["label"] for one in got["options"])])
-    return (item_names.bare(shown) == []
-            and all(shown.count(f'"{_TITLES[one]}"') == 1 for one in ("12", "13", "5"))
-            and "#13 (offered below)" in text)
-
-
-def _holds_done_not_offered(question: DoneQuestioner, status: str = "Done") -> bool:
-    """A done item is never claimed; a later open item is recommended; none left says it is done."""
-    done = _finished({"12": status})
-    alone = question(_plan(*_DONE_PLAN), None, done)
-    later = question(_plan(*_DONE_PLAN, "then #13"), None, done)
-    mixed = question(_plan("complete #12 and #13"), None, done)
-    read = question(_plan(*_DONE_PLAN), ["12", "13"], done)
-    labels = [one["label"] for one in alone["options"]]
-    return (
-        all(one["claims"] != "12" for got in (alone, later, mixed, read)
-            for one in got["options"])
-        and alone["recommended_item"] is None
-        and not any(one["claims"] for one in alone["options"])
-        and "Take an item the person names" in labels
-        and any("nothing is claimed" in one for one in labels)
-        and any("step 2 is done" in one and "#12" in one and f"`{status}`" in one
-                for one in alone["finished"])
-        and "step 2 is done" in alone["question"]
-        and later["recommended_item"] == "13" and later["recommended_from_step"] == 5
-        and mixed["recommended_item"] == "13" and mixed["finished"] == []
-        and read["offered_item"] == "13"
-    )
-
-
-def _holds_liftable_offered(question: DoneQuestioner) -> bool:
-    """An item in progress, not done, keeps #703's offer: marked with its stop, not recommended."""
-    got = question(_plan("complete #67"), None, _finished({"12": "Done"}))
-    return (any(one["claims"] == "67" and "In Progress" in one["label"] for one in got["options"])
-            and got["recommended_stopped"] == ["already in `In Progress`"]
-            and got["finished"] == [])
-
-
-def _holds_ordering_done_passed(question: DoneQuestioner) -> bool:
-    """A done candidate the gate admits is never offered; the walk goes on to the next one."""
-    got = question(_plan("upkeep"), ["14", "13"], _finished({"14": "Shipped"}))
-    return (got["offered_item"] == "13"
-            and all(one["claims"] != "14" for one in got["options"])
-            and any("#14" in one and "already done, in `Shipped`" in one
-                    for one in got["passed_over"]))
 
 
 class _Answered:
@@ -2550,45 +1375,6 @@ def _holds_finished_step_passed(stepper: Stepper) -> bool:
             and stepper(["complete #12"], done) == (None, [], []))
 
 
-# A plan whose step 1 names a milestone and no item, and whose step 2 names an item, as measured on
-# 2026-12-18 (issue 767): step 1 stays current for as long as 0.2.0 is in the stated sequence.
-_RELEASED_PLAN = ("now let's wait while claude works on 0.2.0.", "then #12")
-
-
-def _released_decision(released: Released) -> Decision:
-    """The start over `_RELEASED_PLAN`, 0.2.0 holding no open item and #12 in 0.3.0."""
-    return decide("/nowhere", None, _recorded(*_RELEASED_PLAN), _ordering_of(["12"]),
-                  titles=_titles, claims=_claims({}), grouper=_grouping("0.2.0", "0.3.0"),
-                  members=_members({"0.2.0": [], "0.3.0": _in("12")}),
-                  finished=_finished({}), released=released)
-
-
-def _said(got: Decision) -> str:
-    question = got["question"]
-    return "\n".join([*got["report"], *([question["question"]] if question else []),
-                      *(one["label"] for one in (question["options"] if question else []))])
-
-
-def _holds_released_passed(released: Released) -> bool:
-    """A value step whose value reads released is passed over; the next step's item recommended."""
-    got = _released_decision(released)
-    question = got["question"]
-    return (question is not None and got["exit"] == ASKS
-            and question["recommended_item"] == "12"
-            and question["recommended_from_step"] == 2
-            and "Step 1 names 0.2.0" not in _said(got)
-            and "step 1 is done, 0.2.0 reads released" in question["question"])
-
-
-def _holds_unreleased_current(released: Released) -> bool:
-    """A value read not released, or unread, leaves the step current and the question confined."""
-    got = _released_decision(released)
-    question = got["question"]
-    return (question is not None and got["exit"] == ASKS and _confined(question)
-            and question["recommended_item"] is None
-            and "Step 1 names 0.2.0" in question["question"])
-
-
 class _Read:
     """A port answer to the released reading: performed or not, failed or not, and its result."""
 
@@ -2625,881 +1411,704 @@ def _holds_released_read(reader: Callable[[_GroupingReader, Optional[str]], Rele
             and marks.asked[0] == ("grouping", ("0.2.0",)))
 
 
+_TITLES = {"5": "Pace the waits", "12": "Read the plan first", "13": "Name work by title",
+           "14": "Name the held one", "30": "Work of the next milestone"}
+_STEP = "work on 0.2.0"
+
+
+def _titles(identifier: str) -> tuple[Optional[str], Optional[str]]:
+    """A tracker holding five titles, and saying no for any other item."""
+    held = _TITLES.get(identifier)
+    return (held, None) if held else (None, "planted: the tracker said no")
+
+
+def _gate(item: str) -> tuple[list[str], list[str], Optional[str]]:
+    """A readiness list holding 13 behind 5 and 14 by a label, admitting the rest."""
+    return {"13": ([], ["5"], None),
+            "14": (["held back by `hands-on`"], [], None)}.get(item, ([], [], None))
+
+
+def _no_plan(root: str) -> save.PlanReading:
+    return {"path": "/planted/plan.json", "plan": None, "stated_on": None, "from_checkout": False,
+            "unestablished": None}
+
+
+def _order(*values: str, state: str = starts.ORDER_READ, why: str = "read",
+           ) -> Callable[[str], starts.Current]:
+    return lambda _root: {"state": state, "value": values[0] if values else None,
+                          "names": {one: one for one in values}, "open": list(values),
+                          "missing": [], "why": why}
+
+
+def _world(plan: Reader = _no_plan, *, queue: Optional[list[str]] = None,
+           members: Optional[dict[str, list[Member]]] = None,
+           claimed: Optional[dict[str, str]] = None, landing: Optional[Lander] = None,
+           current: Optional[Callable[[str], starts.Current]] = None,
+           done: Optional[dict[str, str]] = None, branching: Optional[str] = None,
+           gating: Optional[Gating] = None, yielding: Sequence[str] = (),
+           routes: Optional[dict[str, Optional[str]]] = None) -> Readings:
+    held = ({"0.2.0": _in("5", "12"), "0.3.0": _in("30")} if members is None else members)
+    known = {one["item"]: one["routed"] for some in held.values() for one in some}
+    return Readings(
+        plan=plan, current=current or _order("0.2.0", "0.3.0"),
+        orderer=_ordering_of(["5", "12", "30"] if queue is None else queue),
+        titles=lambda _root: _titles, gating=gating or (lambda _root: (_gate, "")),
+        yielding=lambda _root: list(yielding), claims=_claims(claimed or {}),
+        grouper=_grouping("0.2.0", "0.3.0"),
+        members=_members(held),
+        routes=lambda _root, _items: {**known, **(routes or {})},
+        finished=lambda _root: _finished(done or {}), released=lambda _root: lambda _value: None,
+        landing=lambda _root: landing or _landed(_BEFORE),
+        branching=lambda _root, _value: branching)
+
+
+Decider = Callable[[Readings], Decision]
+
+
+def _real(ask: Readings) -> Decision:
+    return decide("/nowhere", None, ask)
+
+
+def _said(got: Decision) -> str:
+    return "\n".join(got["report"])
+
+
+def _asks_nothing(got: Decision) -> bool:
+    return "question" not in got and "?" not in _said(got) and got["exit"] in (GOES_ON, ENDS)
+
+
+def _takes_it(got: Decision, item: str, then: Sequence[str] = ()) -> bool:
+    return (got["exit"] == GOES_ON and got["take"] == item and got["fall_through"] == list(then)
+            and _asks_nothing(got))
+
+
+def _ended(got: Decision) -> bool:
+    return (got["exit"] == ENDS and got["take"] is None and got["fall_through"] == []
+            and "Nothing was claimed" in _said(got) and _asks_nothing(got))
+
+
+def _holds_first_free(decider: Decider) -> bool:
+    none = decider(_world(queue=["30", "5", "12"]))
+    spent_one = decider(_world(_recorded("finish #13"), done={"13": "Done"}))
+    return (_takes_it(none, "5", ["12"]) and none["case"] == NO_PLAN
+            and _takes_it(spent_one, "5", ["12"]) and spent_one["case"] == NO_PLAN
+            and "is spent" in _said(spent_one))
+
+
+def _holds_passed_over(decider: Decider) -> bool:
+    got = decider(_world(queue=["5", "12", "13", "14", "77"], claimed={"12": "feature/12-x"},
+                         members={"0.2.0": _in("5", "12", "13", "14", "77", routed=("5",)),
+                                  "0.3.0": _in("30")}))
+    return _takes_it(got, "77") and [one["item"] for one in got["held"]] == ["5", "12", "13", "14"]
+
+
+def _nothing_free() -> Readings:
+    return _world(queue=["12", "14", "30"], claimed={"12": "feature/12-x"},
+                  members={"0.2.0": _in("12", "13", "14"), "0.3.0": _in("30")})
+
+
+def _holds_bounded(decider: Decider) -> bool:
+    got = decider(_nothing_free())
+    held = {one["item"]: one["why"] for one in got["held"]}
+    return (_ended(got) and set(held) == {"12", "13", "14"}
+            and "feature/12-x" in held["12"] and "blocked by #5" in held["13"]
+            and "hands-on" in held["14"]
+            and all(f'#{one} "{_TITLES[one]}"' in _said(got) for one in held)
+            and "30" not in json.dumps(got))
+
+
+def _everything(candidates: Sequence[str], _members: Sequence[Member]) -> list[str]:
+    return list(candidates)
+
+
+def _unbounded(ask: Readings) -> Decision:
+    module = sys.modules[__name__]
+    held = _within
+    setattr(module, "_within", _everything)  # noqa: B010
+    try:
+        return _real(ask)
+    finally:
+        setattr(module, "_within", held)  # noqa: B010
+
+
+def _holds_refused_claim(decider: Decider) -> bool:
+    first = decider(_world(queue=["5", "30", "12"]))
+    after = decider(_world(queue=["5", "30", "12"], claimed={"5": "feature/5-x"}))
+    last = decider(_world(claimed={"5": "feature/5-x", "12": "feature/12-x"}))
+    return (_takes_it(first, "5", ["12"]) and _takes_it(after, "12") and _ended(last)
+            and "30" not in json.dumps(last))
+
+
+def _holds_empty(decider: Decider) -> bool:
+    got = decider(_world(queue=["30"], members={"0.2.0": [], "0.3.0": _in("30")},
+                         branching="planted: a claim there asks about the release branch"))
+    return (_ended(got) and "It has no open issue left and is not closed yet" in _said(got)
+            and "30" not in json.dumps(got) and "release branch" not in _said(got))
+
+
+def _holds_named(decider: Callable[[Readings], Decision]) -> bool:
+    asked: list[str] = []
+
+    def reader(root: str) -> save.PlanReading:
+        asked.append(root)
+        return _no_plan(root)
+
+    def order(root: str) -> starts.Current:
+        asked.append(root)
+        return _order("0.2.0")(root)
+
+    got = decider(_world(reader, current=order))
+    return not asked and got["case"] == NAMED and got["exit"] == GOES_ON and got["take"] is None
+
+
+def _shows_plan(got: Decision, *steps: str) -> bool:
+    said = _said(got)
+    return (PLANTED_STATED in said and "retire-plan" in said and got["case"] == RECORDED
+            and all(f"{place}. {step}" in said for place, step in enumerate(steps, start=1)))
+
+
+def _holds_row_issue(decider: Decider) -> bool:
+    got = decider(_world(_recorded("then #12")))
+    later = decider(_world(_recorded("then #30")))
+    return (_takes_it(got, "12", ["5"]) and got["row"] == ROW_ISSUE and got["take_step"] == 1
+            and _shows_plan(got, 'then #12 "Read the plan first"') and _takes_it(later, "30",
+                                                                               ["5", "12"]))
+
+
+def _holds_row_milestone(decider: Decider) -> bool:
+    got = decider(_world(_recorded(_STEP)))
+    later = decider(_world(_recorded("work on 0.3.0")))
+    none = decider(_world(_recorded(_STEP), claimed={"5": "feature/5-x", "12": "feature/12-x"}))
+    return (_takes_it(got, "5", ["12"]) and got["row"] == ROW_MILESTONE and _shows_plan(got, _STEP)
+            and _takes_it(later, "30") and later["milestone"] == "0.3.0"
+            and _ended(none) and _shows_plan(none, _STEP) and "30" not in json.dumps(none["held"]))
+
+
+def _holds_row_older(decider: Decider) -> bool:
+    step = "work on 0.3.0"
+    got = decider(_world(_recorded(step), landing=_landed(_AFTER, count=57)))
+    unread = decider(_world(_recorded(step), landing=_landed(None, "planted: the fetch failed")))
+    unzoned = decider(_world(_recorded_at("2026-12-14 20:14", step)))
+    said = "2026-12-19T10:00:00+00:00"
+    confirmed = decider(_world(_recorded_at(PLANTED_STATED, step, confirmed=said),
+                               landing=_landed(_AFTER)))
+    return (_takes_it(got, "5", ["12"]) and got["row"] == ROW_OLDER and _shows_plan(got, step)
+            and "older than the latest change: 57 change(s)" in _said(got)
+            and _takes_it(unread, "5", ["12"]) and "planted: the fetch failed" in _said(unread)
+            and _takes_it(unzoned, "5", ["12"]) and "not a time with its zone" in _said(unzoned)
+            and _takes_it(confirmed, "30") and f"still stand {said}" in _said(confirmed))
+
+
+def _holds_row_neither(decider: Decider) -> bool:
+    cases: list[tuple[str, Readings, str]] = [
+        ("upkeep", _world(_recorded("upkeep")), "names an issue or a milestone still to work"),
+        ("leave 0.2.0 for 0.3.0", _world(_recorded("leave 0.2.0 for 0.3.0")),
+         "does not say which is the work"),
+        ('finish #14 "Name the held one"',
+         _world(_recorded("finish #14"), queue=["5", "12", "14", "30"]), "hands-on"),
+        ('finish #13 "Name work by title"', _world(_recorded("finish #13")),
+         "blocked by #5"),
+        ('finish #14 "Name the held one" in 0.3.0',
+         _world(_recorded("finish #14 in 0.3.0"), queue=["5", "12", "14", "30"]), "hands-on"),
+        ("work on 0.3.0", _world(_recorded("work on 0.3.0"), branching="planted: would ask"),
+         "planted: would ask"),
+        ('then #30 "Work of the next milestone"',
+         _world(_recorded("then #30"), branching="planted: would ask"), "planted: would ask"),
+    ]
+    for step, ask, words in cases:
+        got = decider(ask)
+        if not (_takes_it(got, "5", ["12"]) and got["row"] == ROW_NEITHER
+                and _shows_plan(got, step) and words in _said(got)
+                and "did not act on" in _said(got)):
+            return False
+    return True
+
+
+def _holds_missing(decider: Decider) -> bool:
+    why = ("milestone 0.2.1 is open and the order does not place it. Add it to "
+           "`ordering.record.sequence` in `/p/.claude/mjolnir.yaml`, line 9, in the place it has")
+    order = _order(state=starts.ORDER_MISSING, why=why)
+    none = decider(_world(current=order))
+    over = decider(_world(_recorded("then #12"), current=order))
+    return (_ended(none) and why in _said(none) and _ended(over) and why in _said(over)
+            and _shows_plan(over, 'then #12 "Read the plan first"'))
+
+
+def _holds_unread(decider: Decider) -> bool:
+    def broken(root: str) -> save.PlanReading:
+        return {**_no_plan(root), "unestablished": "planted: not JSON"}
+
+    order = _world(current=_order(state=starts.ORDER_UNREAD, why="planted: no listing"))
+    queue = _world()
+    queue.orderer = _ordering_of(None)
+    issues = _world()
+    issues.members = lambda _root, _value: (None, "planted: no members")
+    ungated = decider(_world(gating=lambda _root: (None, "planted: no list read")))
+    far = _world(_recorded("then #30"))
+    near = far.members
+    far.members = lambda root, value: ((None, "planted: no 0.3.0") if value == "0.3.0"
+                                       else near(root, value))
+    astray = decider(far)
+    alone = _world(_recorded("then #30"))
+    alone.members = lambda root, value: ((None, "planted: no 0.2.0") if value == "0.2.0"
+                                         else near(root, value))
+    lone = decider(alone)
+    got = [decider(order), decider(queue), decider(_world(broken)), decider(issues)]
+    words = ["planted: no listing", "planted: unread", "planted: not JSON", "planted: no members"]
+    return (all(_ended(one) and word in _said(one) and "identifier" not in _said(one)
+                for one, word in zip(got, words))
+            and got[2]["case"] == UNREAD_PLAN
+            and "planted: no list read" in _said(ungated) and "was not checked here" in _said(ungated)
+            and _takes_it(astray, "5", ["12"]) and "planted: no 0.3.0" in _said(astray)
+            and _takes_it(lone, "30") and "planted: no 0.2.0" in _said(lone))
+
+
+def _holds_no_order(decider: Decider) -> bool:
+    first = decider(_world(queue=["13", "30", "5"], current=_order(state=starts.NO_ORDER)))
+    none = decider(_world(queue=["13"], current=_order(state=starts.NO_ORDER)))
+    asks = decider(_world(current=_order(state=starts.NO_ORDERING)))
+    routed = decider(_world(current=_order(state=starts.NO_ORDER), queue=["30", "5"],
+                            routes={"30": "planted-carrier"}))
+    over = decider(_world(_recorded(_STEP), current=_order(state=starts.NO_ORDERING)))
+    return (_takes_it(first, "30", ["5"]) and _ended(none) and _takes_it(routed, "5")
+            and over["exit"] == ASKS_ITEM and "keeps no ordering to take" in _said(over)
+            and "planted-carrier" in _said(routed) and asks["exit"] == ASKS_ITEM
+            and asks["take"] is None and "by its identifier" in _said(asks))
+
+
+def _holds_label_named(decider: Decider) -> bool:
+    got = decider(_world(queue=["5"], claimed={"5": "feature/5-x"},
+                         members={"0.2.0": _in("5", "14")}, yielding=["hands-on"]))
+    why = {one["item"]: one["why"] for one in got["held"]}
+    return (_ended(got) and "hands-on" in why["14"]
+            and "the ordering does not offer it" in why["14"])
+
+
+def _holds_step_unread(decider: Decider) -> bool:
+    got = decider(_world(_recorded("finish #99", "then #12")))
+    return (_takes_it(got, "5", ["12"]) and got["take_step"] is None
+            and "did not act on step 1" in _said(got) and "#99" in _said(got))
+
+
+def _holds_unordered_falls_through(decider: Decider) -> bool:
+    got = decider(_world(_recorded("then #12"), queue=["5", "12"],
+                         current=_order(state=starts.NO_ORDER)))
+    return _takes_it(got, "12", ["5"])
+
+
+def _holds_yielding_last(decider: Decider) -> bool:
+    members = {"0.2.0": _in("14", "5")}
+    both = decider(_world(queue=["14", "5"], members=members, yielding=["hands-on"]))
+    alone = decider(_world(queue=["14", "5"], members=members, yielding=["hands-on"],
+                           claimed={"5": "feature/5-x"}))
+    return _takes_it(both, "5", ["14"]) and _takes_it(alone, "14")
+
+
+class _Listing:
+    def __init__(self, held: object, *, performed: bool = True, failed: bool = False) -> None:
+        self.performed, self.failed, self.result = performed, failed, held
+        self.detail = "planted: said no"
+        self.by_value: dict[str, object] = {}
+        self.unplaceable: set[int] = set()
+
+    def implements(self, operation: str, /) -> bool:
+        return True
+
+    def invoke(self, operation: str, *args: object, **kwargs: object) -> "_Listing":
+        return self
+
+    def current_in(self, grouping: Optional[str] = None) -> "_Listing":
+        return self
+
+    def open_in(self, grouping: Optional[str] = None) -> "_Listing":
+        return self
+
+    def items_in(self, grouping: Optional[str] = None, *args: object,
+                 **kwargs: object) -> "_Listing":
+        return _Listing(self.by_value.get(str(args[0]), {"items": []}))
+
+    def standing(self, role: str, item: "config.Value") -> "config.Block":
+        import config  # noqa: PLC0415
+
+        if isinstance(item, dict) and item.get("number") in self.unplaceable:
+            raise config.ConfigError("work_item.type", "planted: unread")
+        return {"closed": isinstance(item, dict) and item.get("state") == "closed"}
+
+    def roles_before(self, role: str, item: object = None, /) -> list[str]:
+        return []
+
+    def differs_by_type(self) -> bool:
+        return False
+
+    def deploy_moves(self, role: str, item: object, /) -> Optional[str]:
+        return None
+
+    def class_writer(self, role: str, item: object = None, paths: Optional[Sequence[str]] = None,
+                     /) -> tuple[Optional[str], Optional[str], bool]:
+        return None, None, False
+
+
+class _Project:
+    groupings: Mapping[str, "config.Block"] = {}
+    views: Mapping[str, starts.Rooted] = {}
+
+    def __init__(self, root: str, **record: "config.Value") -> None:
+        self.skills_root = root
+        self.record = record
+
+    def get(self, path: str, /) -> "config.Value":
+        return self.record.get(path.rsplit(".", 1)[-1])
+
+    def route_for(self, values: list[str]) -> "config.Block":
+        return {"routed": False}
+
+
+def _milestones(placed: Sequence[str], loose: Sequence[str] = ()) -> _Listing:
+    return _Listing({"open": [{"value": one, "name": one} for one in placed],
+                     "unplaced": [{"value": one, "name": one} for one in loose]})
+
+
+def _check_members(suite: _Suite) -> None:
+    import config  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
+
+    class Routes(_Project):
+        def route_for(self, values: list[str]) -> "config.Block":
+            return {"routed": "theirs" in values, "carrier": "planted-carrier"}
+
+    class Places(_Listing):
+        def __init__(self, listing: "config.Block") -> None:
+            super().__init__(listing)
+            self.by_value["0.2.0"] = listing
+
+        def short_of(self, role: str, items: list["config.Value"]) -> "config.Block":
+            return {"short": [{"item": 8}, {"item": 9}], "unanswered": [{"item": 7}]}
+
+    project = Routes("/nowhere", grouping="grouping", carrier_routes=[{"label": "theirs"}])
+    listing: "config.Block" = {"items": [{"number": 7}, {"number": 8}, {
+        "number": 9, "labels": [{"name": "theirs"}]}]}
+    real = config.load, port.load
+
+    def decided(held: "config.Block", state: str = starts.ORDER_READ) -> Decision:
+        def loads(_root: str) -> Routes:
+            return project
+
+        def opens(_root: str) -> Places:
+            return Places(held)
+
+        setattr(config, "load", loads)
+        setattr(port, "load", opens)
+        try:
+            ask = _world(queue=["9", "7"], current=_order("0.2.0", state=state))
+            ask.members, ask.routes = read_members, read_routes
+            return _real(ask)
+        finally:
+            setattr(config, "load", real[0])
+            setattr(port, "load", real[1])
+
+    got = decided(listing)
+    suite.ok("⛔ an issue whose status could not be placed is held and named, never read as closed",
+             _ended(got) and "could not be placed" in _said(got) and "#7" in _said(got)
+             and "no open issue left" not in _said(got), _said(got))
+    suite.ok("an issue a route matches is named with the carrier it goes to",
+             "planted-carrier" in _said(got), _said(got))
+    cut = decided({**listing, "at_limit": True})
+    suite.ok("⛔ a listing the tracker cut is unread", _ended(cut) and "cut its listing" in _said(cut),
+             _said(cut))
+
+
+def _check_current(suite: _Suite, tmp: str) -> None:
+    root = os.path.join(tmp, "order")
+    os.makedirs(os.path.join(root, ".claude"))
+    Path(root, ".claude", "mjolnir.yaml").write_text(
+        "work_item:\n  sequence: no\nordering:\n  # a comment\n  carrier: command\n  record:\n"
+        "    order: stated\n    sequence: [\"0.2.0\", \"0.3.0\"]\n", encoding="utf-8")
+    stated = _Project(root, carrier="grouping", grouping="grouping", order="stated",
+                      sequence=["0.2.0", "0.3.0"])
+    dated = _Project(root, carrier="grouping", grouping="grouping", order="tracker")
+    read = starts.current_value(stated, _milestones([], ["0.3.0", "0.2.0"]))
+    suite.ok("the first open milestone in the stated order is the current one",
+             (read["state"], read["value"], read["open"])
+             == (starts.ORDER_READ, "0.2.0", ["0.2.0", "0.3.0"]), repr(read))
+    missing = starts.current_value(stated, _milestones([], ["0.2.0", "0.2.1", "0.3.0"]))
+    suite.ok("⛔ an open milestone the order leaves out is named with the file, the key and its "
+             "line, and no milestone is current",
+             missing["state"] == starts.ORDER_MISSING and missing["value"] is None
+             and missing["missing"] == ["0.2.1"] and "0.2.1" in missing["why"]
+             and "`ordering.record.sequence`" in missing["why"] and "line 8" in missing["why"]
+             and os.path.join(root, ".claude", "mjolnir.yaml") in missing["why"], repr(missing))
+    by_date = starts.current_value(dated, _milestones(["0.3.0", "0.2.0"]))
+    undated = starts.current_value(dated, _milestones(["0.3.0"], ["0.2.0"]))
+    suite.ok("under the tracker's own order its first is current, and one with no due date is "
+             "missing, the line of `order` named",
+             by_date["value"] == "0.3.0" and undated["state"] == starts.ORDER_MISSING
+             and "due date" in undated["why"] and "line 7" in undated["why"], repr(undated))
+    unordered = starts.current_value(_Project(root, carrier="document"), _milestones(["0.2.0"]))
+    failed = starts.current_value(stated, _Listing(None, performed=False, failed=True))
+    suite.ok("no order stated, a listing that failed and no tracker are each said as what they are",
+             unordered["state"] == starts.NO_ORDER and failed["state"] == starts.ORDER_UNREAD
+             and "planted: said no" in failed["why"]
+             and starts.current_value(stated, None)["state"] == starts.ORDER_UNREAD)
+    none_open = starts.current_value(stated, _milestones([]))
+    suite.ok("no milestone open reads as none, never as an order unread",
+             none_open["state"] == starts.ORDER_READ and none_open["value"] is None)
+    unlisted = _Listing(None, performed=False)
+    unlisted.by_value = {"0.2.0": {"state": "closed", "items": [{"number": 1}]},
+                         "0.3.0": {"items": [{"number": 30}]}}
+    walked = starts.current_value(stated, unlisted)
+    suite.ok("a tracker that lists no open milestones is walked in the stated order",
+             walked["value"] == "0.3.0", repr(walked))
+    unlisted.by_value["0.2.0"] = {"state": "open", "items": []}
+    empty = starts.current_value(stated, unlisted)
+    suite.ok("⛔ one that says an empty milestone is open keeps it current",
+             empty["value"] == "0.2.0", repr(empty))
+    unlisted.by_value["0.2.0"] = {"items": [{"number": 1, "state": "closed"}], "at_limit": True}
+    short = starts.current_value(stated, unlisted)
+    suite.ok("⛔ one whose listing was cut with nothing open in it is unread, never passed over",
+             short["state"] == starts.ORDER_UNREAD and "0.2.0" in short["why"], repr(short))
+    unlisted.by_value["0.2.0"] = {"items": [{"number": 1}]}
+    unlisted.unplaceable = {1}
+    unread = starts.current_value(stated, unlisted)
+    suite.ok("⛔ one whose issues could not be placed is unread, never passed for a later one",
+             unread["state"] == starts.ORDER_UNREAD and "0.2.0" in unread["why"], repr(unread))
+
+
+def _landing_decision(root: str) -> Decision:
+    ask = _world(_recorded(_STEP))
+    ask.landing = read_landing
+    return decide(root, None, ask)
+
+
+def _check_landings(suite: _Suite, tmp: str) -> None:
+    release = os.path.join(tmp, "release")
+    os.makedirs(release)
+    _origin, one, two = _landing_world(release, absent_default=False)
+    _git(two, "checkout", "--quiet", "-b", "release/0.2.0")
+    _commit_at(two, _AFTER, "landed on the release after the plan")
+    _git(two, "push", "--quiet", "origin", "release/0.2.0")
+    on_release = _landing_decision(one)
+    suite.ok("⛔ under `ref_prefix`, a commit on the remote's `release/0.2.0` after the plan makes "
+             "it older, naming that branch",
+             on_release["row"] == ROW_OLDER and "`origin/release/0.2.0`" in _said(on_release),
+             _said(on_release))
+    default = os.path.join(tmp, "default")
+    os.makedirs(default)
+    _origin, one, two = _landing_world(default, absent_default=True)
+    quiet = _landing_decision(one)
+    _commit_at(two, _AFTER, "landed on the default after the plan")
+    _git(two, "push", "--quiet", "origin", "main")
+    on_default = _landing_decision(one)
+    suite.ok("⛔ under `ref_absent: default` the default branch is read, before and after a landing",
+             quiet["row"] == ROW_MILESTONE and on_default["row"] == ROW_OLDER
+             and "`origin/main`" in _said(on_default), _said(on_default))
+    config_text = Path(one, ".claude", "mjolnir.yaml").read_text()
+    lone, tree = os.path.join(tmp, "lone"), os.path.join(tmp, "lone-tree")
+    subprocess.run(["git", "init", "--quiet", "--initial-branch=main", lone], check=True,
+                   capture_output=True)
+    _commit_at(lone, _BEFORE, "root, before the plan")
+    _git(lone, "worktree", "add", "--quiet", "-b", "feature/2-lone", tree)
+    for place in (lone, tree):
+        os.makedirs(os.path.join(place, ".claude"), exist_ok=True)
+        Path(place, ".claude", "mjolnir.yaml").write_text(config_text)
+    _commit_at(tree, _AFTER, "the tree's own work, after the plan, landed nowhere")
+    suite.ok("⛔ with no remote, a tree reads the branch its checkout reads, so its own unlanded "
+             "commit is no landing",
+             _landing_decision(lone)["row"] == _landing_decision(tree)["row"] == ROW_MILESTONE)
+
+
+def _check_store(suite: _Suite, tmp: str) -> None:
+    main, side = _repository(os.path.join(tmp, "store"))
+    save.record_plan(main, ["then #12"], PLANTED_STATED, "r")
+    located = Path(str(save.plan_path(main)))
+    before = located.read_bytes()
+    plans: list[tuple[str, ...]] = [("then #12",), (_STEP,), ("work on 0.3.0",), ("upkeep",),
+                                    ("finish #14",)]
+    unchanged = True
+    for steps in plans:
+        save.record_plan(main, list(steps), PLANTED_STATED, "r")
+        held = located.read_bytes()
+        for landing in (_landed(_BEFORE), _landed(_AFTER)):
+            got = decide(side, None, _world(save.read_plan, landing=landing))
+            unchanged = unchanged and located.read_bytes() == held and _asks_nothing(got) \
+                and PLANTED_STATED in _said(got) and got["from_checkout"]
+    suite.ok("⛔ no row of the table writes the plan's file or asks, each showing the plan",
+             unchanged and bool(before))
+    shown = next(one for one in _said(got).split("`") if "retire-plan" in one)
+    words = shlex.split(shown)
+    answered = {"--said": "2026-12-22T10:00:00+00:00", "--word": "drop that plan"}
+    filled = [answered.get(words[at - 1], word) for at, word in enumerate(words)]
+    ran = subprocess.run([sys.executable, *filled[1:]], capture_output=True, text=True, check=False)
+    after = decide(side, None, _world(save.read_plan))
+    suite.ok("the command shown in a tree drops the plan in the main checkout, and the next start "
+             "reads none",
+             os.path.realpath(words[words.index("--standing-in") + 1]) == os.path.realpath(main)
+             and ran.returncode == 0 and after["case"] == NO_PLAN, ran.stderr)
+    broken = Path(str(save.plan_path(side)))
+    broken.parent.mkdir(parents=True, exist_ok=True)
+    broken.write_text("{ not json", encoding="utf-8")
+    unread = decide(side, None, _world(save.read_plan))
+    nowhere = os.path.join(tmp, "nowhere")
+    os.makedirs(nowhere)
+    suite.ok("⛔ a plan file that is not JSON, and a root git places no repository at, end the "
+             "start as unread, never as no plan",
+             unread["case"] == UNREAD_PLAN and _ended(unread)
+             and decide(nowhere, None, _world(save.read_plan))["case"] == UNREAD_PLAN)
+    with contextlib.redirect_stdout(io.StringIO()):
+        cli = main_cli(["read", "--root", main])
+        named = main_cli(["read", "--root", main, "--named", "7"])
+    suite.ok("the command line ends over a root with no configuration, and goes on over a named "
+             "item", cli == ENDS and named == GOES_ON, f"{cli} {named}")
+    no_gate, why_none = read_gate(main)
+    unconfigured, why = read_ordering(main)
+    suite.ok("a root with no configuration yields no gate and no ordering, each said why",
+             no_gate is None and bool(why_none) and unconfigured is None and bool(why))
+
+
+def _check_steps(suite: _Suite) -> None:
+    key = "KEY" + "-7"
+    suite.ok("identifiers are found as a tracker writes them, and nothing else",
+             identifiers_in(f"then #12, {key} and v0.2-3 on 2026-12-11 &#39;") == ["12", key])
+    suite.ok("a milestone is named as a whole word, a closing full stop included",
+             values_in("works on 0.2.0.", ["0.2.0"]) == ["0.2.0"]
+             and values_in("on 10.2.0 and 0.2.0-dev", ["0.2.0"]) == [])
+    done = _finished({"12": "Done"})
+    suite.ok("a step whose items are all done is passed over, and no other",
+             current_step(["complete #12", "then #13"], [], None, done) == (2, ["13"], [])
+             and current_step(["complete #12 and #13"], [], None, done) == (1, ["12", "13"], []))
+    released = released_from(_Marks(), "grouping")
+    suite.ok("a step naming a released milestone is passed over; open, failed or absent is not",
+             current_step(["work 0.2.0", "then #12"], ["0.2.0"], None, None, released)[0] == 2
+             and all(current_step([f"work {one}", "then #12"], [one], None, None, released)[0] == 1
+                     for one in ("0.3.0", "failed", "absent", "raises")))
+    suite.ok("released is a performed answer saying so", _holds_released_read(released_from))
+    suite.ok("done is the port's `reached` at terminal, never the word `Done`",
+             _holds_terminal_read(lambda tracker: finished_from(tracker, "/nowhere")))
+    shipped: Released = lambda value: "reads released" if value == "0.2.0" else None
+    suite.ok("a plan is spent where every work step is finished and none is owed after it",
+             spent(["finish #12", "then wait while 0.2.0 ships"], ["0.2.0"], done, shipped)
+             == [("12", "Done")]
+             and spent(["finish #12", "then the release"], [], done) is None
+             and spent(["finish #12", "then 0.2.0"], ["0.2.0"], done) is None
+             and spent(["finish #12"], None, done) is None)
+    asked: list[str] = []
+
+    def recording(identifier: str) -> tuple[Optional[str], Optional[str]]:
+        asked.append(identifier)
+        return _titles(identifier)
+
+    steps = _steps_named(["land PR 598, then " + "UTF" + "-8 and #12"], recording, None)
+    suite.ok("a step's work named in words is titled, and a token that is no item is not asked "
+             "about", asked == ["12", "598"] and item_names.bare(steps[0]) == [], repr(steps))
+
+
 def self_test() -> int:
     suite = _Suite()
     print("Each case is shown a planted violation it must redden on, then the rule is held.\n")
+    print("planted violations:")
+
+    def asks(ask: Readings) -> Decision:
+        got = _real(ask)
+        if got["take"]:
+            got["report"].append("Which work does this start take?")
+        return got
+
+    def bounds_nothing(ask: Readings) -> Decision:
+        read = ask.members
+
+        def every(root: str, _value: str) -> tuple[Optional[list[Member]], str]:
+            return [*(read(root, "0.2.0")[0] or []), *(read(root, "0.3.0")[0] or [])], "read"
+
+        ask.members = every
+        return _real(ask)
+
+    def claims_unread(ask: Readings) -> Decision:
+        ask.claims = _claims({})
+        return _real(ask)
+
+    def ungated(ask: Readings) -> Decision:
+        ask.gating = lambda _root: (None, "planted: no list read")
+        return _real(ask)
+
+    def plan_ignored(ask: Readings) -> Decision:
+        ask.plan = _no_plan
+        return _real(ask)
+
+    def landing_ignored(ask: Readings) -> Decision:
+        ask.landing = lambda _root: _landed(_BEFORE)
+        return _real(ask)
+
+    def missing_placed_last(ask: Readings) -> Decision:
+        ask.current = _order("0.2.0", "0.3.0", "0.2.1")
+        return _real(ask)
+
+    def unread_as_empty(ask: Readings) -> Decision:
+        ask.orderer = _ordering_of(["5"])
+        return _real(ask)
+
+    def branch_unasked(ask: Readings) -> Decision:
+        ask.branching = lambda _root, _value: None
+        return _real(ask)
+
+    violations: list[tuple[str, Callable[[Decider], bool], Decider]] = [
+        ("a start that asks which work to take", _holds_first_free, asks),
+        ("⛔ a start whose bound to the current milestone is taken away", _holds_bounded,
+         _unbounded),
+        ("an empty milestone passed for the next one", _holds_empty, bounds_nothing),
+        ("a claimed issue taken", _holds_passed_over, claims_unread),
+        ("a stopped issue taken", _holds_passed_over, ungated),
+        ("a refused claim that goes on to a later milestone", _holds_refused_claim, _unbounded),
+        ("a plan's issue passed over", _holds_row_issue, plan_ignored),
+        ("a plan's milestone passed over", _holds_row_milestone, plan_ignored),
+        ("a landing since the plan left unread", _holds_row_older, landing_ignored),
+        ("a plan that would raise the release-branch question", _holds_row_neither, branch_unasked),
+        ("an open milestone the order leaves out placed last", _holds_missing, missing_placed_last),
+        ("an ordering that went unread taken for a read one", _holds_unread, unread_as_empty),
+        ("the plan and the order read against a named issue", _holds_named, _real),
+    ]
+    for label, check, planted in violations:
+        suite.ok(f"{label} is caught", not check(planted), "the check held it")
+    free_one = _unbounded(_nothing_free())
+    suite.ok("⛔ and that planted start takes the free issue of the next milestone",
+             free_one["take"] == "30", repr(free_one["take"]))
+
+    print("\nthe rule, held:")
+    suite.ok("with no plan, or a spent one, the first free issue of the current milestone is taken "
+             "and nothing is asked", _holds_first_free(_real))
+    suite.ok("a routed, a claimed and a stopped issue are passed over, each named with why",
+             _holds_passed_over(_real))
+    suite.ok("⛔ nothing free in the current milestone ends the start, each open issue named with "
+             "what holds it and the later free one nowhere", _holds_bounded(_real))
+    suite.ok("a refused claim goes to the milestone's next free issue, and past the last it ends",
+             _holds_refused_claim(_real))
+    suite.ok("⛔ a milestone open with no open issue ends the start, saying it is not closed yet",
+             _holds_empty(_real))
+    suite.ok("an issue named goes on, with neither the plan nor the order read",
+             _holds_named(lambda ask: decide("/nowhere", "30", ask)))
+    suite.ok("plan row: a free issue the step names is taken", _holds_row_issue(_real))
+    suite.ok("plan row: a milestone with nothing landed since is worked, or ends the start",
+             _holds_row_milestone(_real))
+    suite.ok("plan row: a landing since, or one unread, works the current milestone and says so",
+             _holds_row_older(_real))
+    suite.ok("plan row: anything else works the current milestone, the step not acted on said",
+             _holds_row_neither(_real))
+    suite.ok("⛔ an open milestone missing from the order ends the start, the repair named",
+             _holds_missing(_real))
+    suite.ok("an order, an ordering, a plan or a milestone's issues unread end it with the reason",
+             _holds_unread(_real))
+    suite.ok("no order between milestones takes the ordering's first free issue, and no ordering "
+             "asks for one by its identifier", _holds_no_order(_real))
+    suite.ok("an issue held only by a yielding label comes last", _holds_yielding_last(_real))
+    suite.ok("⛔ one the ordering leaves out too is named with its label", _holds_label_named(_real))
+    suite.ok("⛔ a step whose issue could not be read stays the current one and is said, never "
+             "passed over for a later step", _holds_step_unread(_real))
+    suite.ok("with no order between milestones an issue of the plan falls through to the "
+             "ordering's other free ones", _holds_unordered_falls_through(_real))
+    _check_steps(suite)
     with tempfile.TemporaryDirectory() as tmp:
-        main, side = _repository(tmp)
-        empty_main, _empty_side = _repository(os.path.join(tmp, "empty"))
-        nowhere = os.path.join(tmp, "nowhere")
-        os.makedirs(nowhere)
-
-        # The unread store: a plan file on the side branch that is not JSON.
-        unread_tree = os.path.join(tmp, "unread")
-        os.makedirs(unread_tree)
-        _unread_main, unread_side = _repository(unread_tree)
-        broken = save.plan_path(unread_side)
-        assert broken is not None
-        os.makedirs(os.path.dirname(broken), exist_ok=True)
-        Path(broken).write_text("{ not json", encoding="utf-8")
-
-        # The recorded plan, stated in the main checkout and read from the sibling tree -- the
-        # fallback § 24 states, through the one reading load uses.
-        save.record_plan(
-            main, ["finish the upkeep set", "then #12 and #13", "then the release"],
-            "2026-12-11 09:00", "2026-12-11T09:00:00Z",
-        )
-
-        print("planted violations:")
-
-        def reads_when_named(root: str, named: Optional[str], reader: Optional[Reader],
-                             orderer: Optional[Orderer]) -> Decision:
-            return decide(root, None, reader, orderer)
-
-        suite.ok("a start reading the plan against a named item is caught",
-                 not _holds_named(reads_when_named), "the named-item check held a plan read")
-
-        def asks_over_none(root: str, named: Optional[str], reader: Optional[Reader],
-                           orderer: Optional[Orderer]) -> Decision:
-            got = decide(root, named, reader, orderer)
-            if got["case"] == NO_PLAN:
-                got["question"] = question_for(_plan("x"), ["1"])
-            return got
-
-        suite.ok("a question put with no plan recorded is caught",
-                 not _holds_no_plan(asks_over_none, empty_main),
-                 "the no-plan check held a start that asked anyway")
-
-        def unread_as_none(root: str, named: Optional[str], reader: Optional[Reader],
-                           orderer: Optional[Orderer]) -> Decision:
-            got = decide(root, named, reader, orderer)
-            if got["case"] == UNREAD_PLAN:
-                got.update({"case": NO_PLAN, "exit": GOES_ON, "unestablished": None})
-            return got
-
-        suite.ok("an unread plan taken for no plan is caught",
-                 not _holds_unread(unread_as_none, unread_side),
-                 "the unread check held a start that went on the ordering")
-        suite.ok("a skills root git places no repository at, taken for no plan, is caught",
-                 not _holds_unread(unread_as_none, nowhere),
-                 "the unread check held a start that read no repository as no plan")
-
-        def takes_the_ordering(root: str, named: Optional[str], reader: Optional[Reader],
-                               orderer: Optional[Orderer]) -> Decision:
-            got = decide(root, named, reader, orderer)
-            if got["case"] == RECORDED:
-                got.update({"exit": GOES_ON, "question": None})
-            return got
-
-        suite.ok("a recorded plan passed over for the ordering's candidate is caught",
-                 not _holds_recorded(takes_the_ordering, side),
-                 "the recorded check held a start that asked nothing")
-
-        def ordering_first(root: str, named: Optional[str], reader: Optional[Reader],
-                           orderer: Optional[Orderer]) -> Decision:
-            if orderer is not None:
-                orderer(root)
-            return decide(root, named, reader, _ordering_of(["5", "12"]))
-
-        suite.ok("the ordering read before the plan is caught",
-                 not _holds_recorded(ordering_first, side),
-                 "the recorded check held a start that read the ordering first")
-
-        def recommends_the_ordering(root: str, named: Optional[str], reader: Optional[Reader],
-                                    orderer: Optional[Orderer]) -> Decision:
-            got = decide(root, named, reader, orderer)
-            question = got["question"]
-            if question is not None:
-                for one in question["options"]:
-                    one["recommended"] = one["claims"] == got["candidates"][0]
-            return got
-
-        suite.ok("the ordering's candidate recommended over the plan's offered item is caught",
-                 not _holds_recorded(recommends_the_ordering, side),
-                 "the recorded check held the wrong recommendation")
-
-        def drops_other_work(root: str, named: Optional[str], reader: Optional[Reader],
-                             orderer: Optional[Orderer]) -> Decision:
-            got = decide(root, named, reader, orderer)
-            question = got["question"]
-            if question is not None:
-                question["options"] = [one for one in question["options"]
-                                       if "nothing is claimed" not in one["label"]]
-            return got
-
-        suite.ok("a question with no answer that claims nothing is caught",
-                 not _holds_recorded(drops_other_work, side),
-                 "the recorded check held a question with no other-work answer")
-
-        def first_named(plan: save.Plan, candidates: Optional[list[str]]) -> Question:
-            got = question_for(plan, None)
-            if candidates:
-                got["options"].insert(1, {"label": "x", "claims": candidates[0],
-                                          "recommended": False})
-            return got
-
-        suite.ok("a plan identifier recommended though the ordering does not offer it is caught",
-                 not _holds_offered_only(first_named),
-                 "the offered-only check held a recommendation the ordering never offered")
-
-        def ignores_claims(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                           members: Members) -> Decision:
-            return _full_real(reader, orderer, _claims({}), grouper, members)
-
-        suite.ok("a claimed candidate offered in the question is caught",
-                 not _holds_claimed_dropped(ignores_claims),
-                 "the claimed check held a question offering a claimed item")
-
-        def always_asks(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                        members: Members) -> Decision:
-            return _full_real(reader, orderer, claims, _grouping(), members)
-
-        suite.ok("a step naming the grouping that still asks is caught",
-                 not _holds_grouping_takes(always_asks),
-                 "the grouping check held a start that asked")
-
-        def whole_ordering(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                           members: Members) -> Decision:
-            # The defect measured on 2026-12-18: the value's arm puts the question built over the
-            # whole ordering, so a later value's first free candidate is offered.
-            got = _full_real(reader, orderer, claims, grouper, members)
-            plan = got["plan"]
-            if plan is not None and got["take"] is None:
-                got["question"] = question_for(plan, ["12"], namer_from(_titles), None, UNGATED, (),
-                                               None, _titles)
-            return got
-
-        suite.ok("a later value's candidate offered where the step's value has none free is "
-                 "caught", not _holds_value_confined(whole_ordering),
-                 "the confinement check held a question offering an item of 0.3.0")
-
-        def ignores_routes(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                           members: Members) -> Decision:
-            def unrouted(root: str, value: str) -> tuple[Optional[list[Member]], str]:
-                listed, why = members(root, value)
-                return ([{**one, "routed": None} for one in listed or []], why)
-            return _full_real(reader, orderer, claims, grouper, unrouted)
-
-        suite.ok("a routed item taken by the grouping arm is caught",
-                 not _holds_routed_not_taken(ignores_routes),
-                 "the routed check held a start that took a routed item")
-
-        def takes_anyway(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                         members: Members) -> Decision:
-            got = _full_real(reader, orderer, claims, grouper, members)
-            if got["question"] is not None and got["candidates"]:
-                got.update({"case": TAKES, "exit": GOES_ON, "take": got["candidates"][0],
-                            "question": None})
-            return got
-
-        suite.ok("a step naming nothing taken without the question is caught",
-                 not _holds_nothing_named(takes_anyway),
-                 "the nothing-named check held a start that asked nothing")
-
-        def first_value_taken(reader: Reader, orderer: Orderer, claims: Claims,
-                              grouper: Grouper, members: Members) -> Decision:
-            def first_only(root: str) -> Grouping:
-                found = grouper(root)
-                return {"values": found["values"][:1], "why": found["why"]}
-            return _full_real(reader, orderer, claims, first_only, members)
-
-        suite.ok("a take the readiness list was not asked about is caught",
-                 not _holds_take_gated(lambda _root: (None, "planted: no list read")),
-                 "the gated-take check held a start that took an item the list stops")
-
-        def done_unread(plan: save.Plan, candidates: Optional[list[str]],
-                        finished: Optional[Finished]) -> Question:
-            return question_for(plan, candidates, None, _gate_done)
-
-        suite.ok("a question offering a done item as `claims` is caught",
-                 not _holds_done_not_offered(done_unread),
-                 "the done check held a question offering a done item")
-
-        def one_paragraph(plan: save.Plan, candidates: Optional[list[str]],
-                          finished: Optional[Finished]) -> Question:
-            got = question_for(plan, candidates, None, _gate_done, finished=finished)
-            got["question"] = " ".join(line for line in got["question"].split("\n") if line)
-            return got
-
-        suite.ok("a question run into one paragraph is caught",
-                 not _holds_laid_out(one_paragraph),
-                 "the layout check held a one-paragraph question")
-        suite.ok("the question shows the plan's steps and the done step in lines, the ask last "
-                 "and alone", _holds_laid_out(_done_question))
-
-        def held_flat(plan: save.Plan, held: tuple[str, Sequence[tuple[str, str]]]) -> Question:
-            got = _held_question(plan, held)
-            text = got["question"]
-            got["question"] = text.replace(f"\n\n{_HELD_HEADING}", f"\n{_HELD_HEADING}", 1)
-            return got
-
-        suite.ok("⛔ a held step's items run into the plan's steps with no blank line is caught",
-                 not _holds_grouped(held_flat),
-                 "the grouping check held a question with no blank line before the held group")
-        suite.ok("⛔ the plan's steps and a step's held items are two groups, the heading labelling "
-                 "its items once with a blank line before it, the ask last and alone",
-                 _holds_grouped(_held_question))
-
-        def titled_twice(plan: save.Plan, candidates: list[str], finished: Finished,
-                         titles: Titler) -> Question:
-            got = question_for(plan, candidates, namer_from(titles), _gate_done,
-                               finished=finished)
-            got["question"] = "\n".join([*_steps_named(plan["steps"], titles, None),
-                                         *(f"Of these, {one}." for one in got["finished"]),
-                                         got["question"]])
-            return got
-
-        suite.ok("a question titling an item its option or its done step already titles is "
-                 "caught", not _holds_titled_once(titled_twice),
-                 "the titled-once check held a title repeated")
-        suite.ok("each item the question names is titled once, an offered one in its option",
-                 _holds_titled_once(_titled_question))
-
-        def by_word(plan: save.Plan, candidates: Optional[list[str]],
-                    finished: Optional[Finished]) -> Question:
-            def word(identifier: str) -> Optional[str]:
-                status = finished(identifier) if finished else None
-                return status if status == "Done" else None
-            return question_for(plan, candidates, None, _gate_done, finished=word)
-
-        suite.ok("done read by matching the word `Done` is caught on a last status named "
-                 "otherwise", not _holds_done_not_offered(by_word, "Shipped"),
-                 "the done check held a reading that matched a status word")
-
-        def first_done_offered(plan: save.Plan, candidates: Optional[list[str]],
-                               finished: Optional[Finished]) -> Question:
-            return question_for(plan, candidates, None, _gate_done)
-
-        suite.ok("a question offering the ordering's done candidate as `claims` is caught",
-                 not _holds_ordering_done_passed(first_done_offered),
-                 "the ordering-done check held a done candidate offered")
-
-        def word_done(tracker: ItemReader) -> Finished:
-            def read(identifier: str) -> Optional[str]:
-                answered = _Terminal().invoke("read_item", identifier)
-                return "Done" if answered.result["status"] == "Done" else None
-            return read
-
-        suite.ok("done read by the status word `Done` rather than the terminal role is caught",
-                 not _holds_terminal_read(word_done),
-                 "the terminal check held a reading of the word `Done`")
-
-        def stops_on_finished(steps: list[str], finished: Optional[Finished]
-                              ) -> tuple[Optional[int], list[str], list[str]]:
-            return current_step(steps, [])
-
-        suite.ok("a `current_step` that stops on a finished step is caught",
-                 not _holds_finished_step_passed(stops_on_finished),
-                 "the finished-step check held a step that is done")
-
-        def done_as_stop(plan: save.Plan, candidates: Optional[list[str]],
-                         finished: Optional[Finished]) -> Question:
-            return question_for(plan, candidates, None, _gate_done,
-                                finished=lambda _identifier: "Done")
-
-        suite.ok("an item in progress read as done, so no longer offered, is caught",
-                 not _holds_liftable_offered(done_as_stop),
-                 "the liftable check held an in-progress item taken for done")
-
-        suite.ok("a step naming two values that takes from the first is caught",
-                 not _holds_step_chooses(first_value_taken),
-                 "the step check held a start that took from one of two values")
-
-        def by_number(root: str, named: Optional[str], reader: Optional[Reader],
-                      orderer: Optional[Orderer]) -> Decision:
-            got = decide(root, named, reader, orderer, _titles)
-            got["candidates_named"] = list(got["candidates"])
-            question = got["question"]
-            if question is not None:
-                for one in question["options"]:
-                    if one["claims"]:
-                        one["label"] = f"Take #{one['claims']}"
-            return got
-
-        suite.ok("a candidate or an option naming its item by number alone is caught",
-                 not _holds_titled(by_number, side),
-                 "the titled check held a question naming work by number")
-
-        def steps_as_recorded(root: str, named: Optional[str], reader: Optional[Reader],
-                              orderer: Optional[Orderer]) -> Decision:
-            got = decide(root, named, reader, orderer, _titles)
-            plan = got["plan"]
-            got["steps_named"] = list(plan["steps"]) if plan else []
-            return got
-
-        suite.ok("a plan step shown with its identifiers bare is caught",
-                 not _holds_titled(steps_as_recorded, side),
-                 "the titled check held a plan shown by number")
-
-        suite.ok("a reading that keeps a spent plan current is caught",
-                 not _holds_spent(_kept_current),
-                 "the spent check held a plan whose every work step is finished")
-
-        def raw_first(plan: save.Plan, candidates: Optional[list[str]],
-                      gate: Optional[Gate]) -> Question:
-            return question_for(plan, candidates, None, None)
-
-        suite.ok("the ordering's raw first line offered to claim past the gate is caught",
-                 not _holds_gated(raw_first), "the gated check held an ungated offer")
-
-        def silent(plan: save.Plan, candidates: Optional[list[str]],
-                   gate: Optional[Gate]) -> Question:
-            got = question_for(plan, candidates, None, gate)
-            got["offered_unchecked"] = None
-            for one in got["options"]:
-                one["label"] = one["label"].split(" (not gated")[0]
-            return got
-
-        suite.ok("a candidate offered unread or ungated without saying so is caught",
-                 not _holds_said_ungated(silent), "the ungated check held a silent offer")
-
-        def plan_item_waved(plan: save.Plan, candidates: Optional[list[str]],
-                            gate: Optional[Gate]) -> Question:
-            return question_for(plan, candidates, None,
-                                lambda item: ([], [], None) if gate is None else
-                                ([], [], None) if item in ("66", "79") else gate(item))
-
-        suite.ok("a plan item recommended without the gate's reading is caught",
-                 not _holds_plan_item_gated(plan_item_waved),
-                 "the plan-item check held an item the gate was never asked about")
-
-        def cut_as_none(candidates: list[str]) -> list[str]:
-            said = decide(side, None, None, _ordering_of(candidates), _titles,
-                          lambda _root: (lambda _item: (["held"], [], None), ""))["report"]
-            return [one.replace("None of the first", "No candidate of the ordering")
-                    .replace("the rest were not asked", "") for one in said]
-
-        suite.ok("a walk cut at its bound reported as no candidate admitted is caught",
-                 not _holds_cut_said(cut_as_none), "the cut check held a cut read as none")
-
-        def empty_as_none(candidates: list[str]) -> list[str]:
-            said = decide(side, None, None, _ordering_of(candidates), _titles,
-                          lambda _root: (lambda _item: (["held"], [], None), ""))["report"]
-            return [*said, "No candidate of the ordering is one the readiness list admits."] \
-                if not candidates else said
-
-        suite.ok("an empty ordering reported as no candidate admitted is caught",
-                 not _holds_cut_said(empty_as_none), "the cut check held an empty ordering")
-
-        reads_items = current_step
-
-        def items_only(steps: list[str], values: list[str], offered: Optional[list[str]] = None,
-                       finished: Optional[Finished] = None, released: Optional[Released] = None
-                       ) -> tuple[Optional[int], list[str], list[str]]:
-            return reads_items(steps, values, offered, finished)
-
-        this_module = sys.modules[__name__]
-        setattr(this_module, "current_step", items_only)  # noqa: B010 -- put back below
-        try:
-            ignored = _holds_released_passed(released_from(_Marks(), "grouping"))
-        finally:
-            setattr(this_module, "current_step", reads_items)  # noqa: B010
-        suite.ok("a `current_step` reading only a step's items, the value's release ignored, is "
-                 "caught", not ignored, "the released check held a step whose value is released")
-
-        def any_answer(tracker: _GroupingReader, grouping: Optional[str]) -> Released:
-            def read(value: str) -> Optional[str]:
-                try:
-                    tracker.released_in(grouping, value)
-                except Exception:  # noqa: BLE001
-                    return None
-                return "reads released on the tracker"
-            return read
-
-        suite.ok("a failed or absent released reading taken for released is caught",
-                 not _holds_released_read(any_answer),
-                 "the released-read check held a failed reading as released")
-        suite.ok("a failed released reading that passes the step over is caught",
-                 not _holds_unreleased_current(any_answer(_Marks(), "failed")),
-                 "the current check held a step passed over on a failed reading")
-
-        def skips_landing(reader: Reader, landing: Lander) -> Decision:
-            # The defect measured on 2026-12-18: the value arm takes without reading the landing.
-            return _stale_real(reader, _landed(_BEFORE))
-
-        suite.ok("⛔ a value step taken with no reading of the landing since the plan is caught",
-                 not _holds_stale(skips_landing),
-                 "the stale check held a start that took off a plan stated before a landing")
-
-        def unread_as_fresh(reader: Reader, landing: Lander) -> Decision:
-            def fresh(value: str, since: Optional[datetime.datetime]) -> Landing:
-                got = landing(value, since)
-                return _landed(_BEFORE)(value, since) if got["why"] or since is None else got
-            return _stale_real(reader, fresh)
-
-        suite.ok("an unzoned `stated` or an unread landing taken for a current plan is caught",
-                 not _holds_unread_stale(unread_as_fresh),
-                 "the unread check held a start that took over an unread side")
-
-        def confirmation_ignored(reader: Reader, landing: Lander) -> Decision:
-            def unconfirmed(root: str) -> save.PlanReading:
-                found = reader(root)
-                if found["plan"] is not None:
-                    found["plan"].pop("confirmed", None)
-                return found
-            return _stale_real(unconfirmed, landing)
-
-        suite.ok("a confirmation the start does not read is caught",
-                 not _holds_confirmed(confirmation_ignored),
-                 "the confirmed check held a start that asked again over the same landing")
-
-        print("\nthe rule, held:")
-        suite.ok("⛔ a value step stated before a landing on its branch asks whether the plan "
-                 "stands, the ask last and alone, offering it stands, retire it, or a named item",
-                 _holds_stale(_stale_real))
-        suite.ok("a value step stated after the latest landing takes, asking nothing",
-                 _holds_fresh(_stale_real))
-        suite.ok("an unzoned `stated` and an unread landing each ask, saying what went unread",
-                 _holds_unread_stale(_stale_real))
-        suite.ok("a confirmation after the landing takes, and a later landing asks again",
-                 _holds_confirmed(_stale_real))
-        confirmed_root = os.path.join(tmp, "confirmed")
-        os.makedirs(confirmed_root)
-        confirmed_main, _confirmed_side = _repository(confirmed_root)
-        save.record_plan(confirmed_main, [_STEP], PLANTED_STATED, "r")
-        before_confirm = _stale_real(save.read_plan, _landed(_AFTER), confirmed_main)
-        save.confirm_plan(confirmed_main, "2026-12-19T10:00:00+00:00", "now")
-        after_confirm = _stale_real(save.read_plan, _landed(_AFTER), confirmed_main)
-        after_later = _stale_real(save.read_plan, _landed("2026-12-19T12:00:00+00:00"),
-                                  confirmed_main)
-        suite.ok("the confirmation `save.py confirm-plan` records takes over the same landing, and "
-                 "a landing after it asks again",
-                 [before_confirm["case"], after_confirm["case"], after_later["case"]]
-                 == [STALE, TAKES, STALE],
-                 repr([before_confirm["case"], after_confirm["case"], after_later["case"]]))
-        stale_asked = before_confirm["question"]
-        stale_options = stale_asked["options"] if stale_asked is not None else []
-        suite.ok("the answers' commands name the checkout the plan is confirmed or retired from",
-                 len(stale_options) == 3
-                 and f'--standing-in "{confirmed_main}"' in stale_options[0].get("records", "")
-                 and f'--standing-in "{confirmed_main}"' in stale_options[1].get("records", ""),
-                 repr(stale_options))
-
-        def real_landing(root: str) -> Decision:
-            return decide(root, None, _recorded(_STEP), _ordering_of(["12"]), titles=_titles,
-                          gating=lambda _root: (None, "planted: no list read"),
-                          claims=_claims({}), grouper=_grouping("0.2.0"),
-                          members=_members({"0.2.0": _in("12")}),
-                          finished=lambda _item: None, released=lambda _value: None)
-
-        release_world = os.path.join(tmp, "release")
-        os.makedirs(release_world)
-        _origin, one, two = _landing_world(release_world, absent_default=False)
-        _git(two, "checkout", "--quiet", "-b", "release/0.2.0")
-        _commit_at(two, _AFTER, "landed on the release after the plan")
-        _git(two, "push", "--quiet", "origin", "release/0.2.0")
-        on_release = real_landing(one)
-        suite.ok("⛔ under `ref_prefix`, a commit on the remote's `release/0.2.0` after the plan "
-                 "asks, naming `release/0.2.0`",
-                 on_release["case"] == STALE and "release/0.2.0" in "\n".join(on_release["report"])
-                 and on_release["question"] is not None
-                 and "`origin/release/0.2.0`" in on_release["question"]["question"],
-                 "\n".join(on_release["report"]))
-        default_world = os.path.join(tmp, "default")
-        os.makedirs(default_world)
-        _origin, one, two = _landing_world(default_world, absent_default=True)
-        quiet = real_landing(one)
-        _commit_at(two, _AFTER, "landed on the default after the plan")
-        _git(two, "push", "--quiet", "origin", "main")
-        on_default = real_landing(one)
-        suite.ok("⛔ under `ref_absent: default` with no `release/0.2.0`, the default before the "
-                 "plan takes, and a commit on it after the plan asks, naming the default",
-                 quiet["case"] == TAKES and on_default["case"] == STALE
-                 and "origin/main" in "\n".join(on_default["report"]),
-                 f"{quiet['case']} {on_default['report']}")
-        tree_world = os.path.join(tmp, "tree")
-        os.makedirs(tree_world)
-        _origin, one, two = _landing_world(tree_world, absent_default=True)
-        save.record_plan(one, [_STEP], PLANTED_STATED, "r")
-        side_tree = os.path.join(tree_world, "side")
-        _git(one, "worktree", "add", "--quiet", "-b", "feature/1-side", side_tree)
-        os.makedirs(os.path.join(side_tree, ".claude"), exist_ok=True)
-        Path(side_tree, ".claude", "mjolnir.yaml").write_text(
-            Path(one, ".claude", "mjolnir.yaml").read_text())
-        _commit_at(two, _AFTER, "landed after the plan, not yet in the checkout's main")
-        _git(two, "push", "--quiet", "origin", "main")
-
-        def from_store(root: str) -> Decision:
-            return decide(root, None, None, _ordering_of(["12"]), titles=_titles,
-                          gating=lambda _root: (None, "planted: no list read"),
-                          claims=_claims({}), grouper=_grouping("0.2.0"),
-                          members=_members({"0.2.0": _in("12")}),
-                          finished=lambda _item: None, released=lambda _value: None)
-
-        local_main = subprocess.run(["git", "-C", one, "log", "-1", "--format=%cI", "main"],
-                                    capture_output=True, text=True, check=False).stdout.strip()
-        in_checkout, in_tree = from_store(one), from_store(side_tree)
-        suite.ok("⛔ a tree reading the main checkout's plan gives the checkout's case over the "
-                 "remote-tracking ref, while the checkout's local `main` stands behind it",
-                 in_tree["from_checkout"] and in_checkout["case"] == in_tree["case"] == STALE
-                 and save.zoned_time(local_main) == save.zoned_time(_BEFORE),
-                 f"{in_checkout['case']} {in_tree['case']} {local_main}")
-        lone = os.path.join(tmp, "lone")
-        subprocess.run(["git", "init", "--quiet", "--initial-branch=main", lone], check=True,
-                       capture_output=True)
-        _commit_at(lone, _BEFORE, "root, before the plan")
-        lone_config = Path(tree_world, "one", ".claude", "mjolnir.yaml").read_text()
-        os.makedirs(os.path.join(lone, ".claude"))
-        Path(lone, ".claude", "mjolnir.yaml").write_text(lone_config)
-        save.record_plan(lone, [_STEP], PLANTED_STATED, "r")
-        lone_tree = os.path.join(tmp, "lone-tree")
-        _git(lone, "worktree", "add", "--quiet", "-b", "feature/2-lone", lone_tree)
-        os.makedirs(os.path.join(lone_tree, ".claude"), exist_ok=True)
-        Path(lone_tree, ".claude", "mjolnir.yaml").write_text(lone_config)
-        _commit_at(lone_tree, _AFTER, "the tree's own work, after the plan, landed nowhere")
-        lone_checkout, lone_in_tree = from_store(lone), from_store(lone_tree)
-        suite.ok("⛔ with no remote, a tree reads the branch its checkout reads, so the tree's own "
-                 "unlanded commit after the plan is no landing",
-                 lone_checkout["case"] == lone_in_tree["case"] == TAKES,
-                 f"{lone_checkout['case']} {lone_in_tree['case']} {lone_in_tree['report']}")
-        suite.ok("a plan whose every work step is finished is read as no plan, said spent; a "
-                 "step owed after the work, an item open or unread, or a value step keeps it",
-                 _holds_spent(_spent_real))
-        suite.ok("a done item is never offered to claim; a later open item is recommended from "
-                 "its step; with none left the question says the step is done",
-                 _holds_done_not_offered(_done_question))
-        suite.ok("done is the tracker's terminal role, so a last status named `Shipped` reads "
-                 "the same", _holds_done_not_offered(_done_question, "Shipped"))
-        suite.ok("the ordering's done candidate is passed over, said done, and the next one is "
-                 "offered", _holds_ordering_done_passed(_done_question))
-        suite.ok("done is the port's `reached` at terminal, never the word `Done`",
-                 _holds_terminal_read(lambda tracker: finished_from(tracker, "/nowhere")))
-        suite.ok("an item in progress is still offered with its stop, as #703 settled",
-                 _holds_liftable_offered(_done_question))
-        suite.ok("`current_step` passes over a step whose items are all done, and no other",
-                 _holds_finished_step_passed(
-                     lambda steps, finished: current_step(steps, [], None, finished)))
-        finished_report = decide("/nowhere", None, _recorded(*_DONE_PLAN), _ordering_of(None),
-                                 titles=_titles, gating=lambda _root: (_gate_done, ""),
-                                 claims=_claims({}), grouper=_grouping(), members=_members({}),
-                                 finished=_finished({"12": "Done"}))
-        finished_said = "\n".join(finished_report["report"])
-        suite.ok("the start's report names the finished step, its item by title and its status",
-                 '#12 "Read the plan first" is in `Done`' in finished_said
-                 and finished_report["question"] is not None
-                 and finished_report["question"]["recommended_item"] is None, finished_said)
-        suite.ok("a step naming 0.2.0 and no item, 0.2.0 read released, is passed over: step 2's "
-                 "#12 is recommended and no line names step 1's value as current",
-                 _holds_released_passed(released_from(_Marks(), "grouping")))
-        suite.ok("0.2.0 read not released keeps step 1 current, the question confined to it",
-                 _holds_unreleased_current(lambda _value: None))
-        suite.ok("0.2.0 whose reading failed keeps step 1 current, the question confined to it",
-                 _holds_unreleased_current(lambda value: released_from(_Marks(), "grouping")(
-                     "failed" if value == "0.2.0" else value)))
-        suite.ok("released is a performed answer saying so; open, failed, absent and raised are "
-                 "not", _holds_released_read(released_from))
-        unoffered = ["wait while 0.2.0 ships, see #774", "then #12"]
-        shipped_only: Released = lambda value: "reads released" if value == "0.2.0" else None
-        suite.ok("a value step naming an identifier the ordering does not offer is passed over "
-                 "and said done alike, by one reading of which identifiers are items",
-                 current_step(unoffered, ["0.2.0", "0.3.0"], ["12"], _finished({}),
-                              shipped_only)[0] == 2
-                 and any(one.startswith("step 1 is done, 0.2.0")
-                         for one in finished_steps(unoffered, _finished({}), _unasked,
-                                                   ["0.2.0", "0.3.0"], shipped_only, ["12"])))
-        closing = ["complete #12", "then wait while 0.2.0 ships"]
-        suite.ok("a plan whose items are done and whose last step's value reads released is spent; "
-                 "the value open, or the reading ignored, it is not",
-                 spent(closing, ["0.2.0"], _finished({"12": "Done"}), shipped_only)
-                 == [("12", "Done")]
-                 and spent(closing, ["0.2.0"], _finished({"12": "Done"}),
-                           lambda _value: None) is None
-                 and spent(closing, ["0.2.0"], _finished({"12": "Done"})) is None)
-        suite.ok("a step naming items and a value keeps the item reading, the value released",
-                 current_step(["work #12 in 0.2.0"], ["0.2.0"], None, _finished({}),
-                              lambda _value: "reads released") == (1, ["12"], ["0.2.0"]))
-        suite.ok("a claimed candidate is dropped, named with its ref, and never offered",
-                 _holds_claimed_dropped(_full_real))
-        suite.ok("an item the question offers enters auto-picked with the candidates it falls "
-                 "through to, and an item the person types in enters named",
-                 _holds_offered_enters(_full_real, _stale_real))
-        suite.ok("with no ordering, a refused pick falls through to the current value's free "
-                 "open items, the person's own first",
-                 _holds_unordered_pool(_unordered_real))
-        suite.ok("the current value is read in the record's grouping, the only one, or the one "
-                 "the tracker marks current, and of several otherwise in none",
-                 _holds_current_grouping(current_grouping))
-
-        def first_of_several(groupings: Mapping[str, Mapping[str, object]],
-                             record: Optional[str]) -> tuple[Optional[str], str]:
-            return (record or next(iter(groupings), None)), "planted: the first"
-
-        suite.ok("the first of several groupings read as the current one is caught",
-                 not _holds_current_grouping(first_of_several),
-                 "the grouping check held the first of several")
-
-        def single_form_only(groupings: Mapping[str, Mapping[str, object]],
-                             record: Optional[str]) -> tuple[Optional[str], str]:
-            # The defect the review found: only the single form's grouping is read at all.
-            return (record or ("grouping" if "grouping" in groupings else None)), "planted"
-
-        suite.ok("a collection of groupings read as no grouping is caught",
-                 not _holds_current_grouping(single_form_only),
-                 "the grouping check held a collection read as none")
-
-        def offered_as_named(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                             members: Members) -> Decision:
-            got = _full_real(reader, orderer, claims, grouper, members)
-            for one in (got["question"] or {"options": []})["options"]:
-                if one["claims"]:
-                    one["enters"] = NAMED_PICK
-            return got
-
-        def stale_as_named(reader: Reader, landing: Lander) -> Decision:
-            got = _stale_real(reader, landing)
-            for one in (got["question"] or {"options": []})["options"]:
-                if one["claims"]:
-                    one["enters"] = NAMED_PICK
-            return got
-
-        suite.ok("an offered pick made to stop on a refused take, entering as named, is caught",
-                 not _holds_offered_enters(offered_as_named, _stale_real)
-                 and not _holds_offered_enters(_full_real, stale_as_named),
-                 "the entry check held an offered pick that stops and asks")
-
-        def nothing_to_fall_to(reader: Reader, orderer: Orderer, claims: Claims,
-                               grouper: Grouper, members: Members) -> Decision:
-            got = _full_real(reader, orderer, claims, grouper, members)
-            for one in (got["question"] or {"options": []})["options"]:
-                if one["claims"]:
-                    one["then"] = []
-            return got
-
-        suite.ok("an offered pick with no candidate to fall through to is caught",
-                 not _holds_offered_enters(nothing_to_fall_to, _stale_real),
-                 "the entry check held a pick that falls through to nothing")
-
-        def typed_as_offered(reader: Reader, orderer: Orderer, claims: Claims,
-                             grouper: Grouper, members: Members) -> Decision:
-            got = _full_real(reader, orderer, claims, grouper, members)
-            for one in (got["question"] or {"options": []})["options"]:
-                if one["label"] == PERSON_NAMES:
-                    one["enters"] = AUTO_PICKED
-            return got
-
-        suite.ok("an item the person types in treated as auto-picked is caught",
-                 not _holds_offered_enters(typed_as_offered, _stale_real),
-                 "the entry check held a typed item that falls through")
-
-        def mine_last(grouper: Grouper, members: Members, claims: Claims,
-                      current: Current) -> Decision:
-            def unmarked(root: str, value: str) -> tuple[Optional[list[Member]], str]:
-                listed, why = members(root, value)
-                return ([{**one, "mine": False} for one in listed] if listed is not None
-                        else None), why
-            return _unordered_real(grouper, unmarked, claims, current)
-
-        suite.ok("a pool that does not put the person's own items first is caught",
-                 not _holds_unordered_pool(mine_last),
-                 "the pool check held a pool read without the person's own first")
-
-        def claimed_kept(grouper: Grouper, members: Members, claims: Claims,
-                         current: Current) -> Decision:
-            return _unordered_real(grouper, members, _claims({}), current)
-
-        suite.ok("a pool keeping a claimed item is caught",
-                 not _holds_unordered_pool(claimed_kept),
-                 "the pool check held a pool with a claimed item")
-
-        def asks_at_once(grouper: Grouper, members: Members, claims: Claims,
-                         current: Current) -> Decision:
-            got = _unordered_real(grouper, members, claims, current)
-            got["fall_through"] = []
-            entered(got["question"], [])
-            return got
-
-        suite.ok("with no ordering, a refused pick that asks for an item by number though the "
-                 "value holds a free one is caught",
-                 not _holds_unordered_pool(asks_at_once),
-                 "the pool check held a start that asked with an item claimable")
-
-        def no_retire(plan: save.Plan, candidates: Optional[list[str]], held: Held) -> Question:
-            got = _arm_question(plan, candidates, held)
-            got["options"] = [one for one in got["options"]
-                              if "retire-plan" not in one.get("records", "")]
-            return got
-
-        suite.ok("a question with no answer retiring the plan is caught",
-                 not _holds_retire_offered(no_retire),
-                 "the retire check held a question whose every answer keeps the plan")
-
-        def five_options(plan: save.Plan, candidates: Optional[list[str]],
-                         held: Held) -> Question:
-            got = _arm_question(plan, candidates, held)
-            if all(one["label"] != PERSON_NAMES for one in got["options"]):
-                got["options"].insert(0, {"label": PERSON_NAMES, "claims": None,
-                                          "recommended": False})
-            return got
-
-        suite.ok("a question of five options is caught",
-                 not _holds_retire_offered(five_options),
-                 "the retire check held more options than the question tool takes")
-
-        def folds_in_silence(plan: save.Plan, candidates: Optional[list[str]],
-                             held: Held) -> Question:
-            got = _arm_question(plan, candidates, held)
-            got["question"] = "\n".join(line for line in got["question"].split("\n")
-                                        if "typing its identifier" not in line)
-            return got
-
-        suite.ok("an answer folded without the question saying so is caught",
-                 not _holds_retire_offered(folds_in_silence),
-                 "the retire check held a question that hides an answer")
-
-        def unread_as_read(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                           members: Members) -> Decision:
-            return _full_real(reader, orderer, claims,
-                              lambda root: {"values": grouper(root)["values"], "why": "read"},
-                              members)
-
-        suite.ok("values that went unread taken for a plan naming none is caught",
-                 not _holds_unfinishable_said(unread_as_read),
-                 "the unfinishable check held a plan whose steps may name a value")
-
-        def values_dropped(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
-                           members: Members) -> Decision:
-            def valueless(root: str) -> Grouping:
-                got = grouper(root)
-                return {"values": [], "why": got["why"]}
-            return _full_real(reader, orderer, claims, valueless, members)
-
-        suite.ok("a plan naming a grouping value said to name no work is caught",
-                 not _holds_unfinishable_said(values_dropped),
-                 "the unfinishable check held a plan a value's release finishes")
-
-        def retires_from_the_tree(root: str) -> Decision:
-            def this_tree(_found: re.Match[str]) -> str:
-                return f'--standing-in "{root}"'
-
-            got = _store_real(root)
-            for one in (got["question"] or {"options": []})["options"]:
-                if "records" in one:
-                    one["records"] = re.sub(r'--standing-in "[^"]*"', this_tree, one["records"])
-            return got
-
-        suite.ok("a retire run from the tree that only shows the plan is caught",
-                 not _holds_retired(retires_from_the_tree, os.path.join(tmp, "retired-wrong")),
-                 "the retired check held a command naming the wrong checkout")
-        suite.ok("every arm of the question offers retiring the plan within four options, and "
-                 "says where a folded answer went", _holds_retire_offered(_arm_question))
-        suite.ok("a plan naming no work says no reading can finish it; one naming an item or a "
-                 "value, or values unread, does not", _holds_unfinishable_said(_full_real))
-        suite.ok("the retire a tree is offered runs in the main checkout, asking wrote nothing, "
-                 "and the next start reads no plan",
-                 _holds_retired(_store_real, os.path.join(tmp, "retired")))
-        suite.ok("a step naming the grouping takes its first free candidate, quoting the step",
-                 _holds_grouping_takes(_full_real))
-        suite.ok("a step whose value has no free item offers nothing outside it, naming each "
-                 "held item with its ref", _holds_value_confined(_full_real))
-        def waits_on_5(one: str) -> tuple[list[str], list[str], Optional[str]]:
-            return ([], ["5"], None) if one == "13" else ([], [], None)
-
-        suite.ok("an item of the value the ordering leaves out is named with its stop",
-                 _holds_value_names_stops(lambda _root: (waits_on_5, "")))
-        suite.ok("an item of the value named without the stop that keeps it is caught",
-                 not _holds_value_names_stops(lambda _root: (None, "planted: no gate read")),
-                 "the stop check held a question that named no stop")
-        suite.ok("an item a route takes away is named and never taken by the grouping arm",
-                 _holds_routed_not_taken(_full_real))
-        suite.ok("a plan naming neither an item nor a grouping value asks, unchanged",
-                 _holds_nothing_named(_full_real))
-        suite.ok("a token that is no item makes no step current, two values ask, and the "
-                 "fallback items are named by title", _holds_step_chooses(_full_real))
-        suite.ok("an item the readiness list would stop is never taken, and is named",
-                 _holds_take_gated(lambda _root: (_gate, "")))
-        suite.ok("a grouping value is named as a whole word, a closing full stop included",
-                 values_in("works on 0.2.0.", ["0.2.0"]) == ["0.2.0"]
-                 and values_in("on 10.2.0 and 0.2.0-dev", ["0.2.0"]) == [])
-        held_by_hand = question_for(_plan("upkeep"), ["65", "66"], None, _gate)
-        yielded_by_hand = question_for(_plan("upkeep"), ["65", "66"], None, _gate,
-                                       yielding=["hands-on"])
-        suite.ok("a candidate held only by a yielding label is offered once nothing else in the "
-                 "order is, saying the start reads its grouping, and held otherwise",
-                 held_by_hand["offered_item"] is None
-                 and yielded_by_hand["offered_item"] == "65"
-                 and "yields only where" in str(yielded_by_hand["offered_unchecked"]),
-                 repr([held_by_hand["offered_item"], yielded_by_hand["offered_unchecked"]]))
-        suite.ok("the plan's item offered back as the only candidate, held by a yielding label, is "
-                 "one answer, so taking an item the person names stays listed",
-                 _holds_yielding_once(question_for(_plan("then #65"), ["65"], None, _gate,
-                                                   yielding=["hands-on"])))
-        suite.ok("a question offering two answers to claim, where one item is held, is caught",
-                 not _holds_yielding_once(question_for(_plan("then #65"), ["65", "78"], None,
-                                                       _gate)),
-                 "the yielding check held two answers")
-        suite.ok("the candidate offered is the first the readiness list admits, each one passed "
-                 "over named with what stopped it", _holds_gated(_gated_question))
-        suite.ok("a candidate offered ungated, or unread by the gate, says it was not gated",
-                 _holds_said_ungated(_gated_question))
-        suite.ok("the plan's item is gated: unread it is recommended unchecked, stopped it is "
-                 "not recommended", _holds_plan_item_gated(_gated_question))
-        reported = decide(side, None, None, _ordering_of(["65", "66", "78"]), _titles,
-                          lambda _root: (_gate, ""))
-        said = "\n".join(reported["report"])
-        suite.ok("the start's report names every candidate passed over, with its title",
-                 "Passed over" in said and '#65 (' in said and "hands-on" in said
-                 and item_names.bare(_put_to_the_person(reported)) == [], said)
-        suite.ok("a walk cut at its bound says the candidates past it were not asked, and an "
-                 "empty ordering is no gate verdict",
-                 _holds_cut_said(lambda candidates: decide(
-                     side, None, None, _ordering_of(candidates), _titles,
-                     lambda _root: (lambda _item: (["held"], [], None), ""))["report"]))
-        no_gate, why_none = read_gate(side)
-        suite.ok("a root whose configuration cannot be read yields no gate, said why",
-                 no_gate is None and bool(why_none), why_none)
-        suite.ok("every candidate, option and step names its work by title, an unread one said so",
-                 _holds_titled(_real, side))
-        asked: list[str] = []
-
-        def recording(identifier: str) -> tuple[Optional[str], Optional[str]]:
-            asked.append(identifier)
-            return _titles(identifier)
-
-        steps = _steps_named(["land PR 598, then " + "UTF" + "-8 and #12"], recording, None)
-        suite.ok("a step's work named in words is titled, and a token that is no item is not "
-                 "asked about", asked == ["12", "598"] and item_names.bare(steps[0]) == [],
-                 f"asked {asked}, shown {steps}")
-        suite.ok("an item named goes on, and neither the plan nor the ordering is read",
-                 _holds_named(_real))
-        suite.ok("no plan recorded goes on the ordering, saying so in one line",
-                 _holds_no_plan(_real, empty_main))
-        suite.ok("an unread plan is reported unread and an item is asked for",
-                 _holds_unread(_real, unread_side))
-        suite.ok("a skills root git places no repository at is unread, not no plan",
-                 _holds_unread(_real, nowhere))
-        suite.ok("a recorded plan is read before the ordering and puts one question, its item "
-                 "first", _holds_recorded(_real, side))
-        suite.ok("only an item the ordering offers is recommended, `#` or not; unread, the "
-                 "first named is, said unchecked", _holds_offered_only(question_for))
-        from_checkout = decide(side, None, None, _ordering_of(["5"]))
-        suite.ok("the plan a sibling tree reads is the main checkout's, said so",
-                 from_checkout["from_checkout"] and from_checkout["stated_on"] == "main")
-        same = decide(side, None, None, _ordering_of(["12", "5"]))
-        same_question = same["question"]
-        suite.ok("a plan item the ordering also offers first is one recommended answer",
-                 same_question is not None
-                 and sum(1 for one in same_question["options"] if one["claims"] == "12") == 1)
-        no_order = decide(side, None, None, _ordering_of(None))
-        suite.ok("an ordering that could not be read is named and offers no candidate",
-                 no_order["ordering_unread"] is not None and no_order["candidates"] == []
-                 and no_order["exit"] == ASKS)
-        suite.ok("a plan naming no item recommends nothing",
-                 question_for(_plan("upkeep", "then the release 0.2"),
-                              ["5"])["recommended_item"] is None)
-        key = "KEY" + "-7"
-        suite.ok("identifiers are found as a tracker writes them, and nothing else",
-                 identifiers_in(f"then #12, {key} and v0.2-3 on 2026-12-11 &#39;") == ["12", key])
-        restored = save.read_plan(side)
-        read_here = decide(side, None, None, _ordering_of(["5"]))
-        suite.ok("the carrier reads the plan through the restoring role's own reading",
-                 restored["plan"] is not None and read_here["plan"] == restored["plan"]
-                 and read_here["plan_path"] == restored["path"])
-        unconfigured, why = read_ordering(side)
-        suite.ok("the real ordering runner reports a root with no configuration as unread",
-                 unconfigured is None and bool(why))
-        with contextlib.redirect_stdout(io.StringIO()):
-            cli = main_cli(["read", "--root", side])
-        suite.ok("the command line exits 3 over a recorded plan", cli == ASKS)
+        _check_current(suite, tmp)
+        _check_members(suite)
+        _check_store(suite, tmp)
+        _check_landings(suite, tmp)
     print()
     if suite.failed:
         print(f"{suite.failed} check(s) failed.")
@@ -3520,7 +2129,7 @@ def main_cli(argv: list[str]) -> int:
     parser.add_argument("--self-test", action="store_true",
                         help="plant a violation per case, then hold the rule")
     sub = parser.add_subparsers(dest="command")
-    reading = sub.add_parser("read", help="which of § 12's four cases a start is in")
+    reading = sub.add_parser("read", help="what a start does, by § 12's tables")
     reading.add_argument("--root", required=True,
                          help="the skills root: its branch's plan, else the main checkout's, and "
                          "the ordering its configuration states")

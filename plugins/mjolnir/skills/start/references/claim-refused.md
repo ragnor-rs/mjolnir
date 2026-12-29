@@ -1,17 +1,13 @@
 # Start: a refused take, the pre-filter and the name, step 4
 
-**Auto-picked** is an item the start chose: off the ordering, or an item the plan question
-offered that the person accepted (its option's `enters: auto-picked`), whose next candidate is
-the next of that option's `then`. **Named** is an item on the invocation, or one the person typed
-in, under the plan question's *Take an item the person names* (`enters: named`) or as its
-free-text answer (`typed_enters: named`)
+**Auto-picked** is an item the start chose, whose next candidate is the next of `fall_through`; with
+none left the start ends, naming each item passed over. **Named** is an item on the invocation, or
+one the person gave where the project keeps no ordering
 ([`§ 12`](../../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)).
 
 - **Refused** ⇒ the item is taken, and the refusal already carries who holds it and since when, or
   names whichever half it could not establish. Auto-picked: name it in the reply with the refusal
-  and take the next candidate — the ordering's next, or the next of the option's `then` for an item
-  the plan question offered, never that question again. Named: stop and report the refusal as it
-  came back.
+  and take the next candidate. Named: stop and report the refusal as it came back.
 - **Refused as held on the tracker** ⇒ no ref claims the item, but the tracker reads it as somebody
   else's, as under way, as this claim's own past its first status, or could not be read, and the
   refusal names which —
@@ -34,10 +30,11 @@ free-text answer (`typed_enters: named`)
 - **Refused before any claim, an earlier value unbranched** ⇒ the item's value takes the default
   and an earlier open value of its grouping has no branch either —
   [`§ 10 → An earlier version with no branch`](../../../config/schema/13-s10-branch-model.md#an-earlier-version-with-no-branch-and-the-start-it-stops)
-  states it. Auto-picked or named alike: stop and put it to the person, through the harness's
-  question tool, with the two options the refusal names — branch the earlier value now, by the
-  release role's branch step, or go on with both on the default. The second is re-run as the same
-  `take` with `--earlier-on-default`. ⛔ **That flag is never passed unasked.**
+  states it. Auto-picked: take the next candidate, naming this one with the refusal, and ask
+  nothing. Named: stop and put it to the person, through the harness's question tool, with the two
+  options the refusal names — branch the earlier value now, by the release role's branch step, or go
+  on with both on the default. The second is re-run as the same `take` with `--earlier-on-default`.
+  ⛔ **That flag is never passed unasked.**
 - **Refused before any claim, a rules file over its ceiling** ⇒ every session carries that file
   whole, and no item but its split is started —
   [`§ 10 → A rules file over its ceiling`](../../../config/schema/13-s10-branch-model.md#a-rules-file-over-its-ceiling-and-the-start-it-stops)

@@ -3822,6 +3822,14 @@ def edited(text: str, answers: Block) -> tuple[str, list[str], list[str]]:
     return "".join(lines), changed, unplaced
 
 
+def stated_line(text: str, path: str) -> int | None:
+    return _line_of(text.splitlines(keepends=True), path)
+
+
+def states(text: str, path: str) -> bool:
+    return _at(_loaded(text) or {}, path) is not None
+
+
 def _value_paths(data: Value, prefix: str = "") -> Iterator[str]:
     """Every dotted path in an answers block that carries a value rather than a block.
 

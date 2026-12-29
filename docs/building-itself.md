@@ -159,9 +159,10 @@ role's prose performed and reported rather than a test asserting it.
   carries natively, and several are open at once with none marked current. So the ordering record
   is that grouping, and the order between the milestones is a stated sequence: GitHub orders
   milestones only by due date, and these carry none. What is takeable next is the milestones in
-  that order, then the dependency graph and the tier inside each. A milestone is added to
-  `ordering.record.sequence` when it is created, and renamed there when it is renamed: while an
-  open one is missing, `close_out.py --queue` prints no issue of any milestone. *A project that
+  that order, then the dependency graph and the tier inside each. A milestone is opened with
+  `close_out.py --create --in <value>`, which writes its place in `ordering.record.sequence` first,
+  and one that is renamed is renamed there too: while an open one is missing,
+  `close_out.py --queue` prints no issue of any milestone. *A project that
   plans in no
   grouping* is therefore exercised by the suites' fixtures rather than by this repository. The
   keys are
