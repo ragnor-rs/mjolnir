@@ -4888,6 +4888,16 @@ class Config:
                 "reads whether a stop leaves a landed item or work no item holds with no save, "
                 "and nobody is told a save is owed when one does (§ 11)."
             )
+        if self.get("context.keep_awake.min_charge") is None:
+            out.append(
+                "Nothing keeps the computer awake (`context.keep_awake.min_charge` is not "
+                "stated), so it can go to sleep on its own while a session holds an item (§ 11)."
+            )
+        if self.get("context.resume.attempts") is None:
+            out.append(
+                "No turn is resumed (`context.resume.attempts` is not stated), so a turn that a "
+                "lost connection cut off waits until the person types a message (§ 11)."
+            )
         if self.get("context.artifacts.carrier") == "none":
             reason = self.get("context.artifacts.absent_reason")
             out.append(
@@ -18315,6 +18325,28 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             "no store is carried, since there is nowhere a save could write, so the age reads as "
             "a check somebody set while none can run.",
         )
+
+    for name, key, least, most, says in (
+            ("keep_awake", "min_charge", 0, 100,
+             "the battery charge, in whole percent, below which the computer is let sleep"),
+            ("resume", "attempts", 1, 7,
+             "how many times in a row a session goes on by itself after a lost connection")):
+        half = _get(data, f"context.{name}")
+        if half is None:
+            continue
+        if isinstance(half, dict) and set(half) - {key}:
+            raise ConfigError(
+                f"context.{name}",
+                f"states {', '.join(sorted(str(one) for one in set(half) - {key}))}; § 11 "
+                f"states `{key}` in it and nothing else.",
+            )
+        given = half.get(key) if isinstance(half, dict) else None
+        if isinstance(given, bool) or not isinstance(given, int) or not least <= given <= most:
+            raise ConfigError(
+                f"context.{name}.{key}",
+                f"is {given!r}; § 11 states it as {says}, from {least} to {most}, and the whole "
+                f"`context.{name}` block absent where this half is off.",
+            )
 
     # § 21. The commands that open a session elsewhere, held key by key -- and
     # every refusal here is in the permissive direction, which is the one that

@@ -132,6 +132,9 @@ host:
     - workflow: "Save owed"
       mirrors: "python3 plugins/mjolnir/scripts/save_owed.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Keep running"
+      mirrors: "python3 plugins/mjolnir/scripts/_keep_running_suite.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Local checks"
       mirrors: "python3 plugins/mjolnir/scripts/local_checks.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1137,6 +1140,7 @@ test_tiers:
       - workflow: "Session figures"
       - workflow: "Compaction snapshot"
       - workflow: "Save owed"
+      - workflow: "Keep running"
       - workflow: "Local checks"
       - workflow: "Local Python"
       - workflow: "Affected tests"
@@ -1711,6 +1715,7 @@ documents:
         - "docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md"
         - "docs/single-source-of-truth.md"
         - "docs/single-source-of-truth/03-what-the-run-reports-rather-than-holds.md"
+        - "docs/single-source-of-truth/66-a-session-kept-awake-and-resumed.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
@@ -2357,6 +2362,7 @@ documents:
         - "docs/single-source-of-truth/63-what-a-projects-sessions-spent-read-as.md"
         - "docs/single-source-of-truth/64-strict-typing.md"
         - "docs/single-source-of-truth/65-the-scripts-import-one-another-in-one.md"
+        - "docs/single-source-of-truth/66-a-session-kept-awake-and-resumed.md"
         - "plugins/mjolnir/config/schema.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/01-why-this-is-a-check-rather-than-a.md"
@@ -2537,6 +2543,7 @@ documents:
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/26-the-checks-a-push-starts-run-on-the.md"
       may_name:
@@ -2748,6 +2755,12 @@ documents:
     - document: "docs/single-source-of-truth/65-the-scripts-import-one-another-in-one.md"
       may_name:
         - "docs/single-source-of-truth/26-the-checks-a-push-starts-run-on-the.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "docs/single-source-of-truth/66-a-session-kept-awake-and-resumed.md"
+      may_name:
+        - "docs/configuration-surface.md"
+        - "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/test-first-for-a-model-writer.md"
       may_name:
