@@ -1999,6 +1999,8 @@ def _hold_hand_made_trees(check: Check, fresh: Callable[[str], Path]) -> None:
     _a_commit(old, "earlier.txt")
     (old / "base.txt").write_text("changed\n", encoding="utf-8")
     (old / "new.txt").write_text("untracked\n", encoding="utf-8")
+    (old / "deep").mkdir()
+    (old / "deep" / "new.txt").write_text("trailing \n", encoding="utf-8")
     (old / "picture.bin").write_bytes(bytes(range(256)))
     _in(old, "add", "base.txt")
     before = _in(old, "status", "--porcelain")
@@ -2035,6 +2037,37 @@ def _hold_hand_made_trees(check: Check, fresh: Callable[[str], Path]) -> None:
         setattr(enforce, "hand_made_tree_guard", kept_arm)
     check("with the refusal planted away that commit goes ahead", unarmed == {}, _said(unarmed))
     check("a command with no commit in it is free there", asked(old, "git status") == {})
+    elsewhere_root = project()
+    elsewhere_root.skills_root = str(where / "settings")
+    check("⛔ the claim command carries the project's own skills root",
+          f"--skills-root {shlex.quote(str(where / 'settings'))} "
+          in _said(asked(old, stated=elsewhere_root)))
+    check("⛔ and says how a version's branch is named as its base",
+          "--grouping-value" in _said(asked(old)))
+
+    unmade = shlex.quote(str(trees / "unmade"))
+    for label, command in (
+            ("made and entered", f"git worktree add {unmade} -b chore/unmade && cd {unmade} && "
+                                 f"git add -A && {commit}"),
+            ("made by a relative path", "git worktree add -b chore/unmade trees/items/unmade && "
+                                        "git -C trees/items/unmade commit -m m"),
+            ("made with its HEAD detached", f"git worktree add --detach {unmade} && "
+                                            f"git -C {unmade} commit -m m")):
+        answered = asked(main_at, command)
+        check(f"⛔ a commit in the call that makes the worktree is refused, {label}",
+              refused(answered) and "Nothing of it ran" in _said(answered)
+              and "claim.py take --no-item" in _said(answered), _said(answered)[:300])
+    for label, command in (
+            ("on a protected branch", f"git worktree add {unmade} -b kept/two && cd {unmade} && "
+                                      f"{commit}"),
+            ("outside the project's tree directory",
+             f"git worktree add {shlex.quote(str(where / 'aside'))} -b chore/aside && "
+             f"git -C {shlex.quote(str(where / 'aside'))} commit -m m"),
+            ("in a worktree the call claims", f"python3 claim.py take --no-item --branch "
+                                              f"chore/unmade --tree {unmade} && cd {unmade} && "
+                                              f"{commit}")):
+        check(f"and one {label} is free", asked(main_at, command) == {},
+              _said(asked(main_at, command)))
 
     told = [line.strip().replace("<branch>", "chore/carried").replace("<name>", "carried")
             for line in _said(asked(old)).splitlines() if line.startswith("  ")]
@@ -2042,6 +2075,16 @@ def _hold_hand_made_trees(check: Check, fresh: Callable[[str], Path]) -> None:
     ran = [subprocess.run(line, shell=True, cwd=str(main_at), env=environment,
                           capture_output=True, text=True, check=False) for line in told]
     new = trees / "carried"
+    shifted = [line.replace("carried", "shifted") for line in told]
+    settings = {**environment, "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "diff.noprefix",
+                "GIT_CONFIG_VALUE_0": "true", "GIT_CONFIG_KEY_1": "apply.whitespace",
+                "GIT_CONFIG_VALUE_1": "error"}
+    moved = [subprocess.run(line, shell=True, cwd=str(main_at), env=settings,
+                            capture_output=True, text=True, check=False) for line in shifted]
+    check("⛔ they carry the edits whatever form the person's git settings give a diff",
+          all(one.returncode == 0 for one in moved)
+          and (trees / "shifted" / "deep" / "new.txt").is_file(),
+          "; ".join(one.stderr.strip() for one in moved))
     check("⛔ the commands the refusal gives, run as printed, all succeed",
           len(ran) == 4 and all(one.returncode == 0 for one in ran),
           "; ".join(one.stderr.strip() for one in ran))

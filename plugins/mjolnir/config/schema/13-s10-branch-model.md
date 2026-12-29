@@ -639,13 +639,13 @@ session with an identity whose record could not be written is refused instead, w
 nothing can adopt or hand over a claim that carries no record. Its ref, tree and branch are given
 back, and the refusal names the reason found. It never says that the item is taken.
 
-**The claim's own record is a second file there**, `mjolnir-claim.json`: the branch, the item or that
-there is none, and when it was taken. Every take writes it once the tree is cut, before the holder
-record, and gives the cut back where it cannot be written. It names no session and is no holder. It
-says that the tree was claimed where no holder could be recorded, which is what
-[§ 7](10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it) tells a
-claimed tree from a hand-made one by, and it says which item the claim is on, so that no name is
-read for one. A claim taken before this record existed has none and is read by its names.
+**The claim's own record is a second file there**, `mjolnir-claim.json`: the branch, the item, that
+there is none or that it was not read, and when it was taken. Every take writes it once the tree is
+cut, before the holder record, and gives the cut back where it cannot be written. It names no
+session and is no holder. It says that the tree was claimed where no holder could be recorded, which
+is what [§ 7](10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it)
+tells a claimed tree from a hand-made one by, and it says which item the claim is on, so that no
+name is read for one. A claim taken before this record existed has none and is read by its names.
 
 **What the session took is kept beside it**, one file a session in the clone's common git directory
 (`mjolnir/sessions/`), since the holder record is gone with the tree and what a session landed is
@@ -731,10 +731,10 @@ exempts from the loop takes no claim.
    ```
 
    `<path>` is a new directory straight under `branch_model.tree_dir`. The base is the remote's
-   default. A change cut from a version's branch adds `--grouping-value "<the version>"`, or
-   `--integration origin/<that branch>` where the project composes no branch from a grouping.
+   default. A change cut from a version's branch adds `--grouping-value "<the version>"`.
 2. Enter the worktree with the harness's entry tool, on the path the claim printed, and work there.
-3. Land it through the finishing role, which passes `--no-item` as well.
+3. Land it through the finishing role, which passes `--no-item` as well, and the same
+   `--grouping-value` where the claim carried one.
 4. Leave the worktree, then release the claim, which removes the worktree and the branch, here and
    on the remote:
 
@@ -743,11 +743,17 @@ exempts from the loop takes no claim.
      --skills-root <skills-root> --branch <branch> --tree-dir <tree-dir>
    ```
 
+   Under [`delete_branch: never`](05-s2-code-host.md#how-a-pull-request-lands) it takes
+   `--keep-ref` too, which leaves the branch on the remote.
+
 `--no-item` is refused beside `--item`, and without `--branch` and `--tree`, since no name can be
-derived. With it, no number in the branch or the path is read as an issue, by the next start or by
-the release. ⚠️ Choose a name that does not open on a number all the same: another clone, the
-restoring role and the Stop hook read the branch name alone. Without the flag a branch named
-`feature/8-x` is a claim on item 8.
+derived. With it, this clone reads no number in the branch or the path as an issue: neither the next
+start, nor a start on the issue of that number, nor the release, even once the worktree is gone. The
+mark is kept beside the local branch and goes with it. ⚠️ Choose a name that does not open on a
+number all the same. Another clone, the restoring role and the Stop hook read the branch name alone,
+and so does the merge question, which refuses the change until its branch is renamed. Without the
+flag a branch named `feature/8-x` is a claim on item 8, and a branch whose item cannot be read is
+claimed with its item unread, never as a change with no issue.
 
 The claim cannot take over a worktree or a branch that already exists. Edits made in a hand-made one
 are carried into the new worktree, by the commands § 7's refusal prints.

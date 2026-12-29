@@ -214,7 +214,7 @@ def record_path(tree: str | Path) -> Path | None:
     return found[1] if found else None
 
 
-def _common_dir(start: str | Path) -> Path | None:
+def common_dir(start: str | Path) -> Path | None:
     """The common metadata directory of the repository `start` is in, or None."""
     try:
         top = _top_of(Path(start).expanduser().resolve())
@@ -237,7 +237,7 @@ def _common_of(gitdir: Path) -> Path | None:
 
 def records_from(start: str | Path) -> list[Path]:
     """Every holder record of the repository `start` is in, read off its metadata directories."""
-    common = _common_dir(start)
+    common = common_dir(start)
     if common is None:
         return []
     return sorted((common / "worktrees").glob(f"*/{RECORD_NAME}"))
@@ -246,7 +246,7 @@ def records_from(start: str | Path) -> list[Path]:
 def tree_named(start: str | Path, name: str) -> Path | None:
     """The tree the harness's entry tool would enter by `name`, where it exists: under
     `.claude/worktrees` of the main checkout of the repository `start` is in."""
-    common = _common_dir(start)
+    common = common_dir(start)
     if common is None or not name:
         return None
     candidate = common.parent / ".claude" / "worktrees" / name
@@ -339,7 +339,7 @@ def claimed(record_at: Path) -> str:
 def tree_claim(path: str | Path, root: str | Path) -> tuple[Path, Path, str] | None:
     found = tree_of(path)
     common = _common_of(found[1].parent) if found else None
-    if found is None or common is None or common.name != ".git" or _common_dir(root) != common:
+    if found is None or common is None or common.name != ".git" or common_dir(root) != common:
         return None
     return found[0], common.parent, claimed(found[1])
 
@@ -385,7 +385,7 @@ def _tree_at(gitdir: Path) -> str:
 
 def sessions_path(start: str | Path, session: str) -> Path | None:
     """The file keeping what `session` took in the clone `start` is in, or None."""
-    common = _common_dir(start)
+    common = common_dir(start)
     return _sessions_in(common, session) if common is not None else None
 
 
@@ -440,7 +440,7 @@ def forget(root: str | Path, branch: str) -> int:
 
     ⛔ Called on that alone: a claim whose work landed, or whose landing nobody could read, stays,
     since work found after it belongs to the item it was."""
-    common = _common_dir(root)
+    common = common_dir(root)
     if common is None:
         return 0
     count = 0
@@ -481,7 +481,7 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
     found: dict[tuple[str, str], Stood] = {}
     seen: set[Path] = set()
     for root in roots:
-        common = _common_dir(root)
+        common = common_dir(root)
         if common is None or common in seen:
             continue
         seen.add(common)
@@ -541,7 +541,7 @@ def in_flight(session: str, root: str | Path) -> InFlight:
     no entry of this session may be another session's, so it is unread and never held. Whether a
     held item's work landed is the caller's to read: this module asks no host.
     """
-    common = _common_dir(root)
+    common = common_dir(root)
     if common is None:
         return InFlight([], [f"{root} is in no repository whose records can be read"], {})
     if not session:

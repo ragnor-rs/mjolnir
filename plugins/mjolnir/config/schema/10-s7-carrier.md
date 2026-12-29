@@ -451,12 +451,14 @@ path. Such a worktree was made with `git worktree add`, and nothing says whose i
 by hand is no claim, so pushing it changes nothing here. The refusal gives the command that claims a
 change with no issue
 ([§ 10](13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes)), says that the claim
-makes a new worktree and cannot take over this one, and prints the commands that carry the edits and
-any earlier commit into it. Nothing in the hand-made worktree is changed.
+makes a new worktree and cannot take over this one, names what the claim takes where the change
+belongs on a version's branch, and prints the commands that carry the edits and any earlier commit
+into it. Nothing in the hand-made worktree is changed.
 
 | the commit is in | what happens |
 |---|---|
 | a worktree one level under `branch_model.tree_dir`, with neither a holder record nor the claim's own record | refused, on a detached HEAD too |
+| a worktree there that the same call makes with `git worktree add` | refused, and the whole call with it: nothing of it runs |
 | one with either record | free: a claim by a session with no readable identity leaves no holder and still leaves the claim's own record |
 | one on a held branch, or on the destination [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop) states | free: none of these takes a claim |
 | a worktree anywhere else, such as one the harness made for a helper or an attempt's | free |

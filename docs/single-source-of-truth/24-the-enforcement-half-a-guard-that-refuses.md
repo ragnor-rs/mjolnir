@@ -76,16 +76,18 @@ calls this guard exists for pay it.
 **A commit in a hand-made worktree is held on two files.** The rule is
 [schema § 7 → A commit in a worktree made by hand](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it).
 Its plants are real worktrees of a real clone. On the red side: a commit from inside the worktree,
-by its path, after a `cd` into it, on a detached HEAD, and each of the first three again once the
-branch is pushed, with the edits read before and after. On the green side: a worktree claimed for
-an issue, one claimed for none, one claimed with no session identity, a held branch, the exempt
-destination, a helper's worktree, an attempt's, another repository, another branch model, and a
-record that does not parse or cannot be looked at. The commands the refusal prints are run as
-printed, and the new worktree is read for an edit, an untracked file, a binary file and an earlier
-commit. The refusal is planted away on every run, which lets the commit through. Its own processor
-time was measured on this repository's configuration, 16 rounds of each side in turn: a call with
-no commit in it is 0.05ms before and after, a commit in a claimed worktree 27ms before and after,
-and a commit it refuses 52ms against 25ms.
+by its path, after a `cd` into it, on a detached HEAD, in the very call that makes the worktree, and
+each of the first three again once the branch is pushed, with the edits read before and after. On
+the green side: a worktree claimed for an issue, one claimed for none, one claimed with no session
+identity, a held branch, the exempt destination, a helper's worktree, an attempt's, another
+repository, another branch model, and a record that does not parse or cannot be looked at. A call
+that makes a worktree on a held branch, elsewhere, or through the claim is green too. The commands
+the refusal prints are run as printed, once under git's defaults and once under settings that change
+a diff's form, and the new worktree is read for an edit, an untracked file, a binary file and an
+earlier commit. The refusal is planted away on every run, which lets the commit through. Its own
+processor time was measured on this repository's configuration, 55 rounds of each side in turn: a
+call with no commit in it is 0.05ms before and after, a commit in a claimed worktree 23ms before and
+after, and a commit it refuses 50ms against 23ms.
 
 **The base-reading arm also reaches the network, and refuses nothing.** Its rule is
 [schema § 7 → A branch that has fallen behind its base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),

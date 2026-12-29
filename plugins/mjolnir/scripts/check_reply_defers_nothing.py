@@ -1640,7 +1640,8 @@ def entry_reading(payload: Mapping[str, object],
     opener = entering.turn_opener(read)
 
     def shell(call: entering.Call, pattern: re.Pattern[str]) -> bool:
-        return call.name == "Bash" and bool(pattern.search(_text(call.arguments.get("command"))))
+        command = _text(call.arguments.get("command")).replace("\\\n", " ")
+        return call.name == "Bash" and bool(pattern.search(command))
 
     taken = [i for i, c in enumerate(calls) if shell(c, TAKE) and CLAIMED.search(c.text)
              and not shell(c, TAKE_WITHOUT_ITEM)]
@@ -3249,11 +3250,16 @@ def _entry_suite(planted: Path) -> int:
     without_item = bash("c1", "python3 p/scripts/claim.py take --no-item --repo-root r "
                               "--branch chore/notes --tree t/notes",
                         "claimed `chore/notes`: published and cut from `main`.")
+    wrapped = bash("c1", "python3 p/scripts/claim.py take --repo-root r \\\n  --branch chore/notes "
+                         "--tree t/notes \\\n  --no-item",
+                   "claimed `chore/notes`: published and cut from `main`.")
     with_item = bash("c1", "python3 p/scripts/claim.py take --repo-root r "
                            "--branch chore/notes --tree t/notes",
                      "claimed `chore/notes`: published and cut from `main`.")
     check("a claim that says it has no issue, which no implementing role follows",
           ask(root, [e._prompt(), *without_item, *enter], "e-no-item") == {})
+    check("⛔ and so where the command is wrapped before the flag",
+          ask(root, [e._prompt(), *wrapped, *enter], "e-no-item-wrapped") == {})
     check("⛔ and the same turn without the flag is still handed back",
           ask(root, [e._prompt(), *with_item, *enter], "e-no-flag").get("decision") == "block")
     check("the claim taken and the entry refused",

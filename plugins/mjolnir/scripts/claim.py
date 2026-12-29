@@ -414,6 +414,18 @@ def record_run(root: str | Path, branch: str, value: str) -> None:
     git(root, "config", f"branch.{branch}.{RUN_KEY}", value)
 
 
+NO_ITEM_KEY = "mjolnir-no-item"
+
+
+def record_no_item(root: str | Path, branch: str) -> None:
+    git(root, "config", f"branch.{branch}.{NO_ITEM_KEY}", "true")
+
+
+def recorded_no_item(root: str | Path, branch: str) -> bool:
+    return bool(branch) and git(root, "config", "--get", f"branch.{branch}.{NO_ITEM_KEY}",
+                                check=False).stdout.strip() == "true"
+
+
 def recorded_run(root: str | Path, branch: str) -> str | None:
     """The grouping value whose run took the claim on `branch`, or None where none did."""
     if not branch:
@@ -1448,6 +1460,7 @@ def status_for_item(
     readings = [
         (branch, status(root, branch, remote, integration, tree_dir))
         for branch, _ in refs_for_item(root, remote, item)
+        if not recorded_no_item(root, branch)
     ]
     return ItemStatus(item=str(item), readings=readings, local_only=local_only)
 
@@ -2051,6 +2064,8 @@ def take(
             record_split(root, branch)
         if grouping_run:
             record_run(root, branch, grouping_run)
+        if no_item:
+            record_no_item(root, branch)
         _record_claim(tree, branch, item, no_item=no_item)
         # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
         # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
@@ -2126,7 +2141,7 @@ def _require_no_item(item: str | None, branch: str | None, tree: str | None) -> 
 def _record_claim(tree: str | Path, branch: str, item: str | None, *, no_item: bool) -> None:
     import holder  # noqa: PLC0415 -- the one writer of what a claimed tree records
 
-    named = None if no_item else item or holder.item_of(branch) or None
+    named = None if no_item else item or holder.item_of(branch)
     try:
         written = holder.write_claim(tree, branch, named)
     except OSError as failed:
@@ -2941,13 +2956,6 @@ def given_up(root: str | Path, branch: str, landed: bool | None) -> None:
         import holder  # noqa: PLC0415 -- the release alone asks for it
 
         holder.forget(root, branch)
-
-
-def claimed_without_item(root: str | Path, branch: str, tree: str | None) -> bool:
-    import holder  # noqa: PLC0415 -- the one reader of what a claimed tree records
-
-    at = _checked_out_at(root, branch) or tree
-    return bool(at) and holder.names_no_item(holder.read_claim(tree_at(root, str(at))))
 
 
 def released_status_line(
@@ -4307,7 +4315,7 @@ def main(argv: list[str]) -> int:
             landed = landed_before_release(
                 args.repo_root, args.branch or "", args.remote, args.integration, args.tree_dir
             )
-            no_item = claimed_without_item(args.repo_root, args.branch or "", args.tree)
+            no_item = recorded_no_item(args.repo_root, args.branch or "")
             # `--branch` is required by `release`'s parser, and `--tree` is one of its arguments.
             try:
                 said = release(

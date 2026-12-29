@@ -27,7 +27,7 @@ from holder import (  # noqa: E402
     _block, _held_for, _list, _locked, _now, _stamp, _write, adopt, forget, goes_back, guard,
     guard_answer, hand_over, hook, identity, in_flight, item_of, mark_ended, read_record, record,
     record_path, records_from, refresh, require, sessions_path, standing, tree_of, unread,
-    verdict,
+    verdict, verdict_for_tree,
 )
 
 PLUGIN_ROOT = HERE.parent
@@ -342,6 +342,17 @@ def _hold_claim_mark(check: Checker) -> None:
             check(f"⛔ with its HEAD detached `{leaf}` is still named by its branch",
                   held.held == [] and told in held.without_item, str(held))
         check("and none of them is another session's", in_flight(b, main) == InFlight([], [], {}))
+        taken_over = tree.parent / "2026-notes"
+        mark_ended(a, taken_over)
+        c = "session-c"
+        took = verdict_for_tree(taken_over, c)
+        held = in_flight(c, main)
+        check("⛔ a session taking over a claim on no item is told it has none",
+              took.kind == TAKEN_OVER and held.held == [] and held.unread == []
+              and held.without_item == (("chore/2026-notes", str(taken_over.resolve())),),
+              f"{took} {held}")
+        check("⛔ and no item is recorded for it", standing(c, [main]) == [],
+              str(standing(c, [main])))
         write_claim(tree, "feature/7-x", "7")
         record(tree, b)
         check("a claim that names its item is held on that item",

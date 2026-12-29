@@ -1261,6 +1261,19 @@ def _hold_no_item(suite: Suite, tmp: str) -> None:
     suite.ok("⛔ while that issue is still read as held",
              code == 1 and "holds item 7" in said and "`chore/notes`" in said, said)
 
+    code, said = world.run(a, "release", "--repo-root", world.one, "--skills-root", world.one,
+                           "--branch", "feature/7-x", "--tree-dir", str(world.trees), "--force")
+    suite.ok("the issue beside them is released", code == 0, said)
+    held = status_for_item(world.one, "2026")
+    suite.ok("⛔ the number in the branch is no claim on an issue of that number",
+             held.readings == [], held.report())
+    code, said = world.take(a, "2026")
+    suite.ok("⛔ so a start on that issue takes it", code == 0
+             and "claimed `feature/2026-x`" in said, said)
+    code, said = world.run(a, "release", "--repo-root", world.one, "--skills-root", world.one,
+                           "--branch", "feature/2026-x", "--tree-dir", str(world.trees), "--force")
+    suite.ok("and gives it back", code == 0, said)
+
     asked: list[str] = []
     stepper = step_back_released
 
@@ -1279,6 +1292,11 @@ def _hold_no_item(suite: Suite, tmp: str) -> None:
                      code == 0 and ref != 0 and not (world.trees / name).exists()
                      and not _local_branch(world.one, f"chore/{name}"), said)
             suite.ok(f"⛔ and says `chore/{name}` names no item", "names no item" in said, said)
+        code, said = run(a, "take", "2026-gone")
+        git(world.one, "worktree", "remove", "--force", str(world.trees / "2026-gone"))
+        code, said = run(a, "release", "2026-gone", "--force")
+        suite.ok("⛔ nor does the release once the worktree is gone",
+                 code == 0 and "names no item" in said, said)
     finally:
         setattr(this_module, "step_back_released", stepper)
     suite.ok("⛔ with no issue asked to be moved back", asked == [], repr(asked))
@@ -1308,6 +1326,12 @@ def _hold_no_item(suite: Suite, tmp: str) -> None:
         setattr(holder, "write_claim", writer)
     suite.ok("⛔ a claim whose own record could not be written is given back, naming the cause",
              code == 1 and "read-only" in said and world.left("8") == [], said)
+    code, said = world.run("session-k-1009", "take", "--repo-root", world.one, "--branch",
+                           "feature/prj-12-keyed", "--tree", str(world.trees / "keyed"))
+    suite.ok("a branch whose issue cannot be read is claimed", code == 0, said)
+    code, said = world.run("session-k-1009", "in-flight")
+    suite.ok("⛔ and read as unread, never as having no issue",
+             code == 3 and "has no issue behind it" not in said, said)
     code, said = world.run("session-h-1009", "take", "--repo-root", world.one, "--branch",
                            "feature/11-by-hand", "--tree", str(world.trees / "11"))
     suite.ok("⛔ without the flag a number in the branch is still read as the issue",
@@ -1775,12 +1799,18 @@ def _hold_in_flight_text(suite: Suite) -> None:
     def step(number: int) -> str:
         return steps.partition(f"\n## {number}. ")[2].partition("\n## ")[0]
 
+    kept_apart = (release_role / "references" / "release-branch.md").read_text(encoding="utf-8")
+
+    def branched(title: str) -> str:
+        return kept_apart.partition(f"\n## {title}\n")[2].partition("\n## ")[0]
+
     places = {
         "the version": step(5), "the next development version": step(9),
         "the announcement": (release_role / "references" / "announce.md").read_text(
             encoding="utf-8"),
-        "fixes brought back": (release_role / "references" / "release-branch.md").read_text(
-            encoding="utf-8")}
+        "the default moved past a branched version": branched("Branching a version"),
+        "a cut from the version's branch": branched("Cutting from the branch"),
+        "fixes brought back": branched("Bringing fixes back")}
     suite.ok("⛔ the release role cites the claim at each place it has a change made",
              lacking(places) == [], repr(lacking(places)))
     suite.ok("and a place that drops the citation is caught",
@@ -4755,6 +4785,13 @@ def _self_test() -> int:
         suite.ok("⛔ and the claim ref is published at that same tip", published_at("7") == tip,
                  published_at("7"))
         suite.ok("and the start says which branch it was cut from", "from `release/x`" in out, out)
+        versioned = Path(trees_dir) / "version-change"
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            code = main(["take", "--no-item", "--repo-root", one, "--skills-root", one, "--branch",
+                         "chore/version", "--tree", str(versioned), "--grouping-value", "x"])
+        suite.ok("⛔ a change with no issue is cut from the version's branch its value names",
+                 code == 0 and git(versioned, "rev-parse", "HEAD").stdout.strip() == tip
+                 and recorded_base(one, "chore/version") == "release/x", said.getvalue())
 
         # ⛔ The landed reading of that claim, taken against the branch it was cut from. The work
         # is squash-landed on `release/x` and never reaches `main`, so a reading taken against the
