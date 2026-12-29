@@ -59,7 +59,11 @@ Changes now reach GitHub proven, and that asks more of a project:
 ```
 
 From `start` on the session implements the item, opens the pull request, reviews it and gets the
-checks green, then asks you to merge. Deploying and releasing are commands you run when you choose.
+checks green, then asks you to merge. It asks you about behaviour, public text, spending and
+releases. A design choice that is
+[easy to undo](plugins/mjolnir/config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+it takes itself and lists in the pull request, where you can overturn it.
+Deploying and releasing are commands you run when you choose.
 Commands are namespaced, with no alias ([§ 7](plugins/mjolnir/config/schema/10-s7-carrier.md#invocation)).
 
 ## How the loop runs

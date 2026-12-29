@@ -10,11 +10,18 @@ That the opening is refused before any host or tracker call is held by `_open_ch
 --self-test`, over stand-ins that fail the case when they are called. A suite of each reddens
 where the refusal is taken out, or where a shown result no longer comes from its record.
 
+The same reading carries the choices a role took without asking, which `choices.py` keeps. The
+opening command, the change's second section, the merge ask and the merge policy read them there.
+Their cases are in `_choices_suite.py`, which `_research_suite.py --self-test` runs: a body, or the
+text of a merge ask, that leaves one out is refused, and so is a merge over one the review has not
+read at the head.
+
 ### What this check deliberately does not hold
 
 - **That a record is true.** The records are files on this machine, and one edited by hand is read
   as it stands.
 - **That a unit suite tests what a planned line says.** The line shows the runs of the suites that
   cover it.
+- **That a role recorded each choice it took.** The review reads the diff for one nobody recorded.
 - **A change opened outside the session.** The command is what refuses, and a person's own create
   passes through none.
