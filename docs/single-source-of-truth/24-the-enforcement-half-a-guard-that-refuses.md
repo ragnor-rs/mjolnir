@@ -28,10 +28,15 @@ where `release` still gives back in silence a place the session took on a shared
 A project whose configuration does not *resolve* gets a different answer: there the call proceeds
 and the guard reports that it held nothing, the reversible direction of the fail rule beside it.
 The suite plants both — an absent file, and a file that is there and is not a block of keys.
-Measured on this repository, the answer costs about 34ms where a configuration is read and under a
-tenth of a millisecond where the predicate says there is none, while the call costs the same end to
-end either way, the interpreter's own start dominating both. A hook that answers nothing is not a
-hook that does not run.
+An answer taken from no configuration costs next to nothing beyond the interpreter's own start; one
+that reads a configuration also pays for parsing the file and the surface. A hook that answers
+nothing is not a hook that does not run.
+
+**PyYAML's C parser reads the configuration wherever it is installed.** The Python parser reads
+whatever the C one refuses, and everything where the C one is missing, so its answer and its message
+are the ones a refusal carries. Which spellings therefore load only where the C parser is, and what
+the guards do where such a file is refused, is
+[schema § The file itself](../../plugins/mjolnir/config/schema/02-the-file-itself.md#the-file-itself)'s.
 
 **The guard makes every refusal before any place is taken.** A call refused before it runs reaches
 no completion event, so a place it took is a place nothing releases: one denied build leaves its
@@ -63,10 +68,10 @@ None is made until the call has matched a mirrored command in command position, 
 the parsed words. The client's exit status is read as the answer nowhere: the client exits non-zero
 while runs are pending and also when one has failed.
 
-The arm did not move what an ordinary `Bash` call costs, the facet already being walked by the
-configuration read; that cost is given at the end of this part. A call that matches a mirrored
-command costs 0.8 to 1.0 seconds more, nearly all of it the host round trip, and only the calls this
-guard exists for pay it.
+An ordinary `Bash` call pays for the interpreter's start and the configuration read, which the arm
+does not add to, the facet already being walked by that read. A call that matches a mirrored command
+costs 0.8 to 1.0 seconds on this repository, nearly all of it the host round trip, and only the
+calls this guard exists for pay it.
 
 **The base-reading arm also reaches the network, and refuses nothing.** Its rule is
 [schema § 7 → A branch that has fallen behind its base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
@@ -81,13 +86,12 @@ commits.
 It runs at
 [schema § 7's](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at)
 two points, one of them the end of every turn, and its cost is the largest of any arm in this
-carrier. Measured on this repository over five runs of each: a turn ending in a tree with a remote
-is about 920ms at the median, of which about 645ms is the one remote read, against 94ms for a turn
-ending in a directory that is no work tree and about 140ms for a session ending or an ordinary call
-finishing in the same tree — neither being one of the two points — 38ms of it interpreter startup.
-The dominant term is somebody else's network. This tree's own tracking ref would cost nothing, but
-it reports *level* immediately after a merge has moved the base, which is the point the second of
-the two exists for.
+carrier. A turn ending in a tree with a remote pays for one remote read, about 645ms at the median
+of five runs on this repository. A turn ending in a directory that is no work tree does not, and
+neither does a session ending or an ordinary call finishing in the same tree, neither being one of
+the two points. The dominant term is somebody else's network. This tree's own tracking ref would
+cost nothing, but it reports *level* immediately after a merge has moved the base, which is the
+point the second of the two exists for.
 
 The arm cannot see a base that moves between the read and whatever its reader does next, which
 nothing bounds from inside a hook; the answer is about the moment it was taken. A branch whose own
@@ -193,8 +197,7 @@ stayed green. An in-flight run is answered one level up before a job is ever rea
 in-flight break is caught only by the job-level plant beside it.
 
 On this repository, where one thing is exclusive, the full pass of the local checks, the guard
-answers an ordinary `Bash` call in about 660ms, against about 610ms with that entry removed, 73ms for
-the boundary hook beside it and 21ms of interpreter startup: medians of 30 rounds at a load of about
-30 on 18 processors. The entry makes the guard start git three times on such a call. No cache stands
-between the guard and the reader: a stamp saying that nothing is held would be a guard that a stale
-file can silently disable.
+answers an ordinary `Bash` call slower than the boundary hook beside it. The difference is the
+configuration read, which parses the surface, and the three times that entry makes the guard start
+git. No cache stands between the guard and the reader: a stamp saying that nothing is held would be
+a guard that a stale file can silently disable.

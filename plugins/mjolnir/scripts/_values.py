@@ -116,6 +116,20 @@ class ConfigError(Exception):
         super().__init__(f"{key}: {message}")
 
 
+def _parsed_yaml(text: str) -> object:
+    _yaml()
+    import yaml  # noqa: PLC0415 -- present, which `_yaml` has just established
+
+    if hasattr(yaml, "CSafeLoader"):
+        try:
+            read: object = yaml.load(text, Loader=yaml.CSafeLoader)
+            return read
+        except (yaml.YAMLError, ValueError):
+            pass
+    loaded: object = yaml.safe_load(text)
+    return loaded
+
+
 def _load_yaml(text: str, where: str) -> Value:
     """Parse YAML, turning a parser error into the refusal this module promises.
 
@@ -127,7 +141,7 @@ def _load_yaml(text: str, where: str) -> Value:
     import yaml  # noqa: PLC0415 -- present, which `_yaml` has just established
 
     try:
-        loaded: object = yaml.safe_load(text)
+        loaded = _parsed_yaml(text)
     except yaml.YAMLError as error:
         detail = " ".join(str(error).split())
         raise ConfigError(where, f"is not valid YAML -- {detail}") from None
