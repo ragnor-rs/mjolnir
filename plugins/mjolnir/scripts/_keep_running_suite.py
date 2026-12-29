@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import http.client
 import io
 import json
 import os
@@ -12,7 +13,8 @@ import sys
 import tempfile
 import time
 import unittest.mock
-from collections.abc import Callable, Sequence
+import urllib.request
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
@@ -34,6 +36,8 @@ import run_log  # noqa: E402
 
 HOOKS = HERE.parent / "hooks" / "hooks.json"
 SECTION = HERE.parent / "config" / "schema" / "14-s11-session-context.md"
+EXAMPLE = HERE.parent / "config" / "examples" / "none.yaml"
+NOTIFICATION = "<task-notification>"
 SLEPT = "API Error: Your computer went to sleep mid-response. The response above may be incomplete."
 CONNECTION_MESSAGES = (
     SLEPT,
@@ -58,7 +62,7 @@ FOLLOWING_TOOL = """#!{python}
 import os, sys, time
 while True:
     try:
-        os.kill(int(sys.argv[3]), 0)
+        os.kill(int(sys.argv[-1]), 0)
     except OSError:
         break
     time.sleep(0.05)
@@ -124,6 +128,22 @@ class World:
 
         return read
 
+    def configure(self, stated: dict[str, object]) -> None:
+        import yaml  # noqa: PLC0415
+
+        loaded: object = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+        whole = work.block(loaded)
+        whole["context"] = {**work.block(whole.get("context")), **stated}
+        path = self.root / ".claude" / "mjolnir.yaml"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(whole), encoding="utf-8")
+
+
+def typed(path: Path, said: str) -> None:
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write('{"type": "user", "origin": {"kind": "human"}, "message": {"role": "user", '
+                     f'"content": {json.dumps(said)}}}}}\n')
+
 
 def event(name: str, session: str, cwd: Path, **more: object) -> dict[str, object]:
     return {"hook_event_name": name, "session_id": session, "cwd": str(cwd), **more}
@@ -136,6 +156,25 @@ def until(answer: Callable[[], bool], seconds: float = 20) -> bool:
             return True
         time.sleep(0.05)
     return False
+
+
+@contextlib.contextmanager
+def environment(name: str, value: str) -> Iterator[None]:
+    before = os.environ.get(name)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(name)
+        else:
+            os.environ[name] = before
+
+
+def end_all(started: Sequence[int]) -> None:
+    for one in started:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(one, signal.SIGTERM)
 
 
 def gone(pid: int) -> bool:
@@ -208,25 +247,80 @@ class Suite:
     def _tools(self, world: World) -> Path:
         tools = world.root.parent / "tools"
         tools.mkdir(exist_ok=True)
-        tool = tools / awake.MACOS_TOOL
-        tool.write_text(FOLLOWING_TOOL.format(python=sys.executable), encoding="utf-8")
-        tool.chmod(0o755)
+        for name in (awake.MACOS_TOOL, awake.LINUX_TOOL):
+            tool = tools / name
+            tool.write_text(FOLLOWING_TOOL.format(python=sys.executable), encoding="utf-8")
+            tool.chmod(0o755)
         return tools
 
-    def _start(self, world: World, session: str, tree: Path, client: int,
-               ran: list[subprocess.Popen[bytes]]) -> str:
+    def _start(self, world: World, session: str, tree: Path, client: int, ran: list[int]) -> str:
         tools = self._tools(world)
 
         def begin(command: Sequence[str]) -> int:
-            made = subprocess.Popen(
-                [*command, "--tick", "0.1"], cwd="/", start_new_session=True,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                env={**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"})
+            made = awake.launch(["/usr/bin/env", f"PATH={tools}{os.pathsep}{os.environ['PATH']}",
+                                 *command, "--tick", "0.1"])
             ran.append(made)
-            return made.pid
+            return made
 
         return awake.start(session, str(tree), pid=client, read=world.settings(0, None),
                            command=lambda _pid: ["planted"], begin=begin)
+
+    def launches(self) -> None:
+        shown = self.base / "launched"
+        awake.launch([sys.executable, "-c", "import os, pathlib, sys; pathlib.Path(sys.argv[1])"
+                      ".write_text(f'{os.getcwd()} {os.getsid(0) == os.getpid()}')", str(shown)])
+        self.check("the helper is launched outside every tree, in a session of its own",
+                   until(lambda: shown.exists() and shown.read_text() == "/ True"))
+
+    def stated(self) -> None:
+        world = self.world()
+        tree = world.take("7", "s")
+        self.check("a repository with no configuration states neither setting",
+                   work.read_settings(str(world.root))[0].off)
+        charge, tries = {"min_charge": 35}, {"attempts": 3}
+        world.configure({"keep_awake": charge, "resume": tries})
+        read = work.read_settings(str(world.root))[0]
+        self.check("both settings are read from the project's configuration",
+                   read == work.Settings(35, 3), read)
+        path = world.path("s")
+        work.settings_for(path, str(world.root))
+        helper = self._helper(world, lambda: awake.Charge(True, 30), [1000.0])
+        low = helper.decide()
+        charge["min_charge"] = 5
+        world.configure({"keep_awake": charge})
+        changed = helper.decide()
+        nothing: dict[str, object] = {}
+        world.configure(nothing)
+        self.check("a running helper follows a changed charge, and ends once it is not stated",
+                   not low.hold and not low.over and changed.hold and helper.decide().over
+                   and tree.exists(), (low, changed))
+
+    def returned(self) -> None:
+        world = self.world()
+        tree = world.take("7", "s")
+        transcript = self.base / "returned.jsonl"
+        transcript.write_text(
+            '{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", '
+            '"name": "Bash", "input": {"command": "x"}}]}}\n', encoding="utf-8")
+        read = world.settings(20, 5)
+        holder.mark_ended("s", world.root)
+        began: list[Sequence[str]] = []
+
+        def begin(command: Sequence[str]) -> int:
+            began.append(command)
+            return os.getpid()
+
+        awake.note(event("SessionStart", "s", tree, source="resume",
+                         transcript_path=str(transcript)), pid=os.getpid(), read=read,
+                   command=lambda _pid: ["planted"], begin=begin)
+        self.check("a session that comes back holds its issue again, and is kept awake",
+                   work.claim_of("s", world.root).held and len(began) == 1, began)
+        at = [time.time() + 90]
+        helper = self._helper(world, lambda: None, at)
+        lease = helper.decide()
+        state = world.state("s")
+        self.check("what an earlier Claude Code left unfinished does not keep it awake",
+                   awake.waits_for_person(state, 0, at[0], helper.transcript.look), (lease, state))
 
     def _held(self, world: World, session: str) -> bool:
         return work.block(world.state(session).get("hold")).get("held") is True
@@ -254,27 +348,25 @@ class Suite:
             world = self.world()
             tree = world.take("7", "s")
             client = subprocess.Popen(["sleep", "120"])
-            ran: list[subprocess.Popen[bytes]] = []
+            ran: list[int] = []
             try:
                 self._start(world, "s", tree, client.pid, ran)
                 held = until(lambda: self._held(world, "s"))
                 time.sleep(1)
                 self.check(f"taking an issue holds the computer awake, over many intervals "
                            f"(before {name})", held and self._held(world, "s")
-                           and len(ran) == 1 and ran[0].poll() is None, world.state("s"))
+                           and len(ran) == 1 and not gone(ran[0]), world.state("s"))
                 again = self._start(world, "s", tree, client.pid, ran)
                 self.check("a session whose helper runs starts no second one",
                            again == "" and len(ran) == 1)
                 end(world, client)
                 self.check(f"the hold and the helper are gone once {name}",
-                           until(lambda: ran[0].poll() is not None)
+                           until(lambda: gone(ran[0]))
                            and not self._held(world, "s"), world.state("s"))
             finally:
                 client.kill()
                 client.wait()
-                for one in ran:
-                    one.terminate()
-                    one.wait()
+                end_all(ran)
 
     def claimed(self) -> None:
         world = self.world()
@@ -310,7 +402,7 @@ class Suite:
         world = self.world()
         trees = {"a": world.take("7", "a"), "b": world.take("8", "b")}
         client = subprocess.Popen(["sleep", "120"])
-        ran: list[subprocess.Popen[bytes]] = []
+        ran: list[int] = []
         try:
             for session, tree in trees.items():
                 self._start(world, session, tree, client.pid, ran)
@@ -318,26 +410,23 @@ class Suite:
             occupants = claim.foreign_occupants(str(trees["a"]))
             inside = claim.process_in(str(trees["a"]))
             world.drop("7")
-            first = until(lambda: ran[0].poll() is not None)
+            first = until(lambda: gone(ran[0]))
             time.sleep(0.5)
             self.check("two sessions hold two, and one ending leaves the other's",
-                       both and first and self._held(world, "b") and ran[1].poll() is None,
+                       both and first and self._held(world, "b") and not gone(ran[1]),
                        (both, first, world.state("b")))
             self.check("a helper started from inside a tree does not occupy it",
                        not occupants and inside is not True, (occupants, inside))
             self.check("the tree is removed while its helper runs", not trees["a"].exists())
-            child = subprocess.run(["pgrep", "-P", str(ran[1].pid)], capture_output=True,
+            child = subprocess.run(["pgrep", "-P", str(ran[1])], capture_output=True,
                                    text=True, check=False).stdout.split()
-            ran[1].send_signal(signal.SIGKILL)
-            ran[1].wait()
+            os.kill(ran[1], signal.SIGKILL)
             self.check("a helper that is killed leaves no hold behind",
                        bool(child) and until(lambda: gone(int(child[0]))), child)
         finally:
             client.kill()
             client.wait()
-            for one in ran:
-                one.terminate()
-                one.wait()
+            end_all(ran)
 
     def _helper(self, world: World, charge: Callable[[], awake.Charge | None],
                 at: list[float]) -> awake.Helper:
@@ -390,7 +479,7 @@ class Suite:
         tree = world.take("7", "s")
         transcript = world.root.parent / "transcript.jsonl"
         transcript.write_text("", encoding="utf-8")
-        read = world.settings(None, 5)
+        read = world.settings(20, 5)
         at = [time.time()]
         helper = self._helper(world, lambda: None, at)
 
@@ -400,7 +489,9 @@ class Suite:
             return helper.decide().hold
 
         def send(name: str, **more: object) -> None:
-            awake.note(event(name, "s", tree, transcript_path=str(transcript), **more), read=read)
+            awake.note(event(name, "s", tree, transcript_path=str(transcript), **more), read=read,
+                       pid=os.getpid(), command=lambda _pid: ["planted"],
+                       begin=lambda _command: os.getpid())
 
         send("UserPromptSubmit", prompt="go")
         self.check("a turn under way is held", after(600))
@@ -418,12 +509,41 @@ class Suite:
         send("Stop", background_tasks=[{"id": "x"}])
         self.check("an ended turn with a command still running is held", after(600))
         send("Notification", notification_type="idle_prompt")
+        self.check("and an idle prompt beside it changes nothing", after(600))
+        send("UserPromptSubmit", prompt="go")
+        send("Notification", notification_type="idle_prompt")
         self.check("an interrupted turn that went idle is dropped", not after(90))
+        call = ('{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "f1", '
+                '"name": "Bash", "input": {"command": "make"}}]}}\n')
+        transcript.write_text(call, encoding="utf-8")
+        send("Stop", background_tasks=[])
+        self.check("a stop another hook handed back is held while the next command runs",
+                   after(600))
+        transcript.write_text("", encoding="utf-8")
+        send("UserPromptSubmit", prompt="go")
+        send("Stop", prompt_id="earlier")
+        send("UserPromptSubmit", prompt="go", prompt_id="later")
+        send("StopFailure", prompt_id="earlier")
+        self.check("the end of an earlier turn, recorded late, does not end the next one",
+                   after(600))
         send("UserPromptSubmit", prompt="go")
         question = {"questions": [{"question": "Merge it?"}]}
         send("PreToolUse", tool_name="AskUserQuestion", tool_input=question)
         self.check("an open question drops the hold after the grace",
                    after(30) and not after(90))
+        refused = [
+            '{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q1", '
+            '"name": "AskUserQuestion", "input": {}}]}}',
+            '{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": '
+            '"q1", "is_error": true, "content": "refused by another hook"}]}}']
+        transcript.write_text("\n".join(refused) + "\n", encoding="utf-8")
+        send("PreToolUse", tool_name="AskUserQuestion", tool_input=question, tool_use_id="q1")
+        self.check("a question another hook refused is not waited for", after(600))
+        send("StopFailure", error="server_error")
+        self.check("and is not put again after a lost connection",
+                   "interrupted_question" not in world.state("s"), world.state("s"))
+        send("PreToolUse", tool_name="AskUserQuestion", tool_input=question, tool_use_id="q2")
+        self.check("while the next one is", not after(90))
         lines = [
             '{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", '
             '"name": "Bash", "input": {"command": "x"}}]}}',
@@ -443,6 +563,11 @@ class Suite:
                    entering.background_commands(quoted) == [])
         transcript.write_text("\n".join(lines) + "\n", encoding="utf-8")
         self.check("an open question beside a running command keeps the hold", after(90))
+        state = world.state("s")
+        ended: work.State = {**state, "question_open": False, "turn": work.ENDED,
+                             "background": awake.NONE_RUNS}
+        self.check("a turn that ended with nothing running is not held by an old launch",
+                   awake.waits_for_person(ended, 0, at[0], helper.transcript.look))
         transcript.unlink()
         self.check("a transcript that cannot be read counts as working", after(90))
         transcript.write_text("", encoding="utf-8")
@@ -453,6 +578,10 @@ class Suite:
         work.change_state(world.path("s"),
                           lambda state: state.update(waiter=work.described(os.getpid())))
         self.check("a wait for the connection counts as working", after(600))
+        began = work.started_at(os.getpid()) or ""
+        with environment("TZ", "Asia/Tokyo"):
+            self.check("a change of the time zone leaves the process the same one",
+                       work.same_process(os.getpid(), began))
         world.path("s").write_text("{", encoding="utf-8")
         self.check("an unread state keeps the hold", after(90))
         helper.started = "another start time"
@@ -470,18 +599,29 @@ class Suite:
 
         session = f"s-{os.getpid()}-{time.time_ns()}"
         holder.record(tree, session)
-        said = [line for _ in range(3) for line in awake.note(
-            event("UserPromptSubmit", session, tree, prompt="x"), pid=os.getpid(),
-            read=world.settings(20, None),
-            command=lambda pid: awake.hold_command(pid, lambda _name: None), begin=begin)]
-        self.check("with neither tool the session says so once and starts nothing",
+
+        def neither(pid: int) -> list[str] | None:
+            return awake.hold_command(pid, lambda _name: None)
+
+        read = world.settings(20, None)
+        said = [awake.start(session, str(tree), pid=os.getpid(), read=read, command=neither,
+                            begin=begin)]
+        with environment("CLAUDE_PLUGIN_DATA", str(self.base / "data")):
+            for _ in range(2):
+                said += awake.note(event("UserPromptSubmit", session, tree, prompt="x"),
+                                   pid=os.getpid(), read=read, command=neither, begin=begin)
+        self.check("with neither tool a claim and two hooks say so once and start nothing",
                    said == [awake.NO_TOOL] and began == [], said)
         found = {"caffeinate": "/planted/caffeinate", "systemd-inhibit": "/planted/inhibit"}
-        linux = awake.hold_command(5, lambda name: found[name] if "inhibit" in name else None)
-        self.check("each tool is held against idle sleep alone and follows the helper",
-                   awake.hold_command(5, found.get) == ["/planted/caffeinate", "-i", "-w", "5"]
-                   and linux is not None and "--what=idle" in linux
-                   and linux[-3:] == ["until-gone", "--pid", "5"], linux)
+        with unittest.mock.patch.object(sys, "platform", "linux"):
+            linux = awake.hold_command(5, found.get)
+        with unittest.mock.patch.object(sys, "platform", "darwin"):
+            macos = awake.hold_command(5, found.get)
+        self.check("each system's own tool is held against idle sleep alone and follows the helper",
+                   macos == ["/planted/caffeinate", "-i", "-w", "5"]
+                   and linux is not None and linux[0] == "/planted/inhibit"
+                   and "--what=idle" in linux
+                   and linux[-3:] == ["until-gone", "--pid", "5"], (macos, linux))
 
     def off(self) -> None:
         world = self.world()
@@ -509,7 +649,8 @@ class Suite:
 
     def _wait(self, world: World, tree: Path, *, limit: int = 5,
               probe: Callable[[float], bool] = lambda _at: True, where: str = "planted",
-              at: Sequence[tuple[float, Callable[[], None]]] = ()) -> tuple[str, float]:
+              at: Sequence[tuple[float, Callable[[], None]]] = (),
+              prompt: str = "", transcript: Path | None = None) -> tuple[str, float]:
         due = list(at)
         clock = [0.0]
 
@@ -522,7 +663,9 @@ class Suite:
         assert path is not None
         waiting = resume.Wait(path, str(world.root), "s", limit, self.client.pid,
                               self.client_started, where, now=lambda: clock[0], sleep=sleep,
-                              probe=lambda _where: probe(clock[0]), chance=lambda: 0.0)
+                              probe=lambda _where: probe(clock[0]), chance=lambda: 0.0,
+                              failed={"prompt_id": prompt,
+                                      "transcript_path": str(transcript or "")})
         return waiting.run(), clock[0]
 
     def _client(self) -> None:
@@ -558,6 +701,15 @@ class Suite:
         self.check("an address that answers is reached, and one that refuses is not",
                    up and not resume.reached(stand_in.address))
 
+        def fails(*_args: object, **_more: object) -> None:
+            raise http.client.BadStatusLine("no HTTP")
+
+        with unittest.mock.patch.object(urllib.request, "urlopen", fails):
+            self.check("an answer that is no HTTP is not reached, and ends no wait",
+                       not resume.reached("http://planted"))
+        self.check("a wake-up is kept in the run log as a message, and never as a refusal",
+                   run_log._hook_result(resume.EVENT, resume.WAKES, "") == ("message", ""))
+
     def resumes(self) -> None:
         self._client()
         try:
@@ -584,27 +736,37 @@ class Suite:
         world = self.world()
         tree = world.take("7", "s")
         shown: list[str] = []
+        transcript = self.base / "resumed.jsonl"
+        transcript.write_text("", encoding="utf-8")
         for count in range(1, 6):
-            said, _ = self._wait(world, tree)
+            said, _ = self._wait(world, tree, transcript=transcript)
             shown.append(said)
             awake.note(event("UserPromptSubmit", "s", tree,
-                             prompt=f"{awake.NOTIFICATION}{said}"), read=world.settings(None, 5))
+                             prompt=f"{NOTIFICATION}{said}"), read=world.settings(None, 5))
         self.check("the count goes on over separate failures",
                    all(f"attempt {one} of 5" in shown[one - 1] for one in range(1, 6)), shown)
         said, took = self._wait(world, tree)
         self.check("after the last attempt the reason is given at once", "no further attempt" in
                    " ".join(said.split()) and took == 0, (said, took))
         notice = awake.note(event("UserPromptSubmit", "s", tree,
-                                  prompt=f"{awake.NOTIFICATION}{said}"),
+                                  prompt=f"{NOTIFICATION}{said}"),
                             read=world.settings(None, 5))
         self.check("the person sees the reason", notice == [resume.stop_notice(5)], notice)
         said, took = self._wait(world, tree)
         self.check("and a further failure starts nothing", said == "" and took == 0)
-        awake.note(event("UserPromptSubmit", "s", tree, prompt="go on"),
-                   read=world.settings(None, 5))
-        said, _ = self._wait(world, tree)
+        transcript.write_text('{"type": "user", "origin": {"kind": "peer"}, "message": '
+                              '{"content": "another session is done"}}\n', encoding="utf-8")
+        for said in ("another session is done", "go on"):
+            awake.note(event("UserPromptSubmit", "s", tree, prompt=said,
+                             transcript_path=str(transcript)), read=world.settings(None, 5))
+            if said == "go on":
+                typed(transcript, said)
+            shown.append(self._wait(world, tree, transcript=transcript)[0])
+        said = shown[-1]
+        self.check("a message no person typed does not start the count again", shown[-2] == "",
+                   shown[-2])
         self.check("a typed message starts the count again", "attempt 1 of 5" in said, said)
-        awake.note(event("UserPromptSubmit", "s", tree, prompt=awake.NOTIFICATION + said),
+        awake.note(event("UserPromptSubmit", "s", tree, prompt=NOTIFICATION + said),
                    read=world.settings(None, 5))
         awake.note(event("Stop", "s", tree, background_tasks=[]), read=world.settings(None, 5))
         said, _ = self._wait(world, tree)
@@ -634,13 +796,19 @@ class Suite:
             tree = world.take("7", "s")
             read = world.settings(None, 5)
 
-            def typed(tree: Path = tree,
+            def types(tree: Path = tree,
                       read: Callable[[str], tuple[work.Settings, str]] = read) -> None:
                 awake.note(event("UserPromptSubmit", "s", tree, prompt="mine"), read=read)
 
-            said, _ = self._wait(world, tree, at=[(seconds, typed)])
+            said, _ = self._wait(world, tree, at=[(seconds, types)])
             self.check(f"a message typed {name} cancels the automatic one",
                        said == "" and "woke_at" not in world.state("s"), said)
+        world = self.world()
+        tree = world.take("7", "s")
+        awake.note(event("UserPromptSubmit", "s", tree, prompt="mine", prompt_id="later"),
+                   read=world.settings(None, 5))
+        said, _ = self._wait(world, tree, prompt="earlier")
+        self.check("and so does one whose turn began before the wait did", said == "", said)
         endings: Sequence[tuple[str, Callable[[World], object]]] = (
             ("released or landed", lambda world: world.drop("7")),
             ("handed over", lambda world: holder.hand_over(world.root, "7", session="s")),
@@ -675,7 +843,7 @@ class Suite:
         said = resume.wake_text("7", 1, 5, work.text(world.state("s").get("interrupted_question")))
         self.check("the automatic message puts the interrupted question again",
                    "Put it again: Merge this change?" in said, said)
-        awake.note(event("UserPromptSubmit", "s", tree, prompt=awake.NOTIFICATION + said),
+        awake.note(event("UserPromptSubmit", "s", tree, prompt=NOTIFICATION + said),
                    read=read)
 
         def approves() -> tuple[int, int, str]:
@@ -709,9 +877,50 @@ class Suite:
         code, wrote, told = approves()
         self.check("after the automatic message alone an approval is refused, naming the question",
                    code == 2 and wrote == 0 and "Merge this change?" in told, (code, told))
-        awake.note(event("PostToolUse", "s", tree, tool_name="AskUserQuestion"), read=read)
-        code, wrote, _told = approves()
+
+        def answers(question: str, **more: object) -> tuple[int, int, str]:
+            put = {"questions": [{"question": question}]}
+            awake.note(event("PostToolUse", "s", tree, tool_name="AskUserQuestion", tool_input=put,
+                             tool_response={"answers": {question: "Yes"}, **more}), read=read)
+            return approves()
+
+        for name, question, more in (
+                ("another question is answered", "Which colour?", None),
+                ("the question closes with nobody there", "Merge this change?", 60000)):
+            code, wrote, _told = answers(question, afkTimeoutMs=more)
+            self.check(f"it is still refused after {name}", code == 2 and wrote == 0)
+        code, wrote, _told = answers("Merge this change?")
         self.check("and once the question is answered it is recorded", code == 0 and wrote == 1)
+        transcript = self.base / "typed.jsonl"
+        transcript.write_text("", encoding="utf-8")
+
+        def cut_off() -> None:
+            for name in ("PreToolUse", "StopFailure"):
+                awake.note(event(name, "s", tree, tool_name="AskUserQuestion", tool_input=asked,
+                                 transcript_path=str(transcript)), read=read)
+
+        cut_off()
+        awake.note(event("UserPromptSubmit", "s", tree, prompt="<agent-message>x</agent-message>",
+                         transcript_path=str(transcript)), read=read)
+        first = approves()
+        typed(transcript, "yes, merge it")
+        self.check("a message from another session settles nothing, and a typed one does",
+                   first[0] == 2 and approves()[0] == 0, first)
+        world.path("s").write_text("{", encoding="utf-8")
+        unread = approves()
+        awake.note(event("Stop", "s", tree, transcript_path=str(transcript)), read=read)
+        kept = approves()
+        typed(transcript, "go on")
+        self.check("a state that cannot be read refuses, until the person types",
+                   unread[0] == 2 and kept[0] == 2 and approves()[0] == 0, (unread, kept))
+        cut_off()
+        world.drop("7")
+        put = event("PostToolUse", "s", world.root, tool_name="AskUserQuestion", tool_input=asked,
+                    tool_response={"answers": {"Merge this change?": "Yes"}})
+        lone = approves()
+        awake.note(put, read=read)
+        self.check("an answer given after the claim ended counts too",
+                   lone[0] == 2 and approves()[0] == 0, lone)
 
     def not_woken(self) -> None:
         world = self.world()
@@ -817,10 +1026,12 @@ def _ran(group: Callable[[Suite], None], base: Path) -> Suite:
 
 
 def self_test() -> int:
-    alone: Sequence[Callable[[Suite], None]] = (Suite.claimed, Suite.questions, Suite.probes)
+    alone: Sequence[Callable[[Suite], None]] = (
+        Suite.claimed, Suite.stated, Suite.no_tool, Suite.failures_read, Suite.questions,
+        Suite.probes)
     groups: Sequence[Callable[[Suite], None]] = (
         Suite.state_file, Suite.settings_cache, Suite.helper, Suite.two_sessions, Suite.battery,
-        Suite.waiting, Suite.no_tool, Suite.off, Suite.failures_read, Suite.resumes,
+        Suite.waiting, Suite.off, Suite.resumes, Suite.launches, Suite.returned,
         Suite.cancels, Suite.not_woken, Suite.registration, Suite.rule)
     failures = 0
     with tempfile.TemporaryDirectory(prefix="keep-running-") as scratch:

@@ -254,6 +254,18 @@ def background_commands(lines: list[str]) -> list[str]:
     return running
 
 
+def calls(lines: list[str]) -> tuple[set[str], set[str]]:
+    made: set[str] = set()
+    answered: set[str] = set()
+    for record in records(lines):
+        for part in _parts(record):
+            if part.get("type") == "tool_use":
+                made.add(_text(part.get("id")))
+            elif part.get("type") == "tool_result":
+                answered.add(_text(part.get("tool_use_id")))
+    return made - answered, answered
+
+
 # --- the turn, read off the same records -------------------------------------
 #
 # What the `Stop` hook's entry arm reads (`check_reply_defers_nothing.entry_reading`): which tools

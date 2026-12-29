@@ -19,9 +19,10 @@ What it holds:
 - **The attempts stop at the stated number, with the reason shown**, and start again after a turn
   that succeeds or a typed message.
 - **The message that wakes the session approves nothing**: a question it interrupted is put again,
-  and an approval is refused until that question is answered.
+  and an approval is refused until the person answers that question or types a message.
 - **The hook file registers both halves**, with a wait longer than its pauses and no record on every
-  command. With both settings absent nothing is held, recorded or waited for.
+  command. A running helper follows a changed charge. With both settings absent nothing is held,
+  recorded or waited for.
 
 ### What this check deliberately does not hold
 

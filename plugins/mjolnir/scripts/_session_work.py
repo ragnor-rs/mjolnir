@@ -25,6 +25,7 @@ STATE_DIR = "awake"
 KEPT_DAYS = 30
 DAY_SECONDS = 86400
 PS_SECONDS = 5
+UNREAD_QUESTION = "a question that could not be read back"
 
 WORKING, ENDED = "working", "ended"
 
@@ -50,6 +51,7 @@ class Claim:
     items: tuple[str, ...]
     lease: float
     unread: bool
+    ended: bool = False
 
     @property
     def held(self) -> bool:
@@ -120,7 +122,7 @@ def change_state(path: Path, edit: Callable[[State], None], *, afresh: bool = Fa
         except StateUnread:
             if not afresh:
                 raise
-            state = {}
+            state = {"interrupted_question": UNREAD_QUESTION}
         before = json.dumps(state, sort_keys=True)
         edit(state)
         if json.dumps(state, sort_keys=True) != before:
@@ -140,23 +142,24 @@ def sweep(folder: Path, now: float) -> None:
 def claim_of(session: str, root: str | Path) -> Claim:
     flight = holder.in_flight(session, root)
     found: list[str] = []
-    lease = 0.0
+    lease, ended = 0.0, False
     for one in flight.held:
         place = holder.record_path(one.tree) if one.tree else None
         record = (holder.read_record(place) if place is not None else None) or {}
         if text(record.get("ended")):
+            ended = True
             continue
         found.append(one.item)
         moment = holder._moment(record.get("lease"))
         lease = max(lease, moment.timestamp() if moment is not None else 0)
-    return Claim(tuple(found), lease, bool(flight.unread))
+    return Claim(tuple(found), lease, bool(flight.unread), ended)
 
 
 def started_at(pid: int) -> str | None:
     try:
         ran = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True,
                              text=True, timeout=PS_SECONDS, check=False,
-                             env={**os.environ, "LC_ALL": "C"})
+                             env={**os.environ, "LC_ALL": "C", "TZ": "UTC"})
     except (OSError, subprocess.SubprocessError):
         return None
     return " ".join(ran.stdout.split())
@@ -246,10 +249,43 @@ def payload_from(source: str) -> dict[str, object]:
     return block(loaded)
 
 
-def said_once(session: str, fact: str) -> bool:
-    import config as reader  # noqa: PLC0415
+def said_once(path: Path, fact: str) -> bool:
+    first: list[str] = []
 
-    return reader.said_once(session, fact)
+    def keep(state: State) -> None:
+        said = items(state.get("said"))
+        if fact not in said:
+            first.append(fact)
+            state["said"] = [*said, fact]
+
+    change_state(path, keep, afresh=True)
+    return bool(first)
+
+
+def typed_prompts(transcript: str) -> int | None:
+    import entering  # noqa: PLC0415
+    import found_work  # noqa: PLC0415
+
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as handle:
+            lines = handle.readlines()
+    except OSError:
+        return None
+    return len(found_work.typed_prompts(entering.records(lines)))
+
+
+def another_turn(state: State, payload: dict[str, object]) -> bool:
+    now, failed = text(state.get("prompt")), text(payload.get("prompt_id"))
+    return bool(now and failed and now != failed)
+
+
+def still_interrupted(state: State) -> str:
+    question = text(state.get("interrupted_question"))
+    before = whole(state.get("interrupted_typed"))
+    if not question or before is None:
+        return question
+    typed = typed_prompts(text(state.get("transcript")))
+    return "" if typed is not None and typed > before else question
 
 
 def interrupted_question(session: str, root: str | Path) -> str:
@@ -257,9 +293,9 @@ def interrupted_question(session: str, root: str | Path) -> str:
     if path is None:
         return ""
     try:
-        return text(read_state(path).get("interrupted_question"))
+        return still_interrupted(read_state(path))
     except StateUnread:
-        return ""
+        return UNREAD_QUESTION
 
 
 def now() -> float:

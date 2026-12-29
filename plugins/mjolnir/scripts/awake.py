@@ -27,10 +27,12 @@ import holder  # noqa: E402
 CARRIER_CLASS = "guard"
 
 MARK = "Automatic message from Mjolnir, not typed by a person."
-NOTIFICATION = "<task-notification>"
 QUESTION_TOOL = "AskUserQuestion"
+NONE_RUNS, SOME_RUN, UNREAD_RUNS = "none", "some", "unread"
 MACOS_TOOL, LINUX_TOOL = "caffeinate", "systemd-inhibit"
 POWER_SUPPLIES = Path("/sys/class/power_supply")
+
+RETURNS = ("SessionStart", "UserPromptSubmit")
 
 TICK_SECONDS = 15.0
 CHARGE_SECONDS = 60.0
@@ -90,9 +92,9 @@ def read_charge() -> Charge | None:
 
 
 def hold_command(pid: int, find: Callable[[str], str | None] = shutil.which) -> list[str] | None:
-    keeping = find(MACOS_TOOL)
-    if keeping:
-        return [keeping, "-i", "-w", str(pid)]
+    if sys.platform == "darwin":
+        keeping = find(MACOS_TOOL)
+        return [keeping, "-i", "-w", str(pid)] if keeping else None
     inhibiting = find(LINUX_TOOL)
     if inhibiting:
         return [inhibiting, "--what=idle", "--mode=block", "--who=Mjolnir",
@@ -106,39 +108,53 @@ class Transcript:
     clock: Callable[[], float] = time.monotonic
     read_at: float = -TRANSCRIPT_SECONDS
     stamp: tuple[str, int, int] = ("", 0, 0)
-    answer: bool = True
+    running: bool = True
+    pending: bool = False
+    answered: set[str] = field(default_factory=set)
 
-    def busy(self, path: str) -> bool:
-        if path == self.stamp[0] and self.clock() - self.read_at < TRANSCRIPT_SECONDS:
-            return self.answer
+    def look(self, state: work.State) -> Transcript:
+        path = work.text(state.get("transcript"))
+        if path != self.stamp[0] or self.clock() - self.read_at >= TRANSCRIPT_SECONDS:
+            self._read(path, work.whole(state.get("transcript_from")) or 0)
+        return self
+
+    def _read(self, path: str, begin: int) -> None:
         self.read_at = self.clock()
         try:
             found = os.stat(path)
             stamp = (path, found.st_mtime_ns, found.st_size)
             if stamp == self.stamp:
-                return self.answer
+                return
             with open(path, encoding="utf-8", errors="replace") as handle:
+                handle.seek(begin)
                 lines = handle.readlines()
         except OSError:
-            self.stamp, self.answer = (path, 0, 0), True
-            return True
+            self.stamp, self.running = (path, 0, 0), True
+            self.pending, self.answered = False, set()
+            return
         import entering  # noqa: PLC0415
 
         self.stamp = stamp
-        self.answer = (any(one.running for one in entering.dispatches(lines))
-                       or bool(entering.background_commands(lines)))
-        return self.answer
+        self.running = (any(one.running for one in entering.dispatches(lines))
+                        or bool(entering.background_commands(lines)))
+        pending, self.answered = entering.calls(lines)
+        self.pending = bool(pending)
 
 
 def waits_for_person(state: work.State, lease: float, now: float,
-                     busy: Callable[[], bool]) -> bool:
+                     look: Callable[[work.State], Transcript]) -> bool:
     if work.runs(state.get("waiter")):
         return False
     since = work.number(state.get("waiting_since"))
-    if state.get("question_open") is not True:
-        if state.get("turn") != work.ENDED or lease > since:
-            return False
-    return now - since > GRACE_SECONDS and not busy()
+    asked = state.get("question_open") is True
+    if not asked and (state.get("turn") != work.ENDED or lease > since):
+        return False
+    if now - since <= GRACE_SECONDS:
+        return False
+    read = look(state)
+    if asked:
+        return not read.running and work.text(state.get("question_id")) not in read.answered
+    return not read.pending and (state.get("background") == NONE_RUNS or not read.running)
 
 
 @dataclass(frozen=True)
@@ -179,17 +195,31 @@ class Helper:
                 return Decision(False, "the session holds no issue", over=True)
             return Decision(self.holding, "the claim could not be read")
         self.unread_ticks = 0
+        path = work.state_path(self.root, self.session)
+        state = self._state(path)
+        if path is not None and state is not None and not self._stated(path, state):
+            return Decision(False, f"`{work.MIN_CHARGE}` is no longer stated", over=True)
         if self._low():
             return Decision(False, f"the battery is below {self.min_charge} %")
-        path = work.state_path(self.root, self.session)
-        try:
-            state = work.read_state(path) if path is not None else {}
-        except work.StateUnread:
+        if state is None:
             return Decision(True, "the state of the turn could not be read")
-        if waits_for_person(state, claim.lease, self.now(),
-                            lambda: self.transcript.busy(work.text(state.get("transcript")))):
+        if waits_for_person(state, claim.lease, self.now(), self.transcript.look):
             return Decision(False, "the session waits for the person")
         return Decision(True, "an issue is in progress")
+
+    def _state(self, path: Path | None) -> work.State | None:
+        try:
+            return work.read_state(path) if path is not None else {}
+        except work.StateUnread:
+            return None
+
+    def _stated(self, path: Path, state: work.State) -> bool:
+        cwd = work.text(work.block(state.get("settings")).get("cwd"))
+        if not cwd or not os.path.isdir(cwd):
+            return True
+        stated = work.settings_for(path, cwd).min_charge
+        self.min_charge = self.min_charge if stated is None else stated
+        return stated is not None
 
     def _low(self) -> bool:
         at = self.clock()
@@ -311,11 +341,11 @@ def start(session: str, cwd: str, *, pid: int | None = None,
     if work.runs(work.read_state(path).get("helper")):
         return ""
     if command(1) is None:
-        return NO_TOOL if work.said_once(session, NO_TOOL) else ""
+        return NO_TOOL if work.said_once(path, NO_TOOL) else ""
     follows = work.client_pid() if pid is None else pid
     began = work.started_at(follows) if follows else ""
     if not began:
-        return NO_PROCESS if work.said_once(session, NO_PROCESS) else ""
+        return NO_PROCESS if work.said_once(path, NO_PROCESS) else ""
     made = begin([sys.executable, str(Path(__file__).resolve()), "hold", "--root", _root_of(cwd),
                   "--session", session, "--pid", str(follows), "--started", began,
                   "--min-charge", str(settings.min_charge)])
@@ -336,9 +366,48 @@ def start_for_claim(session: str, cwd: str) -> str:
                 f"({work.CITATION}).")
 
 
-def _question(payload: dict[str, object]) -> str:
+def _questions(payload: dict[str, object]) -> list[str]:
     asked = work.items(work.block(payload.get("tool_input")).get("questions"))
-    return " / ".join(work.text(work.block(one).get("question")) for one in asked)
+    return [work.text(work.block(one).get("question")) for one in asked]
+
+
+def _answered(payload: dict[str, object]) -> list[str]:
+    result = work.block(payload.get("tool_response"))
+    if result.get("afkTimeoutMs") is not None:
+        return []
+    given, noted = work.block(result.get("answers")), work.block(result.get("annotations"))
+    return [one for one in _questions(payload)
+            if not work.block(noted.get(one)).get("unanswered")
+            and (work.text(given.get(one)) or work.text(result.get("response")))]
+
+
+def _interrupt(state: work.State, questions: list[object]) -> None:
+    state["interrupted"] = questions
+    state["interrupted_question"] = " / ".join(map(work.text, questions)) or "a question"
+    state["interrupted_typed"] = work.typed_prompts(work.text(state.get("transcript")))
+
+
+def _settle(state: work.State, answered: list[str]) -> None:
+    left = [one for one in work.items(state.get("interrupted")) if one not in answered]
+    if left:
+        state["interrupted"] = left
+        state["interrupted_question"] = " / ".join(map(work.text, left))
+    elif answered:
+        for key in ("interrupted", "interrupted_question", "interrupted_typed"):
+            state.pop(key, None)
+
+
+def _background(payload: dict[str, object]) -> str:
+    if "background_tasks" not in payload:
+        return UNREAD_RUNS
+    return SOME_RUN if work.items(payload.get("background_tasks")) else NONE_RUNS
+
+
+def _opened(state: work.State, now: float) -> None:
+    with contextlib.suppress(OSError):
+        state["transcript_from"] = os.stat(work.text(state.get("transcript"))).st_size
+    state["turn"], state["waiting_since"] = work.ENDED, now
+    state["background"], state["question_open"] = NONE_RUNS, False
 
 
 def not_woken(version: str) -> str:
@@ -350,47 +419,60 @@ def not_woken(version: str) -> str:
 def record_event(state: work.State, payload: dict[str, object], now: float) -> list[str]:
     event = work.text(payload.get("hook_event_name"))
     tool = work.text(payload.get("tool_name"))
-    said: list[str] = []
     if work.text(payload.get("transcript_path")):
         state["transcript"] = work.text(payload.get("transcript_path"))
-    if event == "UserPromptSubmit":
-        prompt = work.text(payload.get("prompt"))
-        automatic = prompt.lstrip().startswith(NOTIFICATION)
-        if state.pop("woke_at", None) is not None and MARK not in prompt:
-            state.pop("notice", None)
-            if not automatic:
-                said.append(not_woken(os.environ.get("CLAUDE_CODE_VERSION", "")))
-        notice = work.text(state.pop("notice", None))
-        if notice:
-            said.append(notice)
-        state["turns"] = int(work.number(state.get("turns"))) + 1
-        state["turn"] = work.WORKING
-        state["question_open"] = False
-        if not automatic:
-            for key in ("attempts", "stopped", "interrupted_question", "question"):
-                state.pop(key, None)
-    elif event == "Stop":
-        running = bool(work.items(payload.get("background_tasks")))
-        state["turn"] = work.WORKING if running else work.ENDED
-        state["waiting_since"] = now
-        for key in ("attempts", "stopped"):
-            state.pop(key, None)
-    elif event == "StopFailure":
-        state["turn"], state["waiting_since"] = work.ENDED, now
-        if state.get("question_open") is True:
-            state["interrupted_question"] = work.text(state.get("question")) or "a question"
-            state["question_open"] = False
+    if state.get("interrupted_question") and "interrupted_typed" not in state:
+        state["interrupted_typed"] = work.typed_prompts(work.text(state.get("transcript")))
+    if event == "SessionStart":
+        if work.text(payload.get("source")) != "compact":
+            _opened(state, now)
+    elif event == "UserPromptSubmit":
+        return _prompted(state, payload)
+    elif event in ("Stop", "StopFailure"):
+        _turn_over(state, payload, now)
     elif event == "Notification":
-        if state.get("turn") != work.ENDED:
+        if state.get("turn") != work.ENDED and state.get("background") != SOME_RUN:
             state["turn"], state["waiting_since"] = work.ENDED, now
+            state["background"] = UNREAD_RUNS
     elif event == "PreToolUse" and tool == QUESTION_TOOL:
         state["question_open"], state["waiting_since"] = True, now
-        state["question"] = _question(payload)
+        state["questions"] = _questions(payload)
+        state["question_id"] = work.text(payload.get("tool_use_id"))
     elif event == "PostToolUse" and tool == QUESTION_TOOL:
         state["question_open"], state["turn"] = False, work.WORKING
-        for key in ("question", "interrupted_question"):
-            state.pop(key, None)
+        _settle(state, _answered(payload))
+    return []
+
+
+def _prompted(state: work.State, payload: dict[str, object]) -> list[str]:
+    said: list[str] = []
+    prompt = work.text(payload.get("prompt"))
+    if state.pop("woke_at", None) is not None and MARK not in prompt:
+        state.pop("notice", None)
+        if not prompt.lstrip().startswith("<"):
+            said.append(not_woken(os.environ.get("CLAUDE_CODE_VERSION", "")))
+    notice = work.text(state.pop("notice", None))
+    if notice:
+        said.append(notice)
+    state["turns"] = int(work.number(state.get("turns"))) + 1
+    state["prompt"] = work.text(payload.get("prompt_id"))
+    state["turn"], state["question_open"] = work.WORKING, False
+    state.pop("background", None)
     return said
+
+
+def _turn_over(state: work.State, payload: dict[str, object], now: float) -> None:
+    if work.another_turn(state, payload):
+        return
+    if work.text(payload.get("hook_event_name")) == "Stop":
+        for key in ("attempts", "stopped"):
+            state.pop(key, None)
+    elif state.get("question_open") is True:
+        if work.text(state.get("question_id")) not in Transcript().look(state).answered:
+            _interrupt(state, work.items(state.get("questions")))
+    state["background"] = _background(payload)
+    state["turn"] = work.WORKING if state["background"] == SOME_RUN else work.ENDED
+    state["waiting_since"], state["question_open"] = now, False
 
 
 def note(payload: dict[str, object], *, pid: int | None = None,
@@ -401,11 +483,18 @@ def note(payload: dict[str, object], *, pid: int | None = None,
     if not session or not cwd or work.text(payload.get("agent_id")):
         return []
     path = work.state_path(cwd, session)
-    if path is None or not work.claim_of(session, cwd).held:
-        return []
-    if work.settings_for(path, cwd, read).off:
+    if path is None:
         return []
     said: list[str] = []
+    claim = work.claim_of(session, cwd)
+    if claim.ended and work.text(payload.get("hook_event_name")) in RETURNS:
+        holder.refresh(session, cwd)
+        claim = work.claim_of(session, cwd)
+    if not claim.held or work.settings_for(path, cwd, read).off:
+        if work.interrupted_question(session, cwd):
+            work.change_state(path, lambda state: said.extend(record_event(state, payload, work.now())),
+                              afresh=True)
+        return said
     work.change_state(path, lambda state: said.extend(record_event(state, payload, work.now())),
                       afresh=True)
     started = start(session, cwd, pid=pid, read=read, command=command, begin=begin)

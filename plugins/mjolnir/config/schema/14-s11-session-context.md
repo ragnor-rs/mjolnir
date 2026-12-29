@@ -311,7 +311,9 @@ idle sleep.
 | the item landed, the claim released or handed over, the session ended, or the Claude Code process gone | drops the hold and ends |
 | a question open to the person, or a turn that has ended with nothing running in the background, for 60 seconds | drops the hold until work goes on |
 | on battery, below the stated percent | drops the hold until the charge is back or the computer is on mains |
-| anything it cannot read: the charge, the claim, the transcript | keeps what it was doing. A claim unread four times in a row ends it |
+| the setting no longer stated | drops the hold and ends. A changed charge is followed |
+| a charge or a claim it cannot read | keeps what it was doing. A claim unread four times in a row ends it |
+| a transcript or a state of the turn it cannot read | takes the session as working, and holds |
 
 - The helper stands outside every tree, so it stops no tree's removal, and each session has its
   own.
@@ -333,7 +335,9 @@ that a lost connection cut off. `resume.py` waits in the background, then wakes 
 - A message the person types ends the wait, and so does a claim the session no longer holds.
 - ⛔ **The message that wakes the session is not the person's.** It says that it is automatic,
   answers no question and approves nothing. A question that was open is put again, and no approval
-  is recorded until it is answered.
+  is recorded until the person answers that question or types a message. An answer to another
+  question, a dialog that closed with nobody there and a message no person typed do not count, and
+  neither does a state that cannot be read.
 - The session first reads what the interrupted step did, by the rule for [a write of unknown
   outcome](10-s7-carrier.md#which-direction-a-guard-fails-in), so no push or comment is made
   twice.

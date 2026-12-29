@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import os
 import random
 import re
@@ -11,7 +12,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
 
@@ -71,7 +72,7 @@ def reached(where: str) -> bool:
         return True
     except urllib.error.URLError as error:
         return isinstance(error.reason, ssl.SSLError)
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         return False
 
 
@@ -131,6 +132,7 @@ class Wait:
     sleep: Callable[[float], None] = time.sleep
     probe: Callable[[str], bool] = reached
     chance: Callable[[], float] = random.random
+    failed: dict[str, object] = field(default_factory=dict)
     turns: int = 0
 
     def run(self) -> str:
@@ -160,6 +162,14 @@ class Wait:
 
     def _begin(self, state: work.State) -> None:
         self.turns = int(work.number(state.get("turns")))
+        if work.another_turn(state, self.failed):
+            return
+        typed = work.typed_prompts(work.text(self.failed.get("transcript_path"))
+                                   or work.text(state.get("transcript")))
+        if typed is not None and typed != state.get("typed"):
+            state["typed"] = typed
+            for key in ("attempts", "stopped"):
+                state.pop(key, None)
         if not work.text(state.get("stopped")):
             state["waiter"] = self._me
 
@@ -213,7 +223,7 @@ class Wait:
             item = self._stands(state)
             if not item or not work.same_process(self.pid, self.started):
                 return
-            said.append(message(item, work.text(state.get("interrupted_question"))))
+            said.append(message(item, work.still_interrupted(state)))
             state["woke_at"], state["notice"] = work.now(), notice
             if stopped:
                 state["stopped"] = stopped
@@ -238,7 +248,8 @@ def wait_for(payload: dict[str, object], env: Mapping[str, str],
     pid = work.client_pid(env)
     if limit is None or not pid:
         return None
-    return Wait(path, cwd, session, limit, pid, work.started_at(pid) or "", address(env))
+    return Wait(path, cwd, session, limit, pid, work.started_at(pid) or "", address(env),
+                failed=payload)
 
 
 def wait_hook(source: IO[str]) -> int:
