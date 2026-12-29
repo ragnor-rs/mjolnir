@@ -54,7 +54,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" in-flight --skills-root <skills
   [--item <the item named>] [--grouping-run "<the grouping value named>"]
 ```
 
-Exit 0 ⇒ none is held, and the reply says nothing of it.
+Exit 0 ⇒ none is held, and the reply says nothing of it. Whatever it exits, a claim it prints as
+having no issue behind it is named in the reply by its branch and its tree, and stops nothing.
 ⛔ Read [`references/in-flight.md`](references/in-flight.md) when it exits with anything else, before
 step 2: on 1 this start stops there.
 
@@ -414,6 +415,9 @@ The reply is held to
 - **which status the item is in after the claim**, as the claim command's `status:` line states
   it — the status it was advanced to, or that it was not moved and why
   ([`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item));
+- where the person typed words about approving merges in advance, what
+  `merge_ahead.py read` prints of them in one or two lines, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#an-approval-the-person-gives-in-advance);
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
 - ⛔ **that the work itself is under way, and which carrier the leg was entered through** — the

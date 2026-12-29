@@ -50,6 +50,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import calendar
 import contextlib
 import fnmatch
 import functools
@@ -95,12 +96,14 @@ from _leases import (  # noqa: E402
 )
 from _host_reads import (  # noqa: E402
     ALREADY_RUN_TIMEOUT, COMMIT, READ_AGAIN, _run_host as _run_host, _run_host_in, _throttled,
-    _timed_out, change_head, host_comments, runs_for_commit,
+    _timed_out, RUNS_PAGE, change_head, host_comments, jobs_of_run, runs_for_commit,
+    step_awaited, step_reading, steps_of,
 )
+from _merge_ahead import unproved as merge_ahead_unproved  # noqa: E402
 from _merge_record import (  # noqa: E402
-    APPROVED, DONE_CITATION, MERGE_QUESTION, POLICY_BY, POLICY_CITATION, RECORD_CITATION,
-    TRY_IT_CHECK, WAIVED, WRITE_UNKNOWN, _post_record as _post_record, recorded_answer, verdicts,
-    write_record,
+    AHEAD_BY, AHEAD_CITATION, APPROVED, DONE_CITATION, MERGE_QUESTION, POLICY_BY,
+    POLICY_CITATION, RECORD_CITATION, TRY_IT_CHECK, WAIVED, WRITE_UNKNOWN,
+    _post_record as _post_record, recorded_answer, verdicts, write_record,
 )
 from _guard_answers import GUARD_EVENT, Reading, _deny  # noqa: E402
 from _done_checks import (  # noqa: E402
@@ -466,12 +469,24 @@ def _forget_unstated(config: Reading, now: float) -> None:
 # --- whether background work has ended --------------------------------------
 
 
+LISTED_START_SLACK = 2.0
+
+
 def _unquoted(text: str) -> str:
     return re.sub(r"[\s'\"\\]", "", text)
 
 
 def _pid_of(process: list[Value]) -> float:
     return _number(process[0])
+
+
+def _descent(table: Table, me: int) -> set[int]:
+    line: set[int] = set()
+    pid = me
+    while pid in table and pid not in line:
+        line.add(pid)
+        pid = table[pid][0]
+    return line
 
 
 def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int,
@@ -484,11 +499,7 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
     command again on its way into a shell. `None` where none matches, or more than
     `expected`.
     """
-    line: set[int] = set()
-    pid = me
-    while pid in table and pid not in line:
-        line.add(pid)
-        pid = table[pid][0]
+    line = _descent(table, me)
     wanted = _unquoted(command)
     found: list[list[Value]] = []
     for pid, (parent, listed, arguments) in table.items():
@@ -501,6 +512,42 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
     return found[which] if which < len(found) <= expected else None
 
 
+def _begun_at(listed: str) -> float | None:
+    try:
+        return float(calendar.timegm(time.strptime(listed, "%a %b %d %H:%M:%S %Y")))
+    except ValueError:
+        return None
+
+
+def _harness(table: Table, me: int) -> int:
+    pid = table[me][0] if me in table else me
+    passed = {me}
+    while pid in table and pid not in passed and Path(__file__).name in table[pid][2]:
+        passed.add(pid)
+        pid = table[pid][0]
+    return pid
+
+
+def begun_since(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int, taken: float,
+                started: Started = _started) -> list[list[Value]] | None:
+    line, harness = _descent(table, me), _harness(table, me)
+    wanted = _unquoted(command)
+    found: list[list[Value]] = []
+    for pid, (parent, listed, arguments) in table.items():
+        carries = wanted in _unquoted(arguments)
+        if pid in line or not (carries or parent == harness):
+            continue
+        one: list[Value] = [pid, started(pid, listed)]
+        if tuple(one) in recorded:
+            continue
+        if carries and parent in line:
+            return None
+        begun = _begun_at(listed)
+        if begun is None or begun >= taken - LISTED_START_SLACK:
+            found.append(one)
+    return found
+
+
 def _launches(held: Held, entry: Block, session: str, command: str,
               call: str) -> tuple[Held, int, int]:
     def alike(lease: Block) -> bool:
@@ -510,7 +557,7 @@ def _launches(held: Held, entry: Block, session: str, command: str,
 
     waiting = sorted(((path, lease) for path, lease in held
                       if alike(lease) and lease.get("background")
-                      and not lease.get("processes")),
+                      and not lease.get("processes") and "begun_since" not in lease),
                      key=_oldest_first)
     mine = _of_call([one for one in waiting if not one[1].get("unidentified")], session, command,
                     call, lambda: _whose(entry))
@@ -556,7 +603,13 @@ def record_process(stated: list[Block], store: Path, session: str, cwd: str, com
             command, read, recorded, os.getpid() if me is None else me, started, expected, which
         )
         for path, lease in launched:
-            if found is None:
+            since = None if found is not None or read is None else begun_since(
+                command, read, recorded, os.getpid() if me is None else me,
+                _number(lease.get("taken")), started)
+            if since is not None:
+                lease["begun_since"] = [*as_list(lease.get("begun_since")), *since]
+                lease["space"] = _process_space()
+            elif found is None:
                 # ⛔ Kept on the lease: a tree's place may cover work that was
                 # identified too, and its end is not this one's.
                 lease["unidentified"] = True
@@ -1310,6 +1363,12 @@ SHARED_CHECKOUT_CITATION = "schema § 7 → A commit in the shared checkout with
 BRANCH_MODEL_KIND = "branch_model.kind"
 WORKTREE_KIND = "worktree"
 EXEMPT_DESTINATION = "loop_exempt.destination"
+TREE_DIR = "branch_model.tree_dir"
+TREE_ACT = "tree"
+TREE_BRANCH_FLAGS = ("-b", "-B")
+HAND_MADE_CITATION = ("schema § 7 → A commit in a worktree made by hand, with no claim recorded "
+                      "for it")
+HARNESS_TREES = (".claude", "worktrees")
 COMMIT_VERB = "commit"
 CUT_FLAGS = ("-b", "-B", "-c", "-C", "--create", "--force-create")
 TRACK_FLAGS = ("-t", "--track")
@@ -1358,6 +1417,16 @@ def shared_checkout_acts(command: str, cwd: str, git: GitRun | None = None) -> l
                 break
             verb, rest = args[index], args[index + 1:]
             key = os.path.normpath(here)
+            if verb == "worktree" and rest[:1] == ["add"]:
+                named = _positionals(rest[1:], {*TREE_BRANCH_FLAGS, "--reason"})
+                if named:
+                    made = os.path.normpath(os.path.join(here, os.path.expanduser(named[0])))
+                    drifts = DETACH in rest or "-d" in rest
+                    switched[made] = "" if drifts else (
+                        _flag_value(rest, *TREE_BRANCH_FLAGS)
+                        or (named[1] if len(named) > 1 else os.path.basename(made)))
+                    found.append({"act": TREE_ACT, "dir": made, "branch": switched[made] or None})
+                break
             if verb in BRANCH_SWITCHES and "--" not in rest:
                 cut = _flag_value(rest, *CUT_FLAGS)
                 if cut:
@@ -1432,9 +1501,92 @@ def _claim_published(directory: str, remote: str, branch: str, git: GitRun) -> b
     return git(directory, ["rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}"])[0] == 0
 
 
+def _a_made_tree(config: Configuration, tree: str, main: str) -> str | None:
+    import _git_refs as refs  # noqa: PLC0415 -- read only for a commit in a linked tree
+
+    tree_dir = config.get(TREE_DIR)
+    trees = refs.tree_root(tree_dir, main) if isinstance(tree_dir, str) and tree_dir else None
+    if (trees is None or not refs.a_work_tree(tree, main, trees)
+            or os.path.realpath(trees) == os.path.realpath(os.path.join(main, *HARNESS_TREES))):
+        return None
+    return trees
+
+
+def _takes_no_claim(config: Configuration, directory: str, branch: str | None,
+                    git: GitRun) -> bool:
+    return bool(branch) and (branch == str(config.get(EXEMPT_DESTINATION) or "")
+                             or _held_name(directory, str(branch), config.get(PROTECTED), git))
+
+
+def _claim_command(config: Configuration, main: str, trees: str) -> str:
+    carrier = shlex.quote(str(Path(__file__).resolve().parent / "claim.py"))
+    return (f"  python3 {carrier} take --no-item --repo-root {shlex.quote(main)} --skills-root "
+            f"{shlex.quote(os.path.abspath(str(config.skills_root)))} --branch <branch> "
+            f"--tree {shlex.quote(trees)}/<name>\n")
+
+
+ISSUE_ROUTE = "A change with an issue is taken through the starting role (`start`). "
+VERSION_BASE = ("Where the change belongs on a version's branch, add `--grouping-value \"<the "
+                "version>\"` to that command: without it the new worktree is cut from the default")
+
+
+def hand_made_tree_guard(config: Configuration, directory: str, branch: str | None,
+                         git: GitRun) -> Block:
+    found = holder.tree_claim(directory, str(config.code_root or ""))
+    if found is None or found[2] == holder.CLAIMED:
+        return {}
+    tree, main, state = found
+    trees = _a_made_tree(config, str(tree), str(main))
+    if trees is None or _takes_no_claim(config, directory, branch, git):
+        return {}
+    if state == holder.UNREAD:
+        return {"systemMessage": (
+            f"Whether a claim is recorded for the worktree {tree} could not be read, so this "
+            f"commit was not held ({HAND_MADE_CITATION}).")}
+    old, new = shlex.quote(str(tree)), f"{shlex.quote(trees)}/<name>"
+    patch = f"{shlex.quote(tempfile.gettempdir())}/<name>.patch"
+    return _deny(
+        f"This command commits in the worktree {tree}, which was made by hand: no claim is "
+        f"recorded for it, so nothing says whose it is ({HAND_MADE_CITATION}). Nothing was "
+        f"committed and the edits stay where they are. {ISSUE_ROUTE}A change with no issue is "
+        "claimed with this command, which makes a new worktree on a new branch and cannot take "
+        "over this one:\n"
+        + _claim_command(config, str(main), trees)
+        + f"{VERSION_BASE}, and the commands below would carry that branch's own commits in as "
+        "edits.\n"
+        "Then carry the edits, and any commit already made here, into the new worktree:\n"
+        f"  git -C {old} add -A\n"
+        f"  git -C {old} diff-index --cached --no-ext-diff --binary --merge-base "
+        f"--output={patch} <branch>\n"
+        f"  git -C {new} apply --index --whitespace=nowarn {patch}\n"
+        "Enter the new worktree and commit there. Remove this one once the new one is seen to "
+        "hold the edits.")
+
+
+def tree_made_here_guard(config: Configuration, directory: str, branch: str | None,
+                         made: list[str], git: GitRun) -> Block:
+    at = os.path.realpath(directory)
+    tree = next((one for one in made if at == one or at.startswith(one + os.sep)), None)
+    common = holder.common_dir(str(config.code_root or "")) if tree is not None else None
+    if tree is None or common is None or common.name != ".git":
+        return {}
+    main = str(common.parent)
+    trees = _a_made_tree(config, tree, main)
+    if trees is None or _takes_no_claim(config, main, branch, git):
+        return {}
+    return _deny(
+        f"This command makes the worktree {tree} by hand and commits in it, with no claim to say "
+        f"whose it is ({HAND_MADE_CITATION}). Nothing of it ran. {ISSUE_ROUTE}A change with no "
+        "issue is claimed with this command, which makes the worktree:\n"
+        + _claim_command(config, main, trees)
+        + f"{VERSION_BASE}. Then enter the worktree, and make the edits and the commit there.")
+
+
 def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
                           git: GitRun | None = None) -> Block:
     """Refuse a commit, a push or a cut in the shared checkout with no claim, else `{}`.
+
+    A commit in a linked tree is `hand_made_tree_guard`'s, whose answer may be a message alone.
 
     Inert unless the branch model is `worktree`. ⛔ A branch the shared checkout
     may take with no claim is a held one -- the integration branch, a protected
@@ -1459,12 +1611,26 @@ def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
         for source, updated, _plus in push["updates"]:
             if not _a_tag(push["dir"], source, runner):
                 acts.append((PUSH, push["dir"], updated, push["remote"]))
+    unheld: Block = {}
+    made: list[str] = []
     for act, directory, branch, remote in acts:
+        if act == TREE_ACT:
+            made.append(os.path.realpath(directory))
+            continue
         shared = _shared_checkout(directory, root, runner)
         if shared is False:
+            answered = (hand_made_tree_guard(config, directory, branch, runner)
+                        if act == COMMIT_VERB else {})
+            if answered.get("hookSpecificOutput"):
+                return answered
+            unheld = unheld or answered
             continue
         if shared is None:
             if act != PUSH:
+                answered = (tree_made_here_guard(config, directory, branch, made, runner)
+                            if act == COMMIT_VERB else {})
+                if answered:
+                    return answered
                 continue
             return _deny(
                 f"This command pushes `{branch}`, and whether it runs in the shared checkout could "
@@ -1485,7 +1651,7 @@ def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
             f"This command {what} `{branch}` in the shared checkout, and the branch model is "
             f"`worktree`: `{branch}` is not held, is not the exempt destination, and no claim of "
             f"that name is published on `{remote}` ({SHARED_CHECKOUT_CITATION}). {START_ROUTE}.")
-    return {}
+    return unheld
 
 
 # --- an item created by hand (§ 7) -----------------------------------------
@@ -1820,6 +1986,16 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
         refused = _policy_refusal(config, slug, number, head, answer)
         if refused:
             return _unapproved(config, slug, number, head, mode, asked, f"{refused}\n{again}")
+        return {}
+    if answer and answer["verdict"] == APPROVED and answer["answered by"] == AHEAD_BY:
+        refused = merge_ahead_unproved(transcript, f"{slug}#{number}", head, answer)
+        if refused:
+            return _unapproved(config, slug, number, head, mode, asked,
+                f"This command merges {slug}#{number} at {head}, and the answer to "
+                f"`{MERGE_QUESTION}` recorded last on it rests on an approval given in advance "
+                f"that does not allow this merge: {refused} ({AHEAD_CITATION}). ⛔ Two ways past "
+                f"it: run `python3 {Path(__file__).resolve().parent}/merge_ahead.py admit` at "
+                f"this head, or put the question to the person and record their answer:\n{again}")
         return {}
     if answer and answer["verdict"] == APPROVED:
         approved = answer["at commit"]
@@ -2161,7 +2337,8 @@ def _in_flight(entity: Block) -> bool:
 
 
 def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
-                        run: HostRunIn | None = None) -> tuple[str | None, str | None]:
+                        run: HostRunIn | None = None,
+                        shown: str | None = None) -> tuple[str | None, str | None]:
     """(why this run is not one to be refused on, or None — then why that is unknown).
 
     ⛔ **Where the facet names a job, the job is what this is read on**, by § 2: a
@@ -2189,26 +2366,12 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
     # job has started, which is the same absence rule one level down.
     if _in_flight(found) and not record.get("job"):
         return None, None
-    runner = run if run is not None else _run_host_in
-    what = "which jobs this commit's run executed"
-    try:
-        code, out = runner(
-            ["run", "view", str(found.get("databaseId")), "--repo", slug, "--json", "jobs"],
-            root, ALREADY_RUN_TIMEOUT,
-        )
-    except subprocess.TimeoutExpired:
-        return None, _timed_out(what, ALREADY_RUN_TIMEOUT, READ_AGAIN)
-    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
-        return None, f"{type(error).__name__} while reading the jobs of the run for this commit"
-    if code != 0:
-        return None, _throttled(out, what, READ_AGAIN) or f"the host did not say {what}"
-    try:
-        parsed: object = json.loads(out or "{}")
-    except json.JSONDecodeError:
-        return None, "the host's answer about this run's jobs did not parse"
-    jobs = as_blocks(as_block(as_value(parsed)).get("jobs"))
+    jobs, unread = jobs_of_run(slug, str(found.get("databaseId")), root,
+                               run if run is not None else _run_host_in)
+    if unread:
+        return None, unread
     if record.get("job"):
-        mine = [j for j in jobs if j.get("name") == record["job"]]
+        mine = [j for j in jobs if j.get("name") in (record["job"], shown)]
         if not mine:
             return (
                 f"the run for this commit executed no job named `{record['job']}`, so nothing "
@@ -2754,7 +2917,7 @@ def local_pass_guard(config: Configuration, command: str, cwd: str, *,
                 f"{said}\nFix what failed and commit it, then {first}run "
                 f"`{_runner_command(owner, *runs)}` in the "
                 f"background and push once it ends with 0. A failure this machine causes and the "
-                f"change does not is answered by the same command's `excuse --check <workflow>`.")
+                f"change does not is answered by the same command's `excuse --check <check>`.")
     return {}
 
 
@@ -3045,10 +3208,18 @@ def _record_answer(record: Block, runs: list[Block], slug: str, root: str, confi
     """
     mine = [r for r in runs if r.get("workflowName") == record["workflow"]]
     if not mine:
+        if len(runs) >= RUNS_PAGE:
+            return UNESTABLISHED, (
+                f"the host listed {len(runs)} runs for this commit, the most one listing holds, "
+                f"and {record['mirrored_by']} is not among them, so whether it ran is not known"
+            )
         return NO_RUN_YET, (
             f"the host has made no run of {record['mirrored_by']} for this commit"
         )
-    standing, unread = _how_the_run_stands(mine[0], record, slug, root, run=host)
+    if record.get("step"):
+        return _step_answer(mine[0], record, slug, root, config, host, probe)
+    standing, unread = _how_the_run_stands(
+        mine[0], record, slug, root, run=host, shown=_shown_job(config, record))
     if unread:
         return UNESTABLISHED, unread
     if standing:
@@ -3058,6 +3229,48 @@ def _record_answer(record: Block, runs: list[Block], slug: str, root: str, confi
         return UNESTABLISHED, why
     state = mine[0].get("conclusion") or mine[0].get("status") or "unreported"
     return ALREADY_RUN, f"{record['mirrored_by']} reports {state} for this commit"
+
+
+def _step_answer(found: Block, record: Block, slug: str, root: str, config: Reading,
+                 host: HostRunIn | None, probe: ShellRun | None) -> tuple[str, str]:
+    named = str(record["mirrored_by"])
+    if str(found.get("conclusion") or "") in NOT_OPERATIONAL:
+        return NOTHING_HAS_RUN, (
+            f"the host reports the run of {named} as {found['conclusion']} for this commit, which "
+            "is a fact about where the run was made rather than about this code")
+    jobs, unread = jobs_of_run(slug, str(found.get("databaseId")), root,
+                               host if host is not None else _run_host_in)
+    if unread:
+        return UNESTABLISHED, unread
+    import host_checks  # noqa: PLC0415 -- read only where a mirrored call names a step
+
+    step, listed = as_text(record["step"]), steps_of(jobs)
+    names = (host_checks.checks_in(config, record["workflow"]) if isinstance(config, Config)
+             else [step])
+    ended = "in progress"
+    if not _in_flight(found) or not step_awaited(step, listed):
+        read = step_reading(step, names, listed)
+        if read["reading"] is None:
+            return UNESTABLISHED, f"{read['because']}, for {named}"
+        if read["reading"] == host_checks.NEVER_STARTED:
+            return NOTHING_HAS_RUN, (f"{read['because']}, so the run answers nothing about "
+                                     f"{named}")
+        ended = "success" if read["reading"] == host_checks.GREEN else "failure"
+    operational, because = _operational(config, found, root, run=probe)
+    if not operational:
+        return UNESTABLISHED, because
+    return ALREADY_RUN, (f"{named} reports {ended} for this commit, in run "
+                         f"{found.get('databaseId')}")
+
+
+def _shown_job(config: Reading, record: Block) -> str | None:
+    if not record.get("job") or not isinstance(config, Config):
+        return None
+    import check_host_checks  # noqa: PLC0415 -- read only where an entry names a job
+
+    return check_host_checks.shown_job_name(
+        str(config.code_root), as_text(config.get("host.kind")), as_text(record["workflow"]),
+        as_text(record["job"]))
 
 
 def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
@@ -3261,7 +3474,7 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     # ⛔ Item work outside an item's tree is held beside the direction, and
     # neither silences the other: where both refuse, both are named.
     shared = shared_checkout_guard(loaded, command, str(payload.get("cwd") or "."), git=git)
-    if shared:
+    if shared.get("hookSpecificOutput"):
         held = as_block(refused.get("hookSpecificOutput")) if refused else {}
         asked.clear()
         refused = shared if held.get("permissionDecision") != "deny" else _deny(
@@ -3322,11 +3535,9 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
         # here, and one recorded first would never reach the session at all.
         return held
     answered = _at_its_cadence(answered, standing, str(payload.get("session_id") or ""))
-    if not answered.get("systemMessage"):
-        return held
-    if not held.get("systemMessage"):
-        return answered
-    return {"systemMessage": str(answered["systemMessage"]) + " " + str(held["systemMessage"])}
+    said = [str(one["systemMessage"]) for one in (shared, answered, held)
+            if one.get("systemMessage")]
+    return {"systemMessage": " ".join(said)} if said else held
 
 
 # --- the branch against its base -------------------------------------------

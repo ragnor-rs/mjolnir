@@ -135,7 +135,8 @@ FORM: reader.Block = {
     "readings": {
         "counted": "the probe ran at the tree's state now and exited as expected",
         "unreproduced": "no probe, a probe not yet run, a probe that timed out, or one that did "
-                        "not exit as expected",
+                        "not exit as expected, one the shell could not run (126, 127) and one a "
+                        "signal ended among them",
         "stale": "the probe ran at another state of the tree, or the probe was edited after it "
                  "ran, so the run reproduced nothing about this tree or this probe",
     },
@@ -324,6 +325,11 @@ def save(path: str, document: reader.Block) -> None:
 # --- the reproduction and the count -----------------------------------------
 
 
+OTHERWISE = "probe did not exit as expected"
+NOT_RUN = (126, 127)
+SIGNALLED = range(129, 193)
+
+
 def reproduced(finding: reader.Block) -> bool:
     """Whether the probe's run exited the way the finding said it would.
 
@@ -341,6 +347,10 @@ def reproduced(finding: reader.Block) -> bool:
     if not isinstance(status, int) or isinstance(status, bool):
         return False
     return status != 0 if expect == NONZERO else status == expect
+
+
+def _signalled(status: reader.Value) -> bool:
+    return isinstance(status, int) and (status < 0 or status in SIGNALLED)
 
 
 def edited(finding: reader.Block) -> bool:
@@ -421,10 +431,12 @@ def tally(document: reader.Block, root: str) -> reader.Block:
                 one["answered"] = finding.get("answered")
             counted.append(one)
         else:
-            timed_out = isinstance(run, dict) and reader.as_block(run).get("status") is None
+            status = reader.as_block(run).get("status") if isinstance(run, dict) else None
             why = ("no probe" if finding.get("probe") is None
                    else "probe not run" if run is None
-                   else "probe timed out" if timed_out else "probe did not exit as expected")
+                   else "probe timed out" if status is None
+                   else "the shell could not run the probe" if status in NOT_RUN
+                   else "a signal ended the probe" if _signalled(status) else OTHERWISE)
             unreproduced.append({"id": ident, "claim": finding.get("claim"), "why": why})
     # The head the critic read at is reported beside the one the runs are read at, and
     # never counted against: a run at the head being judged is what reproduces a finding.
@@ -1427,6 +1439,21 @@ def self_test() -> int:
                      for entry in reader.as_list(timed["unreproduced"])]
         check_that("a probe that timed out settles nothing, even against \"nonzero\"",
                    not timed["counted"] and timed_why == ["probe timed out"], str(timed))
+
+        for command, reason in (("no-such-command-here", "the shell could not run the probe"),
+                                ("./a.txt", "the shell could not run the probe"),
+                                ("kill -9 $$", "a signal ended the probe"),
+                                ("sh -c 'kill -9 $$'; exit $?", "a signal ended the probe")):
+            not_run = planted(lambda d: d.update({"findings": [
+                {"id": "f1", "claim": "a probe no shell runs", "where": "nowhere", "firing": True,
+                 "probe": {"command": command, "expect_exit": 0}}]}))
+            _write(path, not_run)
+            _quiet_main(["reproduce", "--file", path, "--root", root])
+            settled = tally(load(path), root)
+            settled_why = [reader.as_block(entry).get("why")
+                           for entry in reader.as_list(settled["unreproduced"])]
+            check_that(f"`{command}` is told apart from a probe that ran and exited otherwise",
+                       not settled["counted"] and settled_why == [reason], str(settled))
 
         only_unreproduced = planted(lambda d: d.update({"findings": list[reader.Value](_findings(d)[1:3])}))
         _write(path, only_unreproduced)

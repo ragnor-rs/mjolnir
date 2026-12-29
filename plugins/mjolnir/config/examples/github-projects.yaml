@@ -45,6 +45,18 @@ host:
         - job: "schema"
           mirrors: "npm run schema:check"
           paths: ["schema/**"]
+    # § 2's other use of that form: two short checks as named steps of one job, so one machine is
+    # set up for both. `step` is the step's name in the definition and the name each result is
+    # read under. Every member of the job states one, and none states `paths` beside it.
+    - workflow: "Short checks"
+      triggers: "pull_request -> main"
+      jobs:
+        - job: "short"
+          step: "Spelling"
+          mirrors: "npm run spelling:check"
+        - job: "short"
+          step: "Links"
+          mirrors: "npm run links:check"
   # The other half of the same squash habit: the host's switch is off, so the deletion is the
   # finishing role's — the remote ref only, the local branch and the tree being § 10's release.
   landing:

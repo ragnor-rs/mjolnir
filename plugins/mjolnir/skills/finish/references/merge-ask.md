@@ -71,7 +71,8 @@
   reading. The proof is the section, so the ask does not restate its rows. ⛔ It names what the
   `summary` line says of the end-to-end scenarios that did not run: how many the change's radius left
   out, a missing smoke set, and each one the person declined. It does name each line
-  `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than refused on.
+  `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than
+  refused on, one fixed since the critic read, and the paths changed since.
 - **The ask names every criterion held on the item**, by
   [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
   as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under
@@ -133,7 +134,9 @@
   name written against an answer they did not give is a fabricated attestation, and
   [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) states that no guard
   can catch one. An answer that has not been given is not paraphrased out of anything the person
-  said earlier: it is asked for.
+  said earlier: it is asked for. The one exception is an approval given in advance, which
+  `merge_ahead.py admit` reads and records and this role never does
+  ([`merge-ahead.md`](merge-ahead.md)).
 - **A guard may refuse the merge call itself, and it is not argued with or edited to get past.**
   Where one is installed it reads this question's record and refuses a merge it does not approve
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)), and its refusal

@@ -149,6 +149,7 @@ def role_of(path: str) -> str | None:
 
 PROSE_GLOBS = ["*.md", "docs/**/*.md", "plugins/**/*.md"]
 OWN_CONFIG = ".claude/mjolnir.yaml"
+WORKFLOWS = ".github/workflows/*.yml"
 CONFIG_GLOBS = [OWN_CONFIG, "plugins/mjolnir/config/examples/*.y*ml"]
 
 # The column through which the decision record names each ruling's home. The
@@ -457,7 +458,8 @@ class Tree:
         self.prose = self._glob(PROSE_GLOBS)
         self.configs = self._glob(CONFIG_GLOBS)
         self.empty_globs = [p for p in PROSE_GLOBS + CONFIG_GLOBS if not glob.glob(self._abs(p), recursive=True)]
-        for path in [SURFACE] + self.parts + self.prose + self.configs:
+        self.workflows = self._glob([WORKFLOWS])
+        for path in [SURFACE] + self.parts + self.prose + self.configs + self.workflows:
             self.text[path] = self._read(path)
 
     def _glob(self, patterns: list[str]) -> list[str]:
@@ -483,6 +485,7 @@ class Tree:
         clone.parts = list(self.parts)
         clone.prose = list(self.prose)
         clone.configs = list(self.configs)
+        clone.workflows = list(self.workflows)
         clone.empty_globs = list(self.empty_globs)
         return clone
 
@@ -1661,6 +1664,7 @@ LEFT_OUT = re.compile(r"""\s+# left out: "([^"]*)":(.*)$""")
 @dataclass
 class ReleaseList:
     checks: list[str] = field(default_factory=list)
+    shared: dict[str, dict[str, str]] = field(default_factory=dict)
     pushed: list[str] = field(default_factory=list)
     suite: list[str] = field(default_factory=list)
     left_out: list[tuple[str, str]] = field(default_factory=list)
@@ -1668,7 +1672,7 @@ class ReleaseList:
 
 
 CONFIG_KEY = re.compile(r"( *)([A-Za-z_][A-Za-z0-9_]*):(?:\s|$)")
-CONFIG_ENTRY = re.compile(r"""( *)- workflow:\s*["']?([^"'#]+)""")
+CONFIG_ENTRY = re.compile(r"""( *)- (?:workflow|check):\s*["']?([^"'#]+)""")
 CHECKS_PATH = ("host", "checks")
 SUITE_PATH = ("test_tiers", "at_release", "full_suite")
 
@@ -1676,7 +1680,9 @@ SUITE_PATH = ("test_tiers", "at_release", "full_suite")
 def the_release_list(text: str) -> ReleaseList:
     read = ReleaseList()
     path: list[tuple[int, str]] = []
-    name = ""
+    name = step = command = ""
+    owned: list[str] = []
+    started = False
     for number, line in enumerate(text.splitlines(), 1):
         keys = tuple(key for _indent, key in path)
         indent = len(line) - len(line.lstrip(" "))
@@ -1698,13 +1704,67 @@ def the_release_list(text: str) -> ReleaseList:
         entry = CONFIG_ENTRY.match(line)
         if entry and keys == SUITE_PATH:
             read.suite.append(_named(entry, 2).strip())
-        elif entry and keys == CHECKS_PATH:
-            name = _named(entry, 2).strip()
+        if keys[:2] != CHECKS_PATH:
+            continue
+        if entry and keys == CHECKS_PATH:
+            name, step, command, started = _named(entry, 2).strip(), "", "", False
+            owned = [name]
             read.checks.append(name)
-        elif (keys[:2] == CHECKS_PATH and name and name not in read.pushed
-              and re.search(r"""[\s"'\[]push\s*(?:\(|->)""", line)):
-            read.pushed.append(name)
+            continue
+        if re.match(r"\s+- \w+:\s", line):
+            step = command = ""
+        member = re.match(r"""\s+(?:- )?(step|mirrors):\s*["']?(.*?)["']?\s*$""", line)
+        if name and member and _named(member, 1) == "step":
+            step = _named(member, 2)
+            if name not in read.shared:
+                read.shared[name], owned = {}, []
+                read.checks.remove(name)
+                if started:
+                    read.pushed.remove(name)
+            read.shared[name][step] = command
+            owned.append(step)
+            read.checks.append(step)
+            if started:
+                read.pushed.append(step)
+        elif name and member:
+            command = _named(member, 2)
+            if step:
+                read.shared[name][step] = command
+        elif name and not started and re.search(r"""[\s"'\[]push\s*(?:\(|->)""", line):
+            started = True
+            read.pushed.extend(owned)
     return read
+
+
+def _the_steps(text: str) -> tuple[str, dict[str, str]]:
+    title = name = ""
+    steps: dict[str, str] = {}
+    for line in text.splitlines():
+        top = re.match(r"""name:\s*["']?(.*?)["']?\s*$""", line)
+        if top:
+            title = _named(top, 1)
+        if re.match(r"\s+- ", line):
+            name = ""
+        found = re.match(r"""\s+(?:- )?(name|run):\s*(.*?)\s*$""", line)
+        if found and _named(found, 1) == "name":
+            name = _named(found, 2).strip("\"'")
+        elif found and name:
+            steps[name] = _named(found, 2)
+    return title, steps
+
+
+def check_a_shared_jobs_step_runs_its_stated_command(tree: Tree) -> list[str]:
+    defined: dict[str, dict[str, str]] = {}
+    for path in tree.workflows:
+        title, steps = _the_steps(tree.text[path])
+        defined[title] = steps
+    return [
+        f"{OWN_CONFIG}: `{name}` states `{command}`, and its step of the `{workflow}` workflow "
+        f"runs {ran!r}, so the check read under that name is another command's."
+        for workflow, checks in the_release_list(tree.text.get(OWN_CONFIG, "")).shared.items()
+        for name, command in checks.items()
+        for ran in [defined.get(workflow, {}).get(name)] if ran != command
+    ]
 
 
 def check_the_release_suite_lists_every_check_a_push_starts(tree: Tree) -> list[str]:
@@ -1793,7 +1853,7 @@ def check_the_configuration_carries_no_comment(tree: Tree) -> list[str]:
     return [
         f"{OWN_CONFIG}:{line}: the line carries a comment. Take it out: a reason that is still "
         "true goes in the document that covers its subject, or in the change's description. The "
-        'one comment accepted is `# left out: "<workflow>": <the reason>`, on a line of its own '
+        'one comment accepted is `# left out: "<check>": <the reason>`, on a line of its own '
         "inside `test_tiers.at_release.full_suite`."
         for line in found.lines if line not in accepted
     ]
@@ -1838,6 +1898,8 @@ CHECKS = [
      check_the_release_suite_lists_every_check_a_push_starts),
     ("every split document's index lists its parts",
      check_every_split_documents_index_lists_its_parts),
+    ("a shared job's step runs its stated command",
+     check_a_shared_jobs_step_runs_its_stated_command),
     ("the configuration carries no comment", check_the_configuration_carries_no_comment),
 ]
 
@@ -2950,8 +3012,9 @@ def _plant_a_dated_measurement(tree: Tree) -> Tree:
 def _plant_a_suite_the_release_leaves_out(tree: Tree) -> Tree:
     suite = the_release_list(tree.text[OWN_CONFIG]).suite
     assert suite, f"{OWN_CONFIG} states no `test_tiers.at_release.full_suite` to take one out of"
-    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
-        f'      - workflow: "{suite[-1]}"\n', f'      # - workflow: "{suite[-1]}"\n')
+    for kind in ("workflow", "check"):
+        tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
+            f'      - {kind}: "{suite[-1]}"\n', f'      # - {kind}: "{suite[-1]}"\n')
     return tree
 
 
@@ -3017,6 +3080,58 @@ def _plant_a_release_suite_no_push_starts(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_a_shared_job(tree: Tree, *listed: str, ran: str = "python3 a_second.py",
+                        first: bool = False, command_first: bool = False) -> Tree:
+    def member(name: str, command: str) -> str:
+        said = [f'          step: "{name}"\n', f'          mirrors: "{command}"\n']
+        return "        - job: a-job\n" + "".join(reversed(said) if command_first else said)
+
+    triggers = '      triggers: ["pull_request -> *", "push -> main"]\n'
+    members = (member("A first step", "python3 a_first.py")
+               + member("A second step", "python3 a_second.py"))
+    entry = [triggers, f"      jobs:\n{members}"]
+    config = tree.text[OWN_CONFIG].replace(
+        "  checks:\n", '  checks:\n    - workflow: "A planted group"\n'
+        + "".join(entry if first else reversed(entry)), 1)
+    tree.text[OWN_CONFIG] = config.replace("    full_suite:\n", "    full_suite:\n" + "".join(
+        f'      - check: "{name}"\n' for name in listed))
+    path = ".github/workflows/a-planted-group.yml"
+    tree.workflows.append(path)
+    tree.text[path] = (
+        "name: A planted group\njobs:\n  a-job:\n    name: A planted group\n    steps:\n"
+        "      - uses: a-checkout\n        id: ready\n"
+        "      - name: A first step\n        if: a-condition\n        run: python3 a_first.py\n"
+        f"      - name: A second step\n        if: a-condition\n        run: {ran}\n")
+    return tree
+
+
+BOTH_STEPS = ("A first step", "A second step")
+
+
+def _plant_a_listed_shared_job(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, *BOTH_STEPS)
+
+
+def _plant_a_listed_shared_job_stating_its_start_first(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, *BOTH_STEPS, first=True)
+
+
+def _plant_a_shared_job_stating_its_commands_first(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, *BOTH_STEPS, command_first=True)
+
+
+def _plant_a_shared_check_the_release_leaves_out(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, BOTH_STEPS[0])
+
+
+def _plant_a_listed_shared_check_no_push_starts(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, *BOTH_STEPS, "A step of no job")
+
+
+def _plant_a_shared_step_running_another_command(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, *BOTH_STEPS, ran="python3 another.py")
+
+
 def _plant_no_check_a_push_starts(tree: Tree) -> Tree:
     tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace("push -> ", "tag -> ")
     return tree
@@ -3054,6 +3169,12 @@ def _plant_a_comment_in_an_example(tree: Tree) -> Tree:
 
 
 VIOLATIONS = [
+    ("the release suite lists every check a push starts", "a step of a shared job not listed",
+     _plant_a_shared_check_the_release_leaves_out),
+    ("the release suite lists every check a push starts", "a listed step no push starts",
+     _plant_a_listed_shared_check_no_push_starts),
+    ("a shared job's step runs its stated command", "a step running another command",
+     _plant_a_shared_step_running_another_command),
     (NO_COMMENT, "a comment on a line of its own",
      _plant_in_the_configuration("  checks:\n", "  checks:\n    # a planted comment\n")),
     (NO_COMMENT, "a comment at the end of a setting",
@@ -3224,6 +3345,14 @@ VIOLATIONS = [
 # elsewhere in the tree does not read as the exemption failing.
 
 EXEMPTIONS = [
+    ("the release suite lists every check a push starts", "each step of a shared job listed",
+     _plant_a_listed_shared_job),
+    ("the release suite lists every check a push starts", "a shared job stating its start first",
+     _plant_a_listed_shared_job_stating_its_start_first),
+    ("a shared job's step runs its stated command", "each step running its own command",
+     _plant_a_listed_shared_job),
+    ("a shared job's step runs its stated command", "each command stated before its step",
+     _plant_a_shared_job_stating_its_commands_first),
     (NO_COMMENT, "a check left out in its place", _plant_a_check_left_out_with_its_reason),
     (NO_COMMENT, "a hash inside a single-quoted value",
      _plant_a_configuration("one: 'a # b'")),

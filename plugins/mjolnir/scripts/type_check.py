@@ -74,14 +74,14 @@ class TypeCheckError(Exception):
 # --- who answers each entry -------------------------------------------------
 
 
-def _hosted(resolved: reader.Config) -> dict[str, str]:
-    """Each command a host run mirrors, normalised, mapped to the workflow that runs it."""
-    out: dict[str, str] = {}
+def _hosted(resolved: reader.Config) -> dict[str, tuple[str, str]]:
+    """Each command a host run mirrors, normalised, with the workflow and the check that run it."""
+    out: dict[str, tuple[str, str]] = {}
     for record in reader.mirrored_runs(resolved.data):
         command = reader.as_text(record.get("normalised"))
         workflow = reader.as_text(record.get("workflow"))
         if command and workflow:
-            out.setdefault(command, workflow)
+            out.setdefault(command, (workflow, reader.as_text(record.get("check")) or workflow))
     return out
 
 
@@ -109,7 +109,7 @@ def decide(resolved: reader.Config) -> reader.Block:
     for entry in reader.as_list(resolved.get(reader.TYPE_CHECK_CHECKERS)):
         block = reader.as_block(entry)
         command = reader.as_text(block.get("command"))
-        workflow = hosted.get(" ".join(command.split()))
+        workflow, check = hosted.get(" ".join(command.split()), (None, None))
         paths: list[reader.Value] = list(reader.as_texts(block.get("paths")))
         # ⚠️ Under a baseline no host run mirrors an entry: the reader refuses
         # one, since its exit stays red while any file is baselined.
@@ -119,6 +119,7 @@ def decide(resolved: reader.Config) -> reader.Block:
             "paths": paths,
             "answered_by": HOST if workflow else LOCAL,
             "workflow": workflow,
+            "check": check,
         })
     listed: list[reader.Value] = list(baseline)
     return {
@@ -501,10 +502,11 @@ def run(resolved: reader.Config, root: str, base: str | None = None) -> reader.B
         language = reader.as_text(block.get("language"))
         command = reader.as_text(block.get("command"))
         if block.get("answered_by") == HOST:
-            hosted.append(block.get("workflow"))
+            hosted.append(block.get("check"))
             ran.append({
                 "language": language, "command": command, "verdict": None,
                 "answered_by": HOST, "workflow": block.get("workflow"),
+                "check": block.get("check"),
                 "detail": "read from the host run's verdict, not run here (§ 2).",
             })
             continue
@@ -539,7 +541,7 @@ def run(resolved: reader.Config, root: str, base: str | None = None) -> reader.B
         )
     elif hosted:
         reason = (
-            "No checker run here is red, and the check is not answered yet: each workflow "
+            "No checker run here is red, and the check is not answered yet: each check "
             "under `host` answers an entry and is read under § 2's preconditions, and the "
             f"check is answered once every one of them is read green ({CITATION})."
         )
@@ -954,6 +956,23 @@ def self_test() -> int:
             check_that("⛔ and the check is not answered until that run is read",
                        ran["answered"] is False
                        and reader.as_list(ran["host"]) == ["A planted gate"], f"{ran}")
+
+        shared = _resolved(_checker(hosted_command), mirrored=(
+            "    - workflow: \"A planted group\"\n"
+            "      jobs:\n"
+            "        - job: a-job\n"
+            "          step: \"A planted gate\"\n"
+            f"          mirrors: \"{hosted_command}\"\n"
+            "        - job: a-job\n"
+            "          step: \"Another gate\"\n"
+            "          mirrors: \"python3 tools/another.py\"\n"
+            "      triggers: [\"pull_request -> *\"]\n"))
+        in_a_group = run(shared, tree)
+        check_that("a checker that is a step of a shared job is answered by its own check",
+                   [(one.get("workflow"), one.get("check"))
+                    for one in reader.as_blocks(in_a_group["ran"])]
+                   == [("A planted group", "A planted gate")]
+                   and in_a_group["host"] == ["A planted gate"], f"{in_a_group}")
 
         try:
             run(held, os.path.join(tree, "not-there"))

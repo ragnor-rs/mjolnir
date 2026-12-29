@@ -7,14 +7,14 @@ it`, which states it and the argument behind it. Neither is restated here.
 Usage:
     local_checks.py plan [--root R] [--skills-root S]
                         what a push of R's branch starts, and what of it runs here
-    local_checks.py run [--root R] [--skills-root S] [--check WORKFLOW]... [--in-a-clean-tree]
+    local_checks.py run [--root R] [--skills-root S] [--check CHECK]... [--in-a-clean-tree]
                         run them side by side and keep each result; one check is run on an
                         edited tree too, the whole pass on a committed one
     local_checks.py read [--root R] [--skills-root S]
                         whether the kept results let R's commit be pushed
     local_checks.py report [--root R] [--skills-root S]
                         the lines the reply and the change's own plan carry
-    local_checks.py excuse --check WORKFLOW [--root R] [--skills-root S]
+    local_checks.py excuse --check CHECK [--root R] [--skills-root S]
                         whether a check that fails here fails for the machine and not the change
     local_checks.py --self-test
 
@@ -35,13 +35,15 @@ import fcntl
 import hashlib
 import json
 import os
+import pathlib
+import re
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 from types import FrameType
-from typing import IO, Callable, Iterator
+from typing import IO, Callable, Iterator, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -208,8 +210,10 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
                    if answer["answer"] in (host_checks.NO_ANSWER, host_checks.UNREADABLE)]
         first = (reached or records)[0]
         named_by = sorted({reader.as_text(record["workflow"]) for record in reached or records})
+        called = sorted({reader.as_text(record["check"]) for record in reached or records})
         check: reader.Block = {
-            "key": key, "workflows": [*named_by], "command": first["command"],
+            "key": key, "workflows": [*named_by], "names": [*called],
+            "command": first["command"],
             reader.COMMAND_ROOT_REF: first.get(reader.COMMAND_ROOT_REF), "runs": first["runs"],
             "answer": RUNS, "why": None,
             "not_reached": [*sorted({reader.as_text(record["workflow"]) for record, answer in answers
@@ -238,7 +242,8 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
         started = answer["answer"] != host_checks.OUT_OF_SCOPE
         stated = run_.get(reader.NOT_LOCALLY)
         out.append({
-            "key": _key(None, f"workflow {workflow}"), "workflows": [workflow], "command": None,
+            "key": _key(None, f"workflow {workflow}"), "workflows": [workflow],
+            "names": [workflow], "command": None,
             reader.COMMAND_ROOT_REF: None, "runs": None,
             "answer": NOT_HERE if started else NOT_STARTED,
             "why": (stated or "the project states no local command for it") if started
@@ -663,12 +668,16 @@ def _settled(kept: reader.Block) -> bool:
 def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:
     if not names:
         return checks
-    known = {reader.as_text(name) for check in checks for name in reader.as_list(check["workflows"])}
+    known = {name for check in checks for name in _answers_to(check)}
     unknown = [name for name in names if name not in known]
     if unknown:
         raise LocalCheckError(f"no check of this project is named {', '.join(unknown)}; "
                               f"`{COMMAND} plan` lists them ({CITATION}).")
-    return [check for check in checks if set(names) & set(reader.as_texts(check["workflows"]))]
+    return [check for check in checks if set(names) & _answers_to(check)]
+
+
+def _answers_to(check: reader.Block) -> set[str]:
+    return {*reader.as_texts(check.get("names")), *reader.as_texts(check.get("workflows"))}
 
 
 def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: bool = False,
@@ -771,7 +780,8 @@ def evaluated(resolved: reader.Config, root: str, binding: reader.Block, branch:
             kept = reader.as_block(held.get(reader.as_text(check["key"])))
             state = reader.as_text(kept.get("state")) if kept else MISSING
             out.append({**check, **kept, "state": state,
-                        "workflows": check["workflows"], "command": check["command"]})
+                        "workflows": check["workflows"], "names": check["names"],
+                        "command": check["command"]})
         else:
             out.append({**check, "state": check["answer"]})
     return {"branch": branch, "base": base, **binding, "checks": out, "record": path,
@@ -791,7 +801,7 @@ def status_of(answer: reader.Block) -> int:
 
 
 def _names(check: reader.Block) -> str:
-    return ", ".join(reader.as_texts(check.get("workflows")))
+    return ", ".join(reader.as_texts(check.get("names")) or reader.as_texts(check.get("workflows")))
 
 
 def of_the_named(answer: reader.Block, names: list[str]) -> reader.Block:
@@ -843,15 +853,54 @@ def _now(resolved: reader.Config, root: str, onto: str | None = None) -> reader.
     return read_at(resolved, root, record_store.head(root), onto or branch_of(root))
 
 
+def _on_the_host(resolved: reader.Config, root: str, name: str, base: str,
+                 host: Callable[[str, str, str], tuple[list[reader.Block], str | None]],
+                 jobs: Callable[[str, str, str], tuple[list[reader.Block], str | None]],
+                 ) -> tuple[str, str]:
+    slug = str(resolved.get("host.repo") or "")
+    listed, unread = host(slug, base, root)
+    if unread is not None:
+        return "", unread
+    grouped = next((record for record in resolved.mirrors()
+                    if record[reader.STEP] == name), None)
+    if grouped is not None:
+        run_ = next((one for one in listed if one.get("workflowName") == grouped["workflow"]), None)
+        if run_ is not None:
+            found, unread = jobs(slug, str(run_.get("databaseId")), root)
+            if unread is not None:
+                return "", unread
+            steps = host_reads.steps_of(found)
+            if any(step["name"] == name for listed_steps in steps for step in listed_steps):
+                read = host_reads.step_reading(
+                    name, host_checks.checks_in(resolved, grouped["workflow"]), steps)
+                if read["reading"] in (host_checks.GREEN, host_checks.FAILED):
+                    return ("success" if read["reading"] == host_checks.GREEN else "failure"), ""
+                return "", reader.as_text(read["because"])
+    mine = [one for one in listed if one.get("workflowName") == name]
+    concluded = str(mine[0].get("conclusion") or "").lower() if mine else ""
+    if concluded in ("success", "failure"):
+        return concluded, ""
+    return "", (f"its run there is {concluded or 'not over'}" if mine
+                else "the host lists no run of it for that commit")
+
+
 def excuse(resolved: reader.Config, root: str, workflow: str,
            host: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
-           onto: str | None = None) -> tuple[reader.Block, int]:
+           onto: str | None = None,
+           jobs: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
+           ) -> tuple[reader.Block, int]:
     branch = onto or branch_of(root)
     binding = {**record_store.binding(root, record_store.config_digest(resolved)),
                "worktree": CLEAN}
     answer = _now(resolved, root, onto)
     failed = [check for check in in_state(answer, FAILED)
-              if workflow in reader.as_texts(check.get("workflows"))]
+              if workflow in _answers_to(check)]
+    if len({_names(check) for check in failed}) > 1:
+        raise LocalCheckError(f"`{workflow}` runs several checks that failed: "
+                              f"{'; '.join(_names(check) for check in failed)}. Name one of them "
+                              f"({CITATION}).")
+    if failed and workflow not in reader.as_texts(failed[0].get("names")):
+        workflow = reader.as_texts(failed[0].get("names"))[0]
     if not failed:
         raise LocalCheckError(f"no failure of `{workflow}` is kept for this commit ({CITATION}).")
     check = failed[0]
@@ -874,13 +923,10 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
     if there.get("state") != FAILED:
         raise Unreadable(f"`{workflow}` gave no verdict at the base commit {base[:12]}: "
                          f"{there.get('why')} ({CITATION}).")
-    slug = resolved.get("host.repo")
-    listed, unread = (host or host_reads.runs_for_commit)(str(slug or ""), base, root)
-    mine = [one for one in listed if one.get("workflowName") == workflow]
-    concluded = str(mine[0].get("conclusion") or "").lower() if mine else ""
-    if unread is not None or concluded not in ("success", "failure"):
-        because = unread or (f"its run there is {concluded or 'not over'}" if mine
-                             else "the host lists no run of it for that commit")
+    concluded, because = _on_the_host(resolved, root, workflow, base,
+                                      host or host_reads.runs_for_commit,
+                                      jobs or host_reads.jobs_of_run)
+    if not concluded:
         raise Unreadable(f"`{workflow}` fails at the base commit {base[:12]} too, and what the "
                          f"code host's run of it there showed is not known: {because} ({CITATION}).")
     if concluded == "failure":
@@ -920,11 +966,11 @@ def main(argv: list[str]) -> int:
                                  help="the branch the push updates, where it is another one than "
                                       "the tree is on")
         if name == "run":
-            command.add_argument("--check", action="append", default=no_checks, metavar="WORKFLOW")
+            command.add_argument("--check", action="append", default=no_checks, metavar="CHECK")
             command.add_argument("--in-a-clean-tree", action="store_true")
             command.add_argument("--timeout", type=float, default=None)
         if name == "excuse":
-            command.add_argument("--check", required=True, metavar="WORKFLOW")
+            command.add_argument("--check", required=True, metavar="CHECK")
     args = parser.parse_args(argv)
     self_testing: object = args.self_test
     if self_testing:
@@ -1044,6 +1090,57 @@ def a_project(where: str, checks: list[reader.Block], host: reader.Block | None 
     return root
 
 
+class Check(Protocol):
+    def __call__(self, name: str, ok: bool, detail: object = "", /) -> None: ...
+
+
+FENCED = re.compile(r"^ *```[^\n]*\n(.*?)^ *```", re.M | re.S)
+
+
+def queued_here(repository: str, check_that: Check) -> None:
+    config = reader.load(repository)
+    entry = next((one for one in exclusive.resources_here(config)
+                  if one.get("shared_as") == "local-checks"), None)
+    check_that("this repository keeps one line for the full pass", entry is not None)
+    if entry is None:
+        return
+    launchers = spend.launchers_of(config)
+    plugin = os.path.dirname(HERE)
+    written = [
+        line.strip()
+        for beneath in ("skills", os.path.join("config", "schema"))
+        for at, _directories, names in os.walk(os.path.join(plugin, beneath))
+        for name in names if name.endswith(".md")
+        for block in FENCED.finditer(pathlib.Path(at, name).read_text(encoding="utf-8"))
+        for line in str(block[1]).replace("\\\n", " ").splitlines()
+        if COMMAND in line and "run" in line.split() and "--check" not in line]
+    check_that("the command lines the roles write for the pass are found", bool(written))
+    pinned = pathlib.Path(repository, ".python-version").read_text(encoding="utf-8").strip()
+    script = f"/a/plugin/scripts/{COMMAND}"
+    for command in [*written,
+                    *(f"{python} {script} run"
+                      for python in ("python3", "/a/shims/python3", f"python{pinned}")),
+                    f"python3 {script} --skills-root /a/tree run",
+                    f"python3 {script} run --root . > /a/log 2>&1",
+                    f"cd /a/tree && python3 {script} run --root .",
+                    f'python3 "$(git rev-parse --show-toplevel)/scripts/{COMMAND}" run',
+                    f'python3 {script} --skills-root "$(pwd)" run',
+                    f"python3 {script} --skills-root=$(pwd) run"]:
+        check_that(f"a full pass takes a place in the line: {command}",
+                   exclusive.claims(entry, command, launchers))
+    for command in [f"python3 {script} run --check Sound",
+                    f"python{pinned} {script} run --root . --check=Sound",
+                    f"python3 {script} --skills-root /a/tree run --check Sound",
+                    f'python3 "$(pwd)/scripts/{COMMAND}" run --check Sound',
+                    *(f"python3 {script} {word}"
+                      for word in ("plan", "read", "report", "--self-test")),
+                    f'python3 {script} excuse --check "Deploy background run"',
+                    f"grep -rn '{COMMAND} run' docs",
+                    f"python3 /a/plugin/scripts/save.py keep --note '{COMMAND} run was green'"]:
+        check_that(f"and this takes none: {command}",
+                   not exclusive.claims(entry, command, launchers))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -1069,6 +1166,9 @@ def self_test() -> int:
         return False, f"not refused: {answered!r}"
 
     print(f"Holding the checks a push starts, run here before it ({CITATION}):")
+    repository = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+    if os.path.exists(os.path.join(repository, reader.CONFIG_PATH)):
+        queued_here(repository, check_that)
     with tempfile.TemporaryDirectory() as made:
         scratch = os.path.realpath(made)
         marker = os.path.join(scratch, "started")
@@ -1162,6 +1262,69 @@ def self_test() -> int:
         answer, status = excuse(resolved, root, "Sound", host("success"))
         check_that("a check that passes at the base was broken by this change",
                    status == 1 and "this change broke it" in str(answer["reply"]), answer)
+
+        shared: reader.Block = {"workflow": "A group", "triggers": ON_EVERY_CHANGE, "jobs": [
+            {"job": "checks", reader.STEP: name, "mirrors": f"sh check.sh {name}"}
+            for name in ("one", "two", "three")]}
+        together = a_project(os.path.join(scratch, "together"), [shared], files={
+            "check.sh": "test $1 = two && exit 0; echo $1 is broken; exit 1\n"})
+        commit_in(together, "app/more.txt", "more\n")
+        grouped = reader.load(together)
+        both = run(grouped, together, [])
+        check_that("two failures of one group are two failures, each under its own name",
+                   states(both) == {"one": FAILED, "two": PASSED, "three": FAILED}
+                   and [line.split(",")[0] for line in report(both) if "Failed here" in line]
+                   == ["Failed here: one", "Failed here: three"], report(both))
+        check_that("one check of a group is picked by its own name, and all by the group's",
+                   [_names(one) for one in _wanted(reader.as_blocks(both["checks"]), ["three"])]
+                   == ["three"]
+                   and len(_wanted(reader.as_blocks(both["checks"]), ["A group"])) == 3)
+        check_that("a failure is not excused for a group whose failed checks are several",
+                   *refused(lambda: excuse(grouped, together, "A group", host("success")),
+                            "Name one of them"))
+
+        by_jobs: reader.Block = {"workflow": "Jobs", "triggers": ON_EVERY_CHANGE, "jobs": [
+            {"job": name, "mirrors": f"sh check.sh {name}"} for name in ("one", "three")]}
+        unnamed_jobs = a_project(os.path.join(scratch, "by-jobs"), [by_jobs], files={
+            "check.sh": "echo $1 is broken; exit 1\n"})
+        commit_in(unnamed_jobs, "app/more.txt", "more\n")
+        of_jobs = reader.load(unnamed_jobs)
+        run(of_jobs, unnamed_jobs, [])
+        def passed_there(_slug: str, _head: str,
+                         _root: str) -> tuple[list[reader.Block], str | None]:
+            return [{"workflowName": "Jobs", "conclusion": "success"}], None
+
+        excused = [excuse(of_jobs, unnamed_jobs, "Jobs", passed_there)[1] for _each in range(2)]
+        check_that("two failed jobs under one workflow's name are excused one after the other",
+                   excused == [0, 0] and not in_state(_now(of_jobs, unnamed_jobs), FAILED), excused)
+
+        def of_the_group(ended: str) -> Callable[[str, str, str],
+                                                 tuple[list[reader.Block], str | None]]:
+            return lambda _slug, _run, _root: ([{"name": "checks", "steps": [
+                {"name": "one", "conclusion": ended}, {"name": "two", "conclusion": "failure"}]}],
+                None)
+
+        def in_the_group(_slug: str, _head: str, _root: str) -> tuple[list[reader.Block], str | None]:
+            return [{"workflowName": "A group", "databaseId": 7, "conclusion": "failure"}], None
+
+        answer, status = excuse(grouped, together, "one", in_the_group,
+                                jobs=of_the_group("failure"))
+        check_that("one red on the host at the base is read off its own step",
+                   status == 1 and "real defect" in str(answer["reply"]), answer)
+        check_that("and one skipped there excuses nothing",
+                   *refused(lambda: excuse(grouped, together, "one", in_the_group,
+                                           jobs=of_the_group("skipped")), "not known"))
+        answer, status = excuse(grouped, together, "one", in_the_group,
+                                jobs=of_the_group("success"))
+        check_that("one green there is the machine's, though its group is red",
+                   status == 0 and states(_now(grouped, together))["one"] == NOT_HERE, answer)
+        def before_the_grouping(_slug: str, _head: str,
+                                _root: str) -> tuple[list[reader.Block], str | None]:
+            return [{"workflowName": "three", "conclusion": "success"}], None
+
+        answer, status = excuse(grouped, together, "three", before_the_grouping)
+        check_that("a base from before the grouping is read by the check's own workflow",
+                   status == 0, answer)
 
         machine = a_project(os.path.join(scratch, "machine"), [
             a_check("Sound", "sh check.sh")], files={"check.sh": "echo wrong version; exit 1\n"})
@@ -1334,7 +1497,7 @@ def self_test() -> int:
             a_check("Slow", "sleep 30"),
             a_check("Quick", "true")])
         commit_in(slow, "app/more.txt", "more\n")
-        timed = run(reader.load(slow), slow, [], timeout=0.5)
+        timed = run(reader.load(slow), slow, [], timeout=4)
         check_that("a check that did not finish is not passed and holds the push",
                    states(timed) == {"Slow": STARTED, "Quick": PASSED} and status_of(timed) == 3,
                    states(timed))
@@ -1352,7 +1515,7 @@ def self_test() -> int:
                 return reader.as_block(checks.get("|sleep 30")).get("pid") == caller.pid
             return False
 
-        until = time.monotonic() + 20
+        until = time.monotonic() + 120
         while time.monotonic() < until and not slow_is_held():
             time.sleep(0.05)
         caller.terminate()
@@ -1360,12 +1523,14 @@ def self_test() -> int:
         check_that("a stopped pass leaves its check read as not finished",
                    states(_now(reader.load(slow), slow))["Slow"] == STARTED)
 
-        alone = os.path.join(scratch, "alone")
+        alone, met = os.path.join(scratch, "alone"), os.path.join(scratch, "met")
         crowded = a_project(os.path.join(scratch, "crowded"), [
-            a_check("Holds it", f"mkdir {alone} && sleep 0.6 && rmdir {alone}"),
-            a_check("Needs it", f"sleep 0.2; mkdir {alone} && rmdir {alone}")])
+            a_check("Holds it", f"mkdir {alone}; until [ -e {met} ]; do sleep 0.05; done; "
+                                f"rmdir {alone}"),
+            a_check("Needs it", f"until [ -e {met} ] || [ -e {alone} ]; do sleep 0.05; done; "
+                                f"mkdir {alone} && rmdir {alone} || {{ touch {met}; exit 1; }}")])
         commit_in(crowded, "app/more.txt", "more\n")
-        beside = run(reader.load(crowded), crowded, [], at_once=2)
+        beside = run(reader.load(crowded), crowded, [], at_once=2, timeout=120)
         check_that("a check red only beside another is run alone and reported as such",
                    states(beside) == {"Holds it": PASSED, "Needs it": PASSED}
                    and any("only when run alone" in line and "Needs it" in line
