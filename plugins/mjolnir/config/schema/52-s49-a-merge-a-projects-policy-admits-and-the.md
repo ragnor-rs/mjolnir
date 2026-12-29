@@ -39,10 +39,10 @@ named:
 |---|---|---|
 | `tier`, read only where tiers are stated | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
 | `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it and the bundle of every other item the change carries hold at the tree's state now ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) with no criterion standing on a reason in place of a run and no finding a QA pass it rests on carries to the merge ask, keeps dormant or keeps answered by a decision given after the first edit, every test result the change owes has passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and the tree stands at the change's head on the host | the change's closing references, `qa.py`'s reading and `proof.py`'s |
-| `critic` | each QA pass the bundle rests on names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at that pass's head, answering in its `qa` use with what the pass records | the record below |
+| `critic` | each QA pass a bundle rests on, of every item the change carries, names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at that pass's head, answering in its `qa` use with what the pass records | the record below |
 | `end_to_end`, read only where the project has an end-to-end suite | each criterion of the item has its scenarios passed at the change's head on the host, or a written reason for having none, by [the subsection below](#the-end-to-end-reading-and-when-a-reading-does-not-apply) | the scenarios' [record](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened), read through [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) |
 | `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, a `performance` check the host answers, or a `type_check` whose every checker a workflow runs ([§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) and each of them ended in success by the rule below, the change loosens no performance target ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask)), `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head with a job that passed, every check reported there finished and none failed, and each check that is [a step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step) reads green by its own name. A workflow that reads the change's description has to have a newest run that is green and read the description as it stands ([§ 7](10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks)) | the host's checks at the head, the runs behind them, and `settle`'s answer where checks share a job |
-| `settings` | the change states each setting the policy judges by as its base states it now: `merge`, `contract.scope`, `qa_passes`, `done`, `host.kind`, `host.repo`, `host.checks`, `type_check`, `e2e_register`, `test_tiers`, `levels.radius` and `product_documents`, those of each code root included | the project's configuration at the change's head, at its merge base, at the base branch as the clone last fetched it, and in the working tree, which has to state what the head does. A configuration kept in another repository is held to the branch it lands on there |
+| `settings` | the change states each setting the policy judges by as its base states it now: `merge`, `contract.scope`, `qa_passes`, `done`, `host.kind`, `host.repo`, `host.checks`, `type_check`, `e2e_register`, `test_tiers`, `levels.radius` and `product_documents`, those of each code root included, and it touches no file `levels.radius.guarded` names | the project's configuration at the change's head, at its merge base, at the base branch as the clone last fetched it, and in the working tree, which has to state what the head does. A configuration kept in another repository is held to the branch it lands on there |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
 
 **A choice [a role took without asking](03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
@@ -59,9 +59,11 @@ a run the host did not report is unread, and the policy falls back rather than r
 pass.
 
 ⛔ **A finished job that a later run of the same event ran again at the same commit is not counted;
-the later one is.** A job that was skipped replaces nothing, since it looked at no code, so a red
-one before it still counts. A run a push started and one a change started never replace each other,
-and where the host does not say what started a run, both are counted.
+the later one is.** The events of a change itself, its own, its review's and a review comment's, are
+one event here: each checks out the same code. A job that was skipped replaces nothing, since it
+looked at no code, so a red one before it still counts. A run a push started and one a change
+started never replace each other, and where the host does not say what started a run, both are
+counted.
 
 ⛔ **A type check has to have ended in success, and a skipped one has not.** Where `host.checks`
 names the job that runs it ([§ 2](05-s2-code-host.md#a-workflow-whose-jobs-mirror-more-than-one-command))
@@ -74,6 +76,12 @@ setting on included. Judged by the settings it brings, a change could switch off
 would have held it. What is compared is each setting's value, so a comment moves nothing. A branch
 cut before the base changed one of them is not judged by the older value: the base is merged in
 first.
+
+⛔ **Nor does it admit a change to a file the project names as guarded**, in `levels.radius.guarded`
+([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break)).
+Those are the files where a mistake lets something through, so a loosened guard is put to the person
+before it holds, or lets through, the changes after it. Both the list the base states and the one in
+the working tree are read.
 
 ⛔ **A check that did not run is not a pass**, whatever the host calls its job: a stated workflow all
 of whose jobs were skipped, a skipped job that `host.checks` states, or a skipped, cancelled or
@@ -169,12 +177,13 @@ Where every reading that applies admits, the carrier writes [§
 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s `merge_now` record through § 7's
 own writer: verdict `approved`, at the head the readings were taken at, `answered by` the policy's
 name — `policy merge.mode auto_when_proven`, never a person — and the answer naming the tier or that
-none was read, the bundle's digest with each criterion held from an earlier commit, the critics'
-agents, and each end-to-end run it relied on with its commit and its place, or that the project has
-no such suite. Where the project reads a radius, it names the radius and what that left out. A
-criterion standing on a written reason for having no scenario is named by its id. The finishing role
-then merges without asking, and the guard holds the record as § 7 states. Where any reading does not
-admit, nothing is written and the finishing role asks, quoting the reasons the carrier printed.
+none was read, the bundle's digest with each criterion held from an earlier commit, the digest of
+every other item's bundle, the critics' agents, and each end-to-end run it relied on with its commit
+and its place, or that the project has no such suite. Where the project reads a radius, it names the
+radius and what that left out. A criterion standing on a written reason for having no scenario is
+named by its id. The finishing role then merges without asking, and the guard holds the record as §
+7 states. Where any reading does not admit, nothing is written and the finishing role asks, quoting
+the reasons the carrier printed.
 
 ⚠️ What is compared is the head when the readings were taken and when the guard reads it, as § 7
 states for every approval: a push landing between the guard's read and the host's merge is not seen.
