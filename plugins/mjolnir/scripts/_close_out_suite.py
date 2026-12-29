@@ -19,9 +19,11 @@ rather than the absence of a crash.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from typing import Iterable, Optional, Protocol, TypedDict
@@ -32,6 +34,7 @@ if _SCRIPTS not in sys.path:
 
 import close_out  # noqa: E402
 import config  # noqa: E402
+import configure  # noqa: E402
 import _ports as port  # noqa: E402
 
 # The example every fixture starts from: the one that states § 40's `document` carrier, since that
@@ -86,6 +89,10 @@ def _configuration(carrier: str, directory: str, **more: config.Value) -> config
     for key, value in more.items():
         record[key] = value
     return loaded
+
+
+class _Checks(Protocol):
+    def __call__(self, label: str, condition: bool, detail: str = "") -> None: ...
 
 
 class _Label(TypedDict):
@@ -377,6 +384,259 @@ def _ran(configuration: config.Config, tracker: _Tracker, argv: list[str]) -> tu
         setattr(config, "load", real_load)
         setattr(port, "Port", real_port)
     return code, held.getvalue() + errors.getvalue()
+
+
+class _Opening(_Planned):
+    def __init__(self, items: Iterable[_Item], groupings: dict[str, list[int]], path: str, *,
+                 refuses: bool = False) -> None:
+        super().__init__(items, groupings, undated=list(groupings))
+        self.path, self.refuses = path, refuses
+        self.at_opening: list[str] = []
+
+    def _create_grouping(self, value: str, *, grouping: object) -> dict[str, object]:
+        with open(self.path, encoding="utf-8") as handle:
+            self.at_opening.append(handle.read())
+        if self.refuses:
+            raise config.ConfigError("work_item.grouping", "planted: the tracker refused it")
+        answer = super()._create_grouping(value, grouping=grouping)
+        already = value in self.undated
+        if not already:
+            self.undated.append(value)
+            self.groupings.setdefault(value, [])
+        return {**answer, "created": not already, "already": already}
+
+
+def _project_at(root: str, store: str, sequence: list[str]) -> str:
+    with open(os.path.join(config.EXAMPLES, _an_example_stating(close_out.A_GROUPING)),
+              encoding="utf-8") as handle:
+        text = handle.read()
+    text, _changed, unplaced = configure.edited(text, {"ordering": {"record": {
+        "dir": store, "order": "stated", "sequence": list(sequence)}}})
+    assert not unplaced
+    path = os.path.join(root, config.CONFIG_PATH)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    os.makedirs(store, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
+def _ran_at(root: str, tracker: _Tracker, argv: list[str]) -> tuple[int, str]:
+    real_port = port.Port
+
+    def opens(configuration: config.Config, *_a: object, **_k: object) -> port.Port:
+        setattr(port, "Port", real_port)
+        try:
+            return tracker.port(configuration)
+        finally:
+            setattr(port, "Port", opens)
+
+    held, errors = io.StringIO(), io.StringIO()
+    setattr(port, "Port", opens)
+    try:
+        with contextlib.redirect_stdout(held), contextlib.redirect_stderr(errors):
+            code = close_out.main(["--root", root, *argv])
+    finally:
+        setattr(port, "Port", real_port)
+    return code, held.getvalue() + errors.getvalue()
+
+
+def _places_nothing(root: str, record: close_out.Record, value: str, before: str,
+                    after: str) -> int | None:
+    return None
+
+
+def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
+    order = ["0.2.0", "0.3.0"]
+    check("a version goes between its neighbours, first or last, its parts compared as numbers",
+          [close_out.place_of(one, order) for one in ("0.2.1", "0.1.0", "1.0.0")] == [1, 0, 2]
+          and close_out.place_of("0.10.0", ["0.9.0", "1.0.0"]) == 1
+          and close_out.place_of("0.2.1", []) == 0)
+    check("a name that is no version, an order holding one, one that is not ascending and an "
+          "equal version have no place",
+          [close_out.place_of(value, held) for value, held in (
+              ("spring", order), ("0.2.1", ["0.2.0", "spring"]), ("0.2.1", ["0.3.0", "0.2.0"]),
+              ("0.2", order))] == [None] * 4)
+    check("a place given wins, by either neighbour",
+          close_out.place_of("spring", order, before="0.3.0") == 1
+          and close_out.place_of("spring", order, after="0.3.0") == 2)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root, store = os.path.join(tmp, "one"), os.path.join(tmp, "store")
+        path = _project_at(root, store, order)
+
+        def text() -> str:
+            with open(path, encoding="utf-8") as handle:
+                return handle.read()
+
+        def sequence() -> config.Value:
+            return config.load(root, check_paths=False).get(close_out.SEQUENCE)
+
+        before = text()
+        planned = {"0.2.0": [FIRST], "0.3.0": [THIRD]}
+
+        planted = _Opening(items, dict(planned), path)
+        held = close_out._placed
+        setattr(close_out, "_placed", _places_nothing)
+        try:
+            _ran_at(root, planted, ["--create", "--in", "0.2.1"])
+        finally:
+            setattr(close_out, "_placed", held)
+        code, said = _ran_at(root, planted, ["--queue"])
+        check("⛔ a creation that opens the milestone and records no place is caught by the queue",
+              code == 2 and "does not place" in said and "'0.2.1'" in said, f"{code}: {said}")
+
+        refused = _Opening(items, dict(planned), path, refuses=True)
+        code, said = _ran_at(root, refused, ["--create", "--in", "0.2.1"])
+        queue = _ran_at(root, refused, ["--queue"])
+        check("⛔ the place is in the file before the tracker is asked, and a refused opening leaves "
+              "a queue that prints",
+              code == 2 and len(refused.at_opening) == 1 and "0.2.1" in refused.at_opening[0]
+              and queue[0] == 0, f"{code}: {said} {queue}")
+
+        opening = _Opening(items, dict(planned), path)
+        recorded = text()
+        code, said = _ran_at(root, opening, ["--create", "--in", "0.2.1"])
+        check("the same command run again opens it and writes the place once",
+              code == 0 and text() == recorded and "created            : yes" in said
+              and sequence() == ["0.2.0", "0.2.1", "0.3.0"], f"{code}: {said}")
+        opening.groupings["0.2.1"] = [SECOND]
+        code, said = _ran_at(root, opening, ["--queue"])
+        check("⛔ the queue then prints with the new milestone in its place",
+              code == 0 and said.split() == [str(FIRST), str(SECOND), str(THIRD)],
+              f"{code}: {said!r}")
+        old, new = before.splitlines(), text().splitlines()
+        check("every comment and every other key of the file is as it was",
+              [one for one in old if one not in new] == []
+              and [one.strip() for one in new if one not in old] == ["- 0.2.1"],
+              repr([one for one in new if one not in old]))
+
+        unasked = _Opening(items, dict(planned), path)
+        standing = text()
+        code, said = _ran_at(root, unasked, ["--create", "--in", "spring"])
+        check("⛔ a name whose place cannot be told prints the question, writing and opening "
+              "nothing",
+              code == close_out.PLACE_ASKED and "Where does 'spring' go" in said
+              and text() == standing and not unasked.at_opening and not unasked.wrote,
+              f"{code}: {said}")
+        for at, held_order in enumerate((["0.2.0", "spring"], ["0.3.0", "0.2.0"])):
+            other = os.path.join(tmp, f"asked{at}")
+            where = _project_at(other, store, held_order)
+            with open(where, encoding="utf-8") as handle:
+                as_it_was = handle.read()
+            asked = _Opening(items, {one: [] for one in held_order}, where)
+            code, said = _ran_at(other, asked, ["--create", "--in", "0.2.1"])
+            with open(where, encoding="utf-8") as handle:
+                kept_as_is = handle.read() == as_it_was
+            check(f"⛔ the order {', '.join(held_order)} gives 0.2.1 no place, so it is asked for",
+                  code == close_out.PLACE_ASKED and "Where does '0.2.1' go" in said and kept_as_is
+                  and not asked.at_opening and not asked.wrote, f"{code}: {said}")
+
+        unable = _Opening(items, dict(planned), path)
+        unable.absent = {"create_grouping"}
+        code, said = _ran_at(root, unable, ["--create", "--in", "0.2.2"])
+        check("⛔ a tracker that cannot open a grouping has no place written for one",
+              code == 2 and "neither opened nor placed" in said and text() == standing,
+              f"{code}: {said}")
+
+        real_edit = configure.edited
+
+        def loses(standing_text: str, answers: config.Block) -> tuple[str, list[str], list[str]]:
+            return standing_text + "\n# planted\n", [], []
+
+        setattr(configure, "edited", loses)
+        try:
+            code, said = _ran_at(root, unasked, ["--create", "--in", "0.2.2"])
+        finally:
+            setattr(configure, "edited", real_edit)
+        check("⛔ a write that does not read back is undone, and nothing is opened",
+              code == 2 and "taken out of" in said and text() == standing
+              and not unasked.at_opening, f"{code}: {said}")
+
+        linked = os.path.join(tmp, "linked")
+        link = _project_at(linked, store, order)
+        shared = os.path.join(tmp, "shared.yaml")
+        os.rename(link, shared)
+        os.symlink(shared, link)
+        close_out.record_place(linked, ["0.2.0", "0.2.1", "0.3.0"])
+        with open(shared, encoding="utf-8") as handle:
+            check("a configuration that is a link is written where it points, the link kept",
+                  os.path.islink(link) and "0.2.1" in handle.read())
+
+        noted = os.path.join(tmp, "noted")
+        with_note = _project_at(noted, store, order)
+        with open(with_note, encoding="utf-8") as handle:
+            commented = handle.read().replace("- 0.2.0", "- 0.2.0  # planted: why it is first", 1)
+        with open(with_note, "w", encoding="utf-8") as handle:
+            handle.write(commented)
+        refusal = ""
+        try:
+            close_out.record_place(noted, ["0.2.0", "0.2.1", "0.3.0"])
+        except close_out.Stop as stop:
+            refusal = str(stop)
+        with open(with_note, encoding="utf-8") as handle:
+            check("⛔ a comment on a value of the order is never lost: the write is refused, quoting it",
+                  "planted: why it is first" in refusal and handle.read() == commented, refusal)
+
+        hashed = os.path.join(tmp, "hashed")
+        os.makedirs(os.path.join(hashed, ".claude"))
+        named = os.path.join(hashed, ".claude", "mjolnir.yaml")
+        for written, wanted in (
+                ("record:\n    order: stated\n    sequence: ['Sprint #3']\n", ""),
+                ("record:\n    order: stated\n    sequence: ['Sprint #3'] # planted\n",
+                 "carries a comment"),
+                ("record: {order: stated, sequence: ['Sprint #3']}\n", "a shape this cannot edit")):
+            with open(named, "w", encoding="utf-8") as handle:
+                handle.write("ordering:\n  " + written)
+            refusal = ""
+            try:
+                close_out.record_place(hashed, ["Sprint #3", "Sprint #4"])
+            except close_out.Stop as stop:
+                refusal = str(stop)
+            check(f"a name holding a hash is no comment, and each refusal says why: {wanted or 'none'}",
+                  "comment" in refusal if wanted == "carries a comment" else
+                  wanted in refusal if wanted else "carries a comment" not in refusal, refusal)
+
+        elsewhere = os.path.join(tmp, "elsewhere")
+        bare = _project_at(elsewhere, store, order)
+        with open(bare, encoding="utf-8") as handle:
+            unstated = "\n".join(line for line in handle.read().split("\n")
+                                 if line.strip() not in ("sequence:", "- 0.2.0", "- 0.3.0"))
+        with open(bare, "w", encoding="utf-8") as handle:
+            handle.write(unstated)
+        refusal = ""
+        try:
+            close_out.record_place(elsewhere, ["0.2.0", "0.2.1"])
+        except close_out.Stop as stop:
+            refusal = str(stop)
+        with open(bare, encoding="utf-8") as handle:
+            check("⛔ an order the file does not state itself is refused, the file left as it was",
+                  "is not stated in" in refusal and "It comes from" in refusal and handle.read() == unstated, refusal)
+
+        code, said = _ran_at(root, unasked, ["--create", "--in", "spring", "--after", "0.2.1"])
+        check("and with the place given it goes there, the output saying where",
+              code == 0 and sequence() == ["0.2.0", "0.2.1", "spring", "0.3.0"]
+              and "'spring' is place 3" in said and "still has to land" in said, f"{code}: {said}")
+
+        main, tree = os.path.join(tmp, "main"), os.path.join(tmp, "tree")
+        kept = _project_at(main, store, order)
+        for words in (["init", "--quiet", "--initial-branch=main"], ["add", "-A"],
+                      ["-c", "user.email=t", "-c", "user.name=T", "commit", "--quiet", "-m", "x"],
+                      ["worktree", "add", "--quiet", "-b", "feature/1-x", tree]):
+            subprocess.run(["git", "-C", main, *words], check=True, capture_output=True)
+        in_tree = _Opening(items, dict(planned), kept)
+        code, said = _ran_at(tree, in_tree, ["--create", "--in", "0.2.1"])
+        with open(kept, encoding="utf-8") as handle:
+            untouched = "0.2.1" not in handle.read()
+        check("⛔ in a linked tree the place is written there and nothing is opened until the main "
+              "checkout places it",
+              code == close_out.NOT_OPENED and not in_tree.at_opening and untouched
+              and "not opened" in said, f"{code}: {said}")
+        code, said = _ran_at(main, in_tree, ["--create", "--in", "0.2.1"])
+        again = _ran_at(tree, in_tree, ["--create", "--in", "0.2.1"])
+        check("in the main checkout it is written there and opened, and the tree then finds it",
+              code == 0 and len(in_tree.at_opening) == 2 and again[0] == 0
+              and "the tracker already held it" in again[1], f"{code}: {said} {again}")
 
 
 def _first(values: config.Value) -> config.Value:
@@ -1411,6 +1671,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         and close_out.identifier_of({"number": 7}) == 7
         and close_out.identifier_of({"title": "nothing names it"}) is None,
     )
+
+    grouped = _items_of(_configuration(close_out.A_GROUPING, tempfile.gettempdir()))
+    _hold_the_placing(check, [grouped(FIRST), grouped(SECOND), grouped(THIRD)])
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
