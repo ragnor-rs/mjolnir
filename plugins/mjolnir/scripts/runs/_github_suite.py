@@ -2070,6 +2070,37 @@ def self_test() -> int:
               and "Two" not in str(apart.get("runs")), f"answered {apart!r}")
         check("a check the paths select and the host skipped is still not run",
               named_in(chosen("SUCCESS", "SKIPPED", "SKIPPED"), "not_run") == ["Three"])
+        came = chosen("SUCCESS", "SUCCESS", "SUCCESS")
+        check("one left out that ran all the same is not named as left out",
+              named_in(came, "left_out") == [SECOND_WORKFLOW]
+              and the_group(came) == host_checks.GREEN, f"answered {came!r}")
+        one_run = {f"actions/runs/{A_RUN}": {
+            "id": int(A_RUN), "name": A_WORKFLOW, "event": "pull_request", "status": "completed",
+            "conclusion": PASSED, "head_sha": A_COMMIT, "workflow_id": A_WORKFLOW_ID}}
+        ended_steps: list[config.Block] = [{"name": name, "status": "completed", "conclusion": word}
+                       for name, word in (("Set up", PASSED), ("One", PASSED), ("Two", SKIPPED),
+                                          ("Three", PASSED))]
+        alone_read = _port(_Host({**_settling(_listing()), **one_run,
+                                  f"actions/runs/{A_RUN}/jobs": _jobs(ended_steps)}),
+                           by_paths)
+        told_change = answer(alone_read.invoke("conclusion", A_RUN, "no", A_CHANGE))
+        check("one run read by itself, given the change, names the check left out as `settle` does",
+              told_change.get("reading") == host_checks.GREEN
+              and named_in(told_change, "left_out") == ["Two"], f"answered {told_change!r}")
+        under_two_names = {**_settling(_listing()), f"pulls/{A_CHANGE}/files": [
+            {"filename": "a-tree/a-file", "previous_filename": "elsewhere/a-file"}]}
+        off: config.Block = {**TWO_REACHING, "host.checks": [
+            {"workflow": A_WORKFLOW, "mirrors": "a-command", "triggers": ["pull_request -> *"]},
+            {"workflow": SECOND_WORKFLOW, "mirrors": "a-suite-command", "paths": ["elsewhere/**"],
+             "triggers": ["pull_request -> *"]}]}
+        for label, setting, missing in (
+                ("reaches the checks of both names where the project selects", by_paths,
+                 [SECOND_WORKFLOW]),
+                ("reaches those of its new name alone where it does not", off, [])):
+            renamed = answer(_port(_Host({**under_two_names, GRAPHQL: _listing(_suite(A_RUN, A_WORKFLOW))}),
+                                   setting).invoke("settle", A_COMMIT, A_CHANGE))
+            check(f"a renamed file {label}", renamed.get("missing") == missing,
+                  f"answered {renamed!r}")
         check("and one left out that ran and failed is still failed",
               named_in(chosen("SUCCESS", "FAILURE", "SUCCESS"), "failed") == ["Two"])
         unset = in_a_group("FAILURE", "SKIPPED", "SKIPPED", "SKIPPED", whole="FAILURE")

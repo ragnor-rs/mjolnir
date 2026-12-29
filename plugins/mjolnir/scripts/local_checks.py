@@ -69,7 +69,7 @@ COMMAND = "local_checks.py"
 RUNS = "run"
 NOT_STARTED = "not started by this change"
 NOT_HERE = "not run here"
-LEFT_OUT = "not run, left out by the change's radius"
+LEFT_OUT = "not run, left out of this change"
 SELECTION = "selection"
 
 PASSED = "passed"
@@ -278,8 +278,9 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str],
             out.append({
                 "key": _key(None, f"workflow {workflow}"), "workflows": [workflow],
                 "names": [workflow], "command": None, reader.COMMAND_ROOT_REF: None, "runs": None,
-                "answer": LEFT_OUT, "why": "the change touches no file this check watches, so its "
-                                           "pull request does not start it"})
+                "answer": LEFT_OUT,
+                "why": f"the change's radius is {selection.radius or 'not read'}, and it touches no "
+                       "file this check watches, so its pull request does not start it"})
             continue
         stated = run_.get(reader.NOT_LOCALLY)
         out.append({
@@ -911,7 +912,9 @@ def report(answer: reader.Block) -> list[str]:
                      f"{check.get('why')}")
     everything = answer.get("everything")
     if everything:
-        lines.append(f"No check was left out: {everything}.")
+        lines.append(("Every check with a command here was selected"
+                      if in_state(answer, LEFT_OUT) else "No check was left out")
+                     + f": {everything}.")
     apart: dict[str, list[str]] = {}
     for check in in_state(answer, LEFT_OUT):
         apart.setdefault(reader.as_text(check.get("why")), []).append(_names(check))
@@ -1077,7 +1080,9 @@ def main(argv: list[str]) -> int:
             branch, base, paths, unread = git_refs.change_in(root, REMOTE)
             if unread is not None:
                 raise Unreadable(f"{unread} ({CITATION}).")
-            reading = _reading(resolved, root, branch, base, "HEAD")
+            reading = (_reading(resolved, root, branch, base, "HEAD")
+                       if record_store.binding(root, record_store.config_digest(resolved))["worktree"]
+                       == CLEAN else None)
             _print({"runs_here": resolved.run_checks_locally(), "branch": branch, "base": base,
                     "checks": [*planned(resolved, branch, base, paths, reading)]})
             return 0

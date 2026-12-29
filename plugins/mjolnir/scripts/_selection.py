@@ -63,9 +63,9 @@ def _expression(glob: str) -> re.Pattern[str] | None:
     return EXPRESSIONS[glob]
 
 
-def _held(globs: reader.Value, path: str, unreadable: bool = True) -> bool:
+def _held(globs: reader.Value, path: str) -> bool:
     found = [_expression(one) for one in reader.as_texts(globs)]
-    return any(unreadable if one is None else one.match(path) is not None for one in found)
+    return any(one is not None and one.match(path) is not None for one in found)
 
 
 class Selection:
@@ -90,11 +90,16 @@ class Selection:
             return f"the change's radius is {LARGE}: {because}"
         if not self.paths:
             return "which files the change touches is not known"
+        globs = [stated[reader.WATCHED_BY_ALL], *(
+            one[key] for one in self.lists for key in (reader.WATCHED_PATHS, reader.WATCHED_IMPORTS))]
+        for glob in (glob for stated_globs in globs for glob in reader.as_texts(stated_globs)):
+            if _expression(glob) is None:
+                return f"`{glob}` cannot be read as a pattern, so what it covers is not known"
         for path in self.paths:
             if _held(stated[reader.WATCHED_BY_ALL], path):
                 return f"every check watches `{path}`"
             if path not in self.read and not _held(
-                    stated[reader.READ_BY_NONE], path, unreadable=False) and not any(
+                    stated[reader.READ_BY_NONE], path) and not any(
                     _held(one[reader.WATCHED_IMPORTS], path) for one in self.lists):
                 return f"`{path}` is in no check's list, so what it reaches is not known"
         return None

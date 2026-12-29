@@ -68,6 +68,7 @@ class Project(NamedTuple):
     test_loaders: List[str]
     environment: Dict[str, str]
     lists: Dict[str, Tuple[Globs, Globs]]
+    read_by_none: Globs
 
 
 class Selection(NamedTuple):
@@ -121,7 +122,9 @@ def this_repository(root: str) -> Project:
     packages = [f"{SCRIPTS}/{spec.package}" for spec in port.surface_ports().values()]
     return Project(root, commands, sorted(set(packages)),
                    [f"{SCRIPTS}/_port_suite.py", f"{SCRIPTS}/adapter_suites.py"],
-                   [f"{SCRIPTS}/adapter_suites.py"], environment, lists)
+                   [f"{SCRIPTS}/adapter_suites.py"], environment, lists,
+                   [globs.glob(one) for one in
+                    config.as_texts(resolved.selection()[config.READ_BY_NONE])])
 
 
 def scripts_under(root: str) -> List[str]:
@@ -260,7 +263,8 @@ def select(changed: Iterable[str], project: Project, radius: Optional[str] = Non
         found = self_tests_of(path, project) if is_script and radius == SMALL else set()
         if is_script and not found:
             found = reached_from(path, project, importers)
-        if not found and not listed:
+        if not found and not listed and not (radius is not None and any(
+                one.fullmatch(path) for one in project.read_by_none)):
             unplaced.append(path)
         reached |= found
     return Selection(sorted(project.commands if unplaced else reached), unplaced)
@@ -451,7 +455,8 @@ def self_test() -> int:
                                f"{SCRIPTS}/unrelated.py": ([re.compile("settings[.]yaml|docs/a[.]md")],
                                                            []),
                                f"{SCRIPTS}/further.py": ([re.compile("other[.]yaml")],
-                                                         [re.compile("settings[.]yaml|far[.]txt")])})
+                                                         [re.compile("settings[.]yaml|far[.]txt")])},
+                           [re.compile("notes[.]txt")])
 
         def stems(*changed: str) -> List[str]:
             chosen = select(changed, planted(root)).scripts
@@ -521,6 +526,9 @@ def self_test() -> int:
               at("small", "far.txt") == ["further"], at("small", "far.txt"))
         check("a file in no list runs every self-test, whatever the radius",
               at("small", "nowhere.txt") == at("medium", "nowhere.txt") == everything)
+        check("a file stated as read by no check runs no self-test, and every one with no radius told",
+              at("small", "notes.txt") == at("medium", "notes.txt") == []
+              and at(None, "notes.txt") == everything, at("small", "notes.txt"))
         check("a document a list holds runs the self-test reading it, and one in no list runs none",
               at("small", "docs/a.md") == ["unrelated"] and at("small", "docs/b.md") == [],
               at("small", "docs/a.md"))

@@ -692,6 +692,12 @@ def kept_off(configuration: config.Config, base: str, paths: list[str]) -> list[
             and filtered_out(record[config.CHANGE_PATHS], paths)]
 
 
+def names_of(configuration: config.Config, touched: config.Block) -> list[str]:
+    keys = (("filename", "previous_filename") if configuration.selection()["holds"] is True
+            else ("filename",))
+    return [name for key in keys if (name := config.as_text(touched.get(key)))]
+
+
 def workflows_kept_off(configuration: config.Config, base: str, paths: list[str]) -> list[str]:
     if selection_for(configuration, base)["holds"] is not True:
         return []

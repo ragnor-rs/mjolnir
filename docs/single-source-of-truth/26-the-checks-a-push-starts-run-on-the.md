@@ -21,7 +21,7 @@ the base commit, or its own workflow where the base is from before it shared a j
 **Which checks a change leaves out is one module's answer.** `_selection.py` takes the lists, the
 change's paths and its radius, and answers for each check, reading no host. The pass before a push,
 the affected-tests command and the change's own table take the answer from it. What the host leaves
-out is read from the lists by `host_checks.py`, which the merge readings and the first step of a
+out is read from the lists by `host_checks.py`, which the merge readings and the setup of a
 shared job ask. `_selection_suite.py --self-test` runs in the `Check selection` check. Over planted
 repositories it plants a change of each radius, one with a signal that was not read, a file in no
 list, a base with no full run, and the setting off, where every check runs and the reply is as

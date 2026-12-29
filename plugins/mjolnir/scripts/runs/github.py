@@ -962,6 +962,10 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
         )
     jobs = _run_jobs(repo, identifier)
     steps = _executed(jobs)
+    left_out = _left_out_of(repo, str(change).strip(), record)
+    if left_out:
+        read["left_out"] = [*left_out]
+    away = [config.as_text(one["step"]) for one in left_out]
     if steps is None:
         return dict(read, **_with_checks(workflow, jobs, {
             "reading": None,
@@ -972,13 +976,30 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
                 "never-started reading and would report the queue about a run "
                 "that may have executed everything it has."
             ),
-        }))
+        }, away))
     reading = host_checks.conclusion(
         steps,
         record.get("conclusion") == PASSED,
         _superseded_by(repo, record),
     )
-    return dict(read, steps=steps, **_with_checks(workflow, jobs, reading))
+    return dict(read, steps=steps, **_with_checks(workflow, jobs, reading, away))
+
+
+def _left_out_of(repo: str, change: str, record: config.Block) -> list[config.Block]:
+    configuration = _configuration()
+    if (not change or record.get("event") != CHANGE_EVENT
+            or configuration.selection()["holds"] is not True):
+        return []
+    base, paths = _change_facts(repo, change)
+    return [one for one in host_checks.kept_off(configuration, base, paths)
+            if one["step"] is not None and one["workflow"] == record.get("name")]
+
+
+def _ran(one: config.Block, runs: list[config.Block]) -> bool:
+    own = [run for run in runs if run["workflow"] == one["workflow"]]
+    return bool(own) if one["step"] is None else any(
+        check["check"] == one["check"] and check["reading"] != host_checks.NEVER_STARTED
+        for run in own for check in config.as_blocks(run.get("checks")))
 
 
 def _clock() -> float:
@@ -1056,10 +1077,7 @@ def _change_facts(repo: str, number: str) -> tuple[str, list[str]]:
                 f"the paths {what} touches list an entry with no file name, so "
                 "which runs reach it is unestablished"
             )
-        paths.append(filename)
-        before = touched.get("previous_filename") if isinstance(touched, dict) else None
-        if isinstance(before, str) and before:
-            paths.append(before)
+        paths += host_checks.names_of(_configuration(), config.as_block(touched))
     return ref, paths
 
 
@@ -1485,7 +1503,7 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
         "runs": [*runs],
         "failed": failed,
         "not_run": not_run,
-        "left_out": [*left_out],
+        "left_out": [one for one in left_out if not _ran(one, runs)],
         "settled": settled,
         "ended": "settled" if settled else ("timed_out" if timed_out else "not_waited"),
     }

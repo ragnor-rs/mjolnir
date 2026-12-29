@@ -513,9 +513,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a workflow and a step the change's paths leave out do not hold the merge, and "
                    "both are named", apart.get("admits") is True
                    and apart.get("left_out") == ["Code", "Of code"], str(apart))
-        check_that("and the record of the merge names them as not run", "not run" in
+        check_that("and the record of the merge names them as not expected", "not expected" in
                    record_answer({"readings": {"done": apart}})
                    and "Code, Of code" in record_answer({"readings": {"done": apart}}))
+        there = by_choice(["docs/a.md"], ["Suite", "Shared", "Code"])
+        check_that("a workflow left out that ran all the same is not named as left out",
+                   there.get("admits") is True and there.get("left_out") == ["Of code"], str(there))
         for named, files, at_head, base in (
                 ("a workflow the change's paths select, with no run", ["src/a.py"],
                  ["Suite", "Shared"], "main"),

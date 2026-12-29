@@ -615,11 +615,24 @@ def self_test() -> int:
 
     free = selection_lines(host_saying([], []))
     check("setup says what a filter does to a required check before it speaks of the setting, and "
-          "leaves it off (§ 2)", len(free) == 1 and "No check is required here" in free[0]
+          "leaves it off (§ 2)", len(free) == 1 and "No check is required on `main`" in free[0]
           and "off unless you turn it on" in free[0], f"{free}")
     check("it reads the default branch and each branch a check names",
           "repos/an-owner/a-repo/branches/main" in asked_of
           and "repos/an-owner/a-repo/branches/next%2Fone" in asked_of, f"{asked_of}")
+    asked_of.clear()
+    typed = selection_lines(host_saying([], []), checks=[
+        {"workflow": "Tests", "mirrors": "make test",
+         "triggers": "pull_request(opened, synchronize) -> next/two"}])
+    check("and one a trigger names beside its event types, stated alone",
+          len(typed) == 1 and "repos/an-owner/a-repo/branches/next%2Ftwo" in asked_of,
+          f"{asked_of}")
+    asked_of.clear()
+    patterned = selection_lines(host_saying([], []), checks=[
+        {"workflow": "Tests", "mirrors": "make test", "triggers": ["pull_request -> next/*"]}])
+    check("branches named by a pattern are not read as requiring nothing",
+          len(patterned) == 1 and "`next/*` names branches by a pattern" in patterned[0]
+          and "no filter is proposed" in patterned[0], f"{patterned}")
     refusing: list[tuple[str, Callable[[str], Value], str]] = [
             ("a check a protected branch requires", host_saying(["Tests"], []), "`Tests`"),
             ("a check a rule requires", host_saying([], [{"context": "Units"}]), "`Units`"),
@@ -1511,6 +1524,19 @@ def self_test() -> int:
           _at(beside_merging["proposal"], "merge") == {"mode": "ask"}
           and merge_tagged is not None and merge_tagged["source"] == FROM_DEFAULT,
           f"proposed {merge_tagged!r}")
+    sibling_selecting = a_sibling_block()
+    config._must_block(sibling_selecting["host"])["selection"] = {
+        "mode": "radius", "watched_by_all": ["Makefile"]}
+    sibling_selecting["levels"] = {"radius": {
+        "mode": "read", "guarded": ["Makefile"], "irreversible": []}}
+    a_project("a-sibling-selecting", {"a-source.kt": "\n", "a-build.kts": "\n"},
+              sibling_selecting)
+    beside_selecting = propose(my_project, search_root=search_dir, sibling="a-sibling-selecting")
+    check("a project beside one that runs a part of its checks is not proposed the same",
+          beside_selecting["sibling"] is not None
+          and _at(beside_selecting["proposal"], "host.selection.mode") in (None, "none")
+          and _at(beside_selecting["proposal"], "host.selection.watched_by_all") in (None, []),
+          f"proposed {_at(beside_selecting['proposal'], 'host.selection')!r}")
     sibling_planning = a_sibling_block()
     config._must_block(sibling_planning["work_item"])["grouping"] = _at(
         _an_example("github-issues.yaml"), "work_item.grouping")

@@ -41,7 +41,7 @@ What the implementation holds, and the suite beside it is where each can fail:
   in the run's `checks` and in `settle`'s `failed` or `not_run`.
 - **A check the change's paths leave out is named apart, in `left_out`.** The suite plants a
   workflow and a step kept off a change: neither is missing, green nor not run, a step the paths
-  select and the host skipped is still not run, and one left out that ran and failed is failed.
+  select and the host skipped is still not run, and one left out that ran is read as any other.
 - **A run the host has not concluded is precondition 4 and not a reading either**, and asked to
   wait the operation reads the run again on a fixed schedule, within § 29's request budget, and
   never in the host's own watching client. The suite asserts that no watch is asked of the client,

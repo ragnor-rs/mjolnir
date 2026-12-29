@@ -597,6 +597,24 @@ def _hold_the_command(check: Check, where: Path) -> None:
         check(f"a selected workflow with no run, whose files the change {label}: exit {want}",
               code == want and "`Docs`" in json.dumps(said, ensure_ascii=False), str(said))
 
+    part = _Host(green)
+    part.files = ["a.py"]
+    part.change["changedFiles"] = 2
+    code, said = ran(part, [_typed(PLAIN)])
+    check("a change whose files are listed in part leaves no workflow out: exit 5",
+          code == 5 and "`Docs`" in json.dumps(said, ensure_ascii=False), str(said))
+    shared: reader.Block = {"workflow": "Shared", "triggers": ["pull_request -> *", "push -> main"],
+                            "jobs": [{"job": "all", "step": name, "mirrors": f"make {name}",
+                                      "watches": {"paths": [read]}}
+                                     for name, read in (("Of code", "*.py"), ("Of text", "docs/**"))]}
+    stated("ask", shared, host=selection, levels=radius)
+    stepped = _Host([*green, {**green[0], "name": "all", "workflowName": "Shared"}])
+    stepped.files = ["a.py"]
+    code, said = ran(stepped, [_typed(PLAIN)])
+    check("a step left out of a shared job is named, and one selected is not",
+          code == 0 and "`Of text` is not expected" in json.dumps(said, ensure_ascii=False)
+          and "Of code" not in str(said), str(said))
+
     stated()
 
     def late(_args: list[str], timeout: int) -> tuple[int, str]:

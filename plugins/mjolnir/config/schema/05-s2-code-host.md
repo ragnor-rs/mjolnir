@@ -237,16 +237,19 @@ reaches is not known. A check that states no list runs at every radius. On the p
 reads the filter alone, so a small change also starts the checks that reach what it changed.
 
 ⛔ **A check left out was not run, and is never shown as passed.** Each is named with the radius and
-the reason: in the pass before the push
-([§ 18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)),
-on the change ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)) and in
-`settle`'s answer ([§ 29](32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)).
+the reason in the pass before the push
+([§ 18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it))
+and on the change ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)).
+`settle` ([§ 29](32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)) names those the
+host's filter left out, with that reason alone, since no radius decided there. A list with a pattern
+that cannot be read leaves nothing out.
 
-**A shared job asks which of its checks to run in its first step**, and each check's step runs where
-its name is in the answer:
+**A shared job asks which of its checks to run in the last step of its setup**, and each check's
+step runs where its name is in the answer. The host has no session's plugin, so the setup checks the
+toolkit out first, and `<the toolkit>` is where:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/host_checks.py" selected --workflow <the workflow> \
+python3 "<the toolkit>/scripts/host_checks.py" selected --workflow <the workflow> \
   --event <the host's event> --ref <the base, or the branch pushed to> --since HEAD^1 >> "$GITHUB_OUTPUT"
 ```
 
@@ -255,7 +258,8 @@ run covers, it prints every name. The job's checkout fetches two commits, so tha
 
 ⚠️ **A host can hold a merge on a check a filter skipped.** GitHub leaves a required check pending
 when its workflow did not start. Setup says so before it speaks of `selection`, and proposes no
-filter where a check is required or where that could not be read.
+filter where a check is required or where that could not be read. A trigger that names its branches
+by a pattern other than `*` is such a case.
 
 ### A workflow whose jobs mirror more than one command
 

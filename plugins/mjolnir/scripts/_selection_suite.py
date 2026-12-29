@@ -148,6 +148,28 @@ def self_test() -> int:
               ran == EVERY and "`unheard-of.txt`" in str(answer.get("everything")),
               answer.get("everything"))
 
+        odd = _project(os.path.join(scratch, "odd"), checks=[
+            *(_entry(name) for name in EVERY),
+            local_checks.a_check("Odd", "echo Odd", triggers=[
+                {"trigger": "pull_request -> *", "paths": ["app/[id]/page.tsx"]}, *PUSHES])])
+        _changed(odd, "leaf.py")
+        answer = local_checks.run(reader.load(odd), odd, [])
+        check("a list with a pattern that cannot be read leaves nothing out, and is named",
+              _in(answer, local_checks.LEFT_OUT) == []
+              and "app/[id]/page.tsx" in str(answer.get("everything")), answer.get("everything"))
+
+        _changed(root, "leaf.py")
+        local_checks.write_in(root, "tool.py", "TOOL = 9\n")
+        shown_plan = io.StringIO()
+        with contextlib.redirect_stdout(shown_plan):
+            local_checks.main(["plan", "--root", root, "--skills-root", root])
+        printed_plan: reader.Value = json.loads(shown_plan.getvalue())
+        answers = {reader.as_text(one.get("answer")) for one in
+                   reader.as_blocks(reader.as_block(printed_plan).get("checks"))}
+        check("a plan over a tree with an edit not committed leaves nothing out",
+              answers == {local_checks.RUNS}, answers)
+        local_checks.in_repository(root, "checkout", "-q", "--", "tool.py")
+
         head = _changed(root, "leaf.py")
         kept = selecting.reading_at(resolved, root, BRANCH, "no-such-ref", head)
         found = selecting.Selection(resolved, "main", ["leaf.py"], kept)
@@ -256,7 +278,7 @@ def self_test() -> int:
         whole = f"checks={json.dumps(order)}"
         status, printed, _ = selected("--event", "pull_request", "--ref", "main", "--since",
                                       f"{head}^")
-        check("the first step of a shared job picks the checks that read or reach what changed, "
+        check("a shared job picks the checks that read or reach what changed, "
               "and one that states no list",
               (status, printed) == (0, 'checks=["User", "Leaf", "Always"]'), printed)
         status, printed, _ = selected("--event", "push", "--ref", "main", "--since", f"{head}^")
@@ -285,6 +307,13 @@ def self_test() -> int:
         answer = local_checks.run(reader.load(quiet), quiet, [])
         check("a check with no local command that the pull request leaves out is named as left out",
               "Elsewhere" in _in(answer, local_checks.LEFT_OUT), _in(answer, local_checks.LEFT_OUT))
+        away = [line for line in local_checks.report(answer) if "Elsewhere" in line]
+        check("and with the change's radius", len(away) == 1 and "radius is small" in away[0], away)
+        _changed(quiet, "leaf.py", "unheard-of.txt")
+        lines = local_checks.report(local_checks.run(reader.load(quiet), quiet, []))
+        check("beside it the reply does not say that no check was left out",
+              any("Elsewhere" in line for line in lines)
+              and not any("No check was left out" in line for line in lines), lines)
 
         import local_tests  # noqa: PLC0415
 
@@ -314,7 +343,6 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["--self-test"]:
-        print((__doc__ or "").strip(), file=sys.stderr)
-        sys.exit(2)
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, self_test))

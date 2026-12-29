@@ -165,7 +165,7 @@ is answered only by results taken at its own commit with nothing uncommitted.
 | started and not finished, by a stop, a kill or the time bound | holds it: it is not a pass |
 | waiting for a place on [an exclusive resource](13-s10-branch-model.md#exclusive-resources) | holds it, and is not reported as a failure |
 | not run here, with its reason | lets it go |
-| left out by the change's radius | lets it go |
+| left out of this change | lets it go |
 
 The radius is read once for a commit and kept with its results, so the guard on the push reads the
 same choice. With no reading kept for the commit, every check is owed.

@@ -4212,23 +4212,28 @@ HOST_API: Callable[[str], Value] = _host_api
 def _targets(checks: Value) -> list[str]:
     found: list[str] = []
     for check in config.as_blocks(checks):
-        for trigger in config.as_list(check.get("triggers")):
+        triggers = check.get("triggers")
+        for trigger in triggers if isinstance(triggers, list) else [triggers]:
             stated: Value = trigger.get("trigger") if isinstance(trigger, dict) else trigger
-            event, _arrow, target = str(stated).partition("->")
-            name = target.split("[")[0].strip()
-            if event.strip() == "pull_request" and name and "*" not in name and name not in found:
-                found.append(name)
+            parsed = config.parse_trigger(stated) if isinstance(stated, str) else None
+            if parsed is not None and parsed[0] == "pull_request" and parsed[2] not in found:
+                found.append(parsed[2])
     return found
 
 
 def required_checks(slug: str, checks: Value) -> tuple[list[str] | None, str]:
-    """The checks the host requires before a merge, or `None` and why that is not known."""
+    targets = [one for one in _targets(checks) if one != "*"]
+    patterns = [one for one in targets if "*" in one or "?" in one]
+    if patterns:
+        return None, (f"`{patterns[0]}` names branches by a pattern, and what each of them "
+                      "requires is not read")
     try:
         default = config.as_block(HOST_API(f"repos/{slug}")).get("default_branch")
         if not isinstance(default, str):
             return None, "the host named no default branch"
         found: list[str] = []
-        for branch in [default, *(one for one in _targets(checks) if one != default)]:
+        branches = [default, *(one for one in targets if one != default)]
+        for branch in branches:
             held = config.as_block(HOST_API(f"repos/{slug}/branches/{quote(branch, safe='')}"))
             if not isinstance(held.get("protected"), bool):
                 return None, f"the host did not say whether `{branch}` is protected"
@@ -4246,7 +4251,7 @@ def required_checks(slug: str, checks: Value) -> tuple[list[str] | None, str]:
                     found += [str(one.get("context")) for one in config.as_blocks(listed)]
     except (OSError, subprocess.SubprocessError, ConfigError, ValueError) as error:
         return None, str(error)
-    return sorted(set(found)), ""
+    return sorted(set(found)), ", ".join(f"`{one}`" for one in branches)
 
 
 SELECTION_MODE = "host.selection.mode"
@@ -4265,9 +4270,9 @@ def _selection_needs(proposal: Block, stated: Block) -> list[str]:
     if required is None:
         reading = f"Whether a check is required here could not be read ({because})"
     elif required:
-        reading = "Required here: " + ", ".join(f"`{one}`" for one in required)
+        reading = f"Required on {because}: " + ", ".join(f"`{one}`" for one in required)
     else:
-        return [f"{warning} No check is required here, so nothing stands against "
+        return [f"{warning} No check is required on {because}, so nothing stands against "
                 f"`{SELECTION_MODE}: radius`. It is off unless you turn it on (§ 2)."]
     if _at(proposal, SELECTION_MODE) == "radius":
         return [f"{warning} {reading}. ⛔ The answers turn `{SELECTION_MODE}` on: no filter is "
@@ -4596,6 +4601,9 @@ NOT_CARRIED: dict[str, str] = {
         "the slug is read from this project's own remote (§ 2)",
     "host.checks":
         "the workflows are the ones this project's own tree defines (§ 2)",
+    "host.selection":
+        "which files the checks watch, and whether a change runs a part of them, is each project's "
+        "own decision (§ 2)",
     config.TYPE_CHECK_KEY:
         "a checker covers this project's own paths, read from its own tree (§ 54)",
     config.PERFORMANCE_KEY:

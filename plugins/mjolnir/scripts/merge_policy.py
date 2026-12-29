@@ -603,6 +603,7 @@ def done_reading(resolved: Reads, change: reader.Block,
         reasons.append(performance_why())
     if any(reasons):
         return {"admits": False, "why": "; ".join(why for why in reasons if why)}
+    left_out = [one for one in left_out if one["step"] is not None or one["workflow"] not in reported]
     return {"admits": True, "checks": len(rollup),
             **({"left_out": [one["check"] for one in left_out]} if left_out else {})}
 
@@ -918,12 +919,14 @@ def _events_of(slug: str, head: str, host: HostRun, workflow: str) -> dict[str, 
     return {str(run.get("databaseId")): reader.as_text(run.get("event")) for run in runs}
 
 
-def _paths_of(slug: str, number: str, state: reader.Block, host: HostRun) -> list[str]:
+def _paths_of(resolved: Reads, slug: str, number: str, state: reader.Block,
+              host: HostRun) -> list[str]:
     files, unread = read_files(slug, number, host)
     if unread or state.get("changedFiles") != len(files):
         raise Unreadable(unread or "the host listed the change's files in part")
-    return [path for entry in files for key in ("filename", "previous_filename")
-            if (path := reader.as_text(entry.get(key)))]
+    if not isinstance(resolved, reader.Config):
+        return [reader.as_text(entry.get("filename")) for entry in files]
+    return [path for entry in files for path in host_checks.names_of(resolved, entry)]
 
 
 def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
@@ -986,7 +989,7 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
             resolved, state,
             None if performance_why is None else functools.partial(performance_why, base),
             None if settle is None else functools.partial(settle, head, number),
-            functools.partial(_paths_of, slug, number, state, host),
+            functools.partial(_paths_of, resolved, slug, number, state, host),
             type_check, tuple(_done_checks._body_readers(resolved, slug)),
             functools.partial(_newest, resolved, slug, number, head, host),
             functools.partial(_events_of, slug, head, host))
@@ -1036,7 +1039,7 @@ def record_answer(decision: reader.Block) -> str:
         if reasoned:
             ran += f", no scenario by a written reason: {', '.join(reasoned)}"
     left_out = reader.as_texts(reader.as_block(readings.get("done")).get("left_out"))
-    apart = (f"; not run, the change touches no file they watch: {', '.join(left_out)}"
+    apart = (f"; not expected, the change touches no file they watch: {', '.join(left_out)}"
              if left_out else "")
     return (f"admitted by {MODE_KEY} {AUTO}; {tier}; bundle {bundle}; critic {agent}; {ran}{apart}")
 
