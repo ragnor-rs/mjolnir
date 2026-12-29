@@ -587,7 +587,7 @@ work_item:
     closed_by: orderer           # required when a grouping is carried; one of § 4.2's writers
     ref_prefix: "release/"       # when a ref is named after the grouping's own value
     ref_absent: refuse | default # with ref_prefix; what a value with no branch is cut from
-    default_from: priority       # under `current: stated` only; a § 4 facet that lists its values, or `order`
+    default_from: classification | estimate | priority | type | order   # under `current: stated` only; a § 4 facet that lists its values, or `order`
     default_map: {}              # that facet's value -> this grouping's value; with default_from
     default_by: value | position # with default_map; what each of its values names; value when absent
     absent_reason: "…"           # required when carrier is none

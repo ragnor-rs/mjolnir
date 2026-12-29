@@ -1789,6 +1789,13 @@ def self_test() -> int:
         check(f"a filing under a default by order: {label}",
               (answer.get("source"), answer.get("value")) == wanted
               and said in str(answer.get("report")), f"answered {answer!r}")
+    by_order._private_listed = ["ordering.record.dir"]
+    kept_private = filed_into(undated, [])
+    by_order._private_listed = []
+    check("⛔ a filing under a default by order: the first open one where the record's directory is "
+          "kept private",
+          (kept_private.get("source"), kept_private.get("value")) == ("order", "the current one"),
+          f"answered {kept_private!r}")
 
     # --- a refusal for a rate limit -------------------------------------------
     #
