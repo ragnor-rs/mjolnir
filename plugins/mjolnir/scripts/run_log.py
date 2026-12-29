@@ -399,8 +399,6 @@ def _hook_result(event: str, status: int, said: str) -> tuple[str, str]:
     answer = _block(loaded)
     decision = _text(_block(answer.get("hookSpecificOutput")).get("permissionDecision"))
     blocked = answer.get("decision") == "block" or answer.get("continue") is False
-    if status == 2 and event == "StopFailure":
-        return "message", ""
     if status == 2 or blocked or decision == "deny":
         return "handed-back" if event in STOPS else "refused", " ".join(_strings(loaded))
     if status:

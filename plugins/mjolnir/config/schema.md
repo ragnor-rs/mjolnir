@@ -153,7 +153,6 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The window a session spends, read while it fills
   - A token item is held until its after figure is read
   - A stop that leaves work no save covers
-  - A session at work is kept awake, and resumed after a lost connection
   - The store, and when an in-tree store is safe
 - 12. Ordering
   [15-s12-ordering.md](schema/15-s12-ordering.md)

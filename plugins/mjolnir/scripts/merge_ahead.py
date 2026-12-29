@@ -38,10 +38,8 @@ if str(HERE) not in sys.path:
 import _done_checks as done_checks  # noqa: E402
 import _merge_ahead as ahead  # noqa: E402
 import _merge_record as merge_record  # noqa: E402
-import _session_work as session_work  # noqa: E402
 import config as reader  # noqa: E402
 import critic  # noqa: E402
-import holder  # noqa: E402
 import host_checks  # noqa: E402
 import ledger  # noqa: E402
 import merge_policy  # noqa: E402
@@ -244,10 +242,6 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
                 for one in reader.as_blocks(verdict.get("criteria"))
                 if one.get("reading") == ledger.FAILING]
     reasons += [f"a design decision nobody settled: {one}" for one in undecided]
-    cut_off = session_work.interrupted_question(holder.identity(), root)
-    if cut_off:
-        reasons.append("a question that a lost connection cut off is not answered yet: put it "
-                       f"again: {cut_off} ({session_work.CITATION})")
     reasons += performance_reasons(resolved, root, reader.as_text(read.get("baseRefName")))
     if verdict["offer"]:
         reasons.append("the project has a person check the change before it merges, and no such "

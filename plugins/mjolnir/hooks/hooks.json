@@ -124,18 +124,6 @@
             "statusMessage": "Keeping the run log"
           }
         ]
-      },
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/awake.py", "note"],
-            "timeout": 10,
-            "statusMessage": "Recording whether this session works or waits"
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -212,18 +200,6 @@
             "statusMessage": "Keeping the run log"
           }
         ]
-      },
-      {
-        "matcher": "AskUserQuestion|EnterWorktree",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/awake.py", "note"],
-            "timeout": 10,
-            "statusMessage": "Recording whether this session works or waits"
-          }
-        ]
       }
     ],
     "StopFailure": [
@@ -246,29 +222,6 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
             "timeout": 10,
             "statusMessage": "Keeping the run log"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/awake.py", "note"],
-            "timeout": 10,
-            "statusMessage": "Recording whether this session works or waits"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/resume.py", "wait"],
-            "timeout": 18000,
-            "statusMessage": "Waiting for the connection to come back",
-            "asyncRewake": true
           }
         ]
       }
@@ -431,18 +384,6 @@
             "statusMessage": "Saying the lines a reply opens with again"
           }
         ]
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/awake.py", "note"],
-            "timeout": 10,
-            "statusMessage": "Recording whether this session works or waits"
-          }
-        ]
       }
     ],
     "Stop": [
@@ -486,17 +427,6 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
             "timeout": 10,
             "statusMessage": "Keeping the run log"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/awake.py", "note"],
-            "timeout": 10,
-            "statusMessage": "Recording whether this session works or waits"
           }
         ]
       }
@@ -543,31 +473,6 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py", "--remind"],
             "timeout": 5,
             "statusMessage": "Saying the lines a reply opens with again"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/awake.py", "note"],
-            "timeout": 10,
-            "statusMessage": "Recording whether this session works or waits"
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "idle_prompt",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/awake.py", "note"],
-            "timeout": 10,
-            "statusMessage": "Recording whether this session works or waits"
           }
         ]
       }

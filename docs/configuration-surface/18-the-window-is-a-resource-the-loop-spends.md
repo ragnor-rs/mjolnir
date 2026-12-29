@@ -271,25 +271,3 @@ switched off every account connector and the one uncalled plugin.
 - **What a person's organisation forces on or off is not read**, so such a server or plugin can be
   proposed where the setting would not hold. The reading of a later session says so where it does
   not. A hook's record names no plugin, which is why a plugin with hooks is never proposed.
-
-### A computer that sleeps, and a connection that drops, each end a turn
-
-Counted on 2026-12-29 over this repository's interactive sessions (#996): 38 turns ended on a
-connection error, 27 of them because the computer slept in the middle of a response, and after those
-27 the sessions stood still for about 104 hours in all. The harness retries many failures itself,
-and none once part of an answer has arrived. So
-[`schema § 11 → A session at work is kept awake`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-session-at-work-is-kept-awake-and-resumed-after-a-lost-connection)
-states two settings, each off where it is absent.
-
-What was measured on Claude Code 2.1.355, against a stand-in for the API on the same machine:
-
-| Asked | Read |
-|---|---|
-| Does an `asyncRewake` hook on `StopFailure` that ends with exit code 2 wake the session? | Yes, in every run. The documentation says that a `StopFailure` hook's exit code is ignored, and does not say that this one is not |
-| How many times in a row, with every turn failing? | 16 of 16. An earlier run stopped after 8, so `attempts` is held to 7 and the message that gives the reason is the eighth |
-| What does a lost connection look like to the hook? | `error: server_error` and a sentence naming the fault. An error the server answers with carries the same `error`, so the sentence decides |
-| Does the person see the message that wakes the session? | No, only *Stop hook feedback*. A `UserPromptSubmit` hook's `systemMessage` is shown, so that hook says why the session went on or stopped |
-| Does the woken turn read as typed? | No. Its record's `origin` is `task-notification` |
-
-What the self-test holds, and what it does not, is in
-[the checks' own document](../single-source-of-truth/66-a-session-kept-awake-and-resumed.md#a-session-kept-awake-and-resumed-after-a-lost-connection).
