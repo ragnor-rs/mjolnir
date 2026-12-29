@@ -241,8 +241,7 @@ RULES: list[dict[str, str]] = [
             "and its content. It is procedure, and it is this table's to state — no role's own "
             "file carries the lines. ⛔ Two replies open without it: the restoring role's, where "
             "the session holds no item (schema § 24 → What a person needs to choose the work, "
-            "and where the rest is kept), and the answer to a side question, one the person "
-            "types that the reply answers without moving the item on."
+            "and where the rest is kept), and the answer to a side question. {side_question}"
         ),
         "live": (
             "After the lines a reply states the item's goal in a sentence or two, the outcome, "
@@ -339,18 +338,19 @@ RULES: list[dict[str, str]] = [
 
 CITATION_PATTERN = "{citation}"
 TREE_PATTERN = "{tree}"
+SIDE_QUESTION_PATTERN = "{side_question}"
 # The command that reads a citation, whole: a session told only where the script sits composes the
 # path itself, or opens the part by hand (issue 863).
 SURFACE_COMMAND_PATTERN = "{surface_command}"
 SURFACE_READER = Path(__file__).resolve().parent / "surface.py"
 
-# The carrier that calls this script, and the two events it registers for. ⛔
+# The carrier that calls this script, and the events it registers for. ⛔
 # Held rather than assumed: a carrier naming a script that is not this one, an
 # event that opens no session, or an entry whose matcher is not the tool that
 # enters a tree, leaves the gate green and a rule unloaded in every session --
 # which is indistinguishable from it not existing.
 #
-# ⚠️ The second event is matched on a **tool name**, and the matcher is as
+# ⚠️ `PostToolUse` is matched on a **tool name**, and the matcher is as
 # load-bearing as the event: this same script under the `Bash` matcher beside it
 # would fire on every shell call in the session and would still satisfy a check
 # that only asked whether the event names this script.
@@ -367,6 +367,7 @@ REMINDER_EVENTS: dict[str, Optional[str]] = {
     TAKES_A_PROMPT: None, OPENS_A_SESSION: AFTER_A_COMPACTION}
 POSITION_PART = SURFACE.parent / "schema" / "11-s8-language-register-audience--per-artifact.md"
 SIDE_QUESTION = "side question"
+SIDE_QUESTION_DEFINED = re.compile(rf"\*\*(A {SIDE_QUESTION} is [^*]+)\*\*")
 
 # The anchor of the subsection that states both of this script's answers -- the
 # invitation and the silence around it. Grammar, as above: a reword is free, a
@@ -524,7 +525,8 @@ def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = SCOPES
             continue
         header, rows = read_table(text, rule["anchor"])
         if rows:
-            blocks.append(rendered(rule, header, rows, tree, root))
+            blocks.append(rendered(rule, header, rows, tree, root)
+                          .replace(SIDE_QUESTION_PATTERN, side_question(text)))
     return "\n\n---\n\n".join(blocks)
 
 
@@ -796,15 +798,19 @@ def line_names(text: str) -> list[str]:
     return [cells[0].strip("`* ") for cells in read_table(text, POSITION_ANCHOR)[1]]
 
 
-def reminder(names: list[str]) -> str:
+def side_question(text: str) -> str:
+    found = SIDE_QUESTION_DEFINED.search(text)
+    return " ".join(found.group(1).split()) if found else ""
+
+
+def reminder(names: list[str], defined: str) -> str:
     citation = next(rule["citation"] for rule in RULES if rule["anchor"] == POSITION_ANCHOR)
     return (
         "This session holds an item, so the reply that ends this turn opens with the position "
         f"statement ({citation}): " + ", ".join(f"`{name}`" for name in names) + ", in this "
         "order, each on a line of its own as its name, a colon and its content. What each line "
         "carries, and which is left out when, is in the table this session was handed when it "
-        f"started or was compacted. ⛔ A {SIDE_QUESTION} is exempt: one the person types that "
-        "the reply answers without moving the item on."
+        f"started or was compacted. ⛔ The answer to a {SIDE_QUESTION} is exempt. {defined}"
     )
 
 
@@ -825,10 +831,12 @@ def reminded(payload: Block, part: Path = POSITION_PART) -> Block:
     session = str(payload.get("session_id") or "")
     if not any(stood.held for stood in holder.standing(session, [where])):
         return {}
-    names = line_names(part.read_text(encoding="utf-8"))
-    if not names:
+    text = part.read_text(encoding="utf-8")
+    names, defined = line_names(text), side_question(text)
+    if not names or not defined:
         return {}
-    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": reminder(names)}}
+    return {"hookSpecificOutput": {"hookEventName": event,
+                                   "additionalContext": reminder(names, defined)}}
 
 
 def remind(stream: IO[str], out: IO[str] | None = None, part: Path = POSITION_PART) -> int:
@@ -1100,6 +1108,8 @@ def lines_copied(arm: Remind) -> list[str]:
     fresh = [f"Renamed {at}" for at in range(len(names))]
     for old, new in zip(names, fresh):
         text = text.replace(f"\n| `{old}` |", f"\n| `{new}` |")
+    defined, redefined = side_question(text), f"A {SIDE_QUESTION} is defined anew."
+    text = SIDE_QUESTION_DEFINED.sub(f"**{redefined}**", text)
     with tempfile.TemporaryDirectory() as under:
         part = Path(under) / "part.md"
         part.write_text(text, encoding="utf-8")
@@ -1108,8 +1118,9 @@ def lines_copied(arm: Remind) -> list[str]:
     at = [said.find(f"`{name}`") for name in fresh]
     if not names or -1 in at or at != sorted(at):
         wrong.append("the names of the table are not said in its order")
-    if SIDE_QUESTION not in said:
-        wrong.append("a side question is not named as exempt")
+    for where, one in (("the reminder", said), ("the start", context(text, scopes=(ALWAYS,)))):
+        if not defined or redefined not in one or defined in one:
+            wrong.append(f"{where} does not take what a side question is from the subsection")
     return wrong
 
 
@@ -1125,9 +1136,13 @@ def failures_that_block(arm: Remind, command_line: Callable[[list[str]], int]) -
         empty.write_text(_plant_no_rows_left(
             POSITION_PART.read_text(encoding="utf-8"), POSITION_ANCHOR,
             read_table(POSITION_PART.read_text(encoding="utf-8"), POSITION_ANCHOR)[1]), "utf-8")
+        undefined = top / "undefined.md"
+        undefined.write_text(SIDE_QUESTION_DEFINED.sub(
+            "", POSITION_PART.read_text(encoding="utf-8")), "utf-8")
         cases: list[tuple[str, Value, Path]] = [
             ("a missing schema file", _in(clone, typed), top / "gone.md"),
             ("a table with no rows", _in(clone, typed), empty),
+            ("no words on what a side question is", _in(clone, typed), undefined),
             ("a payload that does not parse", "not json at all", POSITION_PART),
             ("a payload that is no mapping", [], POSITION_PART),
             ("a damaged claim record", _in(damaged, typed), POSITION_PART),
@@ -1144,8 +1159,9 @@ def failures_that_block(arm: Remind, command_line: Callable[[list[str]], int]) -
 
 
 def _always(stream: IO[str], out: IO[str], part: Path) -> int:
+    text = POSITION_PART.read_text(encoding="utf-8")
     said: Block = {"hookSpecificOutput": {"additionalContext": reminder(
-        line_names(POSITION_PART.read_text(encoding="utf-8")))}}
+        line_names(text), side_question(text))}}
     print(json.dumps(said), file=out)
     return 0
 
@@ -1239,7 +1255,8 @@ def reminder_cases() -> int:
 
     print("\nAsserting the names come from the table and are copied nowhere:")
     wrong = lines_copied(remind)
-    check("a renamed line is said by its new name", not wrong, wrong)
+    check("a renamed line and a reworded side question are said in their new words", not wrong,
+          wrong)
     check("an arm with names of its own reddens", bool(lines_copied(_always)))
 
     print("\nAsserting a failure of the reminder blocks nothing:")

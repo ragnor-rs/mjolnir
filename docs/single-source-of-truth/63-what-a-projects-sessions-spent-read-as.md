@@ -20,7 +20,7 @@ command is one only where every part of it is in a list of what reads, and a red
 ends it.
 `session_figures.py openings` counts how many replies open with
 [the lines a reply opens with](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else),
-by what started the turn. A reply of the restoring role with no claim taken, and an answer to a side
+by what started the turn. A reply of the restoring role with no claim held, and an answer to a side
 question, are counted apart. The suite holds each group, each start and each form of the header to
 counts worked out by hand. The header's name is read from the table and not written in the script.
 Which role reads a criterion held on sessions is `held.py`'s, in the `Held criteria carrier` run.

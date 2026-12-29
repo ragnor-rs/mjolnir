@@ -102,8 +102,9 @@ worktrees has no pointer to read — is told what would make the rule live, rath
 `load_the_rules.py --remind`, on a `UserPromptSubmit` hook and on a `SessionStart` hook with the
 matcher `compact`. While the session holds an item it says the names of the lines a reply opens with,
 in the order of [schema § 8](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)'s
-table, and that a side question is exempt. The names are read from the table at each call. What each
-line carries is not repeated, the whole table being handed over at every start and compaction.
+table, and that a side question is exempt. The names, and the sentence on what a side question is,
+are read from that subsection at each call. What each line carries is not repeated,
+the whole table being handed over at every start and compaction.
 
 The first event fires for a typed message and for a background task's notification, and the second
 for a compaction, inside a turn or between two. It is silent where the session holds no item, where
