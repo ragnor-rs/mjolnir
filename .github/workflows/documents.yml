@@ -1,14 +1,13 @@
 name: Documents
 
 # This repository's own prose: every governed document reachable from an entry point, every link
-# resolving, each row its configuration states held in both directions, no forbidden name, and no
-# block a renderer would read differently from its author.
+# resolving, no forbidden name, and no block a renderer would read differently from its author.
 #
 # ⚠️ A second run beside `Documents carrier`, and the division is which question each answers. That
 # one reads a project built for it and answers about the **carrier** — every arm reddens, every
 # exemption stays green — which is the answer an adopter whose `documents.carrier` is `none` can
 # still get. This one reads *this* tree and answers about **these** documents, so it is the run
-# that goes red when a document here is reached by nothing or gains an edge its row refuses.
+# that goes red when a document here is reached by nothing or a link in it breaks.
 #
 # ⛔ Most of what this repository ships is prose, which is why both runs exist rather than one:
 # a facet held only through its carrier's suite is a facet nothing has ever run over real text.
