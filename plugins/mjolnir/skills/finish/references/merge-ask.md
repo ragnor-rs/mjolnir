@@ -66,8 +66,9 @@
   which states where the address is read from and what an unread one does.
 - **The ask points at the change's `Evidence` section**, by its link on the change, and quotes the
   `summary` line precondition 6 printed: the commit, whether every test result the change
-  owes passed there, and, where a ledger is kept, whether the QA pass is confirmed and the bundle
-  holds. Every criterion that is not passing is named in the ask with its
+  owes passed there, and, where a ledger is kept, whether the QA pass is confirmed, whether the
+  bundle holds, and each criterion whose evidence is held from an earlier commit, with that commit.
+  Every criterion that is not passing is named in the ask with its
   reading. The proof is the section, so the ask does not restate its rows. ⛔ It names what the
   `summary` line says of the end-to-end scenarios that did not run: how many the change's radius left
   out, a missing smoke set, and each one the person declined. It does name each line

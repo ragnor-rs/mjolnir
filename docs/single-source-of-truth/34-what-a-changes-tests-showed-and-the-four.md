@@ -10,6 +10,12 @@ That the opening is refused before any host or tracker call is held by `_open_ch
 --self-test`, over stand-ins that fail the case when they are called. A suite of each reddens
 where the refusal is taken out, or where a shown result no longer comes from its record.
 
+A criterion's evidence is another record, and
+[schema § 44](../../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are)
+lets it hold at a later commit that changed none of its inputs. The results here are taken again at
+each commit. `_evidence_inputs.py` observes the inputs, and its cases are in `_evidence_suite.py`,
+which `_ledger_suite.py --self-test` and `_qa_suite.py --self-test` each run a half of.
+
 ### What this check deliberately does not hold
 
 - **That a record is true.** The records are files on this machine, and one edited by hand is read

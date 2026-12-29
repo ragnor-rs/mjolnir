@@ -43,7 +43,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Practice note | `records/practices` | `practices.py`, for the planner | `research.py`; the review role and its critic | design stage | |
 | Hand-back report of an agent | `records/handbacks` | `handback.py`; `critic.py reproduce`, which adds the run of each probe | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
 | Record that a critic ran | `records/critics` | `merge_policy.py` | `merge_policy.py` | when a critic ends | |
-| Criteria ledger | `records/ledger` | `ledger.py` | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
+| Criteria ledger | `records/ledger` | `ledger.py`; `qa.py take`, where its passing reading ran a criterion's own test or check | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
 | Evidence bundle | `records/qa` | `qa.py` | `qa.py`; `merge_policy.py`; `verify.py`; `orchestrate.py` | review | |
 | Ties of criteria to tests | `records/ties` | `ties.py` | `ties.py`; `qa.py`; `release_runs.py` | with the ledger | |
 | Full test suite of a release, at the commit it releases | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
@@ -93,6 +93,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 |---|---|
 | `config.py` | resolves where the stores are |
 | `_record_store.py` | resolves where every record of an item is kept, and moves the records an older version left elsewhere |
+| `_evidence_inputs.py` | keeps the lock that lets one observed run at a time go on in a tree: the state of a process, not a text |
 | `_research_store.py` | resolves an item's directory of research documents for `research.py`, `approach.py`, `practices.py` and `levels.py`, and drops a planner's draft |
 | `release_suites.py` | takes a release's suites for `release_runs.py`, which keeps the record |
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
@@ -100,6 +101,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
+| `_evidence_suite.py` | keeps ledgers and evidence bundles whose inputs are observed, in planted repositories |
 | `_ledger_suite.py` | keeps ledgers and asserts where every record is kept, in planted repositories |
 | `_ties_suite.py` | keeps ties and their runs, in a planted repository |
 | `_qa_suite.py` | keeps evidence bundles, and asks over them, in planted repositories |

@@ -35,6 +35,8 @@ running work stood up from that tree. Each one is kept with:
 | `executed`, `skipped` | the count those lines state in [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form, and each skip with what it wanted |
 | `artifact` | where one is named: a copy, kept in the store by its digest, of a file the run wrote outside the tree |
 | `state` | `passing` or `failing`, taken from the run |
+| `inputs` | what the run read, as § 44 keeps it |
+| `run_by` | `ledger`, where the reading was read off the ledger's run; absent where `take` ran it |
 
 ⛔ **A reading passes only where it exited zero, executed one case or more, and every skip says what
 it wanted.** § 16's executed count is the only evidence a run ran, so a command printing no
@@ -46,9 +48,11 @@ the count itself, one case per behaviour it exercised. A count stated twice sett
 reads as none. ⚠️ What that holds is the shape, never authorship, as § 44 states for the ledger: an
 edit that rewrites the lines and the count together is a consistent bundle.
 
-⛔ **A criterion reads its latest reading, and only at the state of the tree that reading was taken
-at.** A reading at an earlier head, tree or configuration is **refused**: it is reported as stale
-and named, and it never reads `passing`. A criterion reworded in the ledger since its reading reads
+⛔ **A criterion reads its latest reading, at the state of the tree that reading was taken at, or at
+a later commit that changed none of its inputs**, by
+[§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are).
+Any other earlier reading is **refused**: it is reported as stale with what changed, and it never
+reads `passing`. A criterion reworded in the ledger since its reading reads
 stale for the same reason. Evidence over a tree that changed while the command ran is refused and
 nothing is kept, which is § 44's rule. So is an artifact written inside the tree, since writing it
 moved the tree, and an artifact the run did not write: a file holding the same bytes before the run
@@ -58,6 +62,17 @@ changed in the store unseats the reading that kept it.
 ⛔ **A criterion stands as uncovered only with a written reason**, both when it is recorded and when
 a bundle edited by hand is read. A criterion the ledger already stands as uncovered carries the
 ledger's reason here, and a bundle naming a criterion the ledger does not hold is refused.
+
+### One run for the ledger and the reading
+
+⛔ **One run of a criterion's test serves both records.** `take` with the command of the criterion's
+confirmed test or check, at the state the ledger's passing evidence was taken at, runs nothing: the
+reading is read off that run and says so. Where the ledger holds no such run, `take` runs the
+command and a passing run is written to the ledger as its evidence too, both or neither. So
+`ledger.py record` runs a command in the environment a reading runs in. It runs it once more in the
+role's own environment where that run was red and a variable was withheld, and such evidence serves
+the ledger alone. ⛔ A failing run is never read off, and neither is one for a reading that names an
+artifact.
 
 ### Nothing is driven against a live environment
 
@@ -86,9 +101,17 @@ states, and `qa.py confirm` records a pass only where it is the `qa` use, read a
 stands at, with every probe run at the tree's state now and none of them counted firing, over a
 bundle holding at least one reading or reason. Where the findings name the critic's `agent`
 ([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)), the pass carries it and that digest of
-what the critic wrote. The pass is bound to § 44's binding and to a digest of the readings it
-judged, so a commit made after it unseats it, and so does a reading taken or a criterion uncovered
-after it at the same head: the critic never saw either.
+what the critic wrote. The pass is bound to § 44's binding and names each criterion it judged with a
+digest of that reading or reason. A reading taken or a criterion uncovered after it is one the
+critic never saw, so the pass does not cover it.
+
+⛔ **A pass holds while every reading it judged holds.** At a later commit it covers each criterion
+whose reading holds there, with no critic dispatched. Where some went stale, the bundle is not
+confirmed, `qa.py read` lists those criteria as `owed`, and the next pass judges them alone once
+their readings are taken again. `confirm` keeps the earlier pass beside it for the criteria it still
+covers, with its own agent, commit and findings, and each finding it kept is still named to the
+person. A pass that judged reasons and no reading holds at its own commit alone. The critic is
+handed each reading's inputs, and judges whether a command stated self-contained is.
 
 ⛔ **A dormant finding that reproduced is kept on the pass and does not refuse it**, in the words
 § 44 uses for the test use: a critic can always name one more, so a pass waiting on none never
@@ -136,7 +159,7 @@ QA finding is one of § 2's fix cycles on the pass, so a loop that fixes at ever
 there, and a loop that only reads again is bounded here.
 
 ⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
-now or `uncovered` with a reason, under a QA critic's pass taken at that same state.** A criterion
+now or `uncovered` with a reason, each covered by a QA critic's pass that holds there.** A criterion
 with no reading is open.
 
 ### Where the bundle is kept
@@ -151,31 +174,34 @@ committed into the tree it describes would move the head it is bound to.
 
 The bundle is outside every tree, so the person deciding the merge reads it in the change's body.
 Every body carries an `Evidence` section, rendered for each change. It opens on the commit and
-whether every test result the change owes passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and then shows each line of the
-item's test plan with its test and the run that held it: the result, the count executed, the
+whether every test result the change owes passed there ([§
+7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and then shows each line
+of the item's test plan with its test and the run that held it: the result, the count executed, the
 commit and where it ran. The unit suites follow in the same columns. A line the plan leaves to a
 person shows the person, and one with a reason shows it. Where no plan is kept, the section says
-why. Where the item ties its criteria to tests, the section shows those too, and the merge ask
-holds them, by [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them). Like the open-items section, its heading is procedure's and no key states
-it. ⛔ **The section is rendered from the kept records, the ledger and the bundle, and never
-written by hand.** Where the item keeps a ledger, it has one row per criterion of the ledger, in
-its order, with the ledger's wording, the reading at the tree's state now, the command, the
-executed count and the artifact, or the reason a criterion stands uncovered. Its first line names
-the head it was read at, whether the QA critic's pass is confirmed there, and whether the bundle
-holds. A list below it names each finding that pass kept: dormant, answered, or carried by the
-person. ⛔ No result is shown with two values: a reading of a test the test records hold too shows
-the result and the count those records keep, and one they contradict is stale. The list of
-criteria is the ledger's, so the section is no second statement of them.
+why. Where the item ties its criteria to tests, the section shows those too, and the merge ask holds
+them, by [§
+55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them).
+Like the open-items section, its heading is procedure's and no key states it. ⛔ **The section is
+rendered from the kept records, the ledger and the bundle, and never written by hand.** Where the
+item keeps a ledger, it has one row per criterion of the ledger, in its order, with the ledger's
+wording, the reading at the tree's state now, the command, the executed count and the artifact, or
+the reason a criterion stands uncovered. Its first line names the head it was read at, whether the
+QA critic's pass is confirmed there, whether the bundle holds, and each criterion whose evidence is
+held from an earlier commit, with that commit. The merge ask quotes that line. A list below it names
+each finding that pass kept: dormant, answered, or carried by the person. ⛔ No result is shown with
+two values: a reading of a test the test records hold too shows the result and the count those
+records keep, and one they contradict is stale. The list of criteria is the ledger's, so the section
+is no second statement of them.
 
 ⛔ **The finishing role's merge ask is not put where the bundle predates the change's head.** That
 covers the cases below, the last three with or without a ledger, and § 55 adds two where the item
 ties its criteria to tests (a tie that does not hold, and a named test's latest run taken at
 another state):
 
-- a criterion's latest reading taken at an earlier head, tree or configuration;
-- a QA critic's pass that is not confirmed at the tree's state now over the readings it judged:
-  none recorded, one taken before the head, tree or configuration moved, and one followed by a
-  reading it never saw;
+- a criterion's latest reading that is stale at the tree's state now;
+- a criterion no QA critic's pass covers at the tree's state now: none recorded, one whose reading
+  went stale, and one followed by a reading it never saw;
 - a tree standing anywhere but the head the host reports for the change, or carrying anything
   beyond that head;
 - a test result the change owes that has not passed at that head, by

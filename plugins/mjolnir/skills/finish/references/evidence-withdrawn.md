@@ -2,7 +2,8 @@
 
 Exit 1 withdraws the ask, and the reply names every reason `withdrawn` carries. A stale reading,
 and a QA pass that is stale or was never recorded, are the reviewing role's to take, so this role
-enters that role on the change. A section that only differs from the render is rendered again with
+enters that role on the change. Only the criteria named are taken again: one whose inputs no commit
+changed still holds. A section that only differs from the render is rendered again with
 `qa.py render --into` and written back to the change, and this step is run again.
 
 A reason naming a unit suite or an end-to-end scenario is a test result the change owes that is

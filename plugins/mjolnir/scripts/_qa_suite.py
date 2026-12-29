@@ -900,6 +900,9 @@ def self_test() -> int:
     import _proof_suite  # noqa: PLC0415
 
     failures += _proof_suite.self_test()
+    import _evidence_suite  # noqa: PLC0415
+
+    _evidence_suite.qa_cases(check_that)
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0
 

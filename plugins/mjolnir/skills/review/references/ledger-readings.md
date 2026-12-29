@@ -13,13 +13,23 @@
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" take --item <the item> --criterion <id> \
-     --command <the reading> [--artifact <a file it writes outside the tree>] --root <work-root>
+     --command <the reading> [--artifact <a file it writes outside the tree>] \
+     [--self-contained] [--input <a file>]… [--key <a configuration key>]… --root <work-root>
    ```
+
+   Commit first: evidence over uncommitted work holds at no later commit. ⛔ Pass `--self-contained`
+   only where the command starts everything it drives, builds it from the tree, keeps nothing from
+   an earlier run and clones no file ([§
+   44](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are)).
+   Name what it depends on and does not read with `--input` and `--key`. Where the reading is the
+   criterion's own test and the ledger holds its passing run here, nothing is run again.
 
    A criterion no reading can establish is stood uncovered with the reason, and never left blank:
    `qa.py uncover --item <the item> --criterion <id> --reason <why> --root <work-root>`.
 2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
-   bundle from `qa.py read`, and the head. ⛔ The dispatch carries the arguments
+   bundle from `qa.py read`, and the head. Where that read lists criteria under `critic.owed`, hand
+   it those alone. The brief asks it to judge, for each reading whose inputs are known, whether the
+   command is self-contained as stated. ⛔ The dispatch carries the arguments
    `levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
    first, and each `unapplied` and `report` line goes in the reply
    ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)). Write the id the harness returned for the dispatch into
@@ -34,19 +44,19 @@
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" confirm --item <the item> --findings <the file> --root <work-root>
    ```
 
-   The brief carries the settled answers `qa.py read` prints. A firing finding that counted is
-   step 5's to fix, and one of § 2's fix cycles, and every reading is then taken again: a fix moves
-   the head, and every reading taken before it is refused. ⛔ A dormant finding, and one naming a
-   settled answer, is kept on the pass and never chased
-   ([§ 48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)).
+   The brief carries the settled answers `qa.py read` prints. A firing finding that counted is step
+   5's to fix, and one of § 2's fix cycles. ⛔ After the fix is committed, run `qa.py read` first and
+   take again only the readings it refuses, then dispatch the critic over the criteria it lists as
+   owed: a reading whose inputs the fix left alone still holds. ⛔ A dormant finding, and one naming
+   a settled answer, is kept on the pass and never chased ([§
+   48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)).
    Where the person decides a counted finding in the conversation, keep their decision against it
-   with `qa.py settle --item <the item> --finding <its id> --answer "<their words>" --record
-   "<where they gave it>" --by "<who gave it>" --root <work-root>`, and run `confirm` again over
-   the same pass.
-   ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
-   finding, whether to keep going or to carry them to the merge ask; record the answer with
-   `qa.py at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`,
-   and on `carry` run `confirm` again over the pass they were shown.
+   with `qa.py settle --item <the item> --finding <its id> --answer "<their words>" --record "<where
+   they gave it>" --by "<who gave it>" --root <work-root>`, and run `confirm` again over the same
+   pass. ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
+   finding, whether to keep going or to carry them to the merge ask; record the answer with `qa.py
+   at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`, and on
+   `carry` run `confirm` again over the pass they were shown.
 3. **Run exactly the tests the item names**, as part of this step's launch, where the item ties
    its criteria ([`§ 55`](../../../config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
 
@@ -64,8 +74,8 @@
    bundle that holds. A criterion open, a reading refused as stale and a pass not confirmed are each
    reported as they came back, and none is folded into a green.
 5. **Render it into the change's body**, whatever the read returned, by step 8b of
-   this role's own file. A fix pushed after this moves the head, so the readings and the section
-   are taken again after it.
+   this role's own file. A fix pushed after this moves the head, so the bundle is read again, what
+   it refuses is taken again, and the section is rendered again.
 
 ⛔ **No reading here is taken against a live environment.** The carrier refuses the shapes it can
 read, and a target this change is verified on is the accepting role's at

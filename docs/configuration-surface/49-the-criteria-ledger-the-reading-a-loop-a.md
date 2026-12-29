@@ -22,6 +22,14 @@ The rule is
   one it was bound to reads `stale`, because a pass over different code is not an answer about
   this code. A replay from a command's
   own cache is left to that command's § 17 invalidation rather than duplicated here.
+- **Passing evidence holds at a later commit that changed none of its inputs**, at
+  [`schema.md § 44 → Evidence held at a later commit`](../../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are).
+  Evidence bound to the commit alone would fall with a late fix to a document, and every test and
+  the QA critic's pass would be repeated for it. What a run read is observed from file access times:
+  a list somebody states cannot be shown complete, and tracing system calls is not possible on every
+  platform. A second run over a copy holding only the stated files was turned down, since it costs a
+  run and breaks a test that needs the repository. Whatever leaves the inputs in doubt leaves the
+  evidence stale.
 - **An uncovered criterion stands only with a written reason**, at the same section. Declaring the
   hard criteria untestable is the cheapest way to close an item, and the reason is what lets a
   person dispute that.
