@@ -951,9 +951,11 @@ levels:
     - agent: critic
       model: opus
       effort: medium
+      fixed: true
     - agent: planner
       model: opus
       effort: high
+      fixed: true
     - agent: researcher
       model: sonnet
       effort: medium
