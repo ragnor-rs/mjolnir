@@ -187,6 +187,9 @@ document states.
 | `context.artifacts.max_age_minutes: 60` | The person left the figure to the session (2026-12-21, #841) |
 | `environment.inherits` | Two paths every command needs, the temporary directory the day log is written under, and the two the harness gives a role: the plugin's location, and the directory for each user where the reply hook keeps its marker |
 | `spend_guard.deny`, `live_guard.session_tools`, `context_guard.unbounded` and `command_position.launchers`, each `[]` | Every command here is a gate over its own tree: none spends money, opens a session on another machine or prints without bound. With those lists empty, a launcher has no command to hide |
+| `already_run.operational_when`, left out | Nothing here can answer whether the host is able to run these jobs, so the host's own answer is the only one |
+| `context_guard.result_limit_chars`, left out | The long results here are the ones a role is told to read whole, so none is replaced by its head and tail |
+| `spend_guard.resume_bar_usd`, left out | A resume pays to write a prompt cache again and nothing else, which is not worth an interruption |
 | `release.development.next: given` | The next milestone may be a patch or a minor version, so no rule names it. With none handed in, the step stops and asks |
 | `release.announce.images` | Drawings and not recordings: a still image is read at a glance, and a person can look at it whole before it is public |
 | `built_check.points: []` | Issues are filed against the code as it stands and taken within the day, so every issue would pay for a reading of a case nobody has measured here |

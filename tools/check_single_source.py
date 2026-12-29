@@ -42,6 +42,7 @@ import sys
 import textwrap
 from dataclasses import dataclass, field
 from typing import Callable, Iterator, Optional, Protocol, Sequence, TypeVar, Union
+from unittest import mock
 
 # --- what plays which role -------------------------------------------------
 #
@@ -1686,7 +1687,8 @@ def the_release_list(text: str) -> ReleaseList:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         key = CONFIG_KEY.match(line)
-        while path and (path[-1][0] >= indent if key else path[-1][0] > indent):
+        an_entry = line.lstrip().startswith("- ")
+        while path and (path[-1][0] > indent if an_entry else path[-1][0] >= indent):
             path.pop()
         if key:
             path.append((indent, _named(key, 2)))
@@ -1746,6 +1748,7 @@ class _Token(Protocol):
 
 
 COMMENT = re.compile(r"#[^\n]*")
+NO_PYYAML = "PyYAML is not installed"
 BLOCK_SCALAR_HEADER = re.compile(r"[|>][^\n#]*\s(#[^\n]*)")
 
 
@@ -1760,9 +1763,10 @@ def comments_of(text: str) -> Comments:
     if "#" not in text:
         return Comments()
     try:
-        import yaml  # noqa: PLC0415
+        import yaml
     except ModuleNotFoundError:
-        return Comments(unread="PyYAML is not installed, so its comments could not be read")
+        return Comments(unread=f"{NO_PYYAML}, so its comments could not be read. Install it with: "
+                               "python3 -m pip install pyyaml")
     starts: list[int] = []
     reached = 0
     try:
@@ -2951,6 +2955,19 @@ def _plant_a_suite_the_release_leaves_out(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_a_suite_listed_at_another_path(tree: Tree) -> Tree:
+    suite = the_release_list(tree.text[OWN_CONFIG]).suite
+    tree = _plant_a_suite_the_release_leaves_out(tree)
+    tree.text[OWN_CONFIG] += f'planted:\n  full_suite:\n    - workflow: "{suite[-1]}"\n'
+    return tree
+
+
+def _plant_a_check_at_another_path(tree: Tree) -> Tree:
+    tree.text[OWN_CONFIG] += ('planted:\n  checks:\n    - workflow: "A planted suite"\n'
+                              '      triggers: ["push -> main"]\n')
+    return tree
+
+
 def _plant_a_new_check(tree: Tree, triggers: str) -> Tree:
     tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
         '  checks:\n', '  checks:\n    - workflow: "A planted suite"\n'
@@ -3053,6 +3070,9 @@ VIOLATIONS = [
     (NO_COMMENT, "the left-out form below a key after the list",
      _plant_a_configuration(*A_LIST, AN_ENTRY, "    other:", "      " + PLANTED_LEFT_OUT,
                             "      - one")),
+    (NO_COMMENT, "the left-out form below a quoted key after the list",
+     _plant_a_configuration(*A_LIST, AN_ENTRY, '    "other":', "      " + PLANTED_LEFT_OUT,
+                            "      - one")),
     (NO_COMMENT, "the left-out form at the end of an entry",
      _plant_a_configuration(*A_LIST, AN_ENTRY + "  " + PLANTED_LEFT_OUT)),
     (NO_COMMENT, "a comment on a block scalar's header",
@@ -3067,6 +3087,8 @@ VIOLATIONS = [
      _plant_a_configuration("one: 1", "\ttwo: 2  # a planted comment")),
     ("the release suite lists every check a push starts", "a suite commented out of the list",
      _plant_a_suite_the_release_leaves_out),
+    ("the release suite lists every check a push starts", "a suite listed at another path",
+     _plant_a_suite_listed_at_another_path),
     ("the release suite lists every check a push starts", "a new check the list does not carry",
      _plant_a_new_check_a_push_starts),
     ("the release suite lists every check a push starts", "a new check whose trigger is unquoted",
@@ -3213,6 +3235,8 @@ EXEMPTIONS = [
     (NO_COMMENT, "a comment in an example configuration", _plant_a_comment_in_an_example),
     ("the release suite lists every check a push starts", "a check left out with its reason",
      _plant_a_check_left_out_with_its_reason),
+    ("the release suite lists every check a push starts", "a check stated at another path",
+     _plant_a_check_at_another_path),
     ("no orphan section", "a container cited through its subsection", _plant_uncited_container),
     ("citations between documents resolve", "a citation of the host's repeated-heading suffix",
      _plant_citation_of_a_repeated_heading),
@@ -3292,6 +3316,13 @@ def _unnamed_lines(name: str, changed: dict[str, str | None], fresh: list[str]) 
                    or (problem.startswith(f"{path}: ") and f", line {number}," in problem)
                    for problem in fresh)
     ]
+
+
+def _unread_without_pyyaml(tree: Tree) -> list[str]:
+    planted = _plant_a_configuration("one: 1  # a comment nobody could read")(tree.copy())
+    missing: dict[str, None] = {"yaml": None}
+    with mock.patch.dict(sys.modules, missing):
+        return check_the_configuration_carries_no_comment(planted)
 
 
 def self_test(tree: Tree) -> int:
@@ -3390,6 +3421,12 @@ def self_test(tree: Tree) -> int:
             print(f"  WENT RED               {name}: {label}: "
                   f"{[p for p in by_name[name](planted) if p not in unplanted[name]]}")
             failures += 1
+    unread = _unread_without_pyyaml(tree)
+    if any(NO_PYYAML in problem and "pip install" in problem for problem in unread):
+        print(f"  red on                 {NO_COMMENT}: a comment, with PyYAML missing")
+    else:
+        print(f"  STAYED GREEN           {NO_COMMENT}: a comment, with PyYAML missing: {unread}")
+        failures += 1
     if failures:
         print(
             f"\n{failures} assertion(s) did not hold. A check that cannot fail is not a check, "
