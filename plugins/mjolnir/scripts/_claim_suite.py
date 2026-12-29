@@ -4786,12 +4786,12 @@ def _self_test() -> int:
                  published_at("7"))
         suite.ok("and the start says which branch it was cut from", "from `release/x`" in out, out)
         versioned = Path(trees_dir) / "version-change"
-        with contextlib.redirect_stdout(io.StringIO()) as said:
+        with contextlib.redirect_stdout(io.StringIO()) as heard:
             code = main(["take", "--no-item", "--repo-root", one, "--skills-root", one, "--branch",
                          "chore/version", "--tree", str(versioned), "--grouping-value", "x"])
         suite.ok("⛔ a change with no issue is cut from the version's branch its value names",
                  code == 0 and git(versioned, "rev-parse", "HEAD").stdout.strip() == tip
-                 and recorded_base(one, "chore/version") == "release/x", said.getvalue())
+                 and recorded_base(one, "chore/version") == "release/x", heard.getvalue())
 
         # ⛔ The landed reading of that claim, taken against the branch it was cut from. The work
         # is squash-landed on `release/x` and never reaches `main`, so a reading taken against the
