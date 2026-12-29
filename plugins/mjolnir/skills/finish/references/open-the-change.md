@@ -208,7 +208,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" hold --item <the item> \
 ```
 
 ⛔ **A figure over later sessions or later merges is held by nothing**, whatever the item asks for:
-the merge closes the item, and the merge ask says that the figure will not be read.
+the merge closes the item, and the merge ask, or the reply where none is put, says that the figure
+is not read.
 
 Exit 4 is held with no role reading it, which the merge ask says; exit 1 and 2 are a stop naming
 what it printed. An item with none holds nothing, and this step writes nothing.

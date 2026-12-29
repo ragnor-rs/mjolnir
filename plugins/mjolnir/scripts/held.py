@@ -29,11 +29,11 @@ Usage:
 
 Exit status: 0 the answer was produced (`read`: every held criterion read passing; `close`: the
 item is closed, or its tracker keeps a status and the last one is still to be asked for; `plan`:
-the plan is whole), 1 the tracker or the file could not be read or a write failed, 2 the call was
-refused, 3 nothing is held on the item (`read`) or the tracker composes no reference
+the plan is whole), 1 the tracker, the host or the file could not be read or a write failed, 2 the
+call was refused, 3 nothing is held on the item (`read`) or the tracker composes no reference
 (`closing`), 4 a held criterion is unread or failing, the closing reference is withheld
-(`closing`), no role this project maps reads it (`hold`), or a plan line stands outside the plan
-or unticked (`plan`).
+(`closing`), no role this project maps reads it (`hold`), the change has not merged (`close`), or a
+plan line stands outside the plan or unticked (`plan`).
 """
 
 from __future__ import annotations
@@ -44,6 +44,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 from typing import Callable, Iterable, Optional, Protocol, Sequence, TypedDict
 
@@ -64,6 +65,10 @@ OUTSIDE_THE_PORT = (AUTOMATION, "never")
 NO_READER = "no role this project maps"
 READER = "the accepting role (`verify`)"
 TASK = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[(?P<mark>[ xX])\]\s+(?P<text>.*)$")
+CHANGE = re.compile(r"https?://[^\s/]+/[^\s/]+/[^\s/]+/pull/\d+")
+MERGED = "MERGED"
+HOST_TIMEOUT = 60
+Host = Callable[[Sequence[str]], tuple[int, str]]
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 DECORATION = "*_` "
 
@@ -417,14 +422,38 @@ def reading(tracker: Tracker, item: str, identifier: str, verdict: str, text: st
 def render_unread(change: str, criteria: Sequence[str]) -> str:
     return "\n".join([
         f"The change of this item has merged: {change}. The merge closes the item. What is below "
-        "was asked for over later sessions or later merges. Nobody read it, and this is not a "
-        "pass: an item does not wait for later sessions or later merges.",
+        "was asked for over later sessions or later merges. It was not read to close the item, "
+        "and this is not a pass: an item does not wait for later sessions or later merges.",
         "",
         *(f"- {' '.join(one.split())}" for one in criteria),
     ])
 
 
-def close(tracker: Tracker, item: str, change: str, criteria: Sequence[str]) -> int:
+def _host(argv: Sequence[str]) -> tuple[int, str]:
+    try:
+        done = subprocess.run(list(argv), capture_output=True, text=True, timeout=HOST_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return 1, f"{type(error).__name__}: {error}"
+    return done.returncode, done.stdout if done.returncode == 0 else done.stderr.strip()
+
+
+def _state(change: str, host: Host) -> tuple[Optional[str], str]:
+    code, said = host(["gh", "pr", "view", change, "--json", "state"])
+    if code != 0:
+        return None, said[-500:]
+    try:
+        answer: object = json.loads(said or "null")
+    except json.JSONDecodeError:
+        return None, "the answer did not parse"
+    return _text(_mapping(answer).get("state")) or None, "the answer names no state"
+
+
+def close(tracker: Tracker, item: str, change: str, criteria: Sequence[str],
+          host: Host = _host) -> int:
+    if not CHANGE.fullmatch(change):
+        _emit({"item": item, "detail": f"Refused: {change!r} is not the full address of a pull "
+               "request, so whether it merged cannot be read. Nothing was written."})
+        return 2
     for needed in ("read_comments", "comment"):
         if not tracker.implements(needed):
             _emit({"item": item, "detail": f"Refused: this tracker does not implement `{needed}`, "
@@ -443,6 +472,14 @@ def close(tracker: Tracker, item: str, change: str, criteria: Sequence[str]) -> 
                "Not closed: a criterion held on a deploy target is unread or failing. Nothing was "
                f"written ({CITATION})."})
         return 4
+    state, why = _state(change, host)
+    if state != MERGED:
+        _emit({"item": item, "moved": "nothing", "detail":
+               (f"Not established: the host did not say whether {change} merged ({why})."
+                if state is None
+                else f"Not closed: {change} reads `{state}` on the host, so it has not merged.")
+               + " Nothing was written."})
+        return 1 if state is None else 4
     said = render_unread(change, criteria)
     entries = [_mapping(one) for one in comments]
     if login is None or not any(_text(one.get("author")) == login
@@ -747,34 +784,49 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               code == 4 and [(one["id"], one["criterion"]) for one in unread]
               == [("c2", criterion)], str(said_now))
 
-    change = "https://host.example/changes/9"
+    change = "https://host.example/o/r/pull/9"
+
+    def merged(_argv: Sequence[str]) -> tuple[int, str]:
+        return 0, '{"state": "MERGED"}'
+
+    for label, address, answer, expected in (
+            ("no address of a change", "", (0, '{"state": "MERGED"}'), 2),
+            ("a change still open", change, (0, '{"state": "OPEN"}'), 4),
+            ("a change closed without a merge", change, (0, '{"state": "CLOSED"}'), 4),
+            ("a host that did not answer", change, (1, "no route"), 1),
+            ("an answer with no state", change, (0, "[]"), 1)):
+        double = _Tracker("builder", state_only=True)
+        double.comments = [old_hold(figure)]
+        check(f"⛔ with {label} it writes and closes nothing",
+              run(lambda: close(double, "7", address, ["the share fell"], lambda _argv: answer))
+              == expected and double.state == "open" and len(double.comments) == 1)
     double = _Tracker("builder", state_only=True)
     double.comments = [old_hold(figure)]
     check("an item waiting for a later figure alone is closed, with one comment saying why",
-          run(lambda: close(double, "7", change, ["the share fell"])) == 0
+          run(lambda: close(double, "7", change, ["the share fell"], merged)) == 0
           and double.state == "closed" and len(double.comments) == 2
           and all(one in double.comments[1]["body"]
-                  for one in (change, "the share fell", "Nobody read it")))
+                  for one in (change, "the share fell", "It was not read")))
     check("and closing it again writes no second comment",
-          run(lambda: close(double, "7", change, ["the share fell"])) == 0
+          run(lambda: close(double, "7", change, ["the share fell"], merged)) == 0
           and len(double.comments) == 2)
     double = _Tracker("builder", state_only=True)
     double.comments = [old_hold(figure, ("c2", "it answers", "staging"))]
     check("⛔ while a deploy-target criterion is unread it writes and closes nothing",
-          run(lambda: close(double, "7", change, ["the share fell"])) == 4
+          run(lambda: close(double, "7", change, ["the share fell"], merged)) == 4
           and double.state == "open" and len(double.comments) == 1)
     double = _Tracker("builder", state_only=False)
-    code, said_now = answered(lambda: close(double, "7", change, ["the share fell"]))
+    code, said_now = answered(lambda: close(double, "7", change, ["the share fell"], merged))
     check("on a tracker keeping a status it writes the comment and leaves the move to the port",
           code == 0 and said_now["ask_for_last_status"] is True and double.state == "open"
           and not double.advanced and len(double.comments) == 1, str(said_now))
     double = _Tracker("builder", state_only=True, writer="deploy")
     check("a close the port refuses is not read as made",
-          run(lambda: close(double, "7", change, ["the share fell"])) == 1
+          run(lambda: close(double, "7", change, ["the share fell"], merged)) == 1
           and double.state == "open")
     check("a tracker that cannot write a comment closes nothing",
           run(lambda: close(_Tracker("b", state_only=True, writes=False), "7", change,
-                            ["the share fell"])) == 2)
+                            ["the share fell"], merged)) == 2)
 
     fallen = _Tracker("builder", state_only=True)
     run(lambda: hold(fallen, staged, "7", ["it answers"], ["staging"]))

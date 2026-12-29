@@ -1073,8 +1073,8 @@ the other way.
 ⛔ **Each criterion can be answered when the change is merged, or on a deploy target, and none needs
 later sessions or later merges.** Where somebody asks for a figure over those, the criterion says
 what the change has to do. The merge closes the item. An item that already asks for such a figure
-is closed by its merge too, and the merge ask says that the figure will not be read. A criterion on
-a deploy target is held by
+is closed by its merge too, and the merge ask, or the reply where none is put, says that the figure
+is not read. A criterion on a deploy target is held by
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge).
 A review of the records compares its own figures and holds no item open
 ([§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked)).

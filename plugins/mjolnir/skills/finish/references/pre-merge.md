@@ -30,6 +30,12 @@ These are established before the merge, because each is cheap now and expensive 
    printed. Exit 3 is *unread* and never *the same*: `failed` is false where the capability is
    absent and true where the host did not answer.
 
+   ⛔ An item reads as missing where its change was opened while a row now under `retired` in
+   `held.py read` withheld the closing reference. Write the reference that `held.py closing` prints
+   into the body, then run the comparison again. Where the item asks for a figure over later
+   sessions or later merges and no ask is put, the reply names it, says that it was not read and
+   that the merge closed the item.
+
 The method is named in the merge call and read from the configuration, never inferred —
 [`§ 2 → How a pull request lands`](../../../config/schema/05-s2-code-host.md#how-a-pull-request-lands),
 which states the values and why no reader derives one from the shape of the integration branch. No

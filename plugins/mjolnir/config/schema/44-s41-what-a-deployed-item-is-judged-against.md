@@ -275,8 +275,8 @@ after the merge could read it.
 `sessions` as a place in every project. A row for `sessions` in an old hold no longer counts,
 whether it is unread or was read as failing, while a deploy-target row of the same comment does. An
 item whose change merged under such a row is closed by the starting role with `held.py close`,
-which writes on the item that the figure was not read, and refuses while a deploy-target criterion
-is unread.
+which reads on the host that the change merged, writes on the item that the figure was not read, and
+refuses while a deploy-target criterion is unread.
 
 ⛔ **The item does not read as complete while a held criterion is unread**, which is said per
 tracker:
