@@ -10,9 +10,10 @@ tracker key that is not a number is found as a number is — it reads that ledge
 ([§ 44](../../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from))
 at the tree's state now, and runs the `goal.metric` command where
 [§ 46](../../plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)
-states `goal.source: metric`. A criterion `stated`, `failing` or `stale`, or a metric exiting
-non-zero, hands the stop back with each open criterion and the tail of its latest evidence as the
-next iteration's brief, and spends one iteration in the ledger. Once the count has reached
+states `goal.source: metric`. Passing evidence from an earlier commit that changed none of its
+inputs still reads `passing`, by § 44. A criterion `stated`, `failing` or `stale`, or a metric
+exiting non-zero, hands the stop back with each open criterion and the tail of its latest evidence
+as the next iteration's brief, and spends one iteration in the ledger. Once the count has reached
 `goal.budget` the stop is not handed back: the person reads a stop naming the head, what is still
 open and the returns spent. The reply is not read at all, so a reply printing a completion phrase
 over an open ledger is handed back like any other.

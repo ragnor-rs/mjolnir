@@ -132,6 +132,9 @@ host:
     - workflow: "Save owed"
       mirrors: "python3 plugins/mjolnir/scripts/save_owed.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Keep running"
+      mirrors: "python3 plugins/mjolnir/scripts/_keep_running_suite.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Local checks"
       mirrors: "python3 plugins/mjolnir/scripts/local_checks.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -946,8 +949,8 @@ ordering:
     # GitHub orders milestones only by due date, and these carry none, so the order between them
     # is stated here, earliest first. ⚠️ Where every open milestone later carries a due date, the
     # tracker's order wins and a sequence disagreeing with it is reported as a conflict. A new
-    # milestone is added here when it is created, and a renamed one is renamed here at the same
-    # time. ⛔ While an open one is missing and the order is read from here, `--queue` stops and
+    # milestone is opened with `close_out.py --create --in <value>`, which writes its place here
+    # first; a renamed one is renamed here at the same time. ⛔ While an open one is missing and the order is read from here, `--queue` stops and
     # prints no issue of any milestone, so the starting role is offered no next issue. The full pass
     # still runs: it reports the milestone as outside the order and holds its issues in it.
     order: stated
@@ -1137,6 +1140,7 @@ test_tiers:
       - workflow: "Session figures"
       - workflow: "Compaction snapshot"
       - workflow: "Save owed"
+      - workflow: "Keep running"
       - workflow: "Local checks"
       - workflow: "Local Python"
       - workflow: "Affected tests"
@@ -1711,6 +1715,7 @@ documents:
       may_name:
         - "docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md"
         - "docs/single-source-of-truth/03-what-the-run-reports-rather-than-holds.md"
+        - "docs/single-source-of-truth/66-a-session-kept-awake-and-resumed.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
@@ -1980,6 +1985,7 @@ documents:
     - document: "docs/configuration-surface/56-the-merge-policy-a-proven-change-merges.md"
       may_name:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
       derived_from: []
     - document: "docs/configuration-surface/57-the-evidence-a-person-is-shown-one-list-of.md"
@@ -2355,6 +2361,7 @@ documents:
         - "docs/single-source-of-truth/63-what-a-projects-sessions-spent-read-as.md"
         - "docs/single-source-of-truth/64-strict-typing.md"
         - "docs/single-source-of-truth/65-the-scripts-import-one-another-in-one.md"
+        - "docs/single-source-of-truth/66-a-session-kept-awake-and-resumed.md"
         - "plugins/mjolnir/config/schema.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/01-why-this-is-a-check-rather-than-a.md"
@@ -2538,6 +2545,7 @@ documents:
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/26-the-checks-a-push-starts-run-on-the.md"
       may_name:
@@ -2586,6 +2594,7 @@ documents:
     - document: "docs/single-source-of-truth/34-what-a-changes-tests-showed-and-the-four.md"
       may_name:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/35-the-documents-that-describe-a-product-read.md"
@@ -2748,6 +2757,12 @@ documents:
     - document: "docs/single-source-of-truth/65-the-scripts-import-one-another-in-one.md"
       may_name:
         - "docs/single-source-of-truth/26-the-checks-a-push-starts-run-on-the.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "docs/single-source-of-truth/66-a-session-kept-awake-and-resumed.md"
+      may_name:
+        - "docs/configuration-surface.md"
+        - "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/test-first-for-a-model-writer.md"
       may_name:
@@ -3275,7 +3290,9 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/grouping.md"
-      may_name: ["plugins/mjolnir/config/schema/06-s3-tracker-port.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
+        - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/levels.md"
       may_name: ["plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"]
@@ -3858,6 +3875,7 @@ documents:
     - document: "plugins/mjolnir/skills/review/references/ledger-readings.md"
       may_name:
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
+        - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
@@ -4072,7 +4090,6 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/nothing-named.md"
       may_name:
-        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/skills/start/references/held-reading.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -4245,6 +4262,7 @@ documents:
         - "plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md"
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
+        - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
@@ -4353,6 +4371,7 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
@@ -4396,6 +4415,7 @@ documents:
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md"
+        - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
       may_name:
@@ -4851,6 +4871,7 @@ documents:
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"

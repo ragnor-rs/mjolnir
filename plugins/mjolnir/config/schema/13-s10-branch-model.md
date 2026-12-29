@@ -814,7 +814,10 @@ states for that grouping, by
 open is the tracker's listing, and where it went unread every earlier value in the order counts and
 the stop says so. A branch that could not be read counts as absent.
 
-The stop names both values and offers the person two choices: branch the earlier value now, by
+Where the start chose the item with nothing named, no stop is reached: a plan whose claim would
+meet it is not acted on, by
+[§ 12](15-s12-ordering.md#the-plan-and-what-the-start-does-over-each-step). For an item the person
+named, the stop names both values and offers them two choices: branch the earlier value now, by
 [§ 34](37-s34-the-files-that-carry-a-version-and-what.md#a-version-kept-on-a-branch-of-its-own-and-its-fixes-brought-back)'s
 branch step, or go on with both on the default, which the claim carrier takes as the person's
 answer and never as a default. A project stating no order between values reads none, and the claim

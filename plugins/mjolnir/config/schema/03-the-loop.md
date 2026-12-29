@@ -376,7 +376,7 @@ record [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) stat
 | Whose words they are | The person's, typed in this session, read from the harness's own record of it. ⛔ Never a summary, a pasted or quoted text, a message from another session, or the session's own account. A record that cannot be read is no approval, and the merge is asked |
 | What they cover | Every change this session merges, several for one item and ones not opened yet included. Words that name a change or an item cover that one. They cover merges alone: a release, a deploy, a publication, a spend, and every other act that is the person's are still asked |
 | What each merge needs | Every check the host reports at the commit being merged has finished and none has failed, whether or not the words say so. Whatever withdraws the merge ask holds the merge too. Until then the session fixes and waits, and asks nothing |
-| What is still asked, with the reason | A change with a criterion of its item read as failing. One that misses a performance target, leaves one unread or loosens one. One carrying [a design decision nobody settled](#a-design-question-is-asked-before-the-first-edit-and-never-after-it). One whose record cannot be written. One that the project has a person check before it merges: *don't ask me* does not say that anybody made that check |
+| What is still asked, with the reason | A change with a criterion of its item read as failing. One that misses a performance target, leaves one unread or loosens one. One carrying [a design decision nobody settled](#a-design-question-is-asked-before-the-first-edit-and-never-after-it). One whose record cannot be written. One in a session where [a question a lost connection cut off](14-s11-session-context.md#a-session-at-work-is-kept-awake-and-resumed-after-a-lost-connection) is not answered yet. One that the project has a person check before it merges: *don't ask me* does not say that anybody made that check |
 | What ends them | The session's end. The person saying that they want to be asked, that nothing merges, or that the work stops. An answer that picks one change where the wider choice stood beside it, or that declines a merge. ⛔ Shortening the conversation does not end them, and a conversation resumed is the same session |
 
 - **Wording that leaves it open is never guessed.** The next merge is asked as ever, with one more
@@ -815,7 +815,7 @@ question tool's free-text answer and do the role's search for it.
   that choosing it **sends web searches about the item off the machine**, since that round
   dispatches the web reader: the choice is the person's ask for one, which § 47 requires.
 - **A closed question** offers a fixed set that no further search could add to, and carries no such
-  option: the merge ask, a take-over, a claim, the start's plan question, a yes-or-no question, the
+  option: the merge ask, a take-over, a claim, a yes-or-no question, the
   asks [the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
   names as not design questions, which leaves out § 43's go on a changed plan and § 47's on a
   changed test plan or scenario, the gate's three outcomes, the filing role's duplicate gate,

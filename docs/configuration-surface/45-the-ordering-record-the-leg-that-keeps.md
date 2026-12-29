@@ -95,7 +95,7 @@ closed list:
 | the open set and each item's tier | `search_items`, which states both states and the fields |
 | the whole relation graph | `read_blockers`, asked per item — the adapter is free to batch, and the **role** names no tracker's word for the relation |
 | the change that closed a landed item, and its commit | **`read_closing_change`**: `link_for_close`'s own read after the fact |
-| an ordering that does not exist yet, where it is a grouping | **`create_grouping`**: the one write about a grouping made before any item is in it, which is what [`§ 40 → An ordering that does not exist yet`](../../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#an-ordering-that-does-not-exist-yet-and-the-one-act-that-is-the-persons) makes the bootstrap on that carrier |
+| an ordering that does not exist yet, where it is a grouping | **`create_grouping`**: the one write about a grouping made before any item is in it, which is what [`§ 40 → An ordering that does not exist yet`](../../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#an-ordering-that-does-not-exist-yet-and-the-one-act-that-is-the-persons) makes the bootstrap on that carrier. A new grouping under a stated order has its place recorded before it is open, by [`§ 40 → A new grouping`](../../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#a-new-grouping-and-the-place-recorded-before-it-is-open) |
 
 Neither of the last two is implemented by every adapter
 ([`§ 3 → The operations`](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)).

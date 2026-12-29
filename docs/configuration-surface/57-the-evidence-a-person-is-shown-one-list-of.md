@@ -22,8 +22,8 @@ with the accepting half at [`schema.md §
   else, and the bundle lives in § 11's store, outside every checkout. So the section is procedure's,
   like the open-items section, rather than a `body_sections` entry, and the finishing role runs
   `ask` before it puts the question.
-- **Stale withdraws; failing does not.** A reading taken at an earlier state, a QA pass that is not
-  confirmed over the readings now (none recorded included), and a tree that is not at the change's
+- **Stale withdraws; failing does not.** A reading whose inputs changed since it was taken, a
+  criterion no QA pass covers now (none recorded included), and a tree that is not at the change's
   head or carries anything beyond it each withdraw the ask. The missing pass is among them because
   the gate would otherwise pass a bundle no critic judged while it withdrew one a critic judged and
   a reading then extended. An open, failing or uncovered criterion is shown in the section and named
@@ -33,9 +33,9 @@ with the accepting half at [`schema.md §
 - **A dormant finding withdraws until it is fixed or the person leaves it.** The QA critic's pass is
   confirmed over it, because a critic can always name one more, and the ask waits for the fix,
   because a defect nobody returns to is the one the first rule is about. The fix does not send the
-  bundle back to a critic: the same pass is confirmed again once the readings and the critic's own
-  probes were run at the new commit, and the ask names the commit the critic read and what changed
-  since. A pass owed for every such fix would make the passes endless again.
+  bundle back to a critic: the same pass is confirmed again once each stale reading and the critic's
+  own probes were run at the new commit, and the ask names the commit the critic read and what
+  changed since. A pass owed for every such fix would make the passes endless again.
 - **Accept names the ledger's ids.** Where a ledger is kept, `verify.py record` refuses a criterion
   the ledger does not hold and reports one it holds no reading for, which holds the item. Each row
   carries the bundle's latest reading beside the deploy reading, from the same derivation the

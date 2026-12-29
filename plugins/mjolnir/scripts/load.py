@@ -163,11 +163,14 @@ try:
     from _harness_store import CONFIG_DIR, HOME, SESSIONS_UNDER, harness_dir
     from _item_names import tracker_key as tracker_key
     from _readiness import (
-        Answer, Asks, CANDIDATES_READ as CANDIDATES_READ, Change, Flight, INITIAL, Offered, Orderer,
-        Project, REMOTE, Stood, TERMINAL as TERMINAL, Titles, _forms, blocker_bar as blocker_bar,
-        blockers_of as blockers_of, gate_from as gate_from, label_checks as label_checks, named_item,
-        next_offered as next_offered, own_repo as own_repo, startable_roles as startable_roles,
-        titles_from as titles_from, yielding_labels as yielding_labels,
+        Answer, Asks, CANDIDATES_READ as CANDIDATES_READ, Change, Flight, Gate, INITIAL, NO_ORDER,
+        ORDER_MISSING, ORDER_READ, Offered, Orderer, Project, REMOTE, Stood, TERMINAL as TERMINAL,
+        Titles, _forms, blocker_bar as blocker_bar, blockers_of as blockers_of, current_value,
+        gate_from as gate_from, label_checks as label_checks, named_item,
+        past_routes, route_reader,
+        next_offered as next_offered, own_repo as own_repo, read_ordering,
+        startable_roles as startable_roles, titles_from as titles_from,
+        yielding_labels as yielding_labels,
     )
     from _values import Block, Value, as_block, as_blocks, as_list, as_text, as_value
     # ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
@@ -2885,7 +2888,19 @@ def brief_lines(
             *(f"   {number}. {step}" for number, step in enumerate(plan["steps"], 1)),
         ])
     elif offered is not None:
-        if offered["unread"]:
+        within = offered.get("within")
+        if offered.get("outside"):
+            entries.append([
+                f"No next item: {offered.get('outside')} is open and the project's order leaves "
+                "it out. A start finds nothing until the order places it."
+            ])
+        elif within == "":
+            entries.append(["No next item: nothing the project plans its work in is open."])
+        elif within and offered["item"] is None and not offered["unread"] and not offered["cut"]:
+            entries.append([
+                f"Nothing in {within} is free to start, and {within} is the current one."
+            ])
+        elif offered["unread"]:
             entries.append(["The next item in the project's order went unread."])
         elif offered["cut"]:
             entries.append([
@@ -3117,6 +3132,54 @@ def moved_on_by(
     return owed
 
 
+def offered_now(
+    configuration: Project, tracker: Asks | None, flights: list[Flight], *,
+    titles: Titles, orderer: Orderer | None, gate: Gate, yielding: Sequence[str],
+) -> Offered:
+    current = current_value(configuration, tracker)
+    root = configuration.skills_root
+    gate = past_routes(gate, route_reader(configuration, tracker))
+    if current["state"] == NO_ORDER:
+        return next_offered(root, flights, titles=titles, orderer=orderer, gate=gate,
+                            yielding=yielding)
+    none: Offered = {"item": None, "title": None, "title_unread": None, "passed_over": [],
+                     "unchecked": None, "cut": False, "unread": None, "yielded": []}
+    if current["state"] != ORDER_READ or tracker is None:
+        none["unread"] = current["why"]
+        if current["state"] == ORDER_MISSING:
+            none["outside"] = ", ".join(current["missing"])
+        return none
+    value = current["value"]
+    if value is None:
+        return {**none, "within": ""}
+    grouping = as_text(configuration.get("ordering.record.grouping")) or None
+    try:
+        answered = tracker.items_in(grouping, value)
+        missed = None if answered.performed else answered.detail
+        listing = as_block(as_value(answered.result))
+        held = as_blocks(listing.get("items"))
+        if missed is None and listing.get("at_limit"):
+            missed = "the tracker cut its listing of them"
+    except config.ConfigError as error:
+        missed, held = str(error), []
+    if missed is not None:
+        return {**none, "unread": f"the items of {current['names'].get(value, value)}: {missed}"}
+    inside: set[str] = set()
+    for one in held:
+        named = next((one.get(key) for key in ("item", "number", "key", "id")
+                      if one.get(key) not in (None, "")), None)
+        inside.update(_forms(str(named)) if named is not None else ())
+
+    def only_inside(asked: str) -> tuple[list[str] | None, str]:
+        listed, why = (orderer or read_ordering)(asked)
+        return (None if listed is None else [one for one in listed if _forms(one) & inside]), why
+
+    offered = next_offered(root, flights, titles=titles, orderer=only_inside, gate=gate,
+                           yielding=yielding)
+    offered["within"] = current["names"].get(value, value)
+    return offered
+
+
 def brief(
     configuration: Project, *, tracker: Asks | None = None, here: str | None = None,
     changes: Changes | None = None, orderer: Orderer | None = None,
@@ -3174,10 +3237,10 @@ def brief(
     stated = plan_reading(plan_root, skills_root=configuration.skills_root)
     everything = [one for flight in flights for one in flight["items"]]
     offered = (
-        next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer,
-                     gate=gate_from(tracker, configuration.skills_root, checks, known,
-                                    startable=startable, repo=repo, clears_at=bar),
-                     yielding=yielding_labels(configuration.get("readiness")))
+        offered_now(configuration, tracker, everything, titles=titled, orderer=orderer,
+                    gate=gate_from(tracker, configuration.skills_root, checks, known,
+                                   startable=startable, repo=repo, clears_at=bar),
+                    yielding=yielding_labels(configuration.get("readiness")))
         if stated["plan"] is None and not stated["unestablished"] else None
     )
     holds = any(one["mine"] for one in everything)
@@ -3592,6 +3655,9 @@ class _AProject:
 
     def get(self, path: str, /) -> Value:
         return self.stated.get(path)
+
+    def route_for(self, values: list[str]) -> Block:
+        return {"routed": "theirs" in values, "carrier": "planted-carrier"}
 
 
 class _Checks(Protocol):
@@ -4097,6 +4163,58 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               and any("the first open one in the order the ordering record states was "
                       "reported" in line for line in in_order_brief["report"]),
               repr((in_order_brief["lines"], ordered_kept, in_order_brief["report"])))
+        both_free = brief(milestone_project, tracker=in_milestones, here=clone,
+                          changes=one_change, titles=titled, occupants=in_the_second,
+                          orderer=lambda _root: (["81", "83"], "read"))
+        check("⛔ the next item is the current milestone's, whatever the ordering lists first",
+              both_free["next"] is not None and both_free["next"]["item"] == "83"
+              and "#81" not in " | ".join(both_free["lines"]), repr(both_free["lines"]))
+        in_milestones.cut = True
+        cut_short = brief(milestone_project, tracker=in_milestones, here=clone,
+                          changes=one_change, titles=titled, occupants=in_the_second,
+                          orderer=lambda _root: (["83"], "read"))
+        in_milestones.cut = False
+        check("⛔ a milestone whose listing the tracker cut is unread, never said to have "
+              "nothing free",
+              cut_short["next"] is not None and cut_short["next"]["item"] is None
+              and "cut its listing" in str(cut_short["next"]["unread"])
+              and "is free to start" not in " | ".join(cut_short["lines"]),
+              repr(cut_short["next"]))
+        in_milestones.labels = {"83": [{"name": "theirs"}]}
+        milestone_project.stated["carrier_routes"] = [{"label": "theirs"}]
+        routed_away = brief(milestone_project, tracker=in_milestones, here=clone,
+                            changes=one_change, titles=titled, occupants=in_the_second,
+                            orderer=lambda _root: (["83"], "read"))
+        check("⛔ an item the project routes to another carrier is not offered",
+              routed_away["next"] is not None and routed_away["next"]["item"] is None
+              and "planted-carrier" in " | ".join(routed_away["next"]["passed_over"]),
+              repr(routed_away["next"]))
+        del milestone_project.stated["carrier_routes"]
+        in_milestones.labels = {"83": [{"name": "hands-on"}]}
+        in_milestones.held["3"] = [{"number": 83, "state": "open", "status": "Todo",
+                                    "labels": [{"name": "hands-on"}]}]
+        milestone_project.stated["readiness"] = [
+            {"check": "label_absent", "label": "hands-on", "stop": "He writes it himself."}]
+        none_free = brief(milestone_project, tracker=in_milestones, here=clone,
+                          changes=one_change, titles=titled, occupants=in_the_second,
+                          orderer=lambda _root: (["83", "81"], "read"))
+        said_none = " | ".join(none_free["lines"])
+        check("⛔ with nothing free in it, that is said and no later milestone's item is named",
+              none_free["next"] is not None and none_free["next"]["item"] is None
+              and "Nothing in 0.2.0 is free to start" in said_none and "#81" not in said_none
+              and procedure_words_in(none_free["lines"]) == [], said_none)
+        milestone_project.stated["ordering.record.sequence"] = ["0.3.0"]
+        outside_order = brief(milestone_project, tracker=in_milestones, here=clone,
+                         changes=one_change, titles=titled, occupants=in_the_second,
+                         orderer=lambda _root: (["81"], "read"))
+        said_out = " | ".join(outside_order["lines"][outside_order["lines"].index("**Next work**"):])
+        check("⛔ an open milestone the order leaves out offers nothing and is named",
+              "0.2.0 is open and the project's order leaves it out" in said_out
+              and "#81" not in said_out, said_out)
+        milestone_project.stated["ordering.record.sequence"] = ["0.2.0", "0.3.0"]
+        del milestone_project.stated["readiness"]
+        in_milestones.labels = {}
+        in_milestones.held["3"] = [{"number": 83, "state": "open", "status": "Todo"}]
         all_brief = brief(milestone_project, tracker=in_milestones, here=clone,
                           changes=one_change, titles=titled, occupants=in_the_second,
                           orderer=lambda _root: (["83"], "read"), every=True)

@@ -394,7 +394,34 @@ a first pass
 
 Looked up at: https://playwright.dev/docs/test-retries
 
+## What a reused test result depends on is read from the files its run opened, not from a list alone
+
+Applies to: reusing a recorded test result
+
+issue 1014: a criterion's inputs are observed in its recorded run, and stated ones only add to them
+
+Looked up at: https://gittup.org/tup/manual.html
+
+## Access times find a run's inputs only where a probe first shows that a read is recorded
+
+Applies to: finding a command's inputs from access times
+
+issue 1014: the times are set back first; a failed probe, or a second observed run in the tree,
+gives inputs that are not known
+
+Looked up at: https://raw.githubusercontent.com/brushtechnology/fabricate/master/fabricate.py
+
+## An access time is set earlier than the modification time before a run that is to be observed
+
+Applies to: finding a command's inputs from access times
+
+issue 1014: relatime does not record a read otherwise
+
+Looked up at: https://man7.org/linux/man-pages/man2/mount.2.html
+
 ## A recorded test result counts only for the commit it was taken at, and a later push voids it
+
+Applies to: the test results a change owes, not a criterion's evidence
 
 issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host
 
@@ -670,6 +697,15 @@ else is `unnamed`; vendor guidance, not a standard
 Looked up at:
 https://docs.guidewire.com/security/secure-coding-guidance/logging-sensitive-information-PII/
 
+## Dotted version numbers are compared part by part as numbers, the shorter padded with zeros
+
+Applies to: ordering or placing version numbers, such as milestones named by a version
+
+issue 995: a new milestone's place in the stated order is worked out this way when it is created, so
+0.10.0 goes after 0.9.0
+
+Looked up at: https://packaging.python.org/en/latest/specifications/version-specifiers/
+
 ## The start of an operation is recorded apart from its end, so one that was killed still shows
 
 issue 918: a call's open file is written before it runs and removed with its record; that a missing
@@ -713,6 +749,55 @@ Looked up at: https://www.kernel.org/doc/Documentation/ABI/testing/dev-kmsg
 issue 918: run_log.py note records a skill entered on both paths
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A hook that wakes a session states its own timeout, since the default is 600 seconds
+
+Applies to: asyncRewake hooks
+
+issue 996: resume.py wait states 18000 s, above its pauses
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A Stop hook reads what still runs from background_tasks in its input
+
+Applies to: background work at the end of a turn
+
+issue 996: awake.py keeps the hold while a command or an agent runs after a turn
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A hold against idle sleep is tied to the process it is for and ends with it
+
+Applies to: keeping a computer awake
+
+issue 996: caffeinate -i -w follows the helper, which follows Claude Code
+
+Looked up at: https://keith.github.io/xcode-man-pages/caffeinate.8.html
+
+## On Linux the idle lock alone is taken, by its own name
+
+Applies to: keeping a computer awake
+
+issue 996: systemd-inhibit --what=idle, with no administrator rights
+
+Looked up at: https://systemd.io/INHIBITOR_LOCKS/
+
+## After a lost connection the pauses grow, are capped and jittered, and the attempts are limited
+
+Applies to: retrying a lost connection
+
+issue 996: five pauses up to 60 minutes, with up to 10 percent added at random
+
+Looked up at:
+https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter
+
+## A hook finds the Claude Code process in CLAUDE_PID
+
+Applies to: the process a helper follows
+
+issue 996: awake.py follows that process and its start time
+
+Looked up at: https://code.claude.com/docs/en/env-vars
 
 ## A leftover resource whose owner cannot be confirmed is kept and named, never deleted
 
@@ -836,8 +921,8 @@ Looked up at: https://specifications.freedesktop.org/basedir/latest/
 
 ## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
 
-issue 879: the start's plan question folds *Take an item the person names* where two items are
-offered, and says so
+issue 879: a question with more answers than the tool takes left *Take an item the person names* to
+the free-text answer, and said so
 
 Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
 

@@ -1203,6 +1203,18 @@ ANSWERED_BY: dict[str, Answer] = {
         "`context.window.absent_reason` with why, in place of this key (§ 11).",
     ),
 
+    "context.keep_awake.min_charge": ask(
+        "Down to what battery charge, in percent, is the computer kept from going to sleep on its "
+        "own while a session holds an item? 20 is a usual answer. ⚠️ Unanswered, nothing keeps it "
+        "awake, and a sleep ends the turn it interrupts. On mains the figure is not read, and a "
+        "closed lid is never prevented (§ 11).",
+    ),
+    "context.resume.attempts": ask(
+        "How many times in a row, from 1 to 7, may a session go on by itself after a lost "
+        "connection cut its turn off? 5 is a usual answer. ⚠️ Each one starts a turn with nobody "
+        "present. Unanswered, the session waits for a typed message (§ 11).",
+    ),
+
     "context.review.every_days": ask(
         "How many days pass before Mjolnir reviews its own records of this project again, at a "
         "start? Unanswered, 7. The review runs once this and the landings below have both passed. "
@@ -3820,6 +3832,14 @@ def edited(text: str, answers: Block) -> tuple[str, list[str], list[str]]:
         lines[at:_end_of(lines, at, indent)] = [block]
         changed.append(path)
     return "".join(lines), changed, unplaced
+
+
+def stated_line(text: str, path: str) -> int | None:
+    return _line_of(text.splitlines(keepends=True), path)
+
+
+def states(text: str, path: str) -> bool:
+    return _at(_loaded(text) or {}, path) is not None
 
 
 def _value_paths(data: Value, prefix: str = "") -> Iterator[str]:

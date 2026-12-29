@@ -42,6 +42,10 @@ outside it (Cycles, *When coding agents press merge*). The rule is [`schema.md ย
   the harness's documentation. Which of the transcript's text, a tool call's input and the payload's
   last message carries the answer is not established, so all three are read, the payload's only
   where the transcript holds no answering entry.
+- **Each QA pass the bundle rests on is held to its own agent's record**, at the same section. A
+  bundle can rest on several passes, each taken at its own commit
+  ([ยง 48](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)),
+  so holding the newest alone would admit any other one the session wrote itself.
 - **Unmeasured is not zero, and unreported is not green**, at the same section. The host lists a
   binary file, and a rename whose content changed, as no line changed, so a line bound read off the
   listing alone would admit either at any size, and nothing in the listing tells a pure rename from

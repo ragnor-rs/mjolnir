@@ -193,3 +193,5 @@ stale green.
   - What this check deliberately does not hold
 - [The scripts import one another in one direction](single-source-of-truth/65-the-scripts-import-one-another-in-one.md)
   - What this check deliberately does not hold
+- [A session kept awake, and resumed after a lost connection](single-source-of-truth/66-a-session-kept-awake-and-resumed.md)
+  - What this check deliberately does not hold

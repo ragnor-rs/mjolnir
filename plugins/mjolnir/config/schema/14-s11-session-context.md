@@ -11,6 +11,10 @@ context:
   window:
     save_at: 200000          # suggested; optional: tokens past which a session is told to save
     absent_reason: "…"       # in place of save_at: why this project reads no window
+  keep_awake:                # optional; absent keeps no computer awake
+    min_charge: 20           # percent of battery, 0 to 100, below which the computer is let sleep
+  resume:                    # optional; absent resumes no turn
+    attempts: 5              # 1 to 7: times in a row a session goes on by itself after a lost connection
 ```
 
 The window a role runs in is **finite, and it degrades before it fills** — recall of what the role
@@ -290,6 +294,61 @@ read and nothing is said.
 ⚠️ The landing is read off the tree being gone. A landed item whose tree still stands reads as in
 work and is asked for nothing here: what asks for its save then is the finishing role, and the next
 steps `land.py` prints.
+
+### A session at work is kept awake, and resumed after a lost connection
+
+A computer that goes to sleep, or a connection that drops, ends the turn it interrupts, and the
+harness then waits for a typed message. Two settings answer that, one for each half, and each is
+off where its block is absent: one uses the battery and the other starts turns with nobody
+present.
+
+**`context.keep_awake.min_charge` keeps the computer awake while a session holds an item.** The
+claim starts one helper for the session, `awake.py`, and it holds the system's own lock against
+idle sleep.
+
+| The helper reads | What it does |
+|---|---|
+| the item landed, the claim released or handed over, the session ended, or the Claude Code process gone | drops the hold and ends |
+| a question open to the person, or a turn that has ended with nothing running in the background, for 60 seconds | drops the hold until work goes on |
+| on battery, below the stated percent | drops the hold until the charge is back or the computer is on mains |
+| the setting no longer stated | drops the hold and ends. A changed charge is followed |
+| a charge or a claim it cannot read | keeps what it was doing. A claim unread four times in a row ends it |
+| a transcript or a state of the turn it cannot read | takes the session as working, and holds |
+
+- The helper stands outside every tree, so it stops no tree's removal, and each session has its
+  own.
+- ⛔ No power setting of the computer is changed. A closed lid, and a sleep the person starts, are
+  not prevented: the second half is what answers them.
+- A permission prompt keeps the hold, since nothing tells the helper when the person allowed the
+  call.
+- Where neither `caffeinate` nor `systemd-inhibit` is installed, the session says so once and goes
+  on.
+- `awake.py status` prints whether this session holds the computer awake, and why.
+
+**`context.resume.attempts` is how many times in a row a session goes on by itself** after a turn
+that a lost connection cut off. `resume.py` waits in the background, then wakes the session.
+
+- The pauses are 15 seconds, then 1, 4, 16 and 60 minutes. Where the address of the API stopped
+  answering and answers again, the session is woken at once.
+- ⛔ Only a lost connection is waited for. An expired login, a payment, a usage limit and an error
+  the server answers with are the person's or the harness's.
+- A message the person types ends the wait, and so does a claim the session no longer holds.
+- ⛔ **The message that wakes the session is not the person's.** It says that it is automatic,
+  answers no question and approves nothing. A question that was open is put again, and no approval
+  is recorded until the person answers that question or types a message. An answer to another
+  question, a dialog that closed with nobody there and a message no person typed do not count, and
+  neither does a state that cannot be read. Until then an approval given in advance merges nothing
+  either, and the merge is asked.
+- The session first reads what the interrupted step did, by the rule for [a write of unknown
+  outcome](10-s7-carrier.md#which-direction-a-guard-fails-in), so no push or comment is made
+  twice.
+- Once the attempts are spent the session says why it stopped. A turn that succeeds, or a typed
+  message, starts the count again.
+
+⚠️ That a hook may wake a session after a failed turn is measured and not documented by the
+harness, so a later version may end it. `resume.py probe` starts the installed Claude Code against
+a stand-in on this machine and says whether it is woken. In a session, a wake-up that started no
+turn is reported at the next typed message.
 
 ### The store, and when an in-tree store is safe
 

@@ -27,7 +27,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 |---|---|---|---|---|---|
 | Save artifact | `mjolnir/artifacts`, or the directory the project states | `save.py`, for the save and finish roles | the load role through `save.py check`; `save_owed.py`; `compaction.py` | at a landing, before a compaction, at the end of a session with no item, when a person asks | |
 | Compaction snapshot | the same store | `compaction.py` | the load role | before a compaction where no fresh save exists | |
-| Stated plan for the next session | `mjolnir/plans` | `save.py`, for the save and start roles | `plan_first.py`; `load.py` | when a person states, confirms or retires one | |
+| Stated plan for the next session | `mjolnir/plans` | `save.py`, for the save role | `plan_first.py`; `load.py` | when a person states, confirms or retires one | Kept because a person states it, and a start only reads it |
 | Load report | `mjolnir/loads` | `load.py`, and the load role for its verdicts | nobody | at each load | Made smaller: the carrier keeps the detail once and the role writes a line or two for each reading. Kept because a person may ask what a load read |
 | Research plan and its binding | `records/research` | `research.py`, for the planner | `research.py` | design stage | |
 | Research | `records/research` | `research.py`, for the planner | the implement role; a fresh planner after an answered question; `built.py` | design stage | |
@@ -43,7 +43,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Practice note | `records/practices` | `practices.py`, for the planner | `research.py`; the review role and its critic | design stage | |
 | Hand-back report of an agent | `records/handbacks` | `handback.py`; `critic.py reproduce`, which adds the run of each probe | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
 | Record that a critic ran | `records/critics` | `merge_policy.py` | `merge_policy.py` | when a critic ends | |
-| Criteria ledger | `records/ledger` | `ledger.py` | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
+| Criteria ledger | `records/ledger` | `ledger.py`; `qa.py take`, where its passing reading ran a criterion's own test or check | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
 | Evidence bundle | `records/qa` | `qa.py` | `qa.py`; `merge_policy.py`; `verify.py`; `orchestrate.py` | review | |
 | Ties of criteria to tests | `records/ties` | `ties.py` | `ties.py`; `qa.py`; `release_runs.py` | with the ledger | |
 | Full test suite of a release, at the commit it releases | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
@@ -93,13 +93,16 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 |---|---|
 | `config.py` | resolves where the stores are |
 | `_record_store.py` | resolves where every record of an item is kept, and moves the records an older version left elsewhere |
+| `_evidence_inputs.py` | keeps the lock that lets one observed run at a time go on in a tree: the state of a process, not a text |
 | `_research_store.py` | resolves an item's directory of research documents for `research.py`, `approach.py`, `practices.py` and `levels.py`, and drops a planner's draft |
 | `release_suites.py` | takes a release's suites for `release_runs.py`, which keeps the record |
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
 | `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
 | `holder.py` | keeps which session holds a claim, and which item the claim is on or that it has none: the state of a process, not a text |
+| `_session_work.py` | keeps what a session's turn is doing, and the helper that keeps the computer awake, under `mjolnir/awake`: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
+| `_evidence_suite.py` | keeps ledgers and evidence bundles whose inputs are observed, in planted repositories |
 | `_ledger_suite.py` | keeps ledgers and asserts where every record is kept, in planted repositories |
 | `_ties_suite.py` | keeps ties and their runs, in a planted repository |
 | `_qa_suite.py` | keeps evidence bundles, and asks over them, in planted repositories |
