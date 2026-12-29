@@ -800,7 +800,8 @@ def line_names(text: str) -> list[str]:
 
 def side_question(text: str) -> str:
     found = SIDE_QUESTION_DEFINED.search(text)
-    return " ".join(found.group(1).split()) if found else ""
+    defined: str = found.group(1) if found else ""
+    return " ".join(defined.split())
 
 
 def reminder(names: list[str], defined: str) -> str:
