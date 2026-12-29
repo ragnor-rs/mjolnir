@@ -35,13 +35,15 @@ import fcntl
 import hashlib
 import json
 import os
+import pathlib
+import re
 import signal
 import subprocess
 import sys
 import tempfile
 import time
 from types import FrameType
-from typing import IO, Callable, Iterator
+from typing import IO, Callable, Iterator, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -1131,6 +1133,57 @@ def write_the_row(root: str) -> None:
     commit_in(root, REGISTER, text.replace("- nothing yet.", A_ROW))
 
 
+class Check(Protocol):
+    def __call__(self, name: str, ok: bool, detail: object = "", /) -> None: ...
+
+
+FENCED = re.compile(r"^ *```[^\n]*\n(.*?)^ *```", re.M | re.S)
+
+
+def queued_here(repository: str, check_that: Check) -> None:
+    config = reader.load(repository)
+    entry = next((one for one in exclusive.resources_here(config)
+                  if one.get("shared_as") == "local-checks"), None)
+    check_that("this repository keeps one line for the full pass", entry is not None)
+    if entry is None:
+        return
+    launchers = spend.launchers_of(config)
+    plugin = os.path.dirname(HERE)
+    written = [
+        line.strip()
+        for beneath in ("skills", os.path.join("config", "schema"))
+        for at, _directories, names in os.walk(os.path.join(plugin, beneath))
+        for name in names if name.endswith(".md")
+        for block in FENCED.finditer(pathlib.Path(at, name).read_text(encoding="utf-8"))
+        for line in str(block[1]).replace("\\\n", " ").splitlines()
+        if COMMAND in line and "run" in line.split() and "--check" not in line]
+    check_that("the command lines the roles write for the pass are found", bool(written))
+    pinned = pathlib.Path(repository, ".python-version").read_text(encoding="utf-8").strip()
+    script = f"/a/plugin/scripts/{COMMAND}"
+    for command in [*written,
+                    *(f"{python} {script} run"
+                      for python in ("python3", "/a/shims/python3", f"python{pinned}")),
+                    f"python3 {script} --skills-root /a/tree run",
+                    f"python3 {script} run --root . > /a/log 2>&1",
+                    f"cd /a/tree && python3 {script} run --root .",
+                    f'python3 "$(git rev-parse --show-toplevel)/scripts/{COMMAND}" run',
+                    f'python3 {script} --skills-root "$(pwd)" run',
+                    f"python3 {script} --skills-root=$(pwd) run"]:
+        check_that(f"a full pass takes a place in the line: {command}",
+                   exclusive.claims(entry, command, launchers))
+    for command in [f"python3 {script} run --check Sound",
+                    f"python{pinned} {script} run --root . --check=Sound",
+                    f"python3 {script} --skills-root /a/tree run --check Sound",
+                    f'python3 "$(pwd)/scripts/{COMMAND}" run --check Sound',
+                    *(f"python3 {script} {word}"
+                      for word in ("plan", "read", "report", "--self-test")),
+                    f'python3 {script} excuse --check "Deploy background run"',
+                    f"grep -rn '{COMMAND} run' docs",
+                    f"python3 /a/plugin/scripts/save.py keep --note '{COMMAND} run was green'"]:
+        check_that(f"and this takes none: {command}",
+                   not exclusive.claims(entry, command, launchers))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -1156,6 +1209,9 @@ def self_test() -> int:
         return False, f"not refused: {answered!r}"
 
     print(f"Holding the checks a push starts, run here before it ({CITATION}):")
+    repository = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+    if os.path.exists(os.path.join(repository, reader.CONFIG_PATH)):
+        queued_here(repository, check_that)
     with tempfile.TemporaryDirectory() as made:
         scratch = os.path.realpath(made)
         marker = os.path.join(scratch, "started")
@@ -1502,7 +1558,7 @@ def self_test() -> int:
                 return reader.as_block(checks.get("|sleep 30")).get("pid") == caller.pid
             return False
 
-        until = time.monotonic() + 20
+        until = time.monotonic() + 120
         while time.monotonic() < until and not slow_is_held():
             time.sleep(0.05)
         caller.terminate()

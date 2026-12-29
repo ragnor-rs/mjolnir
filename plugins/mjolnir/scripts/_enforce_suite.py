@@ -25,6 +25,7 @@ if str(HERE) not in sys.path:
 
 import _exclusive as exclusive  # noqa: E402
 import _leases as lease_files  # noqa: E402
+import _merge_ahead_suite  # noqa: E402
 import _merge_offer_suite  # noqa: E402
 import _offer as offers  # noqa: E402
 import _open_change_suite  # noqa: E402
@@ -1275,8 +1276,13 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     refused = call(in_b, "two")
     check("⛔ a call in the second is refused, and the refusal names the first",
           denied(refused) and names[in_a] in _said(refused), _said(refused)[:240])
+    holder = f"session one of {names[in_a]}"
+    refused = call(in_b, "two", wait_up_to=1, wait_holds_for=30)
+    check("⛔ and the session holding the place, with the command that waits",
+          f"its leases are 1 from {holder}" in _said(refused)
+          and "wait --resource 1" in _said(refused), _said(refused))
     said, status = wait(in_b, "two", _Clock())
-    check("⛔ so does a wait that ran out", status == 1 and names[in_a] in said, said)
+    check("⛔ so does a wait that ran out, naming both", status == 1 and holder in said, said)
     check("⛔ and the report of what is held", names[in_a] in report(in_b), report(in_b))
     clear()
     call(in_a, "one")
@@ -1292,8 +1298,11 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     release_shared("holder", "session", "", "", str, clock.at)
     _said_second, behind = wait(in_a, "second", clock)
     check("⛔ a later wait of another project does not overtake the earlier one", behind == 1)
-    check("⛔ nor does a call of a project that states no wait at all",
-          denied(call(in_a, "third", now=clock.at)))
+    third = call(in_a, "third", now=clock.at)
+    check("⛔ nor does a call of a project that states no wait at all", denied(third))
+    check("and its refusal names the session of each one waiting ahead",
+          f"in line ahead are 1 from session first of {names[in_b]}, "
+          f"1 from session second of {names[in_a]}" in _said(third), _said(third))
     said, status = wait(in_b, "first", clock)
     check("the earlier one is served", status == 0 and "held for this session" in said, said)
     check("and its next call takes that place rather than a second",
@@ -1851,8 +1860,8 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         missed += record_process([one.entry()], one.store, "one", root, command, one.clock.at,
                                  {**line, 11: (9, "t", command)}, 10, same, call="b")
         said("a launch whose process was never seen keeps no later one from its own",
-             len(missed) == 1 and [lease.get("call") for _path, lease in one.places()
-                                   if lease.get("processes")] == ["b"],
+             not missed and [lease.get("call") for _path, lease in one.places()
+                             if lease.get("processes")] == ["b"],
              repr([missed, one.places()]))
         one = held({"background_end": "process"})
         one.call("a")
@@ -2729,6 +2738,69 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               launched_process(command, {**line, 11: (9, "t", shell), 12: (9, "t", shell)},
                                {(11, "t")}, 10, same) == [12, "t"])
 
+        just_begun = "Thu Jan  1 00:16:41 1970"
+        long_before = "Thu Jan  1 00:10:00 1970"
+        started_beside: Table = {
+            12: (9, just_begun, "another hook"), 13: (9, long_before, "a server"),
+            14: (7, just_begun, "another session's"), 15: (9, "unread", "a start nobody reads")}
+
+        def those(*pids: int) -> Table:
+            return {pid: started_beside[pid] for pid in pids}
+
+        def left_after(label: str, launched: Table, later: Table, at: float = 1001.0) -> int:
+            where = fresh(f"background-early-{label}")
+            config = _a_config([_a_resource(cap=1, ttl=120, background_end="process")])
+            guard_answer(_call(command, background=True), config=config, now=1000.0, store=where)
+            record_process(resources(config), where, "a-session", ".", command, 1000.0,
+                           {**line, **launched}, 10, same)
+            end_background(resources(config), where, at, ".", table={**line, **later}, started=same)
+            return len(live_leases(where, at))
+
+        check("work that ended before it was looked for gives its place back",
+              left_after("gone", those(13, 14), those(13)) == 0)
+        check("⛔ and not while anything the harness started since then runs",
+              left_after("other", started_beside, those(12, 15)) == 1
+              and left_after("unread", started_beside, those(15)) == 1)
+        check("and it does once that has ended",
+              left_after("then", started_beside, those(13, 14)) == 0)
+
+        where = fresh("background-early-machine")
+        config = _a_config([_a_resource(cap=1, ttl=120, background_end="process")])
+        guard_answer(_call(command, background=True), config=config, now=1000.0, store=where)
+        record_process(resources(config), where, "a-session", ".", command, 1000.0, line, 10, same)
+        end_background(resources(config), where, 1001.0, ".")
+        check("and with nothing else begun it is free on a reading of the machine's own table",
+              not live_leases(where, 1001.0))
+        upper: Table = {1: (0, "s", "the first process"), 17: (1, just_begun, "a system service")}
+        check("what the harness's own parents start holds no place",
+              left_after("above", upper, upper) == 0)
+        wrapped: Table = {
+            10: (18, "s", "the hook"), 18: (9, "s", "sh -c 'python3 enforce.py release'")}
+        check("⛔ and the harness is found behind the shell a hook runs in",
+              left_after("behind", {**wrapped, **those(12)}, those(12)) == 1)
+
+        where = fresh("background-early-beside")
+        config = _a_config([_a_resource(name=its_command, cap=1, ttl=120, background_end="process",
+                                        claimed_by=[{"command": its_command}])
+                            for its_command in ("claim-one", "claim-two")])
+        two_running: Table = {**line, 11: (9, just_begun, "sh -c claim-two")}
+        for its_command in ("claim-one", "claim-two"):
+            guard_answer(_call(its_command, background=True), config=config, now=1000.0, store=where)
+        for its_command in ("claim-one", "claim-two"):
+            record_process(resources(config), where, "a-session", ".", its_command, 1000.0,
+                           two_running, 10, same)
+        end_background(resources(config), where, 1001.0, ".", table=two_running, started=same)
+        check("⛔ a launch that ended early takes no other launch's process from it",
+              [[11, just_begun]] in [lease.get("processes")
+                                     for _path, lease in live_leases(where, 1001.0)])
+
+        outsider: Table = {16: (7, just_begun, shell)}
+        check("⛔ and not while a process of another parent, begun since then, carries the command",
+              left_after("elsewhere", outsider, outsider) == 1
+              and left_after("elsewhere-ended", outsider, {}) == 0)
+        check("⛔ two that match still wait for expiry", left_after(
+            "two", {11: (9, just_begun, shell), 12: (9, just_begun, shell)}, {}) == 1)
+
         where = fresh("background-two")
         config = _a_config([_a_resource(cap=1, subject="tree", background_end="process")])
         guard_answer(_call(command, background=True), config=config, now=1000.0, store=where)
@@ -2780,12 +2852,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         where = fresh("background-unfound")
         config = _a_config([_a_resource(cap=1, background_end="process")])
-        guard_answer(_call("a-claiming-command", background=True), config=config, now=1000.0,
-                     store=where)
-        launched = _exit("PostToolUse", outside, command="a-claiming-command")
+        run_by_two = "sleep 60; a-claiming-command"
+        guard_answer(_call(run_by_two, background=True), config=config, now=1000.0, store=where)
+        launched = _exit("PostToolUse", outside, command=run_by_two)
         as_block(launched["tool_input"])["run_in_background"] = True
-        reported = release_answer(launched, config=config, now=1000.0, store=where)
-        check("a launch whose process is not found is reported at the launch",
+        twins = [subprocess.Popen(["sh", "-c", run_by_two], start_new_session=True) for _ in range(2)]
+        try:
+            reported = release_answer(launched, config=config, now=1000.0, store=where)
+        finally:
+            for twin in twins:
+                os.killpg(twin.pid, signal.SIGKILL)
+                twin.wait()
+        check("a launch whose process cannot be told is reported at the launch",
               "counts until it expires" in str(reported.get("systemMessage", "")),
               repr(reported))
 
@@ -2798,13 +2876,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         guard_answer(_call(inner, background=True), config=config, now=1000.0, store=where)
         launched = _exit("PostToolUse", outside, command=inner)
         as_block(launched["tool_input"])["run_in_background"] = True
-        reported = release_answer(launched, config=config, now=1000.0, store=where)
-        check("a launch that claims through a listed launcher is looked for too",
-              "counts until it expires" in str(reported.get("systemMessage", "")),
-              repr(reported))
+        release_answer(launched, config=config, now=1000.0, store=where)
         path, lease = live_leases(where, 1000.0)[0]
-        lease.update(processes=[[os.getpid(), "another start"]], unidentified=False,
-                     space=_process_space())
+        check("a launch that claims through a listed launcher is looked for too",
+              "begun_since" in lease, repr(lease))
+        lease.pop("begun_since", None)
+        lease.update(processes=[[os.getpid(), "another start"]], space=_process_space())
         _rewrite(path, lease)
         check("and its ended work frees the place for a call through one",
               guard_answer(_call(inner, session="another"), config=config, now=1001.0,
@@ -7859,6 +7936,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("The merge offer and its recorder (merge_offer.py):")
     if _merge_offer_suite.self_test() != 0:
         failures.append("merge_offer.py's own self-test")
+    print()
+    print("The approval given in advance and its record (merge_ahead.py):")
+    if _merge_ahead_suite.self_test() != 0:
+        failures.append("merge_ahead.py's own self-test")
     print()
     if failures:
         print(f"FAILED: {len(failures)} — " + "; ".join(failures))

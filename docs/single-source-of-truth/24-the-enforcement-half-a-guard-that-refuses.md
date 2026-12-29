@@ -16,7 +16,7 @@ another, or in none.
 
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
-| `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
+| `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the session's transcript where that record rests on an approval given in advance, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
 | `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, a finished call or subagent its own alone and backgrounded ones excepted; a background launch's process is recorded on its lease |
 | `release` again, at two of those (`Stop`, and a `PostToolUse` whose call merged) | the tree the event names, the head the remote reports for the base, and the base's commits against this branch by patch | **computed** | reports `level`, `behind` with its figure, or `unestablished` — and refuses nothing, there being no call in hand at either point |
 | `record` | nothing | — | writes the answer a guard reads onto the change |
@@ -158,8 +158,9 @@ states the path's status.
 A backgrounded call is the path no event can close. The suite asserts the full sequence: the place
 is taken, every one of the release events leaves it alone, and it is gone once its work is read as
 ended or its lifetime is up. The process half is run against a process the suite starts; which
-process the harness starts for a call is read off its own arguments, and a harness that stops
-putting the command there leaves every such place to its `ttl`, reported.
+process the harness starts for a call is read off its own arguments. Where none carries the command,
+because the work has ended already or the harness stopped putting it there, the place waits for all
+that began since it was taken, and the suite plants both.
 
 **The arithmetic is a sum.** With a cap of two, a probe reporting one, and one lease too young for
 that probe to see, the sum is two and the next call is refused, while the maximum of the two is one
@@ -219,7 +220,8 @@ Ordering the arm after the lease reddens only the ordering assertion while the r
 stayed green. An in-flight run is answered one level up before a job is ever read, so the
 in-flight break is caught only by the job-level plant beside it.
 
-On this repository, where nothing is exclusive, the arm answers an ordinary `Bash` call slower than
-the boundary hook beside it, the difference being the configuration read, which parses the surface.
-No cache stands between the arm and the reader: a stamp that said *nothing is exclusive here* would
-be a guard that a stale file can silently disable.
+On this repository, where one thing is exclusive, the full pass of the local checks, the guard
+answers an ordinary `Bash` call slower than the boundary hook beside it. The difference is the
+configuration read, which parses the surface, and the three times that entry makes the guard start
+git. No cache stands between the guard and the reader: a stamp saying that nothing is held would be
+a guard that a stale file can silently disable.

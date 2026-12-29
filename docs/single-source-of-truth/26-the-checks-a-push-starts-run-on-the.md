@@ -25,7 +25,10 @@ the merge ask and the merge policy, and only to withhold them: a green pass here
 
 The suite's cases are real repositories with a bare remote on disk. A check is shown to be not
 started by a marker file it would have written, and checks sharing one place to be apart by the
-times they wrote.
+times they wrote. In this repository the suite also reads the project's own configuration, and
+asserts that every command block of the roles that starts the full pass takes a place in the line
+kept for it, whatever the block starts it with, and that a single check and a search for the text
+take none.
 
 The register and documents checks an install writes are run through the pass too, with no base
 stated: green on a sound change, red on one nobody wrote down, and compared with the base the claim

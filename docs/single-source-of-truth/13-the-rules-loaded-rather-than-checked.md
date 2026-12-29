@@ -2,7 +2,8 @@
 
 `plugins/mjolnir/scripts/load_the_rules.py`, on three `SessionStart` hooks, one for the rules on how
 a session replies and reads, one for where a stated preference is kept and one for the tree rule,
-and on a `PostToolUse` hook matched on the tool that enters a tree. It reads a table out of the
+and on a `PostToolUse` hook matched on the tool that enters a tree. Two more hooks run it as
+[the reminder below](#the-lines-said-again-before-a-reply). It reads a table out of the
 surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
@@ -52,9 +53,9 @@ prints its own scope's rules from the command line on, that the scopes together 
 once, and that a carrier missing any registration is red. The limit asserts delivery and is no size
 budget: a scope that outgrows it takes another registration, and no rule is shortened to fit.
 
-One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
-register on every entry would re-send a rule the session has had since it opened. The matcher is
-as load-bearing as the event, the carrier being where a hook is registered
+Of the two events that hand a table over, the second carries the tree-scoped rule alone:
+re-handing the register on every entry would re-send a rule the session has had since it opened.
+The matcher is as load-bearing as the event, the carrier being where a hook is registered
 ([schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier)): this same script under the `Bash`
 matcher would fire on every shell call in the session and still satisfy a check that asked only
 whether the event named this script, so the suite finds the entry **by its matcher** and requires
@@ -96,6 +97,43 @@ where the main checkout's is a directory and a submodule's names `modules/`. A t
 cannot recognise — a project whose trees the harness delegates to a hook instead of cutting as git
 worktrees has no pointer to read — is told what would make the rule live, rather than nothing.
 
+### The lines said again before a reply
+
+`load_the_rules.py --remind`, on a `UserPromptSubmit` hook and on a `SessionStart` hook with the
+matcher `compact`. While the session holds an item it says the names of the lines a reply opens with,
+in the order of [schema § 8](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)'s
+table, and that a side question is exempt. The names, and the sentence on what a side question is,
+are read from that subsection at each call. What each line carries is not repeated,
+the whole table being handed over at every start and compaction.
+
+The first event fires for a typed message and for a background task's notification, and the second
+for a compaction, inside a turn or between two. It is silent where the session holds no item, where
+the project states no configuration, for a subagent, and on anything it cannot read. It always ends
+with exit 0: exit 2 on `UserPromptSubmit` rejects what the person typed.
+
+It was read live on 2026-12-29 on Claude Code 2.1.355, in headless sessions of a scratch repository
+with a copy of the plugin. A made-up word stood in the copy's table, another in the table read after
+a compaction, and the hook that hands the table over was taken out, so the words could reach a
+session through the reminder alone.
+
+| Session | What the reply named |
+|---|---|
+| a typed message, with a claim held | the word |
+| the turn a background command's end started | the word, the reminder standing again before that turn's reply |
+| `/compact`, then a typed message | the word of the message's reminder; the compaction's stood before the prompt |
+| a compaction inside a turn that read four files | the compaction's word, with no prompt after it |
+| a typed message, with no claim held | none |
+| a typed message, in a project with no configuration | none |
+
+It costs one process for each prompt and each compaction, and none for a tool call. Over 20 runs
+each, alternating on one busy machine, it took a median of 72 ms of processor time and 86 ms in all,
+beside 40 ms and 47 ms for the run log's hook on the same event, which runs in parallel with it. It
+parses no configuration and loads no configuration reader, which the run asserts.
+
+The run holds four properties, each by one function that passes on the real reminder and reddens on
+a planted one: every moment gets it, none is given where none is due, no line is copied, and no
+failure of it blocks.
+
 ### What it deliberately does not do
 
 - **It fails open and silently**, which is this script's choice rather than a rule of the
@@ -108,6 +146,11 @@ worktrees has no pointer to read — is told what would make the rule live, rath
 - **It cannot tell which role is running**, so every session of a project that states a
   configuration is handed every rule — the safe direction, per
   [#87](https://github.com/ragnor-rs/mjolnir/issues/87)'s ruling.
+- **The reminder judges no reply.** Whether a message was a side question is the session's to say.
+  How often replies open with the header is read by `session_figures.py openings`, over a range.
+- **A session keeps the hooks it started with.** One already open when the reminder lands is not
+  reminded. One opened later over a checkout moved back to a loader without `--remind` has its
+  prompts rejected, that loader ending with exit 2 on an argument it does not know.
 - **Nothing is handed over when a session *leaves* a tree.** After an exit the live sentence names
   a tree the session has left, so the rule reads as live where it no longer is. That is the safe
   direction: the cost is one plain command per call where a chain was possible, against a refused

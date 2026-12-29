@@ -303,6 +303,15 @@ that covers nothing, and the refusal names the policy's `admit` and the ask as t
 ⛔ The command that records an answer refuses the policy's name, so only the policy's carrier writes
 such a record.
 
+⛔ **A record of [an approval given in advance](03-the-loop.md#an-approval-the-person-gives-in-advance) is
+held to the words it rests on, read again at the merge.** `merge_ahead.py admit` alone writes it,
+under a name in `answered by` that the record command refuses. Its answer quotes the words, says when
+they were typed and that they were given in advance, and names the item where the words do. The
+guard allows it only at exactly the commit it was written at, `approval_covers: content` not
+widening it, and only where the merging session's own transcript shows those words still standing
+and covering that change. A transcript that cannot be read refuses the merge. The refusal names both
+ways on: the command run again, and the ask.
+
 Keyed on anything else, a guard refuses a merge its own authorization already covers — measured on
 this repository, where a recorded, authorized merge was refused on a key about a question nobody had
 been asked. A guard that a correct answer does not satisfy is the guard somebody edits, which the
@@ -1001,12 +1010,14 @@ answer yet, the place counts until the sweep, and a backgrounded one until its `
 attempt may be refused over it. Room kept for the refused call stays kept for its `room_grace`.
 
 A place whose background work has ended is free on the next reading of the resource, where its
-`background_end` ([§ 10](13-s10-branch-model.md#exclusive-resources)) is `process` or `probe`. Where the end cannot be
-established the lease counts until its `ttl`, and the report and the refusal say so and why. A
-process is its identifier and when it started: an identifier handed out again is another process
-and holds nothing. The process is the one the harness started for the call, so work that outlives it
-needs `probe`. No value lengthens a lease: work still running at its `ttl` loses its place, as under
-`expiry`.
+`background_end` ([§ 10](13-s10-branch-model.md#exclusive-resources)) is `process` or `probe`. Where
+the end cannot be established the lease counts until its `ttl`, and the report and the refusal say
+so and why. A process is its identifier and when it started: an identifier handed out again is
+another process and holds nothing. The process is the one the harness started for the call, so work
+that outlives it needs `probe`. Where nothing the harness runs carries the command, the work may
+have ended before it was looked for: the place is then free once everything the harness started
+since the place was taken, and everything else begun since then that carries the command, has ended.
+No value lengthens a lease: work still running at its `ttl` loses its place, as under `expiry`.
 
 **A call over the cap is refused by the guard at once, and what waits is a command a role runs.** A
 wait inside the hook is ended by the hook's own time limit, and a guard ended there lets its call
@@ -1100,7 +1111,7 @@ shared resource, over every project's leases rather than one repository's.
   project's limit. A statement no session of its project has renewed for seven days lapses, and the
   report of what is held drops its own project's where the project states the name no longer and
   holds nothing under it.
-- **Every refusal, expired wait and report names the project holding each place.**
+- **Every refusal, expired wait and report names the session and the project holding each place.**
 - **The exits above reach it from anywhere.** The sweep is keyed on the session and runs before
   any configuration is read, since a session may take a place in one project and end in another. The
   project a call's end is matched by, where an identifier is missing, is the one the exit stands in.
@@ -1211,7 +1222,8 @@ takes the fallback the port states and says in its reply which one it took.
 [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#the-hidden-half-is-shown-before-a-role-acts-on-the-text)) before the role acts on it. A run
 that found nothing is not a clearance: the reply says the step ran, never that the text was clean.
 
-**The reply** is held to [§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role). It opens with the position
+**The reply** is held to [§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role). Except
+where the next section cited says a reply opens without them, it opens with the position
 statement, then the item's goal, then the outcome, then anything the person must decide
 ([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)), and what else the role owes takes the
 form and the place
