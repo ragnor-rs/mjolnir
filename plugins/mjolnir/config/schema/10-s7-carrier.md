@@ -303,6 +303,15 @@ that covers nothing, and the refusal names the policy's `admit` and the ask as t
 ⛔ The command that records an answer refuses the policy's name, so only the policy's carrier writes
 such a record.
 
+⛔ **A record of [an approval given in advance](03-the-loop.md#an-approval-the-person-gives-in-advance) is
+held to the words it rests on, read again at the merge.** `merge_ahead.py admit` alone writes it,
+under a name in `answered by` that the record command refuses. Its answer quotes the words, says when
+they were typed and that they were given in advance, and names the item where the words do. The
+guard allows it only at exactly the commit it was written at, `approval_covers: content` not
+widening it, and only where the merging session's own transcript shows those words still standing
+and covering that change. A transcript that cannot be read refuses the merge. The refusal names both
+ways on: the command run again, and the ask.
+
 Keyed on anything else, a guard refuses a merge its own authorization already covers — measured on
 this repository, where a recorded, authorized merge was refused on a key about a question nobody had
 been asked. A guard that a correct answer does not satisfy is the guard somebody edits, which the

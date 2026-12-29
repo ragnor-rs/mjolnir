@@ -98,10 +98,11 @@ from _host_reads import (  # noqa: E402
     _timed_out, RUNS_PAGE, change_head, host_comments, jobs_of_run, runs_for_commit,
     step_awaited, step_reading, steps_of,
 )
+from _merge_ahead import unproved as merge_ahead_unproved  # noqa: E402
 from _merge_record import (  # noqa: E402
-    APPROVED, DONE_CITATION, MERGE_QUESTION, POLICY_BY, POLICY_CITATION, RECORD_CITATION,
-    TRY_IT_CHECK, WAIVED, WRITE_UNKNOWN, _post_record as _post_record, recorded_answer, verdicts,
-    write_record,
+    AHEAD_BY, AHEAD_CITATION, APPROVED, DONE_CITATION, MERGE_QUESTION, POLICY_BY,
+    POLICY_CITATION, RECORD_CITATION, TRY_IT_CHECK, WAIVED, WRITE_UNKNOWN,
+    _post_record as _post_record, recorded_answer, verdicts, write_record,
 )
 from _guard_answers import GUARD_EVENT, Reading, _deny  # noqa: E402
 from _done_checks import (  # noqa: E402
@@ -1934,6 +1935,16 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
         refused = _policy_refusal(config, slug, number, head, answer)
         if refused:
             return _unapproved(config, slug, number, head, mode, asked, f"{refused}\n{again}")
+        return {}
+    if answer and answer["verdict"] == APPROVED and answer["answered by"] == AHEAD_BY:
+        refused = merge_ahead_unproved(transcript, f"{slug}#{number}", head, answer)
+        if refused:
+            return _unapproved(config, slug, number, head, mode, asked,
+                f"This command merges {slug}#{number} at {head}, and the answer to "
+                f"`{MERGE_QUESTION}` recorded last on it rests on an approval given in advance "
+                f"that does not allow this merge: {refused} ({AHEAD_CITATION}). ⛔ Two ways past "
+                f"it: run `python3 {Path(__file__).resolve().parent}/merge_ahead.py admit` at "
+                f"this head, or put the question to the person and record their answer:\n{again}")
         return {}
     if answer and answer["verdict"] == APPROVED:
         approved = answer["at commit"]
