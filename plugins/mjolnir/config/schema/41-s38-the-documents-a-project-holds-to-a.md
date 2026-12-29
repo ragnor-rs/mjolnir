@@ -149,8 +149,8 @@ it: a link nobody intended is reported only where the document carrying it keeps
 
 `derived_from` records where content flowed in, and is never checked against the text. A document
 that does not name what it was built from is correct, so the edge obliges no citation, and a row
-may leave the key out. Where it is stated it is a list, never `null`, and the edges stated stay
-acyclic.
+may leave the key out. Where it is stated it is a list, never `null`, each entry is a governed file
+that is there, and the edges stated stay acyclic.
 
 ⛔ **`may_name` is what is enforced, and it is enforced in both directions**: a document may name
 only what its row allows, and it must name all of it — without the second,
@@ -162,9 +162,10 @@ running the wrong way.
 `may_name: null` is a third state: the row states something else about the document, its spelling
 for one, and restricts nothing. `[]` is a decision that this document may name nothing; `null` is
 the absence of a decision, and the run reports how many rows carry it. Where some governed document
-has no row, the links of a `null` row are read from its text as a rowless document's are. Where
-every governed document has a row and every row is `null`, no link is read and the run says that the
-two edge checks and reachability hold nothing.
+has no row, the links of a `null` row are read from its text as a rowless document's are, and where
+no row is enforced a document with a `null` row that nothing reaches is not reported, which the run
+says. Where every governed document has a row and every row is `null`, no link is read and the run
+says that the two edge checks and reachability hold nothing.
 
 How a mention is recognised is `named_as`, and a path is only the default. A project may refer to
 its role carriers by slug and never by filename, and every row of its graph would otherwise read as
@@ -183,9 +184,13 @@ from the configuration, so neither is written twice.
 every assertion over it would otherwise report green, and so is a governed file that cannot be read.
 An edge, a quoted sentence or a diagram exemption names a governed document, with a row or without.
 
-Every governed document is an entry point or reachable from one by links: those its row lists, or
-those its text carries where it has none. A document nothing names and nothing addresses is a
-document no reader arrives at, and a new store of prose nothing links to is a stop by this rule.
+Every governed document is an entry point or reachable from one, by the edges a row lists or, where a
+document has no row, by what a reader of its text can follow: each link
+[the link check reads](#a-link-resolves-to-something-the-repository-holds), and a document named in
+prose, its path in a code span included. A link or a name inside a comment or a fenced block reaches
+nothing. A document nothing names and nothing addresses is a document no reader arrives at, and a
+new store of prose nothing links to is a stop by this rule. The one exception is the `null` row
+above.
 
 `entry_points` is a list and not one root. Reachability from a single document is false of a set
 whose members are addressed by name from outside the prose: this repository's role carriers are each

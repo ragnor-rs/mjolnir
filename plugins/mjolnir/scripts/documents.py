@@ -332,6 +332,25 @@ def resolved_link(path: str, destination: str) -> tuple[str, str]:
     return os.path.normpath(os.path.join(os.path.dirname(path), target)), fragment
 
 
+def arrived_at(text: str, here: str, documents: Mapping[str, str | None]) -> set[str]:
+    found: set[str] = set()
+    for _number, destination in links(text):
+        if not ABSOLUTE.match(destination) and not destination.startswith("//"):
+            found.add(resolved_link(here, destination)[0])
+    inside, _open = fences(text)
+    prose = "\n".join(
+        "" if number in inside else line for number, line in enumerate(text.splitlines(), 1)
+    )
+    visible = SHOWN.sub(
+        lambda shown: "" if shown.group().startswith("<!--") else shown.group(), prose
+    )
+    found.update(
+        other for other, named_as in documents.items() if mentioned(visible, other, named_as)
+    )
+    found.discard(here)
+    return found & documents.keys()
+
+
 def slug(heading: str) -> str:
     """A heading's anchor, the way the code host derives it.
 
@@ -662,7 +681,8 @@ def check_the_governed_set_is_read_and_every_row_is_in_it(subject: Subject) -> l
             "so a document is governed only once it is indexed."
         ]
     problems: list[str] = []
-    for path in subject.set_now:
+    governed_now = set(subject.set_now)
+    for path in sorted(governed_now):
         text = subject.read(path)
         if isinstance(text, Exception):
             problems.append(
@@ -671,12 +691,18 @@ def check_the_governed_set_is_read_and_every_row_is_in_it(subject: Subject) -> l
                 "report as green."
             )
     for document in sorted(subject.rows):
-        if document not in subject.set_now:
+        if document not in governed_now:
             problems.append(
                 f"{document}: has a row of `documents.graph` and is not a governed "
                 "tracked file. Every assertion over a document that moved otherwise "
                 "reports green, which is the same failure from the other side."
             )
+        for source in subject.rows[document]["derived_from"]:
+            if source not in governed_now and source not in subject.rows:
+                problems.append(
+                    f"{document}: its `derived_from` states {source!r}, which is not a "
+                    "governed tracked file. Correct the path, or take the entry out of the row."
+                )
     return problems
 
 
@@ -754,7 +780,7 @@ def check_every_document_is_reachable(subject: Subject) -> list[str]:
         edges: Iterable[str] = (row["may_name"] if row else None) or ()
         if rowless and (row is None or row["may_name"] is None):
             text = subject.read(path)
-            edges = () if isinstance(text, Exception) else names(text, path, documents)
+            edges = () if isinstance(text, Exception) else arrived_at(text, path, documents)
         for named in edges:
             if named not in reached:
                 reached.add(named)
@@ -769,9 +795,10 @@ def check_every_document_is_reachable(subject: Subject) -> list[str]:
     for path in held:
         if path not in reached:
             problems.append(
-                f"{path}: is governed and no entry point reaches it by a link. A document "
-                "nothing names and nothing addresses is a document no reader "
-                "arrives at -- have something name it, or state it as an entry point and "
+                f"{path}: is governed and no entry point reaches it by a link or a name a "
+                "reader sees. A document nothing names and nothing addresses is a document "
+                "no reader arrives at -- have something name it, or state it as an entry "
+                "point and "
                 "say why it is one."
             )
     return problems
@@ -1954,6 +1981,13 @@ def warnings(subject: Subject) -> list[str]:
     # this is the only place that says so -- a project reading their green as its
     # documents agreeing is the one misread the third state invites.
     unenforced = subject.unenforced
+    if subject.rowless and not subject.enforced:
+        said.append(
+            "no row restricts what a document may name, so the two edge checks HOLD "
+            "NOTHING and a link nobody intended is not reported. ⛔ What is still held is "
+            "that every document with no row is reached from an entry point, every link's "
+            "target, the forbidden names and each document's own blocks."
+        )
     if unenforced and len(unenforced) == len(subject.set_now):
         said.append(
             f"every one of the {len(unenforced)} governed document(s) states "
@@ -1968,7 +2002,8 @@ def warnings(subject: Subject) -> list[str]:
             "`may_name: null`, so the enforced edge is not held for them: "
             + ", ".join(sorted(unenforced)[:6])
             + (f" and {len(unenforced) - 6} more" if len(unenforced) > 6 else "")
-            + ". ⚠️ `null` is not `[]` -- these documents may name anything."
+            + ". ⚠️ `null` is not `[]` -- these documents may name anything"
+            + ("." if subject.enforced else ", and one that nothing reaches is not reported.")
         )
     if not subject.quoted:
         return said
@@ -2682,6 +2717,45 @@ def _plant_a_document_only_a_null_row_reaches(subject: Subject) -> Subject:
     _govern(subject, "docs/further.md", "# Further\n\nIt names nothing.\n")
     subject.rows["docs/further.md"] = {"may_name": [], "derived_from": []}
     return subject
+
+
+def _plant_an_unreached_null_row_beside_one_with_no_row(subject: Subject) -> Subject:
+    _plant_a_graph_that_enforces_nothing(_plant_a_document_nothing_reaches(subject))
+    return _plant_a_governed_document_with_no_row(subject)
+
+
+def _plant_the_only_link_in_a_comment(subject: Subject) -> Subject:
+    subject.text["README.md"] = "# A project\n\n<!-- [old](docs/a-document.md) -->\n"
+    return _drop_every_row(subject)
+
+
+def _plant_the_only_link_in_a_fence(subject: Subject) -> Subject:
+    subject.text["README.md"] = "# A project\n\n```\n[old](docs/a-document.md)\n```\n"
+    return _drop_every_row(subject)
+
+
+def _plant_a_derivation_from_a_document_that_is_gone(subject: Subject) -> Subject:
+    subject.rows["docs/a-document.md"]["derived_from"] = ["docs/gone.md"]
+    return subject
+
+
+def _plant_a_link_in_each_form_with_no_row(subject: Subject) -> Subject:
+    written = {
+        "titled": '[it](titled.md "The next")',
+        "rooted": "[it](/docs/rooted.md)",
+        "angled": "[it](<angled.md>)",
+        "defined": "[it][n]\n\n[n]: defined.md",
+        "encoded a": "[it](encoded%20a.md)",
+    }
+    for name, link in written.items():
+        _govern(subject, f"docs/{name}.md", "# Further\n\nIt names nothing.\n")
+        _add(subject, "docs/a-document.md", f"\n{link}\n")
+    return _drop_every_row(subject)
+
+
+def _plant_a_document_named_by_its_path_with_no_row(subject: Subject) -> Subject:
+    subject.text["README.md"] = "# A project\n\nIts shape is in `docs/a-document.md`.\n"
+    return _drop_every_row(subject)
 
 
 def _plant_a_missing_file_linked_with_no_row(subject: Subject) -> Subject:
@@ -3622,6 +3696,15 @@ VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
      "an unreached document with no row, where every row states null",
      _plant_an_unreached_document_beside_null_rows),
     ("every document is reachable from an entry point",
+     "a document linked only inside a comment, no document having a row",
+     _plant_the_only_link_in_a_comment),
+    ("every document is reachable from an entry point",
+     "a document linked only inside a fenced example, no document having a row",
+     _plant_the_only_link_in_a_fence),
+    ("the governed set is read, and every row is in it",
+     "a row derived from a document that is gone",
+     _plant_a_derivation_from_a_document_that_is_gone),
+    ("every document is reachable from an entry point",
      "a document only a null row reaches, every document having a row",
      _plant_a_document_only_a_null_row_reaches),
     ("every link resolves", "a missing file linked from a document with no row",
@@ -4058,6 +4141,10 @@ EXEMPTIONS: list[tuple[str, Callable[[Subject], Subject]]] = [
     ("a project whose documents are linked and have no row at all", _drop_every_row),
     ("a chain of links through documents that have no row",
      _plant_a_chain_with_no_row_anywhere),
+    ("documents with no row, each linked in another form a renderer follows",
+     _plant_a_link_in_each_form_with_no_row),
+    ("a document with no row that prose names by its path",
+     _plant_a_document_named_by_its_path_with_no_row),
     ("a document with no row reached through a document whose row states null",
      _plant_a_chain_through_a_null_row_to_one_with_no_row),
     ("a path that is not a governed document", _plant_an_ungoverned_path_named),
@@ -4355,10 +4442,21 @@ def self_test() -> int:
     check("an unreached document and the one it links are both named, and nothing else is",
           sorted(problem.split(":")[0] for problem in pair)
           == ["docs/island.md", "docs/undeclared.md"], f"{pair}")
-    beside_null = reachable(_plant_an_unreached_document_beside_null_rows(subject.copy()))
+    unreached_null = _plant_an_unreached_null_row_beside_one_with_no_row(subject.copy())
+    beside_null = reachable(unreached_null)
     check("beside rows that all state null, only the document with no row is reported",
           [problem.split(":")[0] for problem in beside_null] == ["docs/undeclared.md"],
           f"{beside_null}")
+    said_of_null = " ".join(warnings(unreached_null))
+    check("and the run says that an unreached document with a null row is not reported",
+          "docs/orphan.md" in said_of_null
+          and "one that nothing reaches is not reported" in said_of_null, said_of_null)
+    red_with_no_row = io.StringIO()
+    with contextlib.redirect_stdout(red_with_no_row):
+        red_status = hold(_plant_a_missing_file_linked_with_no_row(subject.copy()))
+    check("a red run with no row still says that the two edge checks hold nothing",
+          red_status == 1 and "the two edge checks HOLD NOTHING" in red_with_no_row.getvalue(),
+          red_with_no_row.getvalue()[:400])
     only_null = reachable(_plant_a_document_only_a_null_row_reaches(subject.copy()))
     check("and a full set of rows still reports the document only a null row reaches",
           [problem.split(":")[0] for problem in only_null] == ["docs/further.md"],

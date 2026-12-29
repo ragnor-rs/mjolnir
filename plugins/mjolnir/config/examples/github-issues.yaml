@@ -495,7 +495,7 @@ documents:
   entry_points: ["README.md"]
   graph:
     - document: "README.md"
-      may_name: ["docs/architecture.md", "docs/runbook.md"]
+      may_name: ["docs/architecture.md", "docs/contributing.md", "docs/runbook.md"]
       derived_from: []
     # ⚠️ Prose here calls this one *the architecture*, never by its path, so the row says so —
     # without it every edge to this document reads as one the text dropped.

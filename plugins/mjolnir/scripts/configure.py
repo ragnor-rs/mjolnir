@@ -5915,7 +5915,8 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
     "documents": {
         "the governed set is read, and every row is in it":
             "make the document the message names readable, or correct or remove a row "
-            "of `documents.graph` whose document moved, or widen `documents.files` "
+            "of `documents.graph` whose document moved or whose `derived_from` names one "
+            "that is gone, or widen `documents.files` "
             "where it governs no tracked file",
         "a document names only what its row allows":
             "add the named document to the row's `may_name`, or take the mention "

@@ -13,10 +13,10 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 
 | Name | Check | Kind |
 |---|---|---|
-| the governed set is read, and every row is in it | every governed file readable, and every row about a governed file | computed |
+| the governed set is read, and every row is in it | every governed file readable, every row about a governed file, and every `derived_from` entry naming one | computed |
 | a document names only what its row allows | the enforced edge, in the direction a filename appearing is the defect | computed |
 | a row names only edges the text carries | the same edge, in the direction nothing else reports | computed |
-| every document is reachable from an entry point | a document nothing names and nothing addresses, the links of a document with no row read from its text | computed |
+| every document is reachable from an entry point | a document nothing names and nothing addresses, what a reader of a document with no row can follow read from its text, a comment and a fenced block left out | computed |
 | every link resolves | each relative link against the index and each fragment against its target's headings, an address outside the repository never fetched and a target the project exempts skipped | computed |
 | no forbidden name appears | each stated pattern over the governed set, a pattern that cannot be evaluated reported rather than read as no match | forbidding |
 | a table keeps its shape | every row of a table carrying the same number of cell delimiters, an escaped pipe counted as a cell's own character | computed |
@@ -82,8 +82,9 @@ text ([`schema.md
   [`configuration-surface.md`](../configuration-surface/42-the-document-checks-and-why-they-are-a.md#two-keys-the-edges-needed).
 - **A link nobody intended, in a document no row restricts.** A document with no row, or whose row
   states `may_name: null`, may name anything, so the two edge checks say nothing about it. The run
-  counts the documents that have a row and names every `null` one; where every governed document
-  has a `null` row it says which three checks hold nothing
+  counts the documents that have a row and names every `null` one. Where no row restricts a document
+  it says that those two checks hold nothing. A document with a `null` row that nothing reaches is
+  not reported there either, and where every governed document has one, reachability holds nothing
   ([`schema.md § 38 → The two
   edges`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)).
 - **A box diagram's straight runs, an ASCII diagram, or a diagram this project has not turned the

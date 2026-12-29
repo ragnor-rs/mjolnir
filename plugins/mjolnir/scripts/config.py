@@ -10069,9 +10069,8 @@ def _validate_documents(data: Block, facts: Facts) -> None:
     *be* is here, which is the division §§ 31, 32, 33 and 34 already have.
 
     ⛔ **Every arm refuses rather than skipping**, and the direction is the one
-    this facet exists for: a row nobody could read is a document held to nothing
-    while the run that holds it stays green -- which is the state the governed
-    set's own completeness rule exists against, one level down.
+    this facet exists for: a row nobody could read is a restriction held by
+    nothing while the run that holds it stays green.
     """
     # ⛔ Before the carrier's arms: a project governing no document still has its rules files
     # carried by every session, so the two figures are held under either carrier.
