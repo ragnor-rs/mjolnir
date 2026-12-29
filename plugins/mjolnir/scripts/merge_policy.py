@@ -68,8 +68,8 @@ CITATION = "§ 49"
 MODE_KEY = "merge.mode"
 TIERS_KEY = "merge.tiers"
 ASK = "ask"
-AUTO = "auto_when_proven"
-PERSON_ON_HOST = "person_on_host"
+AUTO = merge_record.AUTO
+PERSON_ON_HOST = merge_record.PERSON_ON_HOST
 CRITIC_TYPE = "mjolnir:critic"
 SUBDIR = "critics"
 HOST_TIMEOUT = 60
@@ -145,10 +145,11 @@ class ItemState(NamedTuple):
     no_ledger: str = ""
     unproven: tuple[str, ...] = ()
     items: tuple[str, ...] = ()
-    section: str = ""
+    sections: dict[str, str] = {}
     documents: Callable[[str], list[str]] | None = None
     declined: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+    choices: tuple[dict[str, object], ...] = ()
     others: tuple[reader.Block, ...] = ()
 
 
@@ -849,6 +850,7 @@ def _tier_of(resolved: Reads, slug: str, number: str, state: reader.Block, host:
 
 
 def _not_shown(held: ItemState, closes: list[str], body: str, base: str) -> str:
+    import choices  # noqa: PLC0415
     import qa  # noqa: PLC0415
 
     if held.unproven:
@@ -860,7 +862,11 @@ def _not_shown(held: ItemState, closes: list[str], body: str, base: str) -> str:
     wrong = held.documents(base) if held.documents is not None else []
     if wrong:
         return "; ".join(wrong)
-    return qa.differs(body, held.section) if held.section else ""
+    apart = qa.apart(body, held.sections) if held.sections else ""
+    return "; ".join([*([apart] if apart else []),
+                      *choices.withheld(held.choices, held.tree_head),
+                      *(f"the choice {choices.named(one)} is the person's to decide"
+                        for one in held.choices if choices.is_the_persons(one))])
 
 
 def settings_reading(tree_head: str, host_head: str, moved: Callable[[], str] | None) -> Reading:
@@ -905,6 +911,7 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
            settings_moved: Callable[[str], str] | None = None) -> reader.Block:
     """Every reading that applies, each one taken, and whether together they admit the change."""
     import _done_checks  # noqa: PLC0415
+    import choices  # noqa: PLC0415
 
     found = CHANGE.match(change.strip())
     if not found:
@@ -973,7 +980,8 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
     readings: reader.Block = {name: taken[name] for name in READINGS}
     return {"mode": AUTO, "change": f"{slug}#{number}", "head": head, "readings": readings,
             "admits": not fell_back, "fell_back": list[reader.Value](fell_back),
-            "not_applied": list[reader.Value](not_applied)}
+            "not_applied": list[reader.Value](not_applied),
+            **({"choices": [choices.line_of(one) for one in held.choices]} if held.choices else {})}
 
 
 def record_answer(decision: reader.Block) -> str:
@@ -1264,23 +1272,23 @@ def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
             root, resolved, os.environ.get("PATH"))), proven)
         shown = ItemState(answer, bundle, tree_head, store, repository,
                           unproven=proven.refusals, declined=proven.declined(),
-                          notes=proven.notes, items=tuple(carried),
+                          notes=proven.notes, items=tuple(carried), choices=proven.choices,
                           documents=functools.partial(_documents_wrong, resolved, root, carried,
                                                       tree_head),
                           others=_beside(resolved, root, item, carried, proven))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
     if not has_suite(resolved):
-        return shown._replace(section=qa.section(
+        return shown._replace(sections=qa.sections(
             qa.ledgers(resolved, root, carried, proven), proven))
     try:
         tied = ties.current(resolved, root, item)
-        section = qa.section(qa.ledgers(resolved, root, carried, proven), proven)
+        sections = qa.sections(qa.ledgers(resolved, root, carried, proven), proven)
     except (ties.Unreadable, ties.TieError, ledger.Unreadable, ledger.LedgerError, qa.Unreadable,
             OSError) as error:
         return shown._replace(
             ties_unread=f"the tests tied to the criteria could not be read: {error}")
-    return shown._replace(tied=tied, section=section)
+    return shown._replace(tied=tied, sections=sections)
 
 
 def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -> str:

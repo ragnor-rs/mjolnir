@@ -169,9 +169,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     ties_unread: str = "", no_ledger: str = "",
                     performance_why: Callable[[str], str] | None = None,
                     unproven: tuple[str, ...] = (), items: tuple[str, ...] = (),
-                    section: str = "",
+                    sections: dict[str, str] | None = None,
                     documents: Callable[[str], list[str]] | None = None,
                     declined: tuple[str, ...] = (), notes: tuple[str, ...] = (),
+                    entries: tuple[dict[str, object], ...] = (),
                     settle: Callable[[str, str], reader.Block] | None = None,
                     type_check: reader.Block | None = None,
                     settings_moved: Callable[[str], str] = lambda _base: "",
@@ -179,8 +180,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
-                tied, ties_unread, no_ledger, unproven, items, section, documents,
-                declined, notes, others),
+                tied, ties_unread, no_ledger, unproven, items, sections or {}, documents,
+                declined, notes, entries, others),
                 host or _a_host(), performance_why, settle, type_check, settings_moved)
 
         def why(decision: reader.Block, reading: str) -> str:
@@ -337,11 +338,34 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                    ("rendered at an earlier commit",
                                     "# A\n\n## Evidence\n\nAn earlier one.\n", False),
                                    ("absent", "# A\n", False)):
-            shown = decided(host=_a_host(state={"body": body}), section=rendered, items=("7",))
+            shown = decided(host=_a_host(state={"body": body}), sections={"Evidence": rendered}, items=("7",))
             check_that(f"a body whose section is {name} "
                        + ("is admitted" if admits else "falls back, naming it"),
                        shown.get("admits") is admits
                        and (admits or "`Evidence`" in why(shown, "bundle")), str(shown))
+        import choices  # noqa: PLC0415
+
+        listed: dict[str, object] = {"id": "d1", "choice": "How long it stays fresh",
+                                     "taken": "An hour", "others": [{"option": "A day", "cost": "x"}]}
+        reviewed = {"as": choices.HOLDS, "head": HEAD}
+        answered = {"option": "A day", "stands": False, "head": HEAD, "by": "a-person", "given": "x"}
+        for name, entry, admits, wanted in (
+                ("the review read as holding", {**listed, "reading": reviewed}, True, ""),
+                ("the review has not read", listed, False, "has not read"),
+                ("read at an earlier commit", {**listed, "reading": {**reviewed, "head": OTHER}},
+                 False, "has not read"),
+                ("the review failed", {**listed, "reading": {
+                    **reviewed, "as": choices.FAILS, "line": "subject", "why": "a flag"}}, False,
+                 "the person's to decide"),
+                ("the person overturned", {**listed, "reading": reviewed, "answer": answered}, False,
+                 "A day")):
+            one = decided(entries=(entry,))
+            check_that(f"a listed choice {name} " + ("holds no merge" if admits else "falls back"),
+                       one.get("admits") is admits and wanted in why(one, "bundle"), str(one))
+            check_that("and the answer names it", "How long it stays fresh" in str(
+                one.get("choices")), str(one.get("choices")))
+        check_that("a change with no listed choice carries no line about them",
+                   "choices" not in decided(), "")
         two_closed = decided(
             host=_a_host(state={"closingIssuesReferences": [_a_reference(7), _a_reference(8)]}),
             items=("7",))

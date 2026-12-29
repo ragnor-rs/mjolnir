@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import functools
 import inspect
 import json
 import os
 import re
 import sys
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -1982,17 +1983,18 @@ class Port:
         """§ 4.8's value for one item's grouping, a positional map counted here.
 
         ⛔ **The order of decision is the reader's**, `Config.grouping_default`:
-        a value given wins, then the map, then `ask`. This adds only the count a
-        reader holding no tracker cannot make -- under `default_by: position`,
-        the position over `open_groupings`, in the tracker's own order.
+        a value given wins, then the stated default, then `ask`. This adds only what
+        a reader holding no tracker cannot read -- the position over
+        `open_groupings` under `default_by: position`, and the first open one
+        under `default_from: order`.
 
-        ⛔ **Never the first open grouping in place of an answer.** No open
-        grouping is a stop, a listing that is cut or holds an unplaced value is
-        `ask` with every open value listed, and the capability absent is § 3's
-        fallback, which is `ask` too.
+        ⛔ **Never the first open grouping where neither is stated.** No open
+        grouping is a stop, a listing that is cut or holds a value the stated
+        order does not place is `ask` with every open value listed, and the
+        capability absent is § 3's fallback, which is `ask` too.
         """
         answer = self.config.grouping_default(grouping, from_value=from_value, given=given)
-        if answer.get("source") != config.BY_POSITION:
+        if answer.get("source") not in (config.BY_POSITION, config.BY_ORDER):
             return dict(answer)
         self._stated(OPEN_GROUPINGS)
         block = self.config.grouping(grouping)
@@ -2001,8 +2003,31 @@ class Port:
             return {**answer, "source": "ask", "failed": outcome.failed,
                     "report": f"{answer['report']}; the open groupings went unread "
                     f"({outcome.detail}), so the grouping is asked for (§ 3, § 4.8)"}
+        if answer.get("source") == config.BY_ORDER:
+            first = first_in_order(_record(outcome.result or {}),
+                                   config.as_block(self.config.get("ordering.record")),
+                                   functools.partial(self._ends_in, grouping))
+            return config.as_block(config.as_value({**answer, **first}))
         counted = placed(_text(answer["position"]), _record(outcome.result or {}))
         return config.as_block(config.as_value({**answer, **counted}))
+
+    def _ends_in(self, grouping: str | None, value: str) -> tuple[list[bool] | None, str]:
+        outcome = self.items_in(grouping, value)
+        if not outcome.performed:
+            return None, outcome.detail
+        ends: list[bool] = []
+        unread = 0
+        for item in _set_from(outcome):
+            one = self.standing(TERMINAL_ROLE, config.as_value(item))
+            if one.get("closed") is None and one.get("reached") is None:
+                unread += 1
+                continue
+            ends.append(one.get("closed") is True or one.get("reached") is True)
+        if unread and all(ends):
+            return None, f"the tracker did not say whether {unread} of its items is open"
+        if all(ends) and _record(outcome.result or {}).get("at_limit"):
+            return None, "the listing of its items was cut"
+        return ends, ""
 
     def create_in(
         self, grouping: str | None = None, *args: object, **kwargs: object
@@ -2527,6 +2552,58 @@ def placed(position: str, reading: dict[str, object]) -> dict[str, object]:
     return {**listed, "value": chosen.get("value"), "name": chosen.get("name"),
             "source": BY_POSITION_SOURCE, "taken": _ordinal(index),
             "fallback": fallback, "report": report}
+
+
+def first_in_order(
+    reading: dict[str, object], record: config.Block,
+    ends_in: Callable[[str], tuple[list[bool] | None, str]],
+) -> dict[str, object]:
+    ordered = [_record(one) for one in _listed(reading.get("open") or [])]
+    unplaced = [_record(one) for one in _listed(reading.get("unplaced") or [])]
+    listed: dict[str, object] = {"open": ordered, "unplaced": unplaced,
+                                 "order": reading.get("order")}
+
+    def ask(why: str) -> dict[str, object]:
+        return {**listed, "value": None, "source": "ask",
+                "report": f"{why}, so the grouping is asked for (§ 4.8)"}
+
+    def said(one: dict[str, object]) -> str:
+        return repr(one.get("name") or one.get("value"))
+
+    if reading.get("at_limit"):
+        return ask("the open groupings reached the listing's page bound, so the list is not whole")
+    if not ordered and not unplaced:
+        return placed(config.POSITIONS[0], reading)
+    if unplaced:
+        if record.get("order") != "stated":
+            return ask(f"the tracker's order places {', '.join(said(one) for one in unplaced)} "
+                       "nowhere")
+        sequence = [str(one).strip().casefold() for one in config.as_list(record.get("sequence"))]
+
+        def place(one: dict[str, object]) -> int:
+            spelt = {str(one.get(key)).strip().casefold() for key in ("value", "name")}
+            return next((at for at, value in enumerate(sequence) if value in spelt), len(sequence))
+
+        both = [*ordered, *unplaced]
+        missing = [one for one in both if place(one) == len(sequence)]
+        if missing:
+            return ask(f"{', '.join(said(one) for one in missing)} is open and "
+                       "`ordering.record.sequence` does not name it")
+        ordered = sorted(both, key=place)
+        kept_in = "`ordering.record.sequence`"
+    else:
+        kept_in = "the tracker's order"
+    first = ordered[0]
+    ends, unread = ends_in(str(first.get("value")))
+    if ends is None:
+        return ask(f"the items of {said(first)}, the first open grouping, went unread ({unread})")
+    if ends and all(ends):
+        return ask(f"every item of {said(first)}, the first open grouping, is closed, and a new one "
+                   "would hold it open")
+    return {**listed, "value": first.get("value"), "name": first.get("name"),
+            "source": config.BY_ORDER,
+            "report": f"{said(first)} is the first open grouping of {len(ordered)} in {kept_in}, and "
+                      "the request named none (§ 4.8)"}
 
 
 FILED_INTO = "grouping_value"

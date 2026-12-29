@@ -92,6 +92,23 @@
   change loosens. A target that was not measured is never said to be met.
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
+- ⛔ **It names each choice a role took without asking**, by
+  [the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked).
+  Copy each `line` that `research.py choices --item <the item>` prints into the group on design decisions, the
+  words of the choice unchanged, since a text that leaves one out is withdrawn. One printed
+  `decide: true` is put as a decision with its options, and not as taken; it keeps its words
+  *Yours to decide*. ⛔ The merge offer has no option for one: it is put as a question of its own,
+  and its answer recorded as below, before the offer is composed. An answer that picks another
+  option than the one taken is no approval, whatever else it says. Record it, merge nothing, and
+  return the item to the implementing role with that option:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" answer-choice --item <the item> --id <its id> \
+    --option "<the option picked>" --given "<the person's words>" --by "<who answered>" --root <work-root>
+  ```
+
+  The same command records an answer that keeps the option taken where the ask put the choice as a
+  decision.
 - **The item's own move after the merge is asked in the same message where it is the person's.**
   ⛔ Not beside the merge offer, which is put alone and says nothing of the move: there it is asked
   on its own once the merge is read back, and the answer is written as a comment on the item whose

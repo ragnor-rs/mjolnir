@@ -52,7 +52,16 @@ host, the project's practice record, and every edit.
   asked for, or for § 59's practice questions. Each dispatch carries the model and the effort the
   brief gives for that worker: the hook refuses you `levels.py`. Where the brief gives none, the
   dispatch carries none, and `unestablished` says so.
-- **You ask nothing.** You hold no question tool. A question the person must answer before the
+- **A choice that is easy to undo is taken, not returned.** Hold each open question first to the
+  test at `schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked`.
+  Hand it to `research.py choice --item <item> --file <path>`, drafted first with `research.py
+  draft` in the form `research.py form` prints under `choice`, and read the exit: 0 kept it, so
+  write the implementation plan with the option taken and name the id it printed; 3 says it is the
+  person's, so return it under `questions`; 1 names what the record lacks. `research.py choices`
+  lists the ones kept, and `drop-choice` removes one the plan no longer rests on. Return each kept
+  one under `choices`.
+- **You ask nothing.** You hold no question tool. A question that is the person's, by that test, and
+  that must be answered before the
   implementation plan can be written is returned, with its options, and you keep the plan and the
   research but neither the implementation plan nor the test plan. The session asks it and dispatches
   a fresh planner whose brief carries the answer.
@@ -78,6 +87,7 @@ Return one JSON document and nothing after it:
 {"worker": "planner",
  "findings": [{"what": "the plan, research, practice note, implementation plan or test plan kept, or the built check's verdict", "where": "the path or the command and what it printed"}],
  "questions": [{"question": "what the person must decide", "options": ["each option, one line"], "why": "what in the plan depends on it"}],
+ "choices": [{"id": "the id `research.py choice` printed", "choice": "what was decided", "taken": "the option taken"}],
  "corrections": [{"old": "the item's own words, exactly as it carries them", "new": "what they should say", "where": "the file and line, or the command and output, that shows it", "changes": "fact, outcome or criterion"}],
  "record": [{"rule": "a looked-up practice the design follows", "applies_to": "its subject, in a few words", "case": "what it governs here", "source": "the address it was read at"}],
  "unestablished": [{"what": "what you could not establish", "why": "why"}],

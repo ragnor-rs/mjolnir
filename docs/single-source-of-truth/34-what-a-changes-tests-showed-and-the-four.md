@@ -10,6 +10,15 @@ That the opening is refused before any host or tracker call is held by `_open_ch
 --self-test`, over stand-ins that fail the case when they are called. A suite of each reddens
 where the refusal is taken out, or where a shown result no longer comes from its record.
 
+The same reading carries the choices a role took without asking, which `choices.py` keeps. The
+opening command, the change's second section, the merge ask and the merge policy read them there.
+Their cases are in `_choices_suite.py`, which `_research_suite.py --self-test` runs: a body, or the
+text of a merge ask, that leaves one out is refused, and so is a merge over one the review has not
+read at the head. The landing command reads them too, and the same cases hold that it asks nothing
+of the host while one waits for the person's answer, or for the work to be done as they chose. A
+merge approved in advance goes on with them listed, and `_merge_ahead_suite.py` holds that one the
+review found to be the person's brings the question back.
+
 A criterion's evidence is another record, and
 [schema § 44](../../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are)
 lets it hold at a later commit that changed none of its inputs. The results here are taken again at
@@ -27,5 +36,6 @@ A dormant finding the QA critic's pass keeps holds the merge ask and the merge p
   as it stands.
 - **That a unit suite tests what a planned line says.** The line shows the runs of the suites that
   cover it.
+- **That a role recorded each choice it took.** The review reads the diff for one nobody recorded.
 - **A change opened outside the session.** The command is what refuses, and a person's own create
   passes through none.

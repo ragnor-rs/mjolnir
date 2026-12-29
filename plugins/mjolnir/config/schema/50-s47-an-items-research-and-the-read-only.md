@@ -84,24 +84,24 @@ refused every call it could not attribute would have to be turned off to work.
 The planner writes the item's documents, so the same hook admits for it, beside the researcher's
 reads, the commands whose writes land in § 11's record store or § 59's note and nowhere else:
 `research.py write`, `draft` and `correction`, `practices.py keep` and `questions`, and
-`built.py check`. It may read the record of corrections and may neither answer one nor write one
-onto the item, which are the session's, as is every command about a change to the kept test plan.
-`practices.py record` is not one, since the project's record is in the tree. It also admits
-`boundary.py write`, the outward check § 59's lookup puts its questions through before a web reader
-is sent them, which reads the file, prints a verdict and writes nothing — ⛔ in that one form only:
-`--file` with a value, `--surface 'a web search'` and a bare `--no-project`, each once and spelled
-whole. The same check aimed at any other surface, or carrying any other flag or an abbreviation
-the parser would accept, is refused. The planner holds no
-tool that writes a file, so a document reaches those carriers through `research.py draft`, which
-takes the text as one argument and keeps it under the item's directory. ⛔ A draft is removed
-once the document it holds is kept, and one that was refused stays to be fixed. Keeping the test
-plan, which ends the design stage, removes every draft left. ⛔ Its arguments may carry any character
-inside single quotes, where the shell keeps every character literal, and the hook reads the call's
-quoting as the shell does: outside single quotes, a double quote, a backslash other than one before
-a quote, and every character the researcher is refused are refused. A subagent's tool list cannot
-narrow its `Agent` to some types — that form holds only a main-thread agent — so ⛔ the hook holds
-the planner's dispatches instead, to `mjolnir:researcher` and `mjolnir:web-reader`, refusing every
-other type.
+`built.py check`. It may read, keep and drop a choice it took without asking, by `research.py
+choices`, `choice` and `drop-choice`. It may read the record of corrections and may neither answer
+one nor write one onto the item, which are the session's, as is every command about a change to the
+kept test plan. `practices.py record` is not one, since the project's record is in the tree. It also
+admits `boundary.py write`, the outward check § 59's lookup puts its questions through before a web
+reader is sent them, which reads the file, prints a verdict and writes nothing — ⛔ in that one form
+only: `--file` with a value, `--surface 'a web search'` and a bare `--no-project`, each once and
+spelled whole. The same check aimed at any other surface, or carrying any other flag or an
+abbreviation the parser would accept, is refused. The planner holds no tool that writes a file, so a
+document reaches those carriers through `research.py draft`, which takes the text as one argument
+and keeps it under the item's directory. ⛔ A draft is removed once the document it holds is kept,
+and one that was refused stays to be fixed. Keeping the test plan, which ends the design stage,
+removes every draft left. ⛔ Its arguments may carry any character inside single quotes, where the
+shell keeps every character literal, and the hook reads the call's quoting as the shell does:
+outside single quotes, a double quote, a backslash other than one before a quote, and every
+character the researcher is refused are refused. A subagent's tool list cannot narrow its `Agent` to
+some types — that form holds only a main-thread agent — so ⛔ the hook holds the planner's dispatches
+instead, to `mjolnir:researcher` and `mjolnir:web-reader`, refusing every other type.
 
 `research.py agent` holds each shipped definition to its tool list, refuses a definition naming no
 tool list, and refuses a definition holding a shell, or the agent tool, where the plugin's hooks
@@ -159,12 +159,17 @@ reboot removes it.
 | the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none; or [a correction to the item's own text](#a-correction-to-the-items-own-text) is open |
 | the test plan | last, from the item's criteria and never from code: what shows each criterion works, by [the subsection below](#the-test-plan-and-the-scenarios-written-before-the-first-edit) | no implementation plan or no condition is kept, a criterion is answered in none of the ways that subsection states, or [a correction to the item's own text](#a-correction-to-the-items-own-text) is open |
 
+Beside them stands the record of choices, `choices.json`: every design choice a role took without
+asking, by [the test § The loop states](03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked).
+The planner or the session writes it with `research.py choice` as each choice is made. The change's
+body, the merge ask, the review and the merge policy read it.
+
 Keeping a new plan starts a new pass and removes the research, the implementation plan and the test
 plan of the last one, since they answered another plan. It never removes the item's kept condition
 or the record of its scenarios, nor [what stands of its test
 plan](#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go), the rejected-set
-record [below](#a-deeper-round-after-every-proposal-is-rejected) or the record of corrections, which
-the new pass is steered by. Where the project asks for the person's go
+record [below](#a-deeper-round-after-every-proposal-is-rejected), the record of choices or the
+record of corrections, which the new pass is steered by. Where the project asks for the person's go
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
 
@@ -185,17 +190,20 @@ The plan every later leg is built and reviewed against is composed at the planne
 whatever level the session is on: the implementing role dispatches `mjolnir:planner` for steps 1 to
 3 on every item, as a fresh agent whose brief carries the condition, what each `decide` answered,
 whether the person asked for a web reader, and every answer the person already gave. A dispatched
-agent holds no question tool, so ⛔ **the session keeps every question**: the planner returns each
-one with its options, keeping the plan and the research but no implementation plan and no test plan;
-the session puts it to the person and dispatches a fresh planner whose brief carries the answer,
-which writes both. The session also keeps the go of step 4, the project's practice record, and every
-write to the tracker or the host, and it makes no edit before it has read the implementation plan
-and the test plan the planner kept. Where the harness does not make the dispatch, the session runs
-the three steps in its own window and its reply names what refused it.
+agent holds no question tool, so ⛔ **the session keeps every question**. The planner holds each open
+question to [the test § The loop states](03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+first. One that passes is recorded, and the plan is written with the option taken. It returns each
+of the rest with its options, keeping the plan and the research but no implementation plan and no
+test plan; the session puts it to the person and dispatches a fresh planner whose brief carries the
+answer, which writes both. The session also keeps the go of step 4, the project's practice record,
+and every write to the tracker or the host, and it makes no edit before it has read the
+implementation plan and the test plan the planner kept. Where the harness does not make the
+dispatch, the session runs the three steps in its own window and its reply names what refused it.
 
 Each step is held where a carrier can hold it. A built check at `implement` is refused once the
 research is kept; the implementation plan is refused before the practice note, where it cites none,
-and while the note holds
+where it does not name, by its id, each
+recorded choice taken at the design, and while the note holds
 [a conflict the person has not answered](65-s59-the-practices-a-projects-software-is.md#which-entries-of-the-record-are-read);
 and the approach ask is refused where its plan is not the kept one. A question the surface
 puts to the person about the item's content before the first edit comes before the plan, so the
@@ -465,6 +473,8 @@ what is missing and what moved since the plan, and exits zero only where the con
 documents are kept, the test plan states the condition's criteria, and the tree's head descends from
 the commit the plan was kept at: documents over a head that does not are reported stale, and the
 research is run again. `reject`, `outcome`, `answer` and `rejected` keep and read the rejected-set
-record of a deeper round, and `decide --deeper` lists that round's workers. What a worker found,
+record of a deeper round, and `decide --deeper` lists that round's workers. `choice`, `choices` and
+`drop-choice` keep, list and drop a choice a role took without asking, `read-choice` keeps the
+review's reading of one, and `answer-choice` keeps the person's answer to one. What a worker found,
 whether the implementation plan answers the item, and whether a planned test would show its
 criterion, are the implementing role's reading. The carrier holds none of them.

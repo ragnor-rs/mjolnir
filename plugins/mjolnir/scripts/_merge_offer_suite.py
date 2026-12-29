@@ -333,6 +333,36 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], resolved: reader.Con
           proof.NO_ISSUE.lower().startswith(NO_ISSUE), proof.NO_ISSUE)
 
 
+def _hold_the_choices(check: Callable[[str, bool, str], None], resolved: reader.Config, repo: str,
+                      head: str) -> None:
+    import _choices_suite as taken  # noqa: PLC0415
+    import choices  # noqa: PLC0415
+    import qa  # noqa: PLC0415
+
+    path = choices.path_of(resolved, repo, "7")
+    named = f"{_FACTS}\n- {taken.a_choice()['choice']}"
+
+    def offered(facts: str) -> str:
+        body = qa.write_into("# A change\n", qa.sections(*qa.proven_at(resolved, ["7"], repo, False)))
+        try:
+            compose(resolved, _CHANGE, head, ["7"], repo, body, facts, None,
+                    host=planted_hosts._a_host(comments=None, head=head, code=0))  # noqa: SLF001
+        except OfferError as error:
+            return str(error)
+        return "offered"
+
+    choices.take(path, "7", taken.a_choice())
+    choices.read_as(path, "d1", choices.HOLDS, head)
+    check("⛔ no offer is composed over facts that leave a listed choice out",
+          "leaves out" in offered(_FACTS), offered(_FACTS))
+    check("and one is over facts that name it", offered(named) == "offered", offered(named))
+    choices.read_as(path, "d1", choices.FAILS, head, "subject", "it renames a command")
+    said = offered(f"{named}. {choices.DECIDE}")
+    check("⛔ nor while a choice the review read as the person's waits for them",
+          "question of its own" in said and "renames a command" in said, said)
+    os.remove(path)
+
+
 def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
     import _product_documents_suite  # noqa: PLC0415
     import config as reader  # noqa: PLC0415
@@ -360,7 +390,8 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
 
         head = ledger.head(repo)
         section = qa.section(*qa.proven_at(reader.load(project), ["7"], repo, False))
-        body = qa.into("# A change\n", section)
+        body = qa.write_into("# A change\n", qa.sections(
+            *qa.proven_at(reader.load(project), ["7"], repo, False)))
 
         def composed(resolved: reader.Config, facts: str = _FACTS, at: str = head,
                      comments: list[str] | None = None, on_host: str = head,
@@ -388,7 +419,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         words = "The bundle holds. Evidence held from an earlier commit: c1 from `aaaaaaaaaaaa`."
 
         def held_ask(*_given: object, **_named: object) -> reader.Block:
-            return {"put": True, "offer": True, "summary": words}
+            return {"put": True, "offer": True, "summary": words, "choices": []}
 
         with mock.patch.object(qa, "asked", held_ask):
             held_put, held_why = composed(resolved)
@@ -399,6 +430,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         check("and what it prints is what the hook and the recorder recognise",
               put is not None and read_offer(put) == Offer(_CHANGE, head, _digest(
                   _CHANGE, head, said.split("\n\nChange: ")[0])), why)
+        _hold_the_choices(check, resolved, repo, head)
         answered = merge_record.record_body(CHECK, "it works", "a-person", "x", head, merge_record.APPROVED)
         declined = merge_record.record_body(CHECK, "it fails", "a-person", "x", head, "declined")
         for label, attempt, fragment in (
@@ -425,7 +457,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             check(f"{label}: no offer is composed, saying why",
                   attempt[0] is None and fragment in attempt[1], f"{attempt}")
 
-        none_behind = qa.into("# A change\n", qa.section(
+        none_behind = qa.write_into("# A change\n", qa.sections(
             *qa.proven_at(reader.load(project), [], repo, True)))
         put, _before = compose(with_done(CHECK), _CHANGE, head, [], repo, none_behind,
                                _NO_ISSUE_FACTS, host=planted_hosts._a_host(head=head),  # noqa: SLF001
