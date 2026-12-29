@@ -4967,7 +4967,7 @@ def self_test() -> int:
           f"answered {mapped_default!r}")
     said_of_a_typo = _refusal_said(_a_stated_default(_a_valid_example(), default_from="ordre"))
     check("a default read from no facet is refused naming `order` among what it takes",
-          re.search(rf"\b{BY_ORDER}\b", said_of_a_typo) is not None, said_of_a_typo)
+          f"`{BY_ORDER}`" in said_of_a_typo, said_of_a_typo)
     published = default_facts["enums"].get(f"{GROUPING_KEY}.{DEFAULT_FROM_KEY}")
     check("⛔ the surface publishes `order` and every facet that lists its values as what a "
           "grouping default is read from",

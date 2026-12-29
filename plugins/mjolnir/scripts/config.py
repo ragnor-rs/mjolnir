@@ -6126,6 +6126,7 @@ CONTEXTUAL = {
     # the done library would have been enforced as the readiness one.
     "done.check",
     "done.answered_by",
+    "work_item.grouping.default_from",
 }
 
 
