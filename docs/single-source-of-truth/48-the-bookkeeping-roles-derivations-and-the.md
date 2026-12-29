@@ -40,10 +40,10 @@ What it holds, each being a derivation rather than a verdict about a project:
   interchangeable in both directions, an artifact failing the entry form and an entry failing the
   artifact's.
 - **One entry read out of a store whose admission never ran, and the standing it is reported
-  under.** Both are
-  [schema § 25](../../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#what-a-reader-does-with-a-store-whose-admission-never-ran)'s.
-  The suite asserts the lenient reading over the shape the measured store actually holds and asserts
-  the strict one beside it: an entry in the form with a field missing is still refused, and the same
+  under.** Both are [schema §
+  25](../../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#what-a-reader-does-with-a-store-whose-admission-never-ran)'s.
+  The suite asserts the lenient reading over the one foreign shape the carrier reads and asserts the
+  strict one beside it: an entry in the form with a field missing is still refused, and the same
   store-shaped entry a reading accepts is still refused at the point of **writing**, so the lenient
   reader is not a second way in.
 
@@ -60,14 +60,14 @@ is read rather than enforced.
 
 ### The memory store, the write decision, and the two arms on the index
 
-One of these two arms does not reach the mechanism. Twelve processes each appending one line to
-the index keep all twelve lines **with the lock removed** — a short append is atomic without one —
-so the arm asserting the outcome
-[schema § 25](../../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-index-is-the-one-file-two-sessions-contend-on)
+One of these two arms does not reach the mechanism. Processes each appending one line to the index
+keep every line **with the lock removed** — a short append is atomic without one — so the arm
+asserting the outcome [schema §
+25](../../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-index-is-the-one-file-two-sessions-contend-on)
 states passes over a mechanism that is not there. The second arm holds the mechanism directly: with
 one process holding the lock, a writer calling the carrier's own append must wait. With the `flock`
-call taken out, that is the single assertion in the suite that reddens. Neither stands in for the
-other: the first is what the rule is for, the second is what the rule is.
+call taken out, that is the one assertion that reddens. Neither stands in for the other: the first
+is what the rule is for, the second is what the rule is.
 
 **What the write decision's own arms reach.** That the carrier reads a linked worktree as a tree and
 a checkout as a checkout is asserted over directories git actually made, and every way the decision
@@ -87,18 +87,20 @@ against the tree by whoever reads the fact, the *quoting* kind of judgement.
 right.** The premise is read against the tree by a person or a role, so the suite asserts the
 mapping from the reader's answer to the standing, the refusal of *current* over an entry that states
 no premise, and that a fact an unstated provenance leaves unplaced reads as **repeated** — never as
-measured. That last arm holds the failing-safe value inside the form's own provenance set, which
+`measured`. That last arm holds the failing-safe value inside the form's own provenance set, which
 catches a constant mistyped into a word no reader can place, and also compares that value against
 the literal `measured`, a string written in the suite.
 
 ### What this check deliberately does not hold
 
-- **Whether a save happened at all.** The event before a compaction fires — measured on 2026-12-20
-  under Claude Code 2.1.326 for a manual and an auto compaction, recorded beside
-  [schema § 7's table](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)
-  — and the arm it runs leaves a snapshot where no fresh artifact exists. That is a script's act,
-  held by [its own suite](49-the-compaction-snapshot-and-the-arm-that.md#the-compaction-snapshot-and-the-arm-that-never-blocks); whether the *role* saved before a compaction is still no act for a
-  gate to read. The boundary field says which boundary a save that *was* written was taken at.
+- **Whether a save happened at all.** The event before a compaction fires for a manual and an auto
+  compaction, by [schema § 7's
+  table](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under),
+  and the arm it runs leaves a snapshot where no fresh artifact exists. That is a script's act, held
+  by [its own
+  suite](49-the-compaction-snapshot-and-the-arm-that.md#the-compaction-snapshot-and-the-arm-that-never-blocks);
+  whether the *role* saved before a compaction is still no act for a gate to read. The boundary
+  field says which boundary a save that *was* written was taken at.
 - **Whether a third that ran did its work.** That the tracker is current, that memory was
   refreshed, that the commit carries what it should: each is the port's, the store's or § 6's. What
   this reports is which thirds the project runs and which of their mechanisms are absent.
@@ -109,10 +111,10 @@ the literal `measured`, a string written in the suite.
   handed over, never one taken here: what the suite holds is that *current* and **stale** are told
   apart and that a premise nothing checked cannot arrive as either.
 - **Whether a store's entries are in the shape the store's own tooling writes.** The lenient reading
-  is held over the shape this repository measured, and whether another project's harness writes that
-  shape is a fact about a machine outside the run — the same thing
-  [schema § 25](../../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-carriers-and-what-each-of-them-closes)'s table
-  names as what a pinned carrier owes and nobody holds.
+  is held over one foreign shape, and whether another project's harness writes that shape is a fact
+  about a machine outside the run — the same thing [schema §
+  25](../../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#the-carriers-and-what-each-of-them-closes)'s
+  table names as what a pinned carrier owes and nobody holds.
 - **Whether the artifact is where § 11 says.** The store's path and whether it is committed are the
   configuration reader's, refused there; this reads a file it is handed by path.
 - **Whether the boundary names match the occasions the surface states.** The five names are the

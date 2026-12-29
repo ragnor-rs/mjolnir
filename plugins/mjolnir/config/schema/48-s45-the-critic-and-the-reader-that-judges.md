@@ -5,7 +5,7 @@ criteria read passing by the gate and by a critic: a reader that did not write t
 section states what a critic is. A session that grades its own work skews positive, and a separate
 evaluator tuned to be sceptical is a stronger lever against that than asking the writer to be
 self-critical
-([the measurement](../../../../docs/configuration-surface/50-the-critic-a-reader-that-cannot-write-and.md#the-critic-a-reader-that-cannot-write-and-a-finding-that-counts-only-when-reproduced)).
+([the reasons](../../../../docs/configuration-surface/50-the-critic-a-reader-that-cannot-write-and.md#the-critic-a-reader-that-cannot-write-and-a-finding-that-counts-only-when-reproduced)).
 
 This is no facet and no further leg of the loop: no `carriers` entry answers for it. The toolkit
 ships it as a subagent definition, `plugins/mjolnir/agents/critic.md`, dispatched as

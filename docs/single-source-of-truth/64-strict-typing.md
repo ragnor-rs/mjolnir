@@ -11,11 +11,11 @@ tree around it:
   `typing`, a `# type: ignore` comment or a `# mypy:` inline configuration comment. Each switches
   the checker off for a span of code, and is found by parsing the module rather than by matching
   its text, so a docstring naming one is not a finding.
-- **Nothing in the tree carries a skip.** A tracked `mypy.ini` or `.mypy.ini` anywhere, a
-  `[mypy…]` section of a `setup.cfg` or `tox.ini`, anything a `pyproject.toml` states under
-  `tool.mypy` — by a table header or by a dotted key under `[tool]` or at the root — the retired
-  `tools/typing-baseline.txt` (empty or not), and a flag in the script's own set that excludes a
-  module or stops following its imports each redden.
+- **Nothing in the tree carries a skip.** A tracked `mypy.ini` or `.mypy.ini` anywhere, a `[mypy…]`
+  section of a `setup.cfg` or `tox.ini`, anything a `pyproject.toml` states under `tool.mypy` — by a
+  table header or by a dotted key under `[tool]` or at the root — a `tools/typing-baseline.txt`
+  (empty or not), and a flag in the script's own set that excludes a module or stops following its
+  imports each redden.
 - **One Python version, stated once.** `.python-version` holds the repository's one version as a
   single `MAJOR.MINOR` line, and it is the version every hook and script requires. mypy runs on it
   and checks against it, and a run under any other interpreter, or with no such file tracked,
@@ -57,10 +57,10 @@ The tree is held only after every plant answers as planted.
   an edit that filters the module list before mypy is handed it is a change to the check itself,
   and no plant can stand guard over the code that runs the plants. It is read in review.
 - **The interpreter a hook is started with.** A hook runs under whatever `python3` the adopter's
-  shell resolves, and the adopter is required to make that the version `.python-version` states;
-  a stock macOS resolves 3.9. Nothing refuses an older interpreter at runtime, so a module using a
-  construct newer than the one the adopter runs fails there, on the adopter's machine, and this
-  gate cannot see it.
+  shell resolves, and the adopter is required to make that the version `.python-version` states; a
+  stock macOS resolves an older one. Nothing refuses an older interpreter at runtime, so a module
+  using a construct newer than the one the adopter runs fails there, on the adopter's machine, and
+  this gate cannot see it.
 - **A file that is not tracked.** The modules are the ones `git ls-files` lists, so a new module is
   first held on the change that adds it — never in a local run before it is staged.
 - **Whether an annotation is the narrowest true one.** `object` where a `TypedDict` would say more

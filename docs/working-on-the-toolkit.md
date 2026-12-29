@@ -41,9 +41,8 @@ puts it:
 That `installPath` is a snapshot copy, and it is vestigial. It is written once, at install, and
 pinned to the recorded `gitCommitSha`. Nothing refreshes it: `plugin marketplace update` leaves it
 alone, and `plugin update` is version-gated, so it reports the plugin already at its latest version
-while the snapshot stays where it was. Measured in this repository: the snapshot was byte-identical
-to its pinned commit, three commits behind the branch tip, and differed from the tree in six of its
-seven files.
+while the snapshot stays where it was. So the snapshot is identical to its pinned commit and falls
+further behind the tree with every later commit.
 
 ## What a session actually serves
 

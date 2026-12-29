@@ -34,20 +34,21 @@ reworded into its opposite ([`schema.md § 38 → The three
 kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-three-kinds-of-check-and-the-one-that-is-admitted-with-a-warning)).
 
 This repository states a target for the whole file beside the one for a section, in each class of
-`documents.budget`. A document over it is split into an index and parts, by
-[`schema.md § 38 → A document's size`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states),
+`documents.budget`. A document over it is split into an index and parts, by [`schema.md § 38 → A
+document's
+size`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states),
 or named in the baseline with its size. The target for what every session loads is the person's: 100
 tokens for each skill or agent description, plus the hook's tables. A run inside a worktree reads a
 few tokens more than one in a checkout, since the hook adds a sentence naming the tree.
-`documents.copied_words` is 12, the length the copies in the skills and documents were measured with.
+`documents.copied_words` is 12, the shortest run of words that counts as a copy in the skills and
+documents.
 
 Two runs, each answering one question. `Documents carrier` reads a project built for it and answers
 about the **carrier**: every arm reddens on its planted violation and every exemption stays green,
 which is the answer an adopter whose `documents.carrier` is `none` can still get. `Documents` reads
-*this* tree and answers about **these** documents, since most of what this repository ships is
-prose and a facet held only through its carrier's suite is a facet nothing has ever run over real
-text ([`schema.md
-§ 38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)).
+*this* tree and answers about **these** documents, since most of what this repository ships is prose
+and a facet held only through its carrier's suite is never run over real text ([`schema.md §
+38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)).
 
 ### What this check deliberately does not hold
 
@@ -64,11 +65,11 @@ text ([`schema.md
 - **Whether a document is true.** Every check here is structural. A row that is current, an edge
   that resolves and a table that renders say nothing about whether the sentences are right.
 - **Where in a document a forbidden name appears.** The forbidding kind reads every line of a
-  governed document, fenced lines and shown examples among them, so a project that documents its
-  own forbidden name is refused on the sentence that forbids it, as is the implementation this kind
-  was read out of. The remedy is the pattern rather than a scope: an entry states an expression, so
-  a project in that position narrows it ([`schema.md § 38 → The
-  three kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-three-kinds-of-check-and-the-one-that-is-admitted-with-a-warning)).
+  governed document, fenced lines and shown examples among them, so a project that documents its own
+  forbidden name is refused on the sentence that forbids it. The remedy is the pattern rather than a
+  scope: an entry states an expression, so a project in that position narrows it ([`schema.md § 38 →
+  The three
+  kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-three-kinds-of-check-and-the-one-that-is-admitted-with-a-warning)).
 - **The `derived_from` edge against the text.** Content that flowed in obliges no citation, so
   that edge is held acyclic where a row states it and never compared with any document's words
   ([`schema.md § 38 → The two
@@ -77,12 +78,12 @@ text ([`schema.md
   from `git ls-files`, so a file nobody has added is outside every check here — and a project that
   narrows its globs narrows the check with them, which is visible in its own configuration and
   nowhere else.
-- **What a renderer other than the code host's would do.** The block properties were measured
-  against one renderer. A different one may break a block this passes, and nothing here reports it.
+- **What a renderer other than the code host's would do.** The block properties are those of one
+  renderer. A different one may break a block this passes, and nothing here reports it.
 - **A mention whose meaning depends on which document it is in.** A row states one spelling for the
   document it is about, so a project where one file's name counts only in a particular form inside
   two particular others cannot say that. What a key for it would have to carry is in
-  [`configuration-surface.md`](../configuration-surface/42-the-document-checks-and-why-they-are-a.md#two-keys-the-edges-needed).
+  [`configuration-surface.md`](../configuration-surface/42-the-document-checks-and-why-they-are-a.md#two-keys-the-edges-need).
 - **A link nobody intended, in a document no row restricts.** A document with no row, or whose row
   states `may_name: null`, may name anything, so the two edge checks say nothing about it. The run
   counts the documents that have a row and names every `null` one. Where no row restricts a document

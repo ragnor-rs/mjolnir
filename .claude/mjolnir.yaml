@@ -748,7 +748,7 @@ documents:
       - {file: "docs/artifacts.md", unit: "the-artifacts", lines: 65, tokens: 3260}
       - {file: "docs/configuration-surface.md", unit: "the-parts", lines: 215, tokens: 4379}
       - {file: "docs/configuration-surface/03-the-axes-and-why-each-is-independent.md", unit: "the-axes-and-why-each-is-independent", lines: 230, tokens: 4760}
-      - {file: "docs/configuration-surface/06-the-tracker-port-part-2.md", unit: "what-building-the-issue-implementation-established", lines: 55, tokens: 2130}
+      - {file: "docs/configuration-surface/06-the-tracker-port-part-2.md", unit: "what-the-issue-tracker-answers-and-where-each-answer-is-read", lines: 55, tokens: 2130}
       - {file: "docs/configuration-surface/09-the-work-item-facets-and-the-absent-case.md", unit: "the-work-item-facets-and-the-absent-case", lines: 102, tokens: 2136}
       - {file: "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md", unit: "the-threshold-the-window-is-read-against", lines: 119, tokens: 2247}
       - {file: "docs/configuration-surface/58-the-item-pipeline-legs-run-as-agents-of.md", unit: "the-item-pipeline-legs-run-as-agents-of-their-own-entered-by-the-session-holding-the-claim", lines: 95, tokens: 2231}
@@ -772,7 +772,7 @@ documents:
       - {file: "docs/single-source-of-truth/37-the-install-half-what-the-toolkit-writes.md", unit: "the-install-half-what-the-toolkit-writes-into-a-project", lines: 133, tokens: 2623}
       - {file: "docs/single-source-of-truth/40-the-rail-under-the-authorship-rule-and-the.md", unit: "the-rail-under-the-authorship-rule-and-the-three-halves-it-does-not-reach", lines: 101, tokens: 2134}
       - {file: "docs/single-source-of-truth/51-the-restoring-roles-readings-and-the.md", unit: "the-restoring-roles-readings-and-the-negative-no-sibling-suite-asserts", lines: 123, tokens: 2651}
-      - {file: "docs/test-first-for-a-model-writer/02-the-sources-and-what-each-one-measured-on.md", unit: "model-writers", lines: 16, tokens: 2082}
+      - {file: "docs/test-first-for-a-model-writer/02-the-sources-and-the-work-each-one.md", unit: "model-writers", lines: 16, tokens: 2082}
       - {file: "plugins/mjolnir/config/schema.md", lines: 540, tokens: 7951}
       - {file: "plugins/mjolnir/config/schema/03-the-loop.md", lines: 1136, tokens: 21984}
       - {file: "plugins/mjolnir/config/schema/03-the-loop.md", unit: "what-carries-the-item-forward-and-where-it-stops-to-ask", lines: 419, tokens: 8315}

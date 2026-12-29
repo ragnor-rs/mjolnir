@@ -29,8 +29,9 @@ example is written that way rather than given a query to look tidy.
 
 A project that keeps an ordering is asked nothing when a start names no item. The start works the
 first open milestone of the stated order, or ends and says what holds each issue of it, by
-[`schema.md § 12 → A start with nothing named`](../../plugins/mjolnir/config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated).
+[`schema.md § 12 → A start with nothing
+named`](../../plugins/mjolnir/config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated).
 Closing the milestone is what moves the work to the next one. A recorded plan is followed only where
-its step names work that can be taken now, by
-[`§ 12 → The plan, and what the start does over each step`](../../plugins/mjolnir/config/schema/15-s12-ordering.md#the-plan-and-what-the-start-does-over-each-step),
-since a question over a stale plan stopped the session with nobody there to answer it.
+its step names work that can be taken now, by [`§ 12 → The plan, and what the start does over each
+step`](../../plugins/mjolnir/config/schema/15-s12-ordering.md#the-plan-and-what-the-start-does-over-each-step),
+since a question over a stale plan stops the session with nobody there to answer it.

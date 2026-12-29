@@ -54,7 +54,7 @@ an entry. The researcher and the web reader each answer a question their brief b
 a role that writes at its own level. That is the well-scoped agent work the guidance gives `sonnet`,
 at the effort it starts that family at, which puts them on `sonnet` at `medium`. The readings behind
 each row are in
-[the measurement](../../../../docs/configuration-surface/74-the-level-a-role-runs-at-and-what-the.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
+[the reasons](../../../../docs/configuration-surface/74-the-level-a-role-runs-at-and-what-the.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
 Setup writes the five rows out into the configuration it proposes, each half a value, so a reader of
 the file sees each agent's level, a lowering included, and never an absence.
 
@@ -123,8 +123,8 @@ starts Opus at `medium` and takes a higher effort where the gain is worth the co
 judges that it is for a text every later leg pays for, and no measurement stands behind that
 judgement. The guidance calibrates effort per model, so a level read off one model's guidance says
 nothing of another's, a newer model of the same family included. A project that wants more states
-it. The readings behind the default, and their date, are
-[the measurement](../../../../docs/configuration-surface/74-the-level-a-role-runs-at-and-what-the.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
+it. The sources behind the default are in
+[the reasons](../../../../docs/configuration-surface/74-the-level-a-role-runs-at-and-what-the.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
 
 ### A level follows what the change can break
 

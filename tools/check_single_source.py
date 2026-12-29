@@ -195,13 +195,12 @@ CITATION = re.compile(r"\]\((?P<path>" + SURFACE_PATH + r")#(?P<anchor>[^)\s]+)\
 # neither pattern -- the citing document is the target where it is absent.
 DOCUMENT_CITATION = re.compile(r"\]\((?P<path>[^)\s#]*\.md)?#(?P<anchor>[^)\s]+)\)")
 
-# The two homes a ruling's outcome may have. `the skill` is permitted only
-# alongside one of them, for a role whose outcome is split between the surface
-# and the skill that carries it.
+# The one home a ruling's outcome may have. `the skill` is permitted only
+# alongside it, for a role whose outcome is split between the surface and the
+# skill that carries it.
 OUTCOME_IN_SURFACE = re.compile(
     r"\[schema § (?P<section>[^\]]+)\]\((?P<path>" + SURFACE_PATH + r")#(?P<anchor>[^)]+)\)"
 )
-OUTCOME_IN_WORK_ITEM = re.compile(r"#(?P<number>\d+), until extracted")
 # The ordinal a section label opens with, where it has one: `6`, `4.1`, and the
 # `10 → Where a tree is created` form the documents already use in prose. What
 # is cross-checked is the top-level number, which is what an anchor resolves to.
@@ -966,7 +965,7 @@ def ruling_rows(tree: Tree) -> tuple[list[str], list[tuple[str, int, str]]]:
     return [], rows
 
 
-def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
+def check_outcomes_live_in_the_surface(tree: Tree) -> list[str]:
     refusal, numbered = ruling_rows(tree)
     if refusal:
         return refusal
@@ -1027,17 +1026,13 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
                     f"§ {here or 'no unnumbered section'}. "
                     "The heading and the link must name the same home."
                 )
-        if OUTCOME_IN_WORK_ITEM.search(cell):
-            found = True
         if not found:
             problems.append(
                 f"{path}: ruling {ruling} names no home this check recognises: {cell!r}. "
-                "An outcome lives in the surface, or in a numbered work item marked "
-                "`until extracted`, and nowhere else."
+                "An outcome lives in the surface and nowhere else."
             )
             continue
         residue = OUTCOME_IN_SURFACE.sub("", cell)
-        residue = OUTCOME_IN_WORK_ITEM.sub("", residue)
         residue = residue.replace(OUTCOME_ALSO_IN_SKILL, "")
         residue = re.sub(r"[\s,.]", "", residue)
         if residue:
@@ -1907,7 +1902,7 @@ CHECKS = [
     ("every document has a role", check_every_document_has_a_role),
     ("citations resolve", check_citations_resolve),
     ("no orphan section", check_no_orphan_section),
-    ("outcomes live in the surface or a work item", check_outcomes_live_in_one_of_two_places),
+    ("outcomes live in the surface", check_outcomes_live_in_the_surface),
     ("binding statements cite the surface", check_binding_statements_cite_the_surface),
     ("configurations match the surface", check_configurations_match_the_surface),
     ("no citation names a container", check_no_citation_names_a_container),
@@ -2555,12 +2550,6 @@ def _plant_in_an_outcome_cell(tree: Tree, mutate: Callable[[str], Optional[str]]
 
 
 def _plant_an_outcome_in_a_work_item(tree: Tree) -> Tree:
-    """The green side: the second home an outcome is allowed, on its own.
-
-    ⛔ Live in the table today and therefore covered **incidentally**, which is
-    not a plant: a carve-out nothing can fail is a carve-out nobody checked, and
-    this one is the arm that lets a ruling land before its facet is extracted.
-    """
     _plant_in_an_outcome_cell(
         tree,
         lambda cell: "#4242, until extracted",
@@ -3326,10 +3315,12 @@ VIOLATIONS = [
     ("no orphan section", "a subsection nothing motivates", _plant_orphan_subsection),
     ("no citation names a container", "a citation of a container section", _plant_citation_of_a_container),
     ("the footprint covers what is walked", "a file the report skips", _plant_file_the_footprint_cannot_measure),
-    ("outcomes live in the surface or a work item", "a cell with no home", _plant_outcome_with_no_home),
-    ("outcomes live in the surface or a work item", "a cell with a second home", _plant_outcome_with_a_second_home),
-    ("outcomes live in the surface or a work item", "a number against the wrong anchor", _plant_outcome_number_against_wrong_anchor),
-    ("outcomes live in the surface or a work item", "a named section against the wrong anchor", _plant_outcome_named_section_against_wrong_anchor),
+    ("outcomes live in the surface", "a cell with no home", _plant_outcome_with_no_home),
+    ("outcomes live in the surface", "a cell with a second home", _plant_outcome_with_a_second_home),
+    ("outcomes live in the surface", "a work item in place of the surface",
+     _plant_an_outcome_in_a_work_item),
+    ("outcomes live in the surface", "a number against the wrong anchor", _plant_outcome_number_against_wrong_anchor),
+    ("outcomes live in the surface", "a named section against the wrong anchor", _plant_outcome_named_section_against_wrong_anchor),
     ("binding statements cite the surface", "a statement citing nothing", _plant_uncited_binding_statement),
     ("binding statements cite the surface", "a statement citing no section", _plant_binding_statement_citing_no_section),
     ("configurations match the surface", "an undeclared key in this project's own config", _plant_undeclared_key),
@@ -3355,7 +3346,7 @@ VIOLATIONS = [
     ("ruling ordinals are unique and contiguous",
      "a ruling in its own unit repeating a table's ordinal",
      _plant_a_unit_ruling_repeating_a_table_ordinal),
-    ("outcomes live in the surface or a work item", "a ruling in its own unit with no home",
+    ("outcomes live in the surface", "a ruling in its own unit with no home",
      _plant_a_unit_ruling_with_no_home),
     ("the index lists every part as it stands", "a part the index does not list",
      _plant_a_part_the_index_omits),
@@ -3444,9 +3435,7 @@ EXEMPTIONS = [
      _plant_surface_citation_shown_as_an_example),
     ("binding statements cite the surface", "a statement shown as an example rather than written",
      _plant_a_binding_statement_shown_as_an_example),
-    ("outcomes live in the surface or a work item", "the work-item home, on its own",
-     _plant_an_outcome_in_a_work_item),
-    ("outcomes live in the surface or a work item", "the skill named beside a home, not instead of one",
+    ("outcomes live in the surface", "the skill named beside a home, not instead of one",
      _plant_an_outcome_also_in_a_skill),
     ("citations resolve", "a line range into the surface, which the host resolves",
      _plant_a_line_range_into_the_surface),
@@ -3470,7 +3459,7 @@ EXEMPTIONS = [
      "a bare name about another project", _plant_a_bare_name_about_another_project),
     ("ruling ordinals are unique and contiguous", "a ruling's form shown inside a fence",
      _plant_a_ruling_shown_inside_a_fence),
-    ("outcomes live in the surface or a work item", "a ruling's form shown inside a fence",
+    ("outcomes live in the surface", "a ruling's form shown inside a fence",
      _plant_a_ruling_shown_inside_a_fence),
 ]
 

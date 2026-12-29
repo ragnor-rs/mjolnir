@@ -5,9 +5,9 @@ credential and no network. The rule is
 [schema § 16](../../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
 
 It has no subject in this repository: no tier this project states has a dependency § 16 makes a
-subject of, and the reader refuses `executed.carrier: command` beside a tier list naming none. A
-run here can still drop a block of assertions and exit zero. A search on 2026-12-29 found seven
-suites that do, which is no proof that there are no others:
+subject of, and the reader refuses `executed.carrier: command` beside a tier list naming none. A run
+here can still drop a block of assertions and exit zero. These suites do, and that there are no
+others is not established:
 
 | Suite | When it asserts less |
 |---|---|
@@ -39,17 +39,17 @@ whose output cannot be read is a count nobody established, reported as unanswere
 [§ 11](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)'s rule,
 since a tier nobody could ask reads exactly like a tier that ran nothing.
 
-It plants both sides, and keeps the two kinds of green plant apart in its own labels.
-Violations that must redden — a tier that executed nothing against a non-zero declaration, the same
-with no precondition and no skip reason to name, and a skip stating a count and nothing else — and
-green plants of two kinds. The **exclusions** each name a guard in the rule: an unset floor, a tree
-declaring no case at all, and a reasonless skip of zero cases. Each is verified by substituting
-what the guard carves out — the unset floor read as the floor the rule judges, the zero
-declaration read as a count, the zero skip read as a skip — because deleting the arm instead raises
-on an unset floor rather than reddening. The **narrowness** plants have no guard to switch off —
-more executed than declared, and every declared case executed — and assert that the rule never
-grew an arm that would catch them; they are not verified exclusions. Each violation is verified by
-replacing the branch it names with a constant and watching it go green.
+It plants both sides, and keeps the two kinds of green plant apart in its own labels. Violations
+that must redden — a tier that executed nothing against a non-zero declaration, the same with no
+precondition and no skip reason to name, and a skip stating a count and nothing else — and green
+plants of two kinds. The **exclusions** each name a guard in the rule: an unset floor, a tree
+declaring no case at all, and a reasonless skip of zero cases. Each is verified by substituting what
+the guard carves out — the unset floor read as the floor the rule judges, the zero declaration read
+as a count, the zero skip read as a skip — because deleting the arm instead raises on an unset floor
+rather than reddening. The **narrowness** plants have no guard to switch off — more executed than
+declared, and every declared case executed — and assert that the rule has no arm that would catch
+them; they are not verified exclusions. Each violation is verified by replacing the branch it names
+with a constant and watching it go green.
 
 The half of the run that reports rather than judges is asserted too, since a reporting function
 returning nothing passes every plant above. Each state is held against a phrase its report has to
@@ -98,8 +98,9 @@ is asserted there too, refused rather than read as zero executed.
   and the reader refuses it with the key named. What that gives up is stated rather than
   discovered: a project wanting coverage enforcement has no key here for it.
 - **Whether a stated precondition holds.** `requires:` is named in the verdict and never evaluated —
-  evaluating one is #66's. So a run can name the dependency the cases wanted and be wrong about
-  whether it was there.
+  evaluating one is [schema §
+  17](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s.
+  So a run can name the dependency the cases wanted and be wrong about whether it was there.
 - **Whether the skip reason is a good one.** Any non-blank text after a skip's count is a reason,
   so a skip is never a bare number; whether the reason is honest is a reviewer's. Two leniencies
   sit beside it, both fail-open: a skip of **zero** cases needs no reason, since nothing is folded
@@ -110,8 +111,10 @@ is asserted there too, refused rather than read as zero executed.
   with no verdict, so a project that has a degrading tier and has not written the facet is held to
   nothing. The reader reports the absence in `unavailable` rather than leaving it silent.
 - **Which run the counts came from.** The two commands run when this check runs, so a report command
-  that replays an older run's output is read as this run's. That is #66's `invalidate:` — a cached
-  pass is the local half of the same honesty.
+  that replays an older run's output is read as this run's. Defeating a replayed pass is the
+  `invalidate:` of [schema §
+  17](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#what-a-pass-does-not-prove-and-the-command-that-defeats-a-stale-one)
+  — a cached pass is the local half of the same honesty.
 - **Whether `host.checks` names this workflow.** Held, by the `Host checks drift` gate
   [recorded under its own heading](23-the-facet-against-the-workflow-files-it.md#the-facet-against-the-workflow-files-it-describes) rather than by this one
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)).

@@ -1,9 +1,10 @@
 ## What a stopped stack leaves, stated by the project rather than guessed
 
 **A stack that is down is not a stack that is gone.** `teardown` stops what a tree started and
-`resource_up` answers whether it is still up, so a landed tree could be released with both green
-while a data volume and images stayed on the machine (#894). Three keys close it, at
-[`schema.md § 10 → What a stopped stack leaves`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves).
+`resource_up` answers whether it is still up, so with those two alone a landed tree is released with
+both green while a data volume and images stay on the machine. Three keys close it, at [`schema.md §
+10 → What a stopped stack
+leaves`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves).
 
 - **Listing and removing are two keys.** A project that wants the leftovers named and never removed
   states the first alone, and the report says that is why they stay.

@@ -1,8 +1,7 @@
 ## What a pass does not prove: six shapes
 
-[#66](https://github.com/ragnor-rs/mjolnir/issues/66) named two of these; the facet they were
-written into is
-[`schema § 17`](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts).
+The facet that reads these is [`schema §
+17`](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts).
 The shapes are:
 
 | the shape | how it happens | what defeats it |
@@ -11,7 +10,7 @@ The shapes are:
 | a **suite that never ran** — its dependency was absent and skipping is correct | suites gated on an environment variable nobody set, [covered in the sibling document](../configuration-surface/16-a-tier-that-executed-nothing-and-the-build.md#a-tier-that-executed-nothing-and-the-build-that-said-so) rather than here | the executed count, which is [`schema § 16`](../../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran) |
 | the **wrong root** | only the host's invocation reproduces the finding | [the root](01-a-verdict-is-a-command-a-root-and-a.md#a-verdict-is-a-command-a-root-and-a-condition), stated with the command |
 | the **wrong tree** | a constant container name sends every exec to whichever stack holds that name — the linters then report on another branch and exit zero | [`schema § 10 → Which tree a verdict belongs to`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to) |
-| a command that **repairs what it judges** | the command carries `--fix` or `--write`, or a host workflow runs the rewriting form and reports the diff | nothing in the facet today |
+| a command that **repairs what it judges** | the command carries `--fix` or `--write`, or a host workflow runs the rewriting form and reports the diff | nothing in the facet |
 | a **deploy** that replays | a named volume over the content directory is seeded from the image only while it is empty, so a deploy pulls a new image and serves the old code | emptying the volume — a state to destroy, not a form of a command |
 
 A form of the command cannot be what defeats staleness. Two staleness defeats

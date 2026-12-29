@@ -20,7 +20,6 @@ disagreement without resolving it.
 
 **Where a version string lives is a different question, and the answers have two ends.** A project
 may carry a declared list of release files — some of them patterns, one a kind the release step
-knows how to write, one marked optional — which is
-[#36](https://github.com/ragnor-rs/mjolnir/issues/36)'s subject. Or the code is the
-artifact, an image is a build product, and a deployment is identified by the commit it was built
-from. The two are not in conflict — they are the two ends of #36's axis.
+knows how to write, one marked optional. Or the code is the artifact, an image is a build product,
+and a deployment is identified by the commit it was built from. The two are not in conflict: they
+are the two ends of one axis.

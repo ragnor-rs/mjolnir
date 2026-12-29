@@ -7,7 +7,7 @@ where the project runs [§ 42](45-s42-whether-the-work-is-already-built-and.md#4
 step, and the code the change will touch. Done in one window, that research re-reads files and
 fills the window the implementation then has to work in. Workers in separate contexts return
 compressed findings instead, at a cost in tokens that only a large item repays
-([the measurement](../../../../docs/configuration-surface/53-an-items-research-handed-to-workers-that.md#an-items-research-handed-to-workers-that-cannot-write)).
+([the reasons](../../../../docs/configuration-surface/53-an-items-research-handed-to-workers-that.md#an-items-research-handed-to-workers-that-cannot-write)).
 
 This is no facet and no further leg of [§ The loop](03-the-loop.md#the-loop): no `carriers` entry answers for it.
 The implementing role reads it, in its own step 3, on **every item**: whether workers do it or the

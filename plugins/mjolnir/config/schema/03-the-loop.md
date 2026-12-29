@@ -96,7 +96,7 @@ absent-reviewing-role bullet below).
 **The surface's axes are independent:** the work-item tracker (§3), the code host (§2), the code
 root (§1), each role's carrier (§7), language/register/audience per artifact (§8), and the branch
 model (§10). The list is the statement; it carries no count, because a count restated elsewhere
-drifts the moment an axis is added. The measurements that forced each to be independent are in
+drifts the moment an axis is added. The reasons each is independent are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface/03-the-axes-and-why-each-is-independent.md#the-axes-and-why-each-is-independent).
 
 ### What carries the item forward, and where it stops to ask
@@ -105,7 +105,7 @@ drifts the moment an axis is added. The measurements that forced each to be inde
 the route runs on. A role that waits to be asked is skipped whenever nobody asks, and a skipped
 role reads exactly like one that ran — the change lands either way, and what is lost is every
 check the skipped role owns, as measured on this repository
-([the measurement](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#the-loop-does-not-continue-itself)).
+([the reasons](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#the-loop-does-not-continue-itself)).
 
 | leg | entered by | on |
 |---|---|---|
@@ -233,7 +233,7 @@ reading of criteria, and an outcome is not one.
 acts on** — so neither the end of the returns nor a merge nobody was asked about rests on the
 session's reading of its own work. Agents grading their own output skew positive, and the
 self-reading was admissible only while it merged nothing
-([the measurement](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#three-rulings-a-verified-loop-could-not-pass-and-what-each-one-kept)).
+([the reasons](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#three-statements-a-verified-loop-meets-and-what-keeps-the-reason-each-one-gives)).
 **An asked merge is not held to it**: the person decides on what the merge ask discloses, exactly as
 below, and a project stating no merge setting has its merge asked whether or not its change has
 reached this state. Nor is a merge made on [an approval the person gave in
@@ -977,6 +977,8 @@ content itself.
 § 6 makes for commit history and [§ 8](11-s8-language-register-audience--per-artifact.md#prose-line-width) makes for prose that predates a width: a
 document comes under this rule where somebody is editing it anyway. Nothing here licenses a sweep
 that rewrites every document, which is why a gate holding this reads the lines a change **adds**.
+A project may hold a set of its documents to the rule whole, old lines included, and its gate then
+reads every line of them.
 
 [§ 3](06-s3-tracker-port.md#a-duplicate-is-folded-into-the-item-never-a-second-item-filed)'s default applies this to a
 work item's body: `rewrite` keeps nothing of what the body stated earlier. Its `append` mode is not
@@ -1138,7 +1140,7 @@ cannot tell the break from any other uncommitted edit to the same file and takes
 a file nothing tracks it does nothing at all — so the break survives into the tree with every check
 green. Confirming the red is not the whole of it: a break the assertion reddens on by another route
 leaves the test believed and unexercised, as measured on this repository's own checks
-([the measurement](../../../../docs/single-source-of-truth/52-a-check-that-carries-the-mode-is-asserted.md#a-check-that-carries-the-mode-is-asserted-to-redden-on-a-violation)).
+([the reasons](../../../../docs/single-source-of-truth/52-a-check-that-carries-the-mode-is-asserted.md#a-check-that-carries-the-mode-is-asserted-to-redden-on-a-violation)).
 The same rule for the checks a document role ships is #28's.
 
 **A test is read off what was asked for, never off the implementation it is about to judge.**
@@ -1200,7 +1202,7 @@ the defect is.
 [§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls):
 **a coverage figure**, **the naming a case file carries**, **the layout cases sit in**, and **the
 suffix that marks a tier**. Each is a real decision and none of them generalises
-([the measurement](../../../../docs/configuration-surface/14-the-unit-tier-and-why-its-rules-are-on-the.md#the-unit-tier-and-why-its-rules-are-on-the-surface)).
+([the reasons](../../../../docs/configuration-surface/14-the-unit-tier-and-why-its-rules-are-on-the.md#the-unit-tier-and-why-its-rules-are-on-the-surface)).
 The suffix is also a tier boundary, so a project leaving it unwritten has a tier nothing downstream
 can see and its own build cannot run unaided.
 

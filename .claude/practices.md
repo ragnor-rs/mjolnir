@@ -31,6 +31,16 @@ still falls short
 
 Looked up at: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
+## A document under docs/ states what is true now and carries no history of any kind
+
+Applies to: every document under docs/
+
+no date, commit, issue or pull request number, version a test ran on, measurement told as an event,
+account of who decided what, or former state; the evidence goes on the pull request, and a limit
+learned from a measurement is stated as a present-tense fact
+
+Stated by the person on: 2026-12-29
+
 ## How deeply a change is reviewed follows the areas it touches and its risk, never its size alone
 
 Applies to: choosing reviewers, critics or review depth for a change

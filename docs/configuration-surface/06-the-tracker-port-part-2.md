@@ -1,16 +1,16 @@
 ## The tracker port, part 2
 
-### What building the board's implementation measured
+### What the board's host answers
 
-These are the host's own answers, measured for the implementation behind `kind: github-projects`.
-Each one is a shape the implementation takes because of what came back, and none of them is
-derivable from [the operations table](05-the-tracker-port.md#the-tracker-port).
+These are the host's own answers to the implementation behind `kind: github-projects`. Each one is a
+shape the implementation takes because of what comes back, and none of them is derivable from [the
+operations table](05-the-tracker-port.md#the-tracker-port).
 
-| What was asked | What came back |
+| What is asked | What comes back |
 |---|---|
 | the same field asked for **by name** twice in one query | refused outright — `fieldConflict`, *has an argument conflict* — and legal only with an alias on each. So the implementation asks for none by name: it reads a card's whole value connection once and keys the answer on each value's own field name, which has no alias to get wrong and costs one request rather than one per field |
 | a card's values, for a card on a live board | only the columns that **hold** a value: the host-managed ones carry none at all, so a column read as empty and a column the host maintains are the same answer and a write has to be refused by the field's own type rather than by its value |
-| a number that names a pull request | the host's own typename says which of the two it is, and a merged pull request answers with a state no `statuses` list contains. A stronger guard than reading a URL for `/pull/`, and the implementation beside this one takes the weaker route because that is what was measured for it |
+| a number that names a pull request | the host's own typename says which of the two it is, and a merged pull request answers with a state no `statuses` list contains. A stronger guard than reading a URL for `/pull/`, while the implementation beside this one takes the weaker route |
 | a board addressed by an owner's login | resolvable through the owner interface with a fragment per owner kind, so nothing has to know whether an owner is a person or an organisation. Asking the wrong one of the two by name answers an **error** rather than nothing, which is what makes the guess expensive |
 | a board with more items than one page | the page's own cursor, and nothing in the answer that says a list is short. The client's paginate flag follows top-level pages and not a nested connection, so the ceiling is silent: a round total is the signature of an unfollowed cursor |
 | a project number nothing resolves | `NOT_FOUND` with a non-zero exit, which is why an address the reader accepts and the tracker rejects arrives as a failed call naming the owner and the number rather than as an empty board |
@@ -18,17 +18,16 @@ derivable from [the operations table](05-the-tracker-port.md#the-tracker-port).
 | a number sent as that typed scalar | refused in turn: the client's typed field parses an integer and leaves anything else a string, and the untyped one is a string by definition, so a `Float` cannot travel as a variable at all. The number is formatted into the document — safe for one reason that does not generalise, which is that it is a `float` by then and a non-finite one is refused before formatting |
 | the board's items, read immediately after a card was added to it | the card is **absent**, while the item's own card list already carries it — and the host's own count agrees with the short page, `hasNextPage` false. So the one omission a board read can carry is invisible to anything a reader could check, no guard catches it, and what the operation states instead is the bound: a duplicate check run straight after a filing may not see what it just filed |
 
-Both of the last two came out of writing rather than reading, with every read already green, which
-is why the live half of a run through this port is a write and not a report.
+The last two arise from writing rather than reading, and every read is green over them, which is why
+the live half of a run through this port is a write and not a report.
 
-### What building the card implementation established
+### What the card tracker answers, and where each answer is read
 
-*Established*, not measured, per
-[`schema.md § 11 → A report names what it could not establish`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)
-— the implementation behind `kind: trello` speaks the tracker's HTTP interface with a key and a
-token, and this repository's shell holds neither, so nothing below was established by running the
-adapter. Two weaker sources were used instead and are **named per row**, because they do not agree
-everywhere:
+These answers are *established*, not measured, per
+[`schema.md § 11 → A report names what it could not establish`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish).
+The implementation behind `kind: trello` speaks the tracker's HTTP interface with a key and a token,
+and this repository's shell holds neither, so nothing below rests on running the adapter. Two weaker
+sources stand in its place and are **named per row**, because they do not agree everywhere:
 
 - **a live board, through a different interface** — a connector over the same tracker, which reads
   and writes cards but is not the interface the adapter speaks. What it shows about the tracker's
@@ -36,7 +35,7 @@ everywhere:
 - **the published reference** — the tracker's own statement about the interface the adapter does
   speak. Authoritative about the endpoint and unverified against a running one.
 
-| What was asked | What came back | Established by |
+| What is asked | What comes back | Established by |
 |---|---|---|
 | where a card's number lives | the card's URL is `/c/<link>/<number>-<slug>`, and the number opens the last segment; the connector's card carries **no** short-id field at all, which is the table's own row | a live board |
 | what a card's state is | the board's states are its **lists**, and whether a card is archived is a separate fact — so a card in the project's terminal list is not archived and an archived card is still in a list. Both are reported, never collapsed | a live board |
@@ -57,24 +56,24 @@ does not exist comes back as a failed operation naming the call. The second is v
 is not, so the two disagreeing rows — the check-item delete and the labels at creation — are
 implemented.
 
-No call in that adapter has been made to a running host, so the three reference-only rows are the
+No row rests on a call from that adapter to a running host, so the reference-only rows are the
 reference's word and nothing beyond it. What a run of it takes is a board and the pair of variables
-[`examples/trello.yaml`](../../plugins/mjolnir/config/examples/trello.yaml) names, and the shell this
-repository's own roles are handed holds neither, since nothing here is configured for that tracker.
+[`examples/trello.yaml`](../../plugins/mjolnir/config/examples/trello.yaml) names, and the shell
+this repository's own roles are handed holds neither, since nothing here is configured for that
+tracker.
 
 The implementation's own suite cannot answer what the host does with a payload, which is why the
 read half has to be driven against a live board by hand and recorded on the work item: a
 collection past one page read whole, a card's columns out of one query, and the pull-request guard
 refusing a pull request's number.
 
-### What building the issue implementation established
+### What the issue tracker answers, and where each answer is read
 
-*Established*, not measured, for the same reason —
-[`schema.md § 11 → A report names what it could not establish`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)
-— the implementation behind `kind: jira` speaks the
-tracker's own HTTP interface with an account and a token, and this repository's shell holds
-neither. Two weaker sources were used and are **named per row**, because they do not answer the
-same questions:
+These answers are *established*, not measured, for the same reason
+([`schema.md § 11 → A report names what it could not establish`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
+The implementation behind `kind: jira` speaks the tracker's own HTTP interface with an account and a
+token, and this repository's shell holds neither. Two weaker sources stand in its place and are
+**named per row**, because they do not answer the same questions:
 
 - **a live site, through a different interface** — a connector over the same tracker, read
   for the tracker's own shapes and for nothing a site holds. What it shows about those shapes is
@@ -82,12 +81,12 @@ same questions:
 - **the published reference** — the tracker's own statement about the interface the adapter does
   speak. Authoritative about the endpoint and unverified against a running one.
 
-| What was asked | What came back | Established by |
+| What is asked | What comes back | Established by |
 |---|---|---|
 | what an item's identifier is | the project's key and a number, and the key resolves across the **whole site** — so a key from another project answers perfectly rather than being refused, which makes the project key a guard and not a label | a live site |
 | what a state is | a status the item is **in** and a transition that leads there, and a transition's `name` is a separate field from the `to.name` it leads to. So a status word is matched on what a move leads to; matching the verb would match the wrong half on every workflow whose verbs differ from its states | a live site |
 | which statuses an item can reach | what the workflow offers **for that item's type**: one type can be offered a few of a project's statuses and another all of them. So a word the project states and this item cannot reach has two readings — a vocabulary the tracker lacks, or a move this workflow does not allow from here — and neither is assumed | a live site |
-| what a move can carry | the fields a transition offers, asked for with `expand=transitions.fields` and keyed by the field's id, each with its type and, where it has them, the values it takes; the move's own write takes them under `fields` beside the transition's id. So a field the project states for a move is held to that offer before the write, and one the move does not offer is refused rather than sent. A resolution on a move to a finished status is the case a workflow can require, and no move carrying one has been run | the published reference |
+| what a move can carry | the fields a transition offers, asked for with `expand=transitions.fields` and keyed by the field's id, each with its type and, where it has them, the values it takes; the move's own write takes them under `fields` beside the transition's id. So a field the project states for a move is held to that offer before the write, and one the move does not offer is refused rather than sent. A resolution on a move to a finished status is the case a workflow can require, and what a live site answers to it is not established here | the published reference |
 | which types an item can have | a project's own set, which need not match its branch-prefix vocabulary in size — the case behind `type_branch_prefix` being a map rather than a boolean ([`schema.md § 4.1`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#41-type)). And a type is **required at creation**: there is no filing without one, which is the one place this tracker forces a question the code-host trackers leave open | a live site |
 | what a dependency's two sides are called | the link type reads `inward: is blocked by` / `outward: blocks`, and the call's `inwardIssue` is the item that **blocks** — the inversion the table's own row names, now with both halves in hand. Read the wording and the dependency is filed the wrong way round, and nothing in the answer says so | a live site |
 | how a dependency reads back | the entry an item carries names the *other* side, so an entry holding `inwardIssue` means this item **is blocked by** it. Which is why the adapter's direction is held by a round trip rather than by reading the call: the write and the read are two separate chances to invert it | a live site |
@@ -100,15 +99,15 @@ same questions:
 | whether the merge is visible here | **no**: the merge is on the code host, and nothing on this tracker ties a status change to one. So `link_for_close` is absent — there is no closing keyword to compose — and the advance operation answers the tracker's half alone, with the other half read from § 2's host | both, agreeing |
 | how a search is paged | a cursor in the answer, followed until the host says it is the last page. A page that fills says nothing about whether more exist, which is the same silent ceiling the board implementation pays a cursor-follower to avoid | the published reference |
 
-A transport is a *seam*, so a guard inside it is a guard a substituted transport walks straight
-past — the standard being
+A transport is a *seam*, so a guard inside it is a guard a substituted transport walks straight past
+— the standard being
 [`schema.md § What earns a test`](../../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable),
 where a guard's red has to be believable rather than merely present. With the address and the
-credential resolved inside the transport, both guards would be walked
-past. A site carrying a path and a shell holding no token both read as *the call went out and the
-host answered*. Both guards sit above the seam, as in the card implementation, and the transport is
-handed an address and a credential rather than reading either — so a guard on either is a guard
-every transport is held by, the substituted one included.
+credential resolved inside the transport, both guards would be walked past: a site carrying a path
+and a shell holding no token would both read as *the call went out and the host answered*. Both
+guards sit above the seam, as in the card implementation, and the transport is handed an address and
+a credential rather than reading either — so a guard on either is a guard every transport is held
+by, the substituted one included.
 
 The same standard,
 [`schema.md § What earns a test`](../../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable),
@@ -117,7 +116,7 @@ and a kind chosen out of the set the surface states runs out once every kind is 
 leaving the block unasserted while reporting a failure nobody could fix. So the kind is **derived**
 from a stated word rather than chosen out of the stated set.
 
-What this leaves unestablished: no call has been made to a running host through the interface the
+What this leaves unestablished: no row rests on a call to a running host through the interface the
 adapter speaks, so every reference-only row above is the reference's word and nothing beyond it.
 What a run takes is the site and the pair of variables
 [`examples/jira.yaml`](../../plugins/mjolnir/config/examples/jira.yaml) names, and the shell this

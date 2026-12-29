@@ -17,5 +17,4 @@ target handed none holds as `unread`, a run where no target advances answers 3, 
 outside the vocabulary is refused. The carrier holds the words alone, and the suite holds them to
 the first column of the surface's table, so a word added or dropped there reddens here.
 
-No target in this repository states several, so a deploy against a project naming two is the first
-exercise of the role's half.
+This repository states no target, so no deploy from here exercises the role's half.

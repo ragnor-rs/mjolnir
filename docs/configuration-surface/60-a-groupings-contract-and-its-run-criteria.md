@@ -1,20 +1,18 @@
 ## A grouping's contract and its run: criteria agreed first, items started as a set
 
-The person ruled that a contract is cut per version, milestone or sprint, as a parameter. Two
-outside sources shaped the rest. Anthropic's *Harness design for long-running apps* agrees what done
-means before any code exists, and finds that a planner expanding the request into a full
-specification prevents under-scoping. The workflows documentation states that a workflow takes no
-input once it runs. The rule is
-[`schema.md § 51`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set).
+A contract is cut per version, milestone or sprint, as a parameter. Two outside sources shape the
+rest. Anthropic's *Harness design for long-running apps* agrees what done means before any code
+exists, and finds that a planner expanding the request into a full specification prevents
+under-scoping. The workflows documentation states that a workflow takes no input once it runs. The
+rule is [`schema.md §
+51`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set).
 
-- **Off by default, at every key**, at
-  [`schema.md § 51 → The settings`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-settings-and-a-project-stating-none).
-  `contract.scope` and `orchestration.milestone` were declared in § 46's fence with an `# unread`
-  mark. Each loses it in the change that teaches the roles to read it. The width is new, and its
-  default of one is today's behaviour of one item at a time, per the person's ruling that every new
-  key defaults to what the loop already did. `contract.scope: item` is read too, rather than left
-  marked for one value: § 46's mark is per key, and the item's own contract is the ledger § 44 had
-  no role opening.
+- **Off by default, at every key**, at [`schema.md § 51 → The
+  settings`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-settings-and-a-project-stating-none).
+  `contract.scope` and `orchestration.milestone` carry no `# unread` mark in § 46's fence, because
+  the roles read them. The width's default of one runs one item at a time, which is what the loop
+  does without the key. `contract.scope: item` is read too, rather than left marked for one value: §
+  46's mark is per key, and the item's own contract is the ledger § 44 states.
 - **The agreement is bound to the criteria as answered**, at
   [`schema.md § 51 → The grouping's contract`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-groupings-contract-agreed-before-its-items-are-filed).
   A contract the person agreed to and the route then reworded would read as agreed while saying
@@ -27,10 +25,9 @@ input once it runs. The rule is
   every item it carries reaches its first ask, and the session puts the asks before the next link.
   The link's script is item.js's own pipeline function, copied byte for byte, because a workflow
   script imports nothing. `orchestrate.py --self-test` fails where the two copies differ. The width
-  is held at more than one point, which § 51 names. Eight sessions running at once have drained
-  this repository's 5000-an-hour request limit, so no single point is left as the only guard on
-  it. The ordering is read for every link rather than once per run, so a link never
-  starts an item an earlier link landed.
+  is held at more than one point, which § 51 names: many sessions running at once can drain the
+  host's hourly request limit, so no single point is the only guard on it. The ordering is read for
+  every link rather than once per run, so a link never starts an item an earlier link landed.
 - **The grouping's QA is its own record, not a ledger**, at
   [`schema.md § 51 → The grouping's QA`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#the-groupings-qa).
   A ledger is keyed by an item, and a grouping is not one: a ledger written for a pseudo-item would
@@ -40,8 +37,8 @@ input once it runs. The rule is
 - **Deploy, release and acceptance stay the person's**, at
   [`schema.md § 51 → What stays the person's`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#what-stays-the-persons).
   Each is a role that asks its own go. A run reaching any of them would be a run deciding when a
-  release ships, which the item rules out. The plan lays them out carried by nobody, and the
-  suite fails on a link script naming any of their skills.
+  release ships. The plan lays them out carried by nobody, and the suite fails on a link script
+  naming any of their skills.
 - **What the carrier holds**, at
   [`schema.md § 51 → What the milestone carrier holds`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#what-the-milestone-carrier-holds-and-what-it-never-decides).
   The criteria's wording is the person's and the contract critic's, and an item's done is its own
@@ -49,7 +46,6 @@ input once it runs. The rule is
 
 ### What this does not establish
 
-Nothing here was run live. No grouping has been run as a set against a real tracker, no workflow
-named `mjolnir-orchestration:milestone` has been started by the harness, and no contract has been
-put to a person. The link's script was run under node with a planted agent only. The first project
-to state `orchestration.milestone: workflow` takes the first live reading.
+How a grouping's run behaves against a real tracker, whether the harness starts the workflow
+`mjolnir-orchestration:milestone`, and how a contract reads to a person are not established. The
+link's script is held under node with a planted agent only.

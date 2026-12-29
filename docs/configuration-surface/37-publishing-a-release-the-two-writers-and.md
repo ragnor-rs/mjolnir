@@ -18,7 +18,7 @@ and a writer per grouping
 `closed_by`), and folding the acts together would oblige one of those keys to be ignored. The
 deploying role is the one that closes a grouping, and it asks as `deploy`.
 
-### Which subset: one key, because the rest was already derived
+### Which subset: one key, because the rest is already derived
 
 § 33 already derives the role an item is advanced *from* — the status immediately before `advances`
 in § 4.2's order — and states the role it advances *to*. The one addition is which grouping a target
@@ -37,7 +37,7 @@ The required role can coincide with the role the advance is made from: a release
 items a person has already accepted, or a live deploy that refuses to run while any item with
 commits on the integration branch has not reached the staging-deployed state. Deriving it from
 `advances` would look right on both, and would give every project with a ladder a precondition it
-never ruled; a project whose statuses map no such role publishes as it does today.
+never ruled; a project whose statuses map no such role publishes with none.
 
 The key changes the consequence, not the role.
 [`§ 33 → The batch`](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s
