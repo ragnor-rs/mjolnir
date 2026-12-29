@@ -117,14 +117,15 @@ rests on. The source is Claude Code's documentation (`code.claude.com/docs/en`: 
   - Dependents are counted by name in the tracked files, so a file reached another way, through a
     registry or a generated import, reads smaller than it is. `guarded` is what covers it.
   - This repository states higher thresholds than the defaults. Most of its changes touch a script
-    many other files name, so the defaults would read nearly every change as large and charge it a
-    second critic.
+    many other files name, so the defaults would read nearly every change as large, and the reading
+    would tell no change from another.
   - The moves save only where many changes read small. Where most read large, each of them is
     charged a harder planner and a second critic, and the subagents then cost more for each change
     and not less.
-  - This repository is such a case, so it states `fixed: true` on the planner and the critic. Its
-    radius is still read, because the merge policy and the choice of tests use it, and it moves no
-    level and no number of critics.
+  - This repository is such a case, so it states `fixed: true` on the planner and the critic, and
+    its radius moves no level and no number of critics. The radius is still read: each change's body
+    states it, and the choice of checks rests on it wherever `host.selection` is on. The merge
+    policy takes the `guarded` list alone, and not the reading.
   - A second critic at the higher effort can find defects the first one misses. Fixing both entries
     gives that up for the lower cost.
 - **The defaults are judgements read from that guidance, and no comparison stands behind them**: not
