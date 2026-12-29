@@ -755,8 +755,9 @@ fixing a finding alike. A decision that arises in that span takes one of two rou
   before the answer.
 
 A decision the person gives in that span unasked, against a finding the QA critic's refused pass
-counted, takes neither route: it is recorded against that finding (§ 48 → The QA critic's pass),
-so the finding is kept as answered rather than chased, and the merge ask names it.
+counted or a dormant one its confirmed pass keeps, takes neither route: it is recorded against that
+finding (§ 48 → The QA critic's pass), so the finding is kept as answered rather than chased, and
+the merge ask names it.
 
 A decision that could be foreseen from the item is not left for either route: the design stage is
 where it is raised. This section adds no setting, and a project stating nothing is held to it.
@@ -766,7 +767,8 @@ go, a model family above the session's, a command a guard holds
 ([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), the go on a changed plan where a
 project asks for one on the approach (§ 43), the go on a changed test plan or scenario ([§
 47](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)),
-and a stop for the person at a spent return budget or at the QA critic's pass cap (§ 48). The two
+and a stop for the person at a spent return budget, at the QA critic's pass cap, or at a dormant
+finding of its pass whose fix needs their decision (§ 48). The two
 goes are the ones among them that are design questions by [the next
 section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
 The first is the approach ask again, put where it is because the plan it answers changed. The second

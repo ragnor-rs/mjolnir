@@ -366,6 +366,15 @@ issue 874: the end-to-end reading holds each recorded run's head to the change's
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
 
+## A review stands over a later commit that only fixes its minor remarks, and what stands is said
+
+Applies to: a review or a critic's pass followed by a commit that fixes only what it noted
+
+issue 1016: a QA pass stands after the fix of a dormant finding it kept, and the merge ask names the
+commit the critic read and the paths changed since
+
+Looked up at: https://google.github.io/eng-practices/review/reviewer/speed.html
+
 ## The tests a release rests on are run again on the code being released, not taken from elsewhere
 
 Applies to: which test results let a release be tagged

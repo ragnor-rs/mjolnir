@@ -540,6 +540,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a pass carrying open findings to the merge ask falls back to the ask",
                    carried.get("admits") is False and "f2" in why(carried, "bundle"),
                    why(carried, "bundle"))
+        keeping_dormant = _a_bundle()
+        reader.as_block(keeping_dormant["confirmed"]).update(
+            {"dormant": [{"id": "f4", "claim": "the guide names a flag no script has",
+                          "dormancy": "nobody followed it yet"}]})
+        undecided = decided(bundle=keeping_dormant)
+        check_that("a pass keeping a dormant finding neither fixed nor left falls back to the ask",
+                   undecided.get("admits") is False and "f4" in why(undecided, "bundle"),
+                   why(undecided, "bundle"))
         decided_after = _a_bundle()
         decided_after["settled"] = [{"id": "s1", "answer": "the design prevails", "record": "r",
                                      "by": "the person", "finding": "f3", "head": HEAD,

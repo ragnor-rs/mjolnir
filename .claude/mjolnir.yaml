@@ -2556,6 +2556,7 @@ documents:
     - document: "docs/single-source-of-truth/34-what-a-changes-tests-showed-and-the-four.md"
       may_name:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/35-the-documents-that-describe-a-product-read.md"
       may_name:
@@ -3797,6 +3798,7 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
