@@ -5,8 +5,8 @@ The commands that register this tree as its own marketplace are on the front pag
 plugin, and a third for the optional `mjolnir-orchestration` plugin, which only a project whose
 orchestration setting starts one of its workflows needs
 ([§ 50](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)). This document covers what they write, which copy of the
-plugin a session resolves, and how a self-test here shows a criterion. What the toolkit installs
-into an adopting repository is
+plugin a session resolves, how a self-test here shows a criterion, and which changes merge here
+without a question. What the toolkit installs into an adopting repository is
 [`schema.md`'s own section](../plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)
 instead. Every rule and flow is stated in
 [`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md).
@@ -73,3 +73,22 @@ python3 tools/affected_tests.py --one plugins/mjolnir/scripts/_merge_policy_suit
 
 It takes any script whose self-test `host.checks` in `.claude/mjolnir.yaml` runs, and refuses any
 other. A red self-test, and one that printed no case, both read as failing.
+
+## Which changes merge here without a question
+
+This repository states `merge.mode: auto_when_proven` and `contract.scope: item`. Each issue keeps a
+ledger of its criteria, and a change merges without a question where the merge policy reads all of
+its evidence as passing at the change's commit (schema § 49). Every other change is put to the
+person with each reason. That always includes:
+
+- a change with no issue behind it, or one that does not close its issue;
+- a change with a criterion that only a person can read, or that no run showed;
+- a change that moves a setting the policy judges by, one that adds a workflow to `host.checks`
+  included.
+
+To see what the policy would do with an open change, with nothing written:
+
+```bash
+python3 plugins/mjolnir/scripts/merge_policy.py decide --change <owner>/<repo>#<number> \
+  --item <the issue> --root <its worktree>
+```

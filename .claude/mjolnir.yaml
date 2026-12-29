@@ -4648,7 +4648,7 @@ open_questions:
   mode: ask
 
 contract:
-  scope: none
+  scope: item
 critics: 1
 critic_areas: none
 qa_passes: 3
@@ -4662,7 +4662,7 @@ orchestration:
   milestone: none
   width: 1
 merge:
-  mode: ask
+  mode: auto_when_proven
 
 levels:
   composing:
