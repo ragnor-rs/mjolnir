@@ -2491,6 +2491,8 @@ documents:
     - document: "docs/single-source-of-truth/18-no-check-reads-a-files-prose-for-its.md"
       may_name:
         - "docs/single-source-of-truth/14-the-reply-defers-nothing-held-in-the.md"
+        - "docs/single-source-of-truth/17-prose-line-width-held-on-the-gate-for.md"
+        - "docs/single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md"
