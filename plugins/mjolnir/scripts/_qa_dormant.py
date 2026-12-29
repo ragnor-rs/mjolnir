@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Callable
+from typing import Callable, NamedTuple
 
 _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
@@ -14,10 +14,20 @@ import ledger  # noqa: E402
 from _test_results import CITATION, QAError  # noqa: E402
 
 SHOWN_PATHS = 5
+SHOWN_DIGITS = 12
 CONFIGURATION = "the configuration"
-ANSWERS_IT = ("it is fixed in this change, in a commit of its own, then the readings are taken again, "
+ANSWERS_IT = ("it is fixed in this change, in a commit of its own, then each stale reading is taken again, "
               "`critic.py reproduce` is run over the same findings file and `qa.py confirm` over it "
               "again, with no new critic")
+
+
+class Over(NamedTuple):
+    judged: Callable[[reader.Block], str]
+    each: Callable[[list[reader.Block]], dict[str, str]]
+    shown: list[reader.Block]
+    here: set[str]
+    elsewhere: set[str]
+    refused: bool
 
 
 def _ident(entry: reader.Block) -> str:
@@ -32,29 +42,50 @@ def undecided(confirmed: reader.Block) -> list[reader.Block]:
     return reader.as_blocks(confirmed.get("dormant"))
 
 
+def every(critic_reading: reader.Block) -> list[reader.Block]:
+    return [critic_reading, *reader.as_blocks(critic_reading.get("earlier"))]
+
+
+def which(one: reader.Block, among: list[reader.Block]) -> str:
+    if len(among) < 2:
+        return ""
+    at = reader.as_text(one.get("read_at") or one.get("head"))[:12]
+    return f" of the pass read at `{at}`, `{reader.as_text(one.get('wrote'))[:SHOWN_DIGITS]}`"
+
+
 def withheld(critic_reading: reader.Block) -> list[str]:
     if critic_reading.get("confirmed") is not True:
         return []
-    return [f"the QA critic's pass keeps dormant finding {_ident(entry)}, which still reproduces and "
+    passes = every(critic_reading)
+    return [f"the QA critic's pass keeps dormant finding {_ident(entry)}{which(one, passes)}, which "
+            f"still reproduces and "
             f"is neither fixed nor left by the person: {reader.as_text(entry.get('claim'))}. "
             f"{ANSWERS_IT[0].upper()}{ANSWERS_IT[1:]} ({CITATION})"
-            for entry in undecided(critic_reading)]
+            for one in passes for entry in undecided(one)]
 
 
 def refused_since(bundle: reader.Block, confirmed: reader.Block) -> bool:
     seen = confirmed.get("seen")
     if not isinstance(seen, int):
         return True
-    return any("answer" not in entry for entry in reader.as_blocks(bundle.get("passes"))[seen:])
+    judged_after = [one.get("seen") for one in every(reader.as_block(bundle.get("confirmed")))]
+    settled = max((count for count in judged_after if isinstance(count, int)), default=0)
+    return any("answer" not in entry
+               for entry in reader.as_blocks(bundle.get("passes"))[max(seen, settled):])
 
 
-def settled_against(bundle: reader.Block, finding: str, head: str) -> str | None:
-    confirmed = reader.as_block(bundle.get("confirmed"))
-    wrote = confirmed.get("wrote")
-    if (not isinstance(wrote, str) or confirmed.get("head") != head
-            or refused_since(bundle, confirmed) or finding not in _held(confirmed, "dormant")):
-        return None
-    return wrote
+def settled_against(bundle: reader.Block, finding: str, head: str, standing: list[str],
+                    of_pass: str) -> str | None:
+    kept = [reader.as_text(one.get("wrote")) for one in every(reader.as_block(bundle.get("confirmed")))
+            if isinstance(one.get("wrote"), str)
+            and (one.get("head") == head or one.get("wrote") in standing)
+            and reader.as_text(one.get("wrote")).startswith(of_pass)
+            and not refused_since(bundle, one) and finding in _held(one, "dormant")]
+    if len(kept) > 1:
+        raise QAError(f"{len(kept)} passes keep a dormant finding {finding!r}, and one answer is given "
+                      f"against one of them: name its pass with `--pass`, one of "
+                      f"{[wrote[:SHOWN_DIGITS] for wrote in kept]} ({CITATION}).")
+    return kept[0] if kept else None
 
 
 def left(bundle: reader.Block, wrote: str) -> dict[str, reader.Block]:
@@ -92,11 +123,12 @@ def seen(bundle: reader.Block, wrote: str, answered_since: bool) -> int:
     return len(reader.as_blocks(bundle.get("passes")))
 
 
-def not_replaced(bundle: reader.Block, wrote: str, now: reader.Block) -> None:
-    confirmed = reader.as_block(bundle.get("confirmed"))
-    if confirmed.get("wrote", wrote) == wrote or ledger.stale_by(confirmed, now):
-        return
-    open_here = [_ident(entry) for entry in undecided(confirmed)]
+def not_replaced(dropped: list[reader.Block], standing: list[reader.Block], bundle: reader.Block,
+                 now: reader.Block) -> None:
+    open_here = [_ident(entry) for one in dropped
+                 if not ledger.stale_by(one, now) or (one in standing
+                                                      and not refused_since(bundle, one))
+                 for entry in undecided(one)]
     if open_here:
         raise QAError(f"the pass confirmed at this state keeps dormant findings {open_here}, neither "
                       f"fixed nor left by the person, and this pass would drop them. "
@@ -114,7 +146,10 @@ def _not_again(entry: reader.Block, confirmed: reader.Block, now: reader.Block) 
         return f"{ident}'s latest reading was not taken at this commit, so it is taken again first"
     if not judged:
         return f"{ident} had no reading at the commit the pass was confirmed at"
-    before = judged[-1]
+    return _unlike(ident, judged[-1], after)
+
+
+def _unlike(ident: str, before: reader.Block, after: reader.Block) -> str:
     for part in ("text", "command", "state"):
         if before.get(part) != after.get(part):
             return f"{ident}'s reading is not the one the pass judged: its `{part}` differs"
@@ -138,8 +173,48 @@ def _readings_apart(bundle: reader.Block, confirmed: reader.Block, now: reader.B
             readings = readings[:-1]
         was.append({**entry, "readings": [*readings]} if "readings" in entry else entry)
     if judged({"criteria": was}) != confirmed.get("bundle"):
-        return "the criteria are not read or stood uncovered as they were when the pass judged them"
+        return UNLIKE_THEN
     return ""
+
+
+UNLIKE_THEN = "the criteria are not read or stood uncovered as they were when the pass judged them"
+
+
+def _judged_again(bundle: reader.Block, confirmed: reader.Block, over: Over
+                  ) -> tuple[str, list[reader.Value], bool]:
+    shown = {_ident(one): one for one in over.shown}
+    digests = over.each(over.shown)
+    readings = {_ident(entry): reader.as_blocks(entry.get("readings"))
+                for entry in reader.as_blocks(bundle.get("criteria"))}
+    held: list[reader.Value] = []
+    unmoved, still_read = True, False
+    for entry in reader.as_blocks(confirmed.get("judged")):
+        ident, digest = _ident(entry), entry.get("digest")
+        now_read = digests.get(ident)
+        if now_read is None:
+            return UNLIKE_THEN, [], False
+        if now_read != digest:
+            if ident in over.elsewhere:
+                continue
+            unmoved = False
+            before = next((one for one in readings.get(ident, [])
+                           if over.each([{"id": ident, "latest": one}]).get(ident) == digest), None)
+            if before is None or "latest" not in shown[ident]:
+                return UNLIKE_THEN, [], False
+        else:
+            before = None
+        if "latest" in shown[ident] and ident not in over.here:
+            return (f"criterion {ident}'s latest reading was not taken at this commit and does not "
+                    f"hold here, so it is taken again first"), [], False
+        if before is not None:
+            apart = _unlike(f"criterion {ident}", before, reader.as_block(shown[ident]["latest"]))
+            if apart:
+                return apart, [], False
+        still_read = still_read or "latest" in shown[ident]
+        held.append({"id": ident, "digest": now_read})
+    if not held:
+        return "every criterion it judged was judged again by another pass", [], False
+    return "", held, unmoved and still_read
 
 
 def _touched(root: str, since: str, head: str) -> list[str]:
@@ -156,7 +231,7 @@ def _reads_an_artifact(bundle: reader.Block, finding: reader.Block) -> bool:
 
 
 def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, root: str,
-          now: reader.Block, judged: Callable[[reader.Block], str]) -> reader.Block:
+          now: reader.Block, over: Over) -> reader.Block:
     read_at = reader.as_text(findings.get("head"))
     wrote = critic.claims_digest(findings)
     confirmed = reader.as_block(bundle.get("confirmed"))
@@ -167,12 +242,18 @@ def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, roo
 
     if confirmed.get("wrote") != wrote:
         raise owed("it judged another state of the work, and it is not the pass the bundle keeps")
-    if refused_since(bundle, confirmed):
+    if over.refused:
         raise owed("a pass was refused since it was confirmed, so a new pass is owed")
     if (now.get("worktree") != ledger.CLEAN_WORKTREE
             or confirmed.get("worktree") != ledger.CLEAN_WORKTREE):
         raise owed("the tree carries changes that are not committed, here or where it was confirmed")
-    apart = _readings_apart(bundle, confirmed, now, judged)
+    held: list[reader.Value] = [{"id": ident, "digest": digest}
+                                for ident, digest in over.each(over.shown).items()]
+    unmoved = False
+    if "judged" in confirmed:
+        apart, held, unmoved = _judged_again(bundle, confirmed, over)
+    else:
+        apart = _readings_apart(bundle, confirmed, now, over.judged)
     if apart:
         raise owed(apart)
 
@@ -202,7 +283,7 @@ def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, roo
             kept[kind].append(one)
     moved = ledger.stale_by(confirmed, now)
     waiting = {_ident(entry) for entry in undecided(confirmed)}
-    if moved and not waiting & shown_fixed:
+    if moved and not unmoved and not waiting & shown_fixed:
         copied = sorted(ident for ident in waiting if _reads_an_artifact(bundle, written[ident]))
         if copied:
             raise owed(f"the probes of findings {copied} read an artifact kept from an earlier "
@@ -212,7 +293,7 @@ def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, roo
     touched = _touched(root, read_at, reader.as_text(now.get("head")))
     if "config" in moved or CONFIGURATION in reader.as_texts(confirmed.get("touched")):
         touched.append(CONFIGURATION)
-    record: reader.Block = {"bundle": judged(bundle), **now, "wrote": wrote,
+    record: reader.Block = {"bundle": over.judged(bundle), **now, "wrote": wrote, "judged": held,
                             "seen": confirmed.get("seen"), "read_at": read_at,
                             "touched": [*touched]}
     if carried:
@@ -226,7 +307,7 @@ def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, roo
 
 def fixed_lines(critic_reading: reader.Block) -> list[str]:
     read_at = reader.as_text(critic_reading.get("read_at"))
-    if critic_reading.get("confirmed") is not True or not read_at:
+    if not read_at:
         return []
     touched = reader.as_texts(critic_reading.get("touched"))
     more = len(touched) - SHOWN_PATHS
