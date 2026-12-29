@@ -372,6 +372,18 @@
             "statusMessage": "Reading the size of each rules file every session is handed"
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py", "--remind"],
+            "timeout": 5,
+            "statusMessage": "Saying the lines a reply opens with again"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -454,6 +466,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
             "timeout": 10,
             "statusMessage": "Keeping the run log"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py", "--remind"],
+            "timeout": 5,
+            "statusMessage": "Saying the lines a reply opens with again"
           }
         ]
       }

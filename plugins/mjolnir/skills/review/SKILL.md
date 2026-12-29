@@ -493,6 +493,9 @@ role writes to: the change's body, a review comment, and this reply.
 - on a hand-over: the instructions themselves, and plainly that nothing was ticked, nothing was
   recorded as inspected and nothing was merged;
 - each choice a role took without asking, with this review's reading of it;
+- where the person typed words about approving merges in advance, what
+  `merge_ahead.py read` prints of them in one or two lines, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#an-approval-the-person-gives-in-advance);
 - anything that could not be established, named rather than omitted, and each design decision
   settled or carried to the merge ask, which step 5 states.
 

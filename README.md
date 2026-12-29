@@ -59,11 +59,13 @@ Changes now reach GitHub proven, and that asks more of a project:
 ```
 
 From `start` on the session implements the item, opens the pull request, reviews it and gets the
-checks green, then asks you to merge. It asks you about behaviour, public text, spending and
-releases. A design choice that is
+checks green, then asks you to merge. Type `i approve merge. don't ask me` once, and that session
+merges each of its changes when every check is green, without asking again.
+
+It asks you about behaviour, public text, spending and releases. A design choice that is
 [easy to undo](plugins/mjolnir/config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
-it takes itself and lists in the pull request, where you can overturn it.
-Deploying and releasing are commands you run when you choose.
+it takes itself and lists in the pull request, where you can overturn it. Deploying and releasing
+are commands you run when you choose.
 Commands are namespaced, with no alias ([§ 7](plugins/mjolnir/config/schema/10-s7-carrier.md#invocation)).
 
 ## How the loop runs
@@ -119,7 +121,7 @@ Projects share the skills and differ only in their file; outside systems sit beh
 | Loop | [`/mjolnir:gate-work-item`](plugins/mjolnir/skills/gate-work-item/) | Runs your readiness checks before an item is committed to |
 | Loop | [`/mjolnir:start`](plugins/mjolnir/skills/start/) | Picks the next item, claims it and cuts its branch |
 | Loop | [`/mjolnir:implement`](plugins/mjolnir/skills/implement/) | Works the item until its acceptance check is met, and corrects the project's documents the change makes wrong |
-| Loop | [`/mjolnir:finish`](plugins/mjolnir/skills/finish/) | Commits, opens the pull request and merges after asking you |
+| Loop | [`/mjolnir:finish`](plugins/mjolnir/skills/finish/) | Commits, opens the pull request and merges after asking you, or on an approval you gave in advance |
 | Loop | [`/mjolnir:review`](plugins/mjolnir/skills/review/) | Reviews the open change, reads the project's documents against it again, fixes findings and gets checks green |
 | Loop | [`/mjolnir:deploy`](plugins/mjolnir/skills/deploy/) | Ships landed work to one or more of your targets and moves its items |
 | Loop | [`/mjolnir:accept`](plugins/mjolnir/skills/accept/) | Checks a deployed item against its criteria; the verdict is yours |

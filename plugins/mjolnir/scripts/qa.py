@@ -1296,7 +1296,7 @@ def differs(body: str, rendered: str, title: str = SECTION) -> str:
 
 def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head: str,
         tree_head: str, clean: bool, held: list[str] | None = None, offer: bool = False,
-        facts: str | None = None, mode: str | None = None) -> reader.Block:
+        facts: str | None = None, mode: str | None = None, question: bool = True) -> reader.Block:
     """Whether the merge ask may be put over this body, and every reason it is withdrawn.
 
     ⛔ Withdrawn where the bundle predates the change's head: a reading taken at
@@ -1347,11 +1347,11 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
     if differing:
         withdrawn.append(differing)
     withdrawn.extend(choices.withheld(proven.choices, change_head))
-    if facts is None and mode == merge_record.PERSON_ON_HOST:
+    if question and facts is None and mode == merge_record.PERSON_ON_HOST:
         withdrawn.extend(f"{choices.undecided(one)}: no merge question is put here, so put this one "
                          "on its own and keep the answer with `research.py answer-choice`"
                          for one in proven.choices if choices.is_the_persons(one))
-    elif proven.choices and not (facts is None and mode == merge_record.AUTO):
+    elif question and proven.choices and not (facts is None and mode == merge_record.AUTO):
         withdrawn.extend(["the change lists choices taken without asking, and the text of the merge "
                           "question was not given: pass it as `--facts`"] if facts is None else
                          choices.left_out(proven.choices, facts))
@@ -1507,7 +1507,8 @@ def _base_of(change: str, host: Callable[[list[str], int], tuple[int, str]] | No
 
 def asked(resolved: reader.Config, items: list[str], root: str, body: str, change: str, head: str,
           host: Callable[[list[str], int], tuple[int, str]] | None = None,
-          no_item: bool = False, facts: str | None = None) -> reader.Block:
+          no_item: bool = False, facts: str | None = None,
+          question: bool = True) -> reader.Block:
     answers, proven = proven_at(resolved, items, root, no_item, head)
     clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
     held, offer = done_held(resolved, change, head, host)
@@ -1515,7 +1516,7 @@ def asked(resolved: reader.Config, items: list[str], root: str, body: str, chang
     if carried:
         held = [*held, *documents_held(resolved, root, carried, head, _base_of(change, host))]
     return ask(answers, proven, body, head, ledger.head(root), clean, held, offer, facts,
-               reader.as_text(resolved.get("merge.mode")) or None)
+               reader.as_text(resolved.get("merge.mode")) or None, question)
 
 
 def proven_at(resolved: reader.Config, items: list[str], root: str, no_item: bool,

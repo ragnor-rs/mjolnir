@@ -332,15 +332,33 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_policy.py" admit --change <owner>/<
 
 ⛔ Read [`references/merge-policy.md`](references/merge-policy.md) when it exits other than 3.
 
-Then, unless the policy admitted the change, the merge is asked for, with those established and
-before the merge call. The question, that *later* is an answer rather than a failure, and that the
-ask is the default only a project's merge setting may replace are
+**Then an approval the person gave in advance, unless the policy admitted the change**, by
+[`§ The loop`](../../config/schema/03-the-loop.md#an-approval-the-person-gives-in-advance). The body
+and the head are precondition 6's:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_ahead.py" admit --change <owner>/<repo>#<number> \
+  --item <each item the change carries> --head <the change's head commit> --body <the body file> \
+  --root <work-root> --criteria-met
+```
+
+- **It exits 3** ⇒ no such approval covers the change. The merge is asked as below, and the reply
+  mentions none, except where its `detail` says that the session's record could not be read.
+
+⛔ Read [`references/merge-ahead.md`](references/merge-ahead.md) when it exits other than 3, or when
+this pass read a criterion of the item as failing or the change's body carries a design decision
+nobody settled, each of which changes the call.
+
+Then, unless the policy or that approval admitted the change, the merge is asked for, with those
+established and before the merge call. The question, that *later* is an answer rather than a
+failure, and that the ask is the default, which only a project's merge setting or that approval may
+replace, are
 [`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s,
 and the asking form is the same section's citation of
 [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred).
 
 ⛔ Read [`references/merge-ask.md`](references/merge-ask.md) when the merge is asked, which is
-whenever the policy did not admit the change.
+whenever neither the policy nor an approval given in advance admitted the change.
 
 Who deletes the branch is
 [`§ 2 → How a pull request lands`](../../config/schema/05-s2-code-host.md#how-a-pull-request-lands)'s

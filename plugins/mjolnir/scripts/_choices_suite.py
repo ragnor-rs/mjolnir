@@ -174,9 +174,9 @@ def _what_is_shown(check: Check) -> None:
         names = "How long a kept reading stays fresh; Where the helper is kept"
 
         def ask(facts: str | None = names, head: str = HEAD, body: str | None = None,
-                mode: str | None = None) -> tuple[bool, str]:
+                mode: str | None = None, question: bool = True) -> tuple[bool, str]:
             verdict = qa.ask([], proven(), body or body_now(), head, head, True, facts=facts,
-                             mode=mode)
+                             mode=mode, question=question)
             return verdict["put"] is True, str(verdict["withdrawn"])
 
         body = body_now()
@@ -208,6 +208,10 @@ def _what_is_shown(check: Check) -> None:
         for mode in ("auto_when_proven", "person_on_host"):
             check(f"under `{mode}` no text is owed for a choice that holds",
                   ask(facts=None, mode=mode)[0], ask(facts=None, mode=mode)[1])
+        check("no text is owed where the merge was approved in advance and no question is put",
+              ask(facts=None, question=False)[0], ask(facts=None, question=False)[1])
+        check("⛔ and a choice the review has not read at this commit still holds that merge",
+              "has not read" in ask(facts=None, head=LATER, question=False)[1], "")
         check("⛔ a reading taken at an earlier commit holds nothing",
               not ask(head=LATER)[0] and "has not read" in ask(head=LATER)[1], "")
 
