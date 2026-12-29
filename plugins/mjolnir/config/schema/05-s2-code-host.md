@@ -88,6 +88,10 @@ it because a body spells a heading however it likes. A workflow name is held aga
 definitions character for character, so two entries differing only in case name two workflows a
 repository may really both define.
 
+**A workflow that changes its name takes a new file.** GitHub lists a run under the name its default
+branch holds for that file, so on a change that renames a workflow in place the new name reads as a
+check with no run until the change has landed.
+
 An entry states one mirrored command, or the jobs that mirror several. The second form is the
 subsection below; a second command written in a comment beside the facet is a fact the surface
 does not hold under either of them.
