@@ -969,14 +969,14 @@ answer yet, the place counts until the sweep, and a backgrounded one until its `
 attempt may be refused over it. Room kept for the refused call stays kept for its `room_grace`.
 
 A place whose background work has ended is free on the next reading of the resource, where its
-`background_end` ([§ 10](13-s10-branch-model.md#exclusive-resources)) is `process` or `probe`. Where the end cannot be
-established the lease counts until its `ttl`, and the report and the refusal say so and why. A
-process is its identifier and when it started: an identifier handed out again is another process
-and holds nothing. The process is the one the harness started for the call, so work that outlives it
-needs `probe`. Where nothing running carries the command, the work may have ended before it was
-looked for: the place is then free once everything the harness started since the place was taken has
-ended. No value lengthens a lease: work still running at its `ttl` loses its place, as under
-`expiry`.
+`background_end` ([§ 10](13-s10-branch-model.md#exclusive-resources)) is `process` or `probe`. Where
+the end cannot be established the lease counts until its `ttl`, and the report and the refusal say
+so and why. A process is its identifier and when it started: an identifier handed out again is
+another process and holds nothing. The process is the one the harness started for the call, so work
+that outlives it needs `probe`. Where nothing the harness runs carries the command, the work may
+have ended before it was looked for: the place is then free once everything the harness started
+since the place was taken, and everything else begun since then that carries the command, has ended.
+No value lengthens a lease: work still running at its `ttl` loses its place, as under `expiry`.
 
 **A call over the cap is refused by the guard at once, and what waits is a command a role runs.** A
 wait inside the hook is ended by the hook's own time limit, and a guard ended there lets its call

@@ -520,14 +520,16 @@ def _begun_at(listed: str) -> float | None:
 def begun_since(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int, taken: float,
                 started: Started = _started) -> list[list[Value]] | None:
     line = _descent(table, me)
+    wanted = _unquoted(command)
     found: list[list[Value]] = []
     for pid, (parent, listed, arguments) in table.items():
-        if pid in line or parent not in line:
+        carries = wanted in _unquoted(arguments)
+        if pid in line or not (carries or parent in line):
             continue
         one: list[Value] = [pid, started(pid, listed)]
         if tuple(one) in recorded:
             continue
-        if _unquoted(command) in _unquoted(arguments):
+        if carries and parent in line:
             return None
         begun = _begun_at(listed)
         if begun is None or begun >= taken - LISTED_START_SLACK:

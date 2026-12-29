@@ -2579,6 +2579,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               and after("unread", others, {15: others[15]}) == 1)
         check("and it does once that has ended",
               after("then", others, {13: others[13], 14: others[14]}) == 0)
+        elsewhere: Table = {16: (7, listed, shell)}
+        check("⛔ and not while a process of another parent, begun since then, carries the command",
+              after("elsewhere", elsewhere, elsewhere) == 1
+              and after("elsewhere-ended", elsewhere, {}) == 0)
         check("⛔ two that match still wait for expiry", after(
             "two", {11: (9, listed, shell), 12: (9, listed, shell)}, {}) == 1)
 
