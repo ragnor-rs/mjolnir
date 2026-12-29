@@ -1,6 +1,6 @@
 ## The rail under the authorship rule, and the three halves it does not reach
 
-`plugins/mjolnir/scripts/strip_attribution.py --self-test` runs in the `Attribution rail` workflow,
+`plugins/mjolnir/scripts/strip_attribution.py --self-test` runs in the `Attribution rail` check,
 with no credential and no network. The rule is [schema § 6 → The
 rail](../../plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach)
 and the rail is **a hook, not a setting or an instruction**. An agent setting is reported, and not

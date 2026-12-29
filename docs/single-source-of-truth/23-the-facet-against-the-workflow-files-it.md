@@ -1,7 +1,7 @@
 ## The facet against the workflow files it describes
 
 `plugins/mjolnir/scripts/check_host_checks.py --self-test` runs in the `Host checks drift`
-workflow, with no credential and no network. The rule is
+check, with no credential and no network. The rule is
 [schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions).
 
 Its subject is the rest of `.github/workflows/`, its own entry included: the *statement* of what
@@ -133,9 +133,9 @@ partitioning the rest of the file, at a cost that multiplies with every line add
 - **The command an entry mirrors.** The mapping from a run to the command it duplicates is
   configured and never inferred
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)), so comparing `mirrors` against a
-  step's `run:` is the one dimension this check may not add. Every workflow file here says so in a
-  comment beside the step, which is where that pair is held. For a check of a shared job this
+  step's `run:` is the one dimension this check may not add. For a check of a shared job this
   repository's own `tools/check_single_source.py` compares the two, since here they are one string.
+  For a workflow of one check nothing does.
 - **Whether a workflow does what its name says.** The names, triggers, filters, job ids, runner
   labels, budgets and concurrency groups are compared, and the names and conditions of the steps
   several checks share; what a step runs is not compared.
@@ -149,6 +149,5 @@ partitioning the rest of the file, at a cost that multiplies with every line add
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref)),
   so a pattern naming a webhook that is not a trigger is compared like any other and is refused by
   the host as the file loads, not here.
-- **The order the entries are written in.** This project lists them in the order their files sort,
-  and that is a property of the file rather than a rule of the surface — as is the habit of giving
-  a workflow and its single job the same name. Neither is held.
+- **The order the entries are written in**, and that a workflow and its single job have the same
+  name. Both are habits of this project's file and no rule of the surface.

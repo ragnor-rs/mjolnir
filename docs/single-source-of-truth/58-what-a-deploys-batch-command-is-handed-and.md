@@ -1,6 +1,6 @@
 ## What a deploy's batch command is handed, and what its answer is matched against
 
-`plugins/mjolnir/scripts/batch.py --self-test` runs in the `Batch carrier` workflow, with no
+`plugins/mjolnir/scripts/batch.py --self-test` runs in the `Batch carrier` check, with no
 credential and no network. The rule is
 [`schema.md § 33`](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-the-batch-command-is-handed-and-what-its-answer-is-matched-against),
 and the placements a `batch` may carry are held by the `Config reader` run, which refuses each one

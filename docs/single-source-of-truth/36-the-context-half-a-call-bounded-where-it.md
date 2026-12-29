@@ -1,6 +1,6 @@
 ## The context half: a call bounded where it is made, and what comes back
 
-`plugins/mjolnir/scripts/context.py --self-test` runs in the `Context guard` workflow, with no
+`plugins/mjolnir/scripts/context.py --self-test` runs in the `Context guard` check, with no
 credential and no network. The rules are
 [schema § 22](../../plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made),
 [schema § 22 → The three arms](../../plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#the-three-arms-and-the-one-that-rewrites-rather-than-refuses),

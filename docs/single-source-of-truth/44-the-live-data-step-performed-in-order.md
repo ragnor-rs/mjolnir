@@ -2,7 +2,7 @@
 
 `plugins/mjolnir/scripts/live_data.py --self-test` holds
 [schema § 35](../../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)
-and runs in the `Live data carrier` workflow, with no credential and no network.
+and runs in the `Live data carrier` check, with no credential and no network.
 
 **The ordering is the module's, not the role's.** A role free to reach the write before the dump has
 been read back is a role with no rail, so the sequence is performed where it can be asserted, and

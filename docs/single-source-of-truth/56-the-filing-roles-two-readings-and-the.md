@@ -1,6 +1,6 @@
 ## The filing role's two readings, and the reply held to carry both
 
-`plugins/mjolnir/scripts/file_window.py --self-test` runs in the `Filing window` workflow, with no
+`plugins/mjolnir/scripts/file_window.py --self-test` runs in the `Filing window` check, with no
 credential and no network. The rule is the filing role's own, in its duplicate check.
 
 What the suite holds: a reading's count and highest over every identifier shape a tracker answers

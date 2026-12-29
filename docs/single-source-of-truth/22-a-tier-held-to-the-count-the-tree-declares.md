@@ -1,6 +1,6 @@
 ## A tier held to the count the tree declares
 
-`plugins/mjolnir/scripts/executed.py --self-test` runs in the `Executed count` workflow, with no
+`plugins/mjolnir/scripts/executed.py --self-test` runs in the `Executed count` check, with no
 credential and no network. The rule is
 [schema § 16](../../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
 
@@ -23,7 +23,7 @@ This project states `executed.carrier: none`, and pointed at a project in that p
 the count is **unavailable** and exits without producing a verdict — a non-zero status, a runner
 having only two colours, meaning *do not mirror this command here*; the message names which entry
 a stated absence admits and which it does not. Never zero: zero executed is the failure the rule
-names. The workflow runs the carrier's own assertion suite, which
+names. The check runs the carrier's own assertion suite, which
 [schema § 16](../../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
 permits beside the absence by citing § 15, and whose alternative the configuration reader refuses at
 load time; the plants for the spellings it can be written in are carried on this carrier.
@@ -115,7 +115,7 @@ is asserted there too, refused rather than read as zero executed.
   `invalidate:` of [schema §
   17](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#what-a-pass-does-not-prove-and-the-command-that-defeats-a-stale-one)
   — a cached pass is the local half of the same honesty.
-- **Whether `host.checks` names this workflow.** Held, by the `Host checks drift` gate
+- **Whether `host.checks` names this check.** Held, by the `Host checks drift` gate
   [recorded under its own heading](23-the-facet-against-the-workflow-files-it.md#the-facet-against-the-workflow-files-it-describes) rather than by this one
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)).
   What stays unheld there is the **command**: the mapping from a run to the command it mirrors is

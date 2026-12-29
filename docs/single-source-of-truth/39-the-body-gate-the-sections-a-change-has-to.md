@@ -1,7 +1,7 @@
 ## The body gate: the sections a change has to answer
 
 `plugins/mjolnir/scripts/check_body_sections.py --self-test` runs in the `Body sections`
-workflow, with no credential and no network. The rule is
+check, with no credential and no network. The rule is
 [schema § 20](../../plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry).
 
 **One implementation and two callers, asserted.** A host run and a local run disagreeing about a
