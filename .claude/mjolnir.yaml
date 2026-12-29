@@ -368,6 +368,7 @@ work_item:
     carrier: native_milestone
     kind: milestone
     current: stated
+    default_from: order
     has_own_acceptance: false
     closes_items: false
     closed_by: orderer

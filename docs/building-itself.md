@@ -159,13 +159,13 @@ role's prose performed and reported rather than a test asserting it.
   carries natively, and several are open at once with none marked current. So the ordering record
   is that grouping, and the order between the milestones is a stated sequence: GitHub orders
   milestones only by due date, and these carry none. What is takeable next is the milestones in
-  that order, then the dependency graph and the tier inside each. A milestone is opened with
-  `close_out.py --create --in <value>`, which writes its place in `ordering.record.sequence` first,
-  and one that is renamed is renamed there too: while an open one is missing,
-  `close_out.py --queue` prints no issue of any milestone. *A project that
-  plans in no
-  grouping* is therefore exercised by the suites' fixtures rather than by this repository. The
-  keys are
+  that order, then the dependency graph and the tier inside each. A new issue goes into the first
+  open milestone of that order, with no question, unless its request names another. A milestone is
+  opened with `close_out.py --create --in <value>`, which writes its place in
+  `ordering.record.sequence` first, and one that is renamed is renamed there too: while an open one
+  is missing, `close_out.py --queue` prints no issue of any milestone, and the milestone of a new
+  issue is asked for. *A project that plans in no grouping* is therefore exercised by the suites'
+  fixtures rather than by this repository. The keys are
   [`schema.md § 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s
   and
   [`§ 40`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-order-between-groupings-and-what-a-pass-over-them-reports)'s.
