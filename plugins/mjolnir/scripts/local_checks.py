@@ -1067,8 +1067,8 @@ def queued_here(repository: str, check_that: Check) -> None:
         for beneath in ("skills", os.path.join("config", "schema"))
         for at, _directories, names in os.walk(os.path.join(plugin, beneath))
         for name in names if name.endswith(".md")
-        for block in FENCED.findall(pathlib.Path(at, name).read_text(encoding="utf-8"))
-        for line in block.replace("\\\n", " ").splitlines()
+        for block in FENCED.finditer(pathlib.Path(at, name).read_text(encoding="utf-8"))
+        for line in str(block[1]).replace("\\\n", " ").splitlines()
         if COMMAND in line and "run" in line.split() and "--check" not in line]
     check_that("the command lines the roles write for the pass are found", bool(written))
     pinned = pathlib.Path(repository, ".python-version").read_text(encoding="utf-8").strip()
