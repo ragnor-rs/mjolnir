@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import base_runs  # noqa: E402
 import choices  # noqa: E402
 import config as reader  # noqa: E402
 import _planted_ledgers as plants  # noqa: E402
@@ -657,6 +658,33 @@ def self_test() -> int:
                    asked(head, on_host(head, code=1)) == 2, "")
         check_that("⛔ `ask` exits 1 where the change's head on the host has moved",
                    asked(head, on_host("b" * 40)) == 1, "")
+
+        def over_the_base(answers: Callable[[], list[str]]) -> int:
+            def the_project(whole: reader.Config, slug: str) -> reader.Config | None:
+                return whole if slug else None
+
+            def on(resolved: reader.Config, base: str | None = None) -> bool:
+                return bool(resolved) and base is None
+
+            def held(resolved: reader.Config, root: str, base: str, head: str,
+                     host: base_runs.Host | None = None) -> list[str]:
+                return answers() if resolved and root and base and head and host else ["unread"]
+
+            before = base_runs.for_change, base_runs.applies, base_runs.held
+            base_runs.for_change, base_runs.applies, base_runs.held = the_project, on, held
+            try:
+                return asked(head)
+            finally:
+                base_runs.for_change, base_runs.applies, base_runs.held = before
+
+        def unanswered() -> list[str]:
+            raise base_runs.Unread("the runs on `main` were not read")
+
+        check_that("⛔ `ask` exits 1 where a check is red on the base (§ 2)",
+                   over_the_base(lambda: ["`Units` is red on `main`"]) == 1, "")
+        check_that("and 0 where none holds this change", over_the_base(list) == 0, "")
+        check_that("⛔ and 2 where the base could not be read, never 0",
+                   over_the_base(unanswered) == 2, "")
 
         print("the done checks the ask is held to (§ 7, issue 801)")
         checked = "human_verification"

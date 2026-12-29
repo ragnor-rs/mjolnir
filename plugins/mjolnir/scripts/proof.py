@@ -189,7 +189,10 @@ def _check_row(subject: _Subject, check: reader.Block) -> Row:
         count = _count(check.get("executed"))
         result = local_tests.reading_of(0 if state == local_checks.PASSED else 1, count,
                                         reader.as_list(check.get("skipped")), False, "")
-        return Row(command, result, count, subject.commit, ties.HERE_RUN,
+        earlier = reader.as_text(check.get("reused"))
+        return Row(command, result, count, earlier or subject.commit,
+                   f"{ties.HERE_RUN}; not run again, since nothing it read has changed" if earlier
+                   else ties.HERE_RUN,
                    holds=result == local_tests.PASSING,
                    produce=_unpassed(subject, result, "local_checks.py"))
     if state == local_checks.NOT_HERE:

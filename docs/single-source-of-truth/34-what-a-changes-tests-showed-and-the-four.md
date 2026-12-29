@@ -22,8 +22,9 @@ review found to be the person's brings the question back.
 
 A criterion's evidence is another record, and
 [schema § 44](../../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are)
-lets it hold at a later commit that changed none of its inputs. The results here are taken again at
-each commit. `_evidence_inputs.py` observes the inputs, and its cases are in `_evidence_suite.py`,
+lets it hold at a later commit that changed none of its inputs. The unit runs and the scenarios here
+are taken again at each commit. A check's result can stand from an earlier one, and its row then
+shows that commit. `_evidence_inputs.py` observes the inputs, and its cases are in `_evidence_suite.py`,
 which `_ledger_suite.py --self-test` and `_qa_suite.py --self-test` each run a half of.
 
 A dormant finding the QA critic's pass keeps holds the merge ask and the merge policy too, by

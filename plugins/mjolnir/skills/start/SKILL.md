@@ -36,7 +36,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness b
 ```
 
 ⛔ In the same request as the reader, each a call of its own: `claim.py in-flight`,
-`boundary.py env`, `qa_batch.py decide` and `retro.py decide` below, and the references the invocation already
+`boundary.py env`, `qa_batch.py decide`, `base_runs.py read` and `retro.py decide` below, and the references the invocation already
 selects, read whole. Those are
 [`references/grouping-run.md`](references/grouping-run.md) where it names a grouping value, and
 [`references/nothing-named.md`](references/nothing-named.md) with
@@ -98,6 +98,17 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide
 states each answer; exits 3 and 4 put nothing in the reply.
 ⛔ Read [`references/qa-batch.md`](references/qa-batch.md) when it exits 0 or 5, or lists an item
 under `owed`.
+
+Whether a check is red on the base is read before an item is taken, by
+[`§ 2`](../../config/schema/05-s2-code-host.md#a-check-red-on-the-base-and-the-merges-it-holds):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/base_runs.py" read --skills-root <skills-root>
+```
+
+Exit 3 ⇒ the reply says nothing of it. Otherwise each line under `reply`, or that the host was not
+read on exit 2, goes in the reply. ⛔ On 1 each red check is named with its commit, and that no
+change but its fix merges. None of them stops this start.
 
 Whether a review of what Mjolnir recorded here is due is read before an item is taken, by
 [`§ 61`](../../config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#when-a-review-is-due-and-when-it-is-skipped):

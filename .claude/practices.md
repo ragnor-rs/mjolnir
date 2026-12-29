@@ -489,11 +489,13 @@ issue 1014: relatime does not record a read otherwise
 
 Looked up at: https://man7.org/linux/man-pages/man2/mount.2.html
 
-## A recorded test result counts only for the commit it was taken at, and a later push voids it
+## A recorded test result counts for its commit, and later only while nothing the test read changed
 
 Applies to: the test results a change owes, not a criterion's evidence
 
-issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host
+issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host.
+issue 967: a check's passed result stands at a later commit while its command, its Python and every
+file it opened are the same. A failed, an end-to-end and a release result never do
 
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks

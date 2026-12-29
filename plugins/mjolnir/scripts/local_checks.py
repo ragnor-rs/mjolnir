@@ -58,6 +58,8 @@ import spend  # noqa: E402
 import _leases as leases  # noqa: E402
 import _exclusive as exclusive  # noqa: E402
 import _host_reads as host_reads  # noqa: E402
+import _reads as reads  # noqa: E402
+import _reuse as reusing  # noqa: E402
 import _selection as selecting  # noqa: E402
 
 CITATION = "§ 18"
@@ -528,15 +530,18 @@ class Places:
 
 class Launched:
     def __init__(self, check: reader.Block, command: str, at: str, told: dict[str, str],
-                 beside: bool) -> None:
+                 beside: bool, seen: str | None = None) -> None:
         self.check = check
         self.command = command
+        self.at = at
+        self.seen = seen
         self.beside = beside
         self.began = time.monotonic()
         self.printed: IO[bytes] = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
             command, shell=True, cwd=at, stdin=subprocess.DEVNULL, stdout=self.printed,
-            stderr=subprocess.STDOUT, start_new_session=True, env=told)
+            stderr=subprocess.STDOUT, start_new_session=True,
+            env=told if seen is None else {**told, reads.FOLDER: seen})
 
     def end(self) -> None:
         _end_group(self.process)
@@ -570,7 +575,8 @@ def ended_by_a_signal() -> Iterator[None]:
 class Sweep:
     def __init__(self, resolved: reader.Config, tree: str, told: dict[str, str], timeout: float,
                  keep: Callable[[str, reader.Block | None], None], places: Places,
-                 unmoved: Callable[[], None]) -> None:
+                 unmoved: Callable[[], None], directory: str) -> None:
+        self.directory = directory
         self.resolved = resolved
         self.tree = tree
         self.told = told
@@ -579,6 +585,7 @@ class Sweep:
         self.places = places
         self.unmoved = unmoved
         self.running: list[Launched] = []
+        self.reuse: reusing.Reuse | None = None
 
     def _commands(self, besides: Launched | None = None) -> list[str]:
         return [one.command for one in self.running if one is not besides]
@@ -594,7 +601,8 @@ class Sweep:
             "state": STARTED, "workflows": check["workflows"], "command": check["command"],
             "pid": os.getpid()})
         try:
-            one = Launched(check, command, at, self.told, bool(self.running))
+            one = Launched(check, command, at, self.told, bool(self.running),
+                           self.reuse.folder() if self.reuse is not None else None)
         except OSError as error:
             self.places.give_back(command, key, self._commands())
             return {"state": NOT_HERE, "why": f"it could not be started: {error}"}
@@ -628,14 +636,26 @@ class Sweep:
             done.append((one, result))
         return done
 
+    def _for_later(self, one: Launched, result: reader.Block) -> reader.Block:
+        if result["state"] != PASSED:
+            reusing.give_up(self.directory, one.check)
+            return result
+        if self.reuse is None or one.seen is None:
+            return result
+        why = self.reuse.keep(one.check, one.at, one.seen, one.process.pid, result)
+        return {**result, "unwatched": why} if why is not None else result
+
     def take(self, checks: list[reader.Block], at_once: int) -> dict[str, tuple[bool, reader.Block]]:
         answers: dict[str, tuple[bool, reader.Block]] = {}
         todo = list(checks)
         waited: dict[str, float] = {}
         asked: dict[str, float] = {}
 
-        def answered(check: reader.Block, beside: bool, result: reader.Block) -> None:
+        def answered(check: reader.Block, beside: bool, result: reader.Block,
+                     one: Launched | None = None) -> None:
             self.unmoved()
+            if one is not None:
+                result = self._for_later(one, result)
             key = reader.as_text(check["key"])
             answers[key] = (beside, result)
             self.keep(key, {**result, "workflows": check["workflows"],
@@ -643,7 +663,7 @@ class Sweep:
 
         while todo or self.running:
             for one, result in self._reaped():
-                answered(one.check, one.beside, result)
+                answered(one.check, one.beside, result, one)
             for check in list(todo):
                 if len(self.running) >= at_once:
                     break
@@ -724,6 +744,12 @@ def _settled(kept: reader.Block) -> bool:
     return (kept.get("state") == PASSED and "executed" in kept) or kept.get("excused") is True
 
 
+def _started_by_its_push(resolved: reader.Config, branch: str, paths: list[str]) -> set[str]:
+    return {key_of(record) for record in resolved.mirrors()
+            if host_checks.reaches(record, host_checks.PUSH_EVENT, branch, (None,),
+                                   paths)["answer"] == host_checks.REACHED}
+
+
 def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:
     if not names:
         return checks
@@ -768,7 +794,8 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     todo = [check for check in checks
             if (check["answer"] == RUNS or names and check["answer"] == LEFT_OUT
                 and check["command"] is not None)
-            and not _settled(reader.as_block(held.get(reader.as_text(check["key"]))))]
+            and (not _settled(kept := reader.as_block(held.get(reader.as_text(check["key"]))))
+                 or bool(names) and "reused" in kept)]
     began = time.monotonic()
     each: list[reader.Value] = []
     width = at_once or _at_once()
@@ -808,12 +835,27 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                         "command": check["command"]})
                 todo = []
             sweep = Sweep(resolved, tree, told, timeout or _minutes(resolved) * 60, keep,
-                          Places(resolved, root), unmoved)
+                          Places(resolved, root), unmoved, os.path.dirname(path))
+            if reading is not None and todo:
+                sweep.reuse = stack.enter_context(contextlib.closing(reusing.Reuse(
+                    resolved, tree, root, os.path.dirname(path), reader.as_text(binding["head"]),
+                    told)))
+                away = {*held, *_started_by_its_push(resolved, branch, paths)}
+                for check in [] if names else list(todo):
+                    key = reader.as_text(check["key"])
+                    stands = (sweep.reuse.standing(check, _runs_at(resolved, tree, check))
+                              if key not in away else None)
+                    if stands is not None:
+                        _keep(path, binding, key, {**stands, "workflows": check["workflows"],
+                                                   "command": check["command"]})
+                        todo.remove(check)
+                unmoved()
             try:
                 first = sweep.take(todo, width)
                 beside = [check for check in todo
                           if first[reader.as_text(check["key"])][0]
                           and first[reader.as_text(check["key"])][1].get("state") == FAILED]
+                sweep.reuse = None
                 for check in beside:
                     key = reader.as_text(check["key"])
                     _beside, second = sweep.take([check], 1)[key]
@@ -844,7 +886,8 @@ def _counted(answer: reader.Block, reading: reader.Block | None) -> reader.Block
     checks = reader.as_blocks(answer.get("checks"))
     return {"radius": reading.get(selecting.RADIUS),
             "selected": sum(check["answer"] == RUNS for check in checks),
-            "left_out": sum(check["answer"] == LEFT_OUT for check in checks)}
+            "left_out": sum(check["answer"] == LEFT_OUT for check in checks),
+            "reused": sum("reused" in check for check in checks)}
 
 
 def evaluated(resolved: reader.Config, root: str, binding: reader.Block, branch: str, base: str,
@@ -895,8 +938,16 @@ def report(answer: reader.Block) -> list[str]:
     if answer.get("worktree") != CLEAN:
         at += " with this tree's uncommitted edits"
     passed = in_state(answer, PASSED)
-    lines = [f"Checks passed on this machine at {at}: {len(passed)}. The code host's own runs "
+    earlier: dict[str, list[str]] = {}
+    for check in passed:
+        if "reused" in check:
+            earlier.setdefault(reader.as_text(check["reused"]), []).append(_names(check))
+    ran = len(passed) - sum(len(names) for names in earlier.values())
+    lines = [f"Checks passed on this machine at {at}: {ran}. The code host's own runs "
              "still decide the merge."]
+    for commit, names in earlier.items():
+        lines.append(f"Passed at {commit[:12]} and not run again, since nothing they read has "
+                     f"changed ({len(names)}): {'; '.join(names)}.")
     again = [_names(check) for check in passed if check.get("again")]
     if again:
         lines.append(f"Passed only when run alone, after failing beside others: {'; '.join(again)}.")
@@ -1004,7 +1055,7 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
         if unprepared is not None:
             raise Unreadable(unprepared)
         sweep = Sweep(resolved, at, told, _minutes(resolved) * 60, lambda _key_of, _result: None,
-                      Places(resolved, root), lambda: None)
+                      Places(resolved, root), lambda: None, _store(resolved, root))
         try:
             _beside, there = sweep.take([check], 1)[reader.as_text(check["key"])]
         finally:
