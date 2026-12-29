@@ -368,6 +368,7 @@ work_item:
     carrier: native_milestone
     kind: milestone
     current: stated
+    default_from: order
     has_own_acceptance: false
     closes_items: false
     closed_by: orderer
@@ -4265,6 +4266,7 @@ documents:
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
@@ -4654,7 +4656,7 @@ open_questions:
   mode: ask
 
 contract:
-  scope: none
+  scope: item
 critics: 1
 critic_areas: none
 qa_passes: 3
@@ -4668,7 +4670,7 @@ orchestration:
   milestone: none
   width: 1
 merge:
-  mode: ask
+  mode: auto_when_proven
 
 levels:
   composing:
@@ -4694,6 +4696,7 @@ levels:
     mode: read
     guarded:
       - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+      - "plugins/mjolnir/hooks/hooks.json"
       - "plugins/mjolnir/scripts/_command_words.py"
       - "plugins/mjolnir/scripts/_done_checks.py"
       - "plugins/mjolnir/scripts/_enforce_suite.py"
@@ -4705,15 +4708,24 @@ levels:
       - "plugins/mjolnir/scripts/_merge_ahead_suite.py"
       - "plugins/mjolnir/scripts/_merge_policy_suite.py"
       - "plugins/mjolnir/scripts/_merge_record.py"
-      - "plugins/mjolnir/scripts/_planted_hosts.py"
       - "plugins/mjolnir/scripts/_offer.py"
+      - "plugins/mjolnir/scripts/_planted_hosts.py"
+      - "plugins/mjolnir/scripts/_qa_dormant.py"
+      - "plugins/mjolnir/scripts/_test_results.py"
+      - "plugins/mjolnir/scripts/choices.py"
+      - "plugins/mjolnir/scripts/critic.py"
       - "plugins/mjolnir/scripts/enforce.py"
       - "plugins/mjolnir/scripts/globs.py"
+      - "plugins/mjolnir/scripts/host_checks.py"
       - "plugins/mjolnir/scripts/land.py"
+      - "plugins/mjolnir/scripts/ledger.py"
       - "plugins/mjolnir/scripts/merge_ahead.py"
       - "plugins/mjolnir/scripts/merge_policy.py"
       - "plugins/mjolnir/scripts/performance.py"
+      - "plugins/mjolnir/scripts/proof.py"
+      - "plugins/mjolnir/scripts/qa.py"
       - "plugins/mjolnir/scripts/spend.py"
+      - "plugins/mjolnir/scripts/type_check.py"
     irreversible:
       - "plugins/mjolnir/scripts/_prune_suite.py"
       - "plugins/mjolnir/scripts/_release_branch_suite.py"

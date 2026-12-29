@@ -42,13 +42,14 @@ tracker operation a role performs goes through the port of
   carries natively, and several are open at once with none marked current. So the ordering record
   is that grouping, and the order between the milestones is a stated sequence: GitHub orders
   milestones only by due date, and these carry none. What is takeable next is the milestones in
-  that order, then the dependency graph and the tier inside each. A milestone is opened with
+  that order, then the dependency graph and the tier inside each. A new issue goes into the first
+  open milestone of that order, with no question, unless its request names another. It is asked
+  about where an open milestone is missing from the order, where every issue of the first one is
+  closed, and where the tracker could not be read. A milestone is opened with
   `close_out.py --create --in <value>`, which writes its place in `ordering.record.sequence` first,
   and one that is renamed is renamed there too: while an open one is missing,
-  `close_out.py --queue` prints no issue of any milestone. *A project that
-  plans in no
-  grouping* is therefore exercised by the suites' fixtures rather than by this repository. The
-  keys are
+  `close_out.py --queue` prints no issue of any milestone. *A project that plans in no grouping* is
+  therefore exercised by the suites' fixtures rather than by this repository. The keys are
   [`schema.md § 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s
   and
   [`§ 40`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-order-between-groupings-and-what-a-pass-over-them-reports)'s.
@@ -78,8 +79,9 @@ document states.
 | `release.development.next: given` | The next milestone may be a patch or a minor version, so no rule names it. With none handed in, the step stops and asks |
 | `release.announce.images` | Drawings and not recordings: a still image is read at a glance, and a person can look at it whole before it is public |
 | `built_check.points: []` | Issues are filed against the code as it stands and taken within the day, so every issue would pay for a reading of a case that is not known to occur here |
-| `approach_ask.asked: never` | One person files, orders and merges, and reads the work at the merge question. A second stop would ask about a plan they wrote |
-| `qa_batch.asked: never` | There is no running work for a person to try, and its one author reads every landing at the merge question |
+| `approach_ask.asked: never` | One person files and orders the work, and each design question is put to them before the first edit. A second stop would ask about a plan that follows their answers |
+| `qa_batch.asked: never` | There is no running work for a person to try: what a change does here is shown by its tests and its checks |
+| `merge.mode: auto_when_proven` and `contract.scope: item` | What a change does here is read by commands, so a person's yes adds nothing to a proven one. The proof is read for each criterion of the issue, which needs its ledger |
 | `try_it.target: none` | Nothing is deployed, so there is no target to start a change on |
 | `open_questions.mode: ask` | Requests come from the person running the session, who answers in the same sitting |
 | `practices.record`, outside `documents.files` | A script writes that file, and the governed documents are written by hand |

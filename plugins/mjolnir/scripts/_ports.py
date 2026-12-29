@@ -2005,7 +2005,8 @@ class Port:
                     f"({outcome.detail}), so the grouping is asked for (§ 3, § 4.8)"}
         if answer.get("source") == config.BY_ORDER:
             first = first_in_order(_record(outcome.result or {}),
-                                   config.as_block(self.config.get("ordering.record")),
+                                   {key: self.config.get(f"ordering.record.{key}")
+                                    for key in ("order", "sequence")},
                                    functools.partial(self._ends_in, grouping))
             return config.as_block(config.as_value({**answer, **first}))
         counted = placed(_text(answer["position"]), _record(outcome.result or {}))

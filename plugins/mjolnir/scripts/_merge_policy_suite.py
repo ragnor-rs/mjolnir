@@ -20,8 +20,8 @@ import critic  # noqa: E402
 import host_checks  # noqa: E402
 from globs import glob as glob  # noqa: E402
 from merge_policy import (  # noqa: E402
-    ASK, AUTO, CRITIC_TYPE, END_TO_END, GATE_GREEN, GITHUB, HUMAN, HostRun, ItemState, MERGED,
-    MODE_KEY, QA_USE, READINGS, Reading, Reads, Unreadable, _expected, _item_state,
+    ASK, AUTO, CRITIC_TYPE, END_TO_END, GATE_GREEN, GITHUB, HUMAN, HostRun, ItemState, KEPT,
+    MERGED, MODE_KEY, QA_USE, READINGS, Reading, Reads, Unreadable, _expected, _item_state,
     _moved_settings, critic_file, critic_ran, decide, done_reading, end_to_end_reading, ended_on,
     has_suite, hook, kept_answer, main, mode_of, record_answer, write,
 )
@@ -823,6 +823,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check_that(f"⛔ a workflow reading the description, {name}, falls back, naming it",
                        not_shown.get("admits") is False and "Body gate" in why(not_shown, "done")
                        and wanted in why(not_shown, "done"), why(not_shown, "done"))
+        by_review = gated(green_run, a_gate_run(3, "failure", 3, "pull_request_review"))
+        check_that("a red run a review of the change started is replaced by the change's own later "
+                   "green one", by_review.get("admits") is True, str(by_review.get("fell_back")))
         pushed = gated(green_run, a_gate_run(3, "failure", 3, "push"))
         check_that("⛔ a red run a push started is not replaced by a change's own green one",
                    pushed.get("admits") is False and "failed" in why(pushed, "done"),
@@ -897,9 +900,34 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check_that(f"⛔ a second item the change carries, {name}, is put to the person",
                        of_two.get("admits") is False and wanted in why(of_two, "bundle"),
                        why(of_two, "bundle"))
-        proven_two = decided(others=({"item": "8", "holds": True, "criteria": []},))
-        check_that("and one whose evidence holds is admitted with the first",
-                   proven_two.get("admits") is True, str(proven_two.get("fell_back")))
+        _store_with(store, "agent-8")
+
+        def of_item_8(agent: str | None = "agent-8", **said: reader.Value) -> reader.Block:
+            made = _a_bundle(agent)
+            reader.as_block(made["confirmed"]).update({"bundle": "8" * 64, **said})
+            return {"item": "8", "holds": True, "criteria": [], KEPT: made}
+
+        proven_two = decided(others=(of_item_8(),))
+        check_that("and one whose evidence holds is admitted with the first, the record naming the "
+                   "bundle and the critic of both", proven_two.get("admits") is True
+                   and f"{'8' * 64} of item 8" in record_answer(proven_two)
+                   and "critic agent-1, agent-8;" in record_answer(proven_two),
+                   str(proven_two.get("fell_back")))
+        unhanded: reader.Block = {"item": "8", "holds": True, "criteria": []}
+        for name, other, named_in, wanted in (
+            ("whose QA pass carries an open finding",
+             of_item_8(carried=[{"id": "f9", "claim": "x"}], carried_by="the person"),
+             "bundle", "f9"),
+            ("whose QA pass names no agent", of_item_8(None), "critic", "item 8: "),
+            ("whose QA pass names an agent nothing recorded", of_item_8("agent-nobody"),
+             "critic", "agent-nobody"),
+            ("whose evidence was not handed over", unhanded,
+             "bundle", "item 8's bundle is unread"),
+        ):
+            second = decided(others=(other,))
+            check_that(f"⛔ a second item {name} is put to the person",
+                       second.get("admits") is False and wanted in why(second, named_in),
+                       str(second.get("fell_back")))
 
         uncompared = decide(_a_config(), "an-owner/a-repo#7", ItemState(
             _held_answer(), _a_bundle(), HEAD, store, "repo-key"), _a_host())
@@ -988,6 +1016,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             untouched = _moved_settings(settled_config, settled, "a-base")
             check_that(f"a change of {name} is not held back", untouched == "", untouched)
             rewind()
+        guarding: reader.Block = {**settings_file, "levels": {"radius": {
+            "mode": "read", "uncounted": [], "guarded": ["guards/**"]}, "stated": "x"}}
+        commit(json.dumps(guarding, indent=1))
+        plants._git(settled, "update-ref", "refs/remotes/origin/a-base", "HEAD")  # noqa: SLF001
+        for path, held_for in (("guards/one.py", True), ("other/one.py", False)):
+            plants._write(settled, path, "one = 1\n")  # noqa: SLF001
+            commit(json.dumps(guarding, indent=1))
+            touched = _moved_settings(settled_config, settled, "a-base")
+            check_that(f"a change to {path} is " + ("put to the person, the file named"
+                                                    if held_for else "not held back"),
+                       ("`levels.radius.guarded` names, first guards/one.py" in touched)
+                       if held_for else touched == "", touched)
+            rewind()
+        commit(json.dumps(settings_file, indent=1))
+        plants._git(settled, "update-ref", "refs/remotes/origin/a-base", "HEAD")  # noqa: SLF001
+
         def base_at(mode: str) -> None:
             commit(with_value("merge.mode", mode))
             plants._git(settled, "update-ref", "refs/remotes/origin/a-base",  # noqa: SLF001

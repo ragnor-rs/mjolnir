@@ -156,7 +156,8 @@ no mode, reads nothing, and every dispatch carries the arguments it carried befo
 - ⛔ **The size of a change is no signal.** One line in a file everything reads can break more than
   a new page can.
 
-**`guarded`** names what a mistake in lets through: a guard, a permission, a merge or a claim.
+**`guarded`** names what a mistake in lets through: a guard, a permission, a merge or a claim. The
+merge policy (§ 49) admits no change to a file it names.
 **`irreversible`** names what cannot be taken back once it runs: a release, a migration, a write to
 live data. Each is a list of globs over whole paths from the repository's top, `**` crossing
 directories, and `[]` is a project's statement that it has none.

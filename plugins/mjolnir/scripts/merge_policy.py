@@ -94,10 +94,13 @@ HOSTED = "host"
 QA_USE = "qa"
 CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
 
+KEPT = "kept_bundle"
 READINGS = ("tier", "bundle", "critic", END_TO_END, "done", "settings", "threads")
 MERGE_SETTINGS = ("merge", SCOPE_KEY, "qa_passes", "done", "host.kind", "host.repo", "host.checks",
                   reader.SELECTION_KEY, reader.TYPE_CHECK_KEY, "e2e_register", "test_tiers", reader.RADIUS_KEY,
                   reader.PRODUCT_DOCUMENTS_KEY)
+CHANGE_EVENTS = ("pull_request", "pull_request_review", "pull_request_review_comment")
+GUARDED_KEY = f"{reader.RADIUS_KEY}.guarded"
 RUN_OF = re.compile(r"/actions/runs/(\d+)(?:/|$)")
 SKIPPED = "SKIPPED"
 
@@ -341,6 +344,10 @@ def _replaced(entry: reader.Block, by: reader.Block) -> bool:
     return bool(before) and before < after
 
 
+def _line_of(event: str | None) -> str | None:
+    return CHANGE_EVENTS[0] if event in CHANGE_EVENTS else event
+
+
 def current_checks(rollup: list[reader.Block],
                    events_of: Callable[[str], dict[str, str]]) -> list[reader.Block]:
     jobs: dict[tuple[str, str], list[reader.Block]] = {}
@@ -357,7 +364,8 @@ def current_checks(rollup: list[reader.Block],
             events[workflow] = events_of(workflow)
         event = events[workflow]
         gone += [entry for entry in entries if entry.get("status") == FINISHED and any(
-            event.get(_run_of(entry), "") == event.get(_run_of(other)) and _replaced(entry, other)
+            _line_of(event.get(_run_of(entry), "")) == _line_of(event.get(_run_of(other)))
+            and _replaced(entry, other)
             for other in entries)]
     return [entry for entry in rollup if not any(entry is one for one in gone)]
 
@@ -618,7 +626,51 @@ def _others_wrong(others: tuple[reader.Block, ...]) -> list[str]:
             still = ", ".join(str(one) for one in reader.as_list(answer.get("open")))
             said.append(reader.as_text(answer.get("why")) or f"item {item}'s bundle does not hold"
                         + (f": criteria {still} open or stale" if still else ""))
+        elif KEPT not in answer:
+            said.append(f"item {item}'s bundle is unread")
+        elif kept_back := _kept_back(reader.as_block(answer.get(KEPT))):
+            said.append(f"item {item}: {kept_back}")
     return said
+
+
+def _critics_of(held: ItemState) -> Reading:
+    agents: list[str] = []
+    for item, bundle in [("", held.bundle), *(
+            (reader.as_text(answer.get("item")), reader.as_block(answer.get(KEPT)))
+            for answer in held.others if answer.get("holds") is True)]:
+        one = critic_reading(bundle, held.store, held.repository)
+        if one.get("admits") is not True:
+            return {**one, "why": f"item {item}: {reader.as_text(one.get('why'))}"} if item else one
+        agents.append(reader.as_text(one.get("agent")))
+    return {"admits": True, "agent": ", ".join(agents)}
+
+
+def _kept_back(bundle: reader.Block) -> str:
+    import qa  # noqa: PLC0415
+
+    passes = qa.passes_of(bundle)
+    carried = [reader.as_text(entry.get("id")) for one in passes
+               for entry in reader.as_blocks(one.get("carried"))]
+    if carried:
+        return (f"the QA critic's pass carries open findings {', '.join(carried)} the person "
+                f"sent to the merge ask at the pass cap (§ 48), so the merge is asked")
+    undecided = [reader.as_text(entry.get("id")) for one in passes
+                 for entry in dormancy.undecided(one)]
+    if undecided:
+        return (f"the QA critic's pass keeps dormant findings {', '.join(undecided)}, neither "
+                f"fixed nor left by the person (§ 48), so the merge is asked")
+    # A settled answer bound to a finding is a decision the person gave after the first edit, in
+    # answer to a QA pass: what it clears is put to them beside the merge, never admitted.
+    after = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(bundle.get("settled"))
+             if "finding" in entry}
+    decided_after = [reader.as_text(entry.get("id"))
+                     for one in passes for entry in reader.as_blocks(one.get("answered"))
+                     if reader.as_text(entry.get("settled")) in after]
+    if decided_after:
+        return (f"the QA critic's pass keeps findings {', '.join(decided_after)} answered by "
+                f"a decision the person gave after the first edit (§ 48), so the merge is "
+                f"asked")
+    return ""
 
 
 def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
@@ -650,31 +702,9 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
     import qa  # noqa: PLC0415
 
     confirmed = reader.as_block(bundle.get("confirmed"))
-    passes = qa.passes_of(bundle)
-    carried = [reader.as_text(entry.get("id")) for one in passes
-               for entry in reader.as_blocks(one.get("carried"))]
-    if carried:
-        return {"admits": False,
-                "why": f"the QA critic's pass carries open findings {', '.join(carried)} the person "
-                       f"sent to the merge ask at the pass cap (§ 48), so the merge is asked"}
-    undecided = [reader.as_text(entry.get("id")) for one in passes
-                 for entry in dormancy.undecided(one)]
-    if undecided:
-        return {"admits": False,
-                "why": f"the QA critic's pass keeps dormant findings {', '.join(undecided)}, neither "
-                       f"fixed nor left by the person (§ 48), so the merge is asked"}
-    # A settled answer bound to a finding is a decision the person gave after the first edit, in
-    # answer to a QA pass: what it clears is put to them beside the merge, never admitted.
-    after = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(bundle.get("settled"))
-             if "finding" in entry}
-    decided_after = [reader.as_text(entry.get("id"))
-                     for one in passes for entry in reader.as_blocks(one.get("answered"))
-                     if reader.as_text(entry.get("settled")) in after]
-    if decided_after:
-        return {"admits": False,
-                "why": f"the QA critic's pass keeps findings {', '.join(decided_after)} answered by "
-                       f"a decision the person gave after the first edit (§ 48), so the merge is "
-                       f"asked"}
+    kept_back = _kept_back(bundle)
+    if kept_back:
+        return {"admits": False, "why": kept_back}
     digest = reader.as_text(confirmed.get("bundle"))
     held: list[reader.Value] = [f"{', '.join(idents)} from {commit[:12]}"
                                 for commit, idents in qa.held_from(answer)]
@@ -914,7 +944,13 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
                 admitted = taken["bundle"].get("admits") is True
                 taken["bundle"] = {"admits": False, "why": beside if admitted else
                                    f"{reader.as_text(taken['bundle'].get('why'))}; {beside}"}
-            taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
+            elif held.others:
+                taken["bundle"]["beside"] = list[reader.Value](
+                    f"{digest} of item {reader.as_text(answer.get('item'))}"
+                    for answer in held.others
+                    if (digest := reader.as_text(reader.as_block(reader.as_block(
+                        answer.get(KEPT)).get("confirmed")).get("bundle"))))
+            taken["critic"] = _critics_of(held)
             taken[END_TO_END] = ({"admits": False, "why": held.ties_unread} if held.ties_unread
                                  else end_to_end_reading(held.tied, head))
             if held.notes:
@@ -958,6 +994,9 @@ def record_answer(decision: reader.Block) -> str:
     held = reader.as_texts(reader.as_block(readings.get("bundle")).get("held_from"))
     if held:
         bundle += f" (evidence held from an earlier commit: {'; '.join(held)})"
+    beside = reader.as_texts(reader.as_block(readings.get("bundle")).get("beside"))
+    if beside:
+        bundle += f", beside {', '.join(beside)}"
     agent = reader.as_text(reader.as_block(readings.get("critic")).get("agent"))
     scenarios = reader.as_block(readings.get(END_TO_END))
     if scenarios.get("applies") is False:
@@ -1199,6 +1238,9 @@ def _beside(resolved: reader.Config, root: str, item: str, carried: list[str],
         return ()
     kept = {reader.as_text(one.get("item")): one
             for one in qa.ledgers(resolved, root, carried, proven)}
+    for other in {*besides} & {*kept}:
+        kept[other] = {**kept[other],
+                       KEPT: qa.load(qa.path_for(resolved, root, other), other)}
     return tuple(kept.get(other) or {
         "item": other, "holds": False,
         "why": f"item {other} keeps no criteria ledger, and the evidence is read per criterion of "
@@ -1308,6 +1350,10 @@ def _moved_settings(resolved: reader.Config, root: str, base: str) -> str:
             loaded = reader.as_block(reader._load_yaml(handle.read(), reader.CONFIG_PATH))
     except (performance.PerformanceError, reader.ConfigError, OSError, UnicodeError) as error:
         return f"the merge settings are unread: {error}"
+    rules = [glob(text) for one in (landed, loaded)
+             for text in reader.as_texts(reader.as_block(reader.as_block(
+                 one.get("levels")).get("radius")).get("guarded"))]
+    guarded = [path for path in change.files if any(rule.fullmatch(path) for rule in rules)]
     was, now, here, there = (_settings_of(one) for one in (before, after, loaded, landed))
     apart = [key for key in {**now, **there} if now.get(key) != there.get(key)]
     moved = [key for key in apart if was.get(key) != now.get(key)]
@@ -1316,6 +1362,8 @@ def _moved_settings(resolved: reader.Config, root: str, base: str) -> str:
     return "; ".join(part for part in (
         f"{mover} moves {', '.join(f'`{key}`' for key in moved)}, which decides how a merge is "
         "made, so the merge is asked" if moved else "",
+        f"the change touches {len(guarded)} file(s) `{GUARDED_KEY}` names, first {guarded[0]}, so "
+        "the merge is asked" if guarded else "",
         f"the base now states another {', '.join(f'`{key}`' for key in behind)} than the change, "
         "so the base is merged in before the policy reads it" if behind else "",
         f"the working tree states another {', '.join(f'`{key}`' for key in uncommitted)} than the "
