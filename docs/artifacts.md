@@ -106,7 +106,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_research_suite.py` | keeps research documents and drafts, in a planted repository |
 | `_test_plan_suite.py` | keeps a test plan and reads it back, in a planted repository |
 | `_performance_suite.py` | measures and keeps planted figures, in a planted repository |
-| `_frozen_suite.py` | runs the command that reads a kept test plan, in a planted repository |
+| `_frozen_suite.py` | runs the commands that read a kept test plan and record an answer to a change of it, in planted repositories |
 | `_release_runs_suite.py` | keeps and reads release records in planted repositories, never the project's own |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
 | `_retro_suite.py` | runs whole reviews, in planted repositories |
