@@ -76,6 +76,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Runs of the performance targets | `records/performance` | `performance.py measure`, for the finish role | `performance.py`; `merge_policy.py`; `retro.py` | before the merge ask, where the project states a target | |
 | Performance verdict | a comment on the pull request | the finish role, from `performance.py comment` | `enforce.py`, as the merge guard; the person at the merge ask | the same | |
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
+| The note that an item closed with a later figure unread | a comment on the item | `held.py close`, for the start role | the person | when a start finds the item's change merged and only such a figure left | |
 | Approach ask, batch QA and acceptance records | comments | `approach.py`; `qa_batch.py`; `verify.py` | the same scripts; the person | at that step | |
 | Answer to a change of the test plan or a scenario | a comment on the item | `research.py answer-change`, for the implement and review roles | `research.py`; `open_change.py`; the person | when a kept line or a written scenario has to change | |
 | Work item, with the questions it was filed with | the tracker | the filing role | every role that takes the item; the gate role | filing, and again on the answers | |

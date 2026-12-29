@@ -112,7 +112,7 @@ text by hand, each beside its session and request counts. What the sessions' sub
 is printed apart, by the agent's type and the model. `by_skill` gives one row for each shipped
 skill: its runs, the tokens sent while it was in force in the session and in the agents it
 started, the window it opened at and what it added, and the questions it put.
-[`schema § 11 → A token item is held until its after figure is read`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
+[`schema § 61 → Whether a fix worked`](../../plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked)
 states what such a figure is for.
 
 A key nobody is asked for is a reading that runs nowhere. So the absent case is told where it

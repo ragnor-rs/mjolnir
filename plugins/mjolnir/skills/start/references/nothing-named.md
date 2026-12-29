@@ -20,5 +20,5 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 - **Read the ordering; never re-derive it**, and never choose past `take` and `fall_through` — not
   from tiers, relations or backlog position. A second derivation is a second answer to a question
   the project has already answered.
-- A free item held for a figure its landed change has to move is read by
-  [`held-reading.md`](held-reading.md) first, and passed over where too few sessions have run.
+- A free item that asks for a figure over later sessions or later merges, or carries a hold, is read
+  by [`held-reading.md`](held-reading.md) first. The next candidate is taken where it was closed.
