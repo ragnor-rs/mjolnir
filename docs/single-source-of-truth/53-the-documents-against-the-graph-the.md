@@ -107,8 +107,7 @@ text ([`schema.md
 - **Whether a document under its target lost an instruction to get there.** A size is
   recommended and never refused, so nothing pushes a cut; whether a shortened document still
   carries every rule it carried is a reviewer's reading of the diff, not this check's.
-- **Whether the graph is the right graph.** The rows for this repository were read off the text
-  rather than composed, so they assert nothing about the commit that landed them; they assert every
-  commit after it — an edge added with no row, and a row whose edge the text dropped, are each a
-  failure ([`schema.md § 38 → The two
+- **Which document this repository's prose names.** `documents.graph` is `[]` here, so no document
+  is restricted and a link nobody intended is not reported. What is held is that every governed
+  document is reached from an entry point and that every link resolves ([`schema.md § 38 → The two
   edges`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)).
