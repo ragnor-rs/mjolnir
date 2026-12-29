@@ -235,8 +235,11 @@ self-reading was admissible only while it merged nothing
 ([the measurement](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#three-rulings-a-verified-loop-could-not-pass-and-what-each-one-kept)).
 **An asked merge is not held to it**: the person decides on what the merge ask discloses, exactly as
 below, and a project stating no merge setting has its merge asked whether or not its change has
-reached this state. In a project mapping no reviewing role and carrying no other critic, the gate is
-the only reader, which is a reason to map one rather than a reason to trust the gate further.
+reached this state. Nor is a merge made on [an approval the person gave in
+advance](#an-approval-the-person-gives-in-advance): the person chose it, and what is still asked
+under it is stated there. In a project mapping no reviewing role and carrying no other critic, the
+gate is the only reader, which is a reason to map one rather than a reason to trust the gate
+further.
 
 **A leg whose role a project does not map, stated per leg:**
 
@@ -329,8 +332,9 @@ one the next leg cannot read.
 **The ask is the default, and the only behaviour a project that states no merge setting gets.**
 The setting is `merge.mode`, declared in
 [§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps); a project stating
-none has every merge put to the person exactly as this section describes, and nothing else on the
-route reads its absence. What a stated `auto_when_proven` reads, and the record it writes, are
+none has every merge put to the person exactly as this section describes, unless
+[the person approved it in advance](#an-approval-the-person-gives-in-advance), and nothing else on
+the route reads its absence. What a stated `auto_when_proven` reads, and the record it writes, are
 [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s. What the setting may admit
 in the ask's place is narrow, and it passes the test above for the reason § 43's go
 does — the project states it, so the delegation is the person's own act:
@@ -347,12 +351,14 @@ does — the project states it, so the delegation is the person's own act:
 - **Anything the setting does not admit is asked**, as though no setting were stated: a change
   outside what it admits falls back to this section's ask, never to a refusal and never to a merge.
 
-The case against any such setting is the reason §6 gives for authorship — a project able to turn
-the ask off has a loop that merges unasked. That reason binds the shape rather than forbidding the
-key: the default asks, a project that states nothing cannot reach a merge without the ask, and what
-a stated setting merges unasked is only what the gate and the critics have already read passing at
-the head, under a record the guard holds. The reason forbids the key only where no such reading
-exists for the act, which is why [§ 35](38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
+The case against any such setting is the reason §6 gives for authorship — a project able to turn the
+ask off has a loop that merges unasked. That reason binds the shape rather than forbidding the key:
+the default asks, a project that states nothing cannot reach a merge without the person's word, at
+the ask or [in advance](#an-approval-the-person-gives-in-advance), and what a stated setting merges
+unasked is only what the gate and the critics have already read passing at the head, under a record
+the guard holds. The reason forbids the key only where no such reading exists for the act, which is
+why [§
+35](38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
 go on a live write keeps none: nothing read at a head stands to a write on a live store as
 *implemented* stands to a merge.
 
@@ -369,12 +375,14 @@ record [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) stat
 | Whose words they are | The person's, typed in this session, read from the harness's own record of it. ⛔ Never a summary, a pasted or quoted text, a message from another session, or the session's own account. A record that cannot be read is no approval, and the merge is asked |
 | What they cover | Every change this session merges, several for one item and ones not opened yet included. Words that name a change or an item cover that one. They cover merges alone: a release, a deploy, a publication, a spend, and every other act that is the person's are still asked |
 | What each merge needs | Every check the host reports at the commit being merged has finished and none has failed, whether or not the words say so. Whatever withdraws the merge ask holds the merge too. Until then the session fixes and waits, and asks nothing |
-| What is still asked, with the reason | A change with a criterion of its item read as failing. One that misses a performance target, leaves one unread or loosens one. One that the project has a person check before it merges: *don't ask me* does not say that anybody made that check |
-| What ends them | The session's end. The person saying that they want to be asked, that nothing merges, or that the work stops. An answer that picks one change where the wider choice stood beside it. ⛔ Shortening the conversation does not end them, and a conversation resumed is the same session |
+| What is still asked, with the reason | A change with a criterion of its item read as failing. One that misses a performance target, leaves one unread or loosens one. One carrying [a design decision nobody settled](#a-design-question-is-asked-before-the-first-edit-and-never-after-it). One whose record cannot be written. One that the project has a person check before it merges: *don't ask me* does not say that anybody made that check |
+| What ends them | The session's end. The person saying that they want to be asked, that nothing merges, or that the work stops. An answer that picks one change where the wider choice stood beside it, or that declines a merge. ⛔ Shortening the conversation does not end them, and a conversation resumed is the same session |
 
 - **Wording that leaves it open is never guessed.** The next merge is asked as ever, with one more
   option: merge this one, and do not ask again in this session. Picking it is the same approval. A
-  condition other than green checks is such wording.
+  condition other than green checks is such wording. So are words that say what else is meant, such
+  as merging two files, a limit described without a number, and the prompt of a session started
+  without a person at it.
 - **The approval is answered where it is typed.** Whichever role is running, its next reply says in
   one or two lines what the words cover, what they need and when they end, as `merge_ahead.py read`
   prints it. After each merge the reply says that it rests on them, and carries the facts the
@@ -771,14 +779,15 @@ fixing a finding alike. A decision that arises in that span takes one of two rou
 - **Settled by the role.** Where the item's acceptance wording or the behaviour the code already
   has supports one reading, the role takes that reading. The reply and the change's body state the
   choice, the other readings and why this one, and the merge ask names it, so the person decides
-  the merge on it.
+  the merge on it. Under [an approval given in advance](#an-approval-the-person-gives-in-advance)
+  the reply after the merge names it.
 - **Carried to the merge ask.** Where neither settles it, the decision is the person's and the role
   picks no side. The leg ends without asking, handing over with the decision named, and the change
   is opened with it stated in its body. A ledger criterion it governs stands uncovered with the
   decision as its reason
   ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)),
-  so no return is spent on it. The merge ask puts it beside the merge, and no merge policy admits
-  such a change in the ask's place
+  so no return is spent on it. The merge ask puts it beside the merge, and neither an approval given
+  in advance nor a merge policy admits such a change in the ask's place
   ([§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)).
   An answer choosing a side is a return to the implementing leg on that side, and nothing merges
   before the answer.

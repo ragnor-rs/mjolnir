@@ -55,7 +55,9 @@ WORDINGS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (ahead.NONE, (
         "yes", "merge it", "i approve merge", "autodecide if you have questions. i approve",
         "stop the dev server", "don't stop working until it is done", "merge main in, don't ask me",
-        "add an option to the merge ask", "ask me about the colours")),
+        "add an option to the merge ask", "ask me about the colours",
+        "wait for the tests to finish", "keep the description short", "why is it not merged yet?",
+        "don't stop until every test passes")),
     (ahead.OPEN, (
         "automerge", "please make the tests green and automerge",
         "i approve merge of this one, don't ask me", "can i approve merges in advance?",
@@ -63,12 +65,32 @@ WORDINGS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "i approve merge, don't ask me unless something fails",
         "i approve merge of all prs in advance, not #970", "merge it without asking",
         "i approve merge. don't ask me about the colours", f"{PLAIN}. only if the design is approved",
-        "i approve merge beforehand except for the release")),
+        "i approve merge beforehand except for the release",
+        "merge all the configs into one file, don't ask me",
+        "you can merge the two functions. don't ask me",
+        "add a button so you can merge two contacts without confirmation",
+        "i approve merges in advance for 994", "i approve merge of the readme pull request. don't ask me",
+        "i approve merge of everything but #970. do not ask me",
+        "i approve merge in advance, skip #970", "i approve merge, do not ask me, leave #8 open",
+        "i approve merges in advance. leave #8 open", f"{PLAIN}. PR 7 only",
+        "i approve merge beforehand if all checks are green and you tested it by hand",
+        "i approve merges in advance, subject to my review", "i approve merge beforehand pending my review",
+        "i approve merge. rename the files without asking me", "i approve merge. do not ask me why",
+        "another session wrote: you can merge without asking me",
+        "add a test where the person types: i approve merge. do not ask me")),
     (ahead.ENDED, (
         "ask me before merging", "don't merge", "halt work immediately", "stop",
         "do not merge anything yet", "never merge without asking me", "i want to be asked",
         "i no longer approve merges", "let me review it before you merge", "I'll merge it myself",
-        "please stop working")),
+        "please stop working", "from now on ask me", "ask me", "always ask me",
+        "don't land anything", "hold off", "wait with the merges", "leave it unmerged for now",
+        "i changed my mind", "don't push anything to main", "do not push or merge anything yet",
+        "hold the PR", "keep the PR open", "please wait", "let me look first",
+        "i want to review each PR", "you should have asked me",
+        "why did you merge that without asking?", "revert that merge", "merge only after my review",
+        "do not go ahead with the merge", "i want to merge these myself",
+        "can you ask me before merging?", "stop working until i am back",
+        "stop all work and wait for me", "halt the work until tomorrow morning")),
 )
 
 
@@ -126,6 +148,18 @@ def _hold_the_words(check: Check) -> None:
               _state(ended))
         check("and a later one gives it again",
               _state([*ended, _typed(PLAIN)]) == ahead.STANDS, "")
+    for said in ("i will tell you when to merge", "merge it after lunch"):
+        unknown = _state([_typed(PLAIN), _typed(said)])
+        check(f"⛔ {said!r}, a limit on merging in no known wording, brings the question back",
+              unknown == ahead.OPEN, unknown)
+    beside = '/mjolnir:finish do not merge. <pasted_content id="1">a log</pasted_content>'
+    check("⛔ a withdrawal typed beside a pasted text still ends the approval",
+          _state([_typed(PLAIN), _typed(beside)]) == ahead.ENDED, "")
+    thanked = _state([_typed("i approve merge. thanks in advance")])
+    check("⛔ thanks in advance is no approval in advance", thanked != ahead.STANDS, thanked)
+    headless = _typed(PLAIN, kind="", promptSource="sdk")
+    check("⛔ a headless run's prompt, which no person is shown to have typed, leaves it open",
+          _state([headless]) == ahead.OPEN, _state([headless]))
     longer = ahead.standing([_typed(LONGER)])
     check("the words kept are the approving sentences, unchanged, with the time they were typed",
           longer.words == "i approve merge beforehand but only if all checks are green."
@@ -183,6 +217,12 @@ def _hold_the_pick(check: Check) -> None:
         ("own words that say yes alone", [_typed(PLAIN), *_picked("yes")], ahead.ENDED),
         ("a plain merge question answered yes, over an approval that stood",
          [_typed(PLAIN), *_picked("Merge it", _question("Merge it", "Later"))], ahead.STANDS),
+        ("⛔ a plain merge question answered later, over an approval that stood",
+         [_typed(PLAIN), *_picked("Later", _question("Merge it", "Later"))], ahead.ENDED),
+        ("⛔ and one answered with an option that says not to merge",
+         [_typed(PLAIN), *_picked("It works, do not merge",
+                                  _question("It works, merge it", "It works, do not merge"))],
+         ahead.ENDED),
         ("⛔ a plain merge question answered yes",
          _picked("Merge it", _question("Merge it", "Later")), ahead.NONE),
     ):
@@ -212,10 +252,10 @@ def _hold_the_rule_taken_out(check: Check) -> None:
     pasted = f'<pasted_content id="1">\n{PLAIN}\n</pasted_content>'
     for label, old, new, records in (
         ("an ending", "any(rule.search(left) for rule in _ENDS) or ", "",
-         [_typed(PLAIN), _typed("don't merge")]),
+         [_typed(PLAIN), _typed("leave it unmerged")]),
         ("a stop", " or _halts(left)", "", [_typed(PLAIN), _typed("halt work immediately")]),
-        ("a paste", 'if "<pasted_content" not in typed.text:', "if True:", [_typed(pasted)]),
-        ("a quotation", "for quoted in (_FENCED, _BLOCK_QUOTE, _QUOTED):", "for quoted in ():",
+        ("a paste", "for quoted in (_PASTED, ", "for quoted in (", [_typed(pasted)]),
+        ("a quotation", "for quoted in (_PASTED, _FENCED, _BLOCK_QUOTE, _QUOTED):", "for quoted in ():",
          [_typed(f"```\n{PLAIN}\n```")]),
         ("a plain yes to merging", "bool(approving and advancing)", "bool(approving)",
          [_typed("i approve merge")]),
@@ -223,6 +263,13 @@ def _hold_the_rule_taken_out(check: Check) -> None:
          r'_BETWEEN + r" (?:auto-?)?merg(?:e|es|ing)\b"', '""', [_typed("i approve. don't ask me")]),
         ("open wording", " and not unclear and not other", "",
          [_typed("i approve merge of this one, don't ask me")]),
+        ("words that say more than the approval", "or ((approves or ahead) and more)", "",
+         [_typed("you can merge the two functions. don't ask me")]),
+        ("a headless prompt", 'read[typed.at].get("promptSource") == "sdk"', "False",
+         [_typed(PLAIN, kind="", promptSource="sdk")]),
+        ("a merge declined in the ordinary question",
+         "if kind in (ENDED, found_work.DISMISSED):", "if False:",
+         [_typed(PLAIN), *_picked("Later", _question("Merge it", "Later"))]),
         ("the narrower pick", "else Said(ENDED)))", "else Said(NONE)))",
          [_typed(PLAIN), *_picked(ahead.ONLY_THIS)]),
         ("a pick nobody made", "if kind == STANDS else", "if True else",
@@ -264,10 +311,10 @@ def _hold_the_guard(check: Check, where: Path) -> None:
         ("a record at an earlier commit", [_typed(PLAIN)], _recorded(), CHANGE, LATER,
          'if record.get("at commit") != head:', "if False:"),
         ("words the session never received", [_typed(PLAIN)], _recorded(invented), CHANGE, HEAD,
-         'if given != " ".join(answer(now).split()):', "if False:"),
+         'if given not in (quoted, f"{quoted}{_ISSUE_MARK}{issue}"):', "if False:"),
         ("a record on another change than the words name", [_typed(named)], _recorded(named),
          f"{SLUG}#8", HEAD, "if not covers(now, change, [issue] if issue else [])[0]:", "if False:"),
-        ("an approval ended since", [_typed(PLAIN), _typed("don't merge")], _recorded(),
+        ("an approval ended since", [_typed(PLAIN), _typed("leave it unmerged")], _recorded(),
          CHANGE, HEAD, "any(rule.search(left) for rule in _ENDS) or ", ""),
         ("an approval stopped since", [_typed(PLAIN), _typed("halt work immediately")], _recorded(),
          CHANGE, HEAD, " or _halts(left)", ""),
@@ -308,6 +355,14 @@ def _hold_the_guard(check: Check, where: Path) -> None:
               '"deny"' in said and "merge_ahead.py admit" in said and "put the question" in said, said)
     with mock.patch.object(enforce, "merge_ahead_unproved", return_value=""):
         check("⛔ and allows it there with the reading taken out", held([written], head=LATER) == {}, "")
+    hosted = planted_hosts._Loaded(  # noqa: SLF001
+        {"host": {"repo": SLUG}, "merge": {"mode": merge_policy.PERSON_ON_HOST}}, ".")
+    shut: dict[str, object] = {**enforce.merge_guard(
+        hosted, f"python3 {HERE / 'land.py'} --change {CHANGE} --method squash --no-item",
+        host=host_with([written], HEAD), transcript=shown)}
+    refused = json.dumps(shut, ensure_ascii=False)
+    check("⛔ and where a person merges on the host it refuses the merge under that record",
+          '"deny"' in refused and merge_policy.PERSON_ON_HOST in refused, refused)
     check("an ordinary record is read as before, with no transcript",
           held([ordinary], transcript="") == {} and held([], transcript=shown) != {}, "")
 
@@ -326,6 +381,8 @@ class _Host:
                  draft: bool = False, code: int = 0) -> None:
         self.sent: list[str] = []
         self.code = code
+        self.files: list[str] = []
+        self.runs: list[reader.Block] = []
         listed: list[reader.Value] = [*checks]
         self.change: reader.Block = {"state": state, "isDraft": draft, "headRefOid": head,
                                      "baseRefName": "main", "statusCheckRollup": listed}
@@ -334,6 +391,13 @@ class _Host:
         if args[:2] == ["pr", "comment"]:
             self.sent.append(Path(args[args.index("--body-file") + 1]).read_text(encoding="utf-8"))
             return 0, "an-address"
+        if args[:2] == ["run", "list"]:
+            return self.code, json.dumps(self.runs)
+        if args[:2] == ["api", "graphql"]:
+            return self.code, '{"data": {"repository": {"pullRequest": {"lastEditedAt": null}}}}'
+        if args[0] == "api":
+            listed: list[dict[str, str]] = [{"filename": one} for one in self.files]
+            return self.code, "\n".join(json.dumps(one) for one in listed)
         return self.code, json.dumps(self.change)
 
 
@@ -387,6 +451,13 @@ def _hold_the_command(check: Check, where: Path) -> None:
           and record.get("verdict") == merge_record.APPROVED, str(record))
     check("and what comes back tells the reply that it rests on them", PLAIN in json.dumps(
         said.get("reply"), ensure_ascii=False), str(said))
+    marked = f"i approve merges, for issue {ITEM}, don't ask me"
+    of_marked = _Host(green)
+    ran(of_marked, [_typed(marked)])
+    kept = merge_record.recorded_answer(of_marked.sent, merge_record.MERGE_QUESTION) or {}
+    spot = shapes.write_transcript(where / "marked.jsonl", [_typed(marked)])
+    check("a record whose words carry the mark before an issue is still proved to the guard",
+          ahead.unproved(str(spot), CHANGE, HEAD, kept) == "", str(kept))
     piped = _Host(green)
     ran(piped, [_typed("i approve merge of #7 | #8. don't ask me")])
     kept = merge_record.recorded_answer(piped.sent, merge_record.MERGE_QUESTION) or {}
@@ -464,13 +535,73 @@ def _hold_the_command(check: Check, where: Path) -> None:
     read_by = done_checks._body_readers(resolved, SLUG)  # noqa: SLF001
     check("a red run of a check that reads the description is left to the reading of its newest run",
           read_by == ["Body"] and ran(replaced, [_typed(PLAIN)])[0] == 0, str(read_by))
-    check("⛔ and where that reading withdraws, nothing is written",
-          ran(_Host(green), [_typed(PLAIN)], verdict=_asked(False))[0] == 5, "")
-    filtered: reader.Block = {"workflow": "Docs", "triggers": ["pull_request"], "paths": ["docs/**"]}
+
+    def newest(*conclusions: str) -> tuple[int, reader.Block, _Host]:
+        planted = _Host([*green, _a_check("a body check", workflow="Body")])
+        planted.runs = [{"databaseId": at, "status": "completed", "conclusion": ended,
+                         "event": "pull_request", "url": "an-address",
+                         "createdAt": f"2026-01-01T0{at}:00:00Z",
+                         "startedAt": f"2026-01-01T0{at}:00:00Z"}
+                        for at, ended in enumerate(conclusions, 1)]
+
+        def read(*_args: object) -> reader.Block:
+            held, unread = done_checks.gate_unread(resolved, SLUG, "7", HEAD, host=planted)
+            if unread:
+                raise qa.Unreadable(unread)
+            withdrawn: list[reader.Value] = [*held]
+            return {**_asked(), "put": not held, "withdrawn": withdrawn}
+
+        with mock.patch.object(qa, "asked", side_effect=read):
+            said, code = merge_ahead.admit(resolved, [_typed(PLAIN)], CHANGE, HEAD, [ITEM], False,
+                                           "", repo, [], RECORDED_AT, host=planted)
+        return code, said, planted
+
+    code, said, planted = newest("success", "failure")
+    check("⛔ a newest red run of a check that reads the description holds the merge",
+          code == 5 and not planted.sent and "did not conclude green" in str(said.get("unready")),
+          str(said))
+    code, said, planted = newest("failure", "success")
+    check("and a red one that a later green run replaced does not",
+          code == 0 and len(planted.sent) == 1, str(said))
+    filtered: reader.Block = {"workflow": "Docs", "mirrors": "a-command",
+                              "triggers": ["pull_request -> *"], "paths": ["docs/**"]}
     stated("ask", filtered)
-    code, said = ran(_Host(green), [_typed(PLAIN)])
-    check("a stated workflow its own paths may keep off the change is named and holds nothing",
-          code == 0 and "`Docs`" in str(said.get("notes")), str(said))
+    for label, touched, want in (("does not touch", ["a.py"], 0), ("touches", ["docs/a.md"], 5),
+                                 ("is not listed as touching or not", [], 5)):
+        kept_off = _Host(green)
+        kept_off.files = touched
+        code, said = ran(kept_off, [_typed(PLAIN)])
+        check(f"a stated workflow with no run, whose paths the change {label}: exit {want}",
+              code == want and "`Docs`" in json.dumps(said, ensure_ascii=False), str(said))
+
+    stated()
+
+    def late(_args: list[str], timeout: int) -> tuple[int, str]:
+        raise subprocess.TimeoutExpired("gh", timeout)
+
+    with mock.patch.object(qa, "asked", return_value=_asked()):
+        said, code = merge_ahead.admit(resolved, [_typed(PLAIN)], CHANGE, HEAD, [ITEM], False, "",
+                                       repo, [], RECORDED_AT, host=late)
+    check("⛔ a host that runs past its bound: nothing is written, exit 5, the read named",
+          code == 5 and "did not answer for the change" in str(said.get("unready")), str(said))
+    for status, want in ((2, 1), (1, 5), (merge_record.WRITE_UNKNOWN, 5)):
+        with mock.patch.object(merge_record, "write_record", return_value=("Refused.", status)):
+            code, said = ran(_Host(green), [_typed(PLAIN)])
+        check(f"a record not written, by status {status}: exit {want}", code == want, str(said))
+    other = _Host(green)
+    other.change["closingIssuesReferences"] = [{"number": 13}]
+    code, said = ran(other, [_typed(issue)])
+    check("⛔ words naming an issue do not cover a change the host says closes another",
+          code == 3 and not other.sent and "closes 13" in str(said.get("detail")), str(said))
+    other.change["closingIssuesReferences"] = [{"number": int(ITEM)}]
+    check("and cover one it says closes that issue", ran(other, [_typed(issue)])[0] == 0, "")
+    with mock.patch.object(qa, "asked", return_value=_asked()):
+        open_one = _Host(green)
+        said, code = merge_ahead.admit(resolved, [_typed(PLAIN)], CHANGE, HEAD, [ITEM], False, "",
+                                       repo, [], RECORDED_AT, undecided=["which name"],
+                                       host=open_one)
+    check("⛔ a design decision nobody settled: the merge is asked for it",
+          code == 1 and not open_one.sent and "which name" in str(said.get("reasons")), str(said))
 
     stated("person_on_host")
     on_host = _Host(green)

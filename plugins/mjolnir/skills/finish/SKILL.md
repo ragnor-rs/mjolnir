@@ -338,7 +338,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_ahead.py" admit --change <owner>/<r
   mentions none, except where its `detail` says that the session's record could not be read.
 
 ⛔ Read [`references/merge-ahead.md`](references/merge-ahead.md) when it exits other than 3, or when
-this pass read a criterion of the item as failing, which changes the call.
+this pass read a criterion of the item as failing or the change's body carries a design decision
+nobody settled, each of which changes the call.
 
 Then, unless the policy or that approval admitted the change, the merge is asked for, with those
 established and before the merge call. The question, that *later* is an answer rather than a

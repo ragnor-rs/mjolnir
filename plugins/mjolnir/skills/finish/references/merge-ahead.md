@@ -8,7 +8,8 @@ and the record is
 `--item` repeats, and `--no-item` stands in its place for a change with no item behind it.
 `--criteria-met` says that this pass read no criterion of the item as failing. Where it read one,
 `--criterion-failing "<the criterion>"` takes its place, once for each. ⛔ Neither is passed on a
-criterion nobody read: that one is named in the reply.
+criterion nobody read: that one is named in the reply. ⛔ `--undecided "<the decision>"` is added once
+for each design decision the change's body carries to the merge ask with no side picked.
 
 | Exit | What it says | What this step does |
 |---|---|---|
@@ -25,8 +26,9 @@ criterion nobody read: that one is named in the reply.
   run again.
 - **On exit 4 the first option approves this commit too.** Record it by the ordinary command, the
   label as `--given`. The next merge is admitted by `merge_ahead.py`, which reads the pick itself.
-- **A design decision, or a move of the item that is the person's, does not bring the question
-  back.** The reply states the decision. The move is not part of the approval: ask it alone, once
+- **A design decision the role settled, or a move of the item that is the person's, does not bring
+  the question back.** The reply states the decision. One nobody settled does, by `--undecided`. The
+  move is not part of the approval: ask it alone, once
   the merge is read back, as [`merge-ask.md`](merge-ask.md) states for the merge offer.
 - ⛔ **Nothing but this command writes such a record.** The record command refuses its name.
 

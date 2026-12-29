@@ -14,8 +14,8 @@
   to answer, so step 8 goes on as though the policy had not admitted the change, and where the
   merge is asked, that move is asked beside it.
 - **What the record says of scenarios that did not run is quoted too**: the radius, how many it left
-  out and a missing smoke set. A scenario the person declined is never admitted: the policy exits 1
-  and the merge is asked.
+  out and a missing smoke set. A scenario the person declined is never admitted: the policy exits 1,
+  and the next bullet says what follows.
 - **It exits 1 or 2** ⇒ the policy did not admit the change, or could not read it, and wrote
   nothing. An approval given in advance is read next, by step 8. Without one the merge is asked.
   The ask, or the reply after a merge on that approval, names every reason the carrier printed

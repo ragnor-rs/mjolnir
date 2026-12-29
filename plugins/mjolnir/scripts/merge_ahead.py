@@ -5,11 +5,12 @@ Usage:
     merge_ahead.py read               whether such an approval stands in this session, what it
                                       covers, what it needs and when it ends
     merge_ahead.py admit --change O/R#N (--item I... | --no-item) --head SHA --body F --root T
-                         (--criteria-met | --criterion-failing TEXT...)
+                         (--criteria-met | --criterion-failing TEXT...) [--undecided TEXT...]
                                       read the change at that commit, and write its `merge_now`
                                       record where the approval covers it
 
-`--body` is the change's body as the host holds it. `--skills-root` names where the configuration is
+`--undecided` is a design decision nobody settled, once for each: the person answers it with the
+merge. `--body` is the change's body as the host holds it. `--skills-root` names where the configuration is
 read, the working directory by default.
 
 Exit status: 0 `read` answered, or the record is written and the change merges; 1 the merge is asked,
@@ -24,9 +25,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,6 +40,7 @@ import _merge_ahead as ahead  # noqa: E402
 import _merge_record as merge_record  # noqa: E402
 import config as reader  # noqa: E402
 import critic  # noqa: E402
+import host_checks  # noqa: E402
 import ledger  # noqa: E402
 import merge_policy  # noqa: E402
 import performance  # noqa: E402
@@ -50,6 +53,7 @@ HostRun = Callable[[list[str], int], tuple[int, str]]
 Records = list[dict[str, object]]
 
 ADMITTED, ASKED, WRONG, NOT_COVERED, LEFT_OPEN, NOT_READY = 0, 1, 2, 3, 4, 5
+REFUSED = 2
 NEEDS = "every check the host reports at the commit being merged has finished and none has failed"
 ENDS = ("it ends with this session, when the person says they want to be asked or that nothing "
         "merges, or when they stop the work")
@@ -66,6 +70,7 @@ class _Arguments(argparse.Namespace):
     root: str = "."
     criteria_met: bool = False
     criterion_failing: list[str] | None = None
+    undecided: list[str] | None = None
 
 
 def _covered(approval: ahead.Standing) -> str:
@@ -98,22 +103,46 @@ def _options() -> list[reader.Value]:
     return [{"label": label, "description": said} for label, said in ahead.OPTIONS]
 
 
-def checks_unready(resolved: reader.Config, slug: str,
-                   change: reader.Block) -> tuple[list[str], list[str]]:
+def _reported(change: reader.Block) -> set[str]:
+    return {reader.as_text(one.get("workflowName")) or reader.as_text(one.get("name"))
+            or reader.as_text(one.get("context"))
+            for one in reader.as_blocks(change.get("statusCheckRollup"))}
+
+
+def _filtered(resolved: reader.Config, change: reader.Block) -> set[str]:
+    return {name for one in reader.as_blocks(resolved.get("host.checks"))
+            if one.get("paths") and (name := reader.as_text(one.get("workflow")))
+            not in _reported(change)}
+
+
+def _kept_off(resolved: reader.Config, base: str, touched: Sequence[str]) -> set[str]:
+    placed = host_checks.reaching(resolved, "pull_request", base, "synchronize", [*touched])
+    return {reader.as_text(one.get("workflow")) for one in reader.as_blocks(placed["not_reached"])
+            if one.get("answer") == host_checks.OUT_OF_SCOPE}
+
+
+def _touched(slug: str, number: str, host: Callable[[list[str]], tuple[int, str]]) -> list[str]:
+    files, unread = merge_policy.read_files(slug, number, host)
+    return [] if unread else [path for one in files for key in ("filename", "previous_filename")
+                              if (path := reader.as_text(one.get(key)))]
+
+
+def checks_unready(resolved: reader.Config, slug: str, change: reader.Block,
+                   touched: Sequence[str] = ()) -> tuple[list[str], list[str]]:
     reported = reader.as_blocks(change.get("statusCheckRollup"))
     read_again = done_checks._body_readers(resolved, slug)
-    filtered = {reader.as_text(one.get("workflow"))
-                for one in reader.as_blocks(resolved.get("host.checks")) if one.get("paths")}
-    names = {reader.as_text(one.get("workflowName")) or reader.as_text(one.get("name"))
-             or reader.as_text(one.get("context")) for one in reported}
+    names = _reported(change)
+    kept_off = _filtered(resolved, change)
+    if kept_off:
+        kept_off &= _kept_off(resolved, reader.as_text(change.get("baseRefName")), touched)
     unready: list[str] = []
     notes: list[str] = []
     for name in merge_policy._expected(resolved):
         if name in names:
             continue
-        if name in filtered:
-            notes.append(f"`{name}` is not reported at this commit; its entry states `paths`, so "
-                         "it may not concern the change")
+        if name in kept_off:
+            notes.append(f"`{name}` is not reported at this commit, and the `paths` its entry "
+                         "states keep it off this change")
         else:
             unready.append(f"`{name}` is stated in `host.checks` and the host reports no run of it")
     for one in reported:
@@ -153,7 +182,7 @@ def performance_reasons(resolved: reader.Config, root: str, base: str) -> list[s
 
 def admit(resolved: reader.Config, records: Records | None, change: str, head: str,
           items: list[str], no_item: bool, body: str, root: str, failing: list[str], at: str, *,
-          host: HostRun = _run_host) -> tuple[reader.Block, int]:
+          undecided: Sequence[str] = (), host: HostRun = _run_host) -> tuple[reader.Block, int]:
     if merge_policy.mode_of(resolved) == merge_policy.PERSON_ON_HOST:
         return {"detail": f"`{merge_policy.MODE_KEY}` is `{merge_policy.PERSON_ON_HOST}`: the "
                           "person merges on the host and no session does, whatever was approved "
@@ -172,7 +201,16 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
         return {**said, "detail": f"the words name another change or issue than {change}, so its "
                                   "merge is asked"}, NOT_COVERED
     slug, _, number = change.rpartition("#")
-    read, unread = merge_policy.read_change(slug, number, lambda args: host(args, HOST_TIMEOUT))
+
+    def bounded(args: list[str]) -> tuple[int, str]:
+        try:
+            return host(args, HOST_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return 1, f"the host's client did not answer within {HOST_TIMEOUT} s"
+        except OSError as error:
+            return 1, f"the host's client could not be run: {error}"
+
+    read, unread = merge_policy.read_change(slug, number, bounded)
     unready: list[reader.Value] = []
     if unread:
         return {**said, "unready": [unread]}, NOT_READY
@@ -182,13 +220,20 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
         unready.append(f"{change} is at {read.get('headRefOid')} on the host, not at {head}")
     if unready:
         return {**said, "unready": unready}, NOT_READY
-    pending, notes = checks_unready(resolved, slug, read)
+    closes = [str(one.get("number"))
+              for one in reader.as_blocks(read.get("closingIssuesReferences"))]
+    if issue.isdigit() and closes and issue not in closes:
+        return {**said, "detail": f"the words name issue {issue}, and the host reports that "
+                                  f"{change} closes {', '.join(closes)}, so its merge is "
+                                  "asked"}, NOT_COVERED
+    touched = _touched(slug, number, bounded) if _filtered(resolved, read) else []
+    pending, notes = checks_unready(resolved, slug, read, touched)
     if pending:
         waiting: list[reader.Value] = [*pending]
         return {**said, "unready": waiting}, NOT_READY
     try:
         verdict = qa.asked(resolved, items, root, body, change, head, host, no_item)
-    except (qa.Unreadable, ledger.Unreadable, critic.Unreadable) as error:
+    except (qa.Unreadable, ledger.Unreadable, critic.Unreadable, subprocess.TimeoutExpired) as error:
         return {**said, "unready": [str(error)]}, NOT_READY
     if not verdict["put"]:
         return {**said, "unready": verdict["withdrawn"]}, NOT_READY
@@ -196,6 +241,7 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
     reasons += [f"criterion {reader.as_text(one.get('id'))} of its issue is read as failing"
                 for one in reader.as_blocks(verdict.get("criteria"))
                 if one.get("reading") == ledger.FAILING]
+    reasons += [f"a design decision nobody settled: {one}" for one in undecided]
     reasons += performance_reasons(resolved, root, reader.as_text(read.get("baseRefName")))
     if verdict["offer"]:
         reasons.append("the project has a person check the change before it merges, and no such "
@@ -209,6 +255,10 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
     recorded, status = merge_record.write_record(
         change, merge_record.MERGE_QUESTION, given, merge_record.AHEAD_BY, at, head, host,
         verdict=merge_record.APPROVED, ahead=True)
+    if status == REFUSED:
+        refused: list[reader.Value] = [f"the record could not be written, and running this again "
+                                       f"does not change that: {recorded}"]
+        return {**said, "reasons": refused, "notes": noted}, ASKED
     if status:
         return {**said, "unready": [recorded]}, NOT_READY
     return {**said, "record": recorded, "notes": noted, "reply": [
@@ -238,6 +288,8 @@ def _parser() -> argparse.ArgumentParser:
                         help="this pass read no criterion of the item as failing")
     stated.add_argument("--criterion-failing", action="append", default=None,
                         help="a criterion read as failing, once for each")
+    command.add_argument("--undecided", action="append", default=None,
+                         help="a design decision nobody settled, once for each")
     return parser
 
 
@@ -264,7 +316,7 @@ def main(argv: list[str]) -> int:
         said, code = admit(
             reader.load(args.skills_root), records, args.change, args.head, args.item or [],
             args.no_item, body, os.path.abspath(args.root), args.criterion_failing or [],
-            time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+            time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), undecided=args.undecided or [])
     except (OSError, UnicodeDecodeError, reader.ConfigError, qa.QAError, ledger.LedgerError,
             critic.CriticError) as error:
         print(str(error), file=sys.stderr)

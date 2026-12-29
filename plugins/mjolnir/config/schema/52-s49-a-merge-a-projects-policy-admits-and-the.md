@@ -76,10 +76,12 @@ change touches:
   a scenario excuses nothing about the scenario: it still has to pass. A test of another tier is no
   scenario, and its verdict is the gate's.
 
-⛔ **A scenario [the change's radius added](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break)
-and the person declined admits nothing**: it did not run, so the merge is asked and the ask names
-it. One that failed or has no result admits nothing either, by `bundle`. A suite with no smoke set
-stated does not hold the merge back, and the record names it.
+⛔ **A scenario [the change's radius
+added](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break)
+and the person declined admits nothing**: it did not run, so the policy falls back, and the ask, or
+the reply after a merge the person approved in advance, names it. One that failed or has no result
+admits nothing either, by `bundle`. A suite with no smoke set stated does not hold the merge back,
+and the record names it.
 
 The run is taken as it was recorded, and its place is said and not judged.
 
