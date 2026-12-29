@@ -547,8 +547,8 @@ never a list that could disagree with it.
 
 **Every reading of a tree's base is taken against the branch its claim was cut from, and the claim
 records that branch.** A change opened against a grouping's branch lands there and never on the
-default. Three readings take a base, and each takes this one: whether the claim has landed, whether
-the branch has [fallen behind](10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
+default. Three readings of a claim take it: whether the claim has landed, whether the branch has
+[fallen behind](10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
 and whether the branch's upstream is the base, which makes a bare push a write to the base. Against
 the default, the first keeps the claim live and its tree for ever, the second brings in a branch
 the work never meets, and the third misses an upstream writing to the grouping's branch. A reader
@@ -558,6 +558,9 @@ where the grouping composed the base, and lives and dies with the local branch; 
 reads against the default. ⛔ **Where the recorded branch cannot be read from the remote, the
 reading is unestablished**, never taken against a stale tracking ref or the default: a landed
 reading reads as not landed, which keeps the tree, and the other two say which branch went unread.
+
+Two checks find their base by the same derivation where no event states one: the end-to-end
+register's and the documents budget's. They read that branch as the checkout last fetched it.
 
 **The absent case is derived, not configured.** A code root with no remote cannot publish a ref, so
 the claim is local-only there and the role says so; the claim still holds against every session on

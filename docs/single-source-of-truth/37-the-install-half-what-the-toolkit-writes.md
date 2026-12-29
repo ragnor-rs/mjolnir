@@ -127,10 +127,14 @@ byte-identical, no drift against the drift check, and both files and the entry t
 facet is dropped. The checker is then rendered into a repository holding nothing else and run
 isolated — `-I`, from another directory, with an environment of `PATH` and `HOME` — and held red
 and green on that tree; an import arm alone would pass a copy reaching for a variable the event does
-not state. The register's copy is also held refusing a run that states no base, the one place the
-vendored half differs from the toolkit's: the toolkit's copy derives a base through the claim
-carrier, and a copy that derived one of its own would be a second derivation free to disagree with
-it.
+not state. Each copy carries the claim carrier's derivation of the base, taken from that module's
+own source when the copy is rendered, so there is one derivation and the two cannot disagree. The
+register's copy is also held refusing a run that states no base in a repository with no remote,
+where the base found is the change's own head.
+
+**A reason the project wrote is held on every entry the registry registers.** A `not_locally` on each
+is still there after an install, the next install answers *unchanged* and leaves the file as it was,
+and an entry with another command or other triggers is rewritten with and without a reason.
 
 The ignored-configuration arm is held against both halves of the bound: the facet gates refused
 with nothing written, and the body gate keeping the answer it had, so a project stating nothing new
