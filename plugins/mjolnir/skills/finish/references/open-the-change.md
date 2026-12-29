@@ -48,7 +48,7 @@ state plainly that nothing was stashed or moved, and leave it alone.
 they are green**, by
 [`§ 31 → The tests a session runs on its own machine`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
 They start in the background, by
-[`§ 2 → A check run and a wait for one go in the background`](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-go-in-the-background):
+[`§ 2 → A check run and a wait for one are started in the background`](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-root> run --root <work-root>

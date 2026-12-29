@@ -243,7 +243,7 @@ read, before any wait begins on `settle` or any run's conclusion is read: what a
 **The window from the push to the last conclusion is `settle`**, the finishing role's own
 operation for it, handed the change too so the same reading is made inside it. Ask it first
 without the wait, then with it in the background where it answers `not_waited`, by
-[`§ 2 → A check run and a wait for one go in the background`](../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-go-in-the-background):
+[`§ 2 → A check run and a wait for one are started in the background`](../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \

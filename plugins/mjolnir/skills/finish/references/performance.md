@@ -14,7 +14,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/performance.py" decide --root <work-root>
 - **Exit 3** ⇒ neither side states a target, and the reply says nothing of it.
 - **Exit 2** ⇒ the reading could not be taken. The check is unanswered, with the reason as printed.
 - **Exit 0** ⇒ measure, in the background by
-  [`§ 2 → A check run and a wait for one go in the background`](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-go-in-the-background). Each run is awaited to its end, never left behind:
+  [`§ 2 → A check run and a wait for one are started in the background`](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background). Each run is awaited to its end, never left behind:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/performance.py" measure --root <work-root> \

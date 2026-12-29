@@ -221,7 +221,7 @@ without the selection has no radius of its own, so it is worked out from its com
 files. Records are kept for 30 days.
 
 The pass is started in the background and the role goes on when it ends, by [§ 2 → A check run and a
-wait for one go in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-go-in-the-background).
+wait for one are started in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
 `report` prints the lines the reply and the change's own plan carry. What refuses a push
 whose checks have no answer is
 [§ 7's](10-s7-carrier.md#a-push-whose-checks-have-not-passed-here-held-at-the-call).

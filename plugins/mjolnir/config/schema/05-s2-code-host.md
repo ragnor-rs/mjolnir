@@ -652,7 +652,7 @@ showed. A check that failed on the session's own machine consumes none, and has
 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which
 reads the host on a fixed schedule within the request budget that section states. The wait for a
 merge a person makes on the host is its `await_merge`, on the same terms. Each of them [goes in the
-background](#a-check-run-and-a-wait-for-one-go-in-the-background). ⚠️ No read is
+background](#a-check-run-and-a-wait-for-one-are-started-in-the-background). ⚠️ No read is
 free: every session on a machine spends one account's limits, so the host's own watching client,
 which reads every three seconds, is not used either. A sleep worth writing is refused at the start
 of a command anyway. A role's own re-listing loop is the poll this rule refuses, and its failures
@@ -695,7 +695,7 @@ a change within the workflow's filter *and* the job's, and a pull request also w
 other excludes, and what the ranking decides there is only which of the three non-covering answers
 to report.
 
-### A check run and a wait for one go in the background
+### A check run and a wait for one are started in the background
 
 ⛔ **Every run of a check on the session's machine, and every wait for a run or for a merge, is
 started with the harness's background option, however short it is and whichever role starts it.**

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -16,7 +15,7 @@ import _command_words as words_of  # noqa: E402
 if TYPE_CHECKING:
     from _values import Block
 
-CITATION = "schema § 2 → A check run and a wait for one go in the background"
+CITATION = "schema § 2 → A check run and a wait for one are started in the background"
 WORD = "in the background"
 RUNS = {
     "local_checks.py": "run",
@@ -29,9 +28,8 @@ PORT, LINE = "port.py", "enforce.py"
 ASKED_TO_WAIT = ("yes", "true", "1", "wait")
 WAITED = ("settle", "conclusion")
 ALWAYS_WAITS = "await_merge"
-SHOWN_EITHER_WAY = "wait-or-no"
-FENCE = re.compile(r"^```", re.MULTILINE)
-PLACEHOLDER = re.compile(r"<([^<>\n]+)>")
+SHOWN_EITHER_WAY = "wait--or-no"
+FENCE = "\n```"
 
 
 def _operation(arguments: Sequence[str]) -> tuple[str, list[str]]:
@@ -82,12 +80,23 @@ def refusal(named: str) -> str:
             f"session has to stay free to be told that its branch conflicts with its base.")
 
 
+def _placeholders_as_words(command: str) -> str:
+    first, *rest = command.split("<")
+    said = first
+    for one in rest:
+        inner, closed, after = one.partition(">")
+        if closed and inner and "\n" not in inner:
+            said += "".join(each if each.isalnum() else "-" for each in inner) + after
+        else:
+            said += "<" + one
+    return said
+
+
 def shown_without_it(text: str) -> list[str]:
-    parts, found = FENCE.split(text), []
+    parts, found = f"\n{text}".split(FENCE), list[str]()
     for place in range(1, len(parts), 2):
-        command = PLACEHOLDER.sub(lambda one: re.sub(r"\W+", "-", one.group(1)),
-                                  parts[place].partition("\n")[2].replace("\\\n", " "))
-        named = owed(command)
+        shown = parts[place].partition("\n")[2].replace("\\\n", " ")
+        named = owed(_placeholders_as_words(shown))
         if not named:
             continue
         before = [one for one in parts[place - 1].split("\n\n") if one.strip()]
@@ -101,6 +110,13 @@ def shown_without_it(text: str) -> list[str]:
 def role_texts(plugin: Path) -> list[Path]:
     return sorted([*plugin.glob("skills/**/*.md"), *plugin.glob("agents/*.md"),
                    *plugin.glob("config/schema/*.md")])
+
+
+def main(argv: Sequence[str]) -> int:
+    if [*argv] != ["--self-test"]:
+        print("usage: _background.py --self-test", file=sys.stderr)
+        return 2
+    return self_test()
 
 
 def self_test() -> int:
@@ -180,7 +196,6 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["--self-test"]:
-        print("usage: _background.py --self-test", file=sys.stderr)
-        raise SystemExit(2)
-    raise SystemExit(self_test())
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

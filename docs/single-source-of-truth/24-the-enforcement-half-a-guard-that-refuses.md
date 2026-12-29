@@ -57,7 +57,7 @@ already green on exactly this content, and runs nothing where the setting is off
 
 **A check run or a wait made in the foreground is refused by its own arm**, after the already-run
 one and before any place is taken. Its rule and its two lists are [schema § 2 → A check run and a
-wait for one go in the background](../../plugins/mjolnir/config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-go-in-the-background).
+wait for one are started in the background](../../plugins/mjolnir/config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
 The toolkit's own commands are recognised by `_background.py`, from the parsed words of the call,
 and the project's by the entries of `host.checks`. The same module's self-test, the check
 `Background runs`, reads every role's text, every agent's and every part of the schema, and fails

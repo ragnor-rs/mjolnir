@@ -119,7 +119,7 @@ while 4,428 of 5,000 requests remained, and the read refused was the merge guard
 | one sweep at a session's start | **at most one request, plus one per tree its local readings leave undecided and one per tree read as landed.** The host's activity listing is read once for the whole sweep's readings, never once per tree, since it is not filtered by branch, and a refused read is held as refused rather than asked again per tree. The undecided trees each need their branch's change listing, and a landed tree needs the confirmation of its merge before its removal |
 
 A wait never asks the host's own watching client, which reads the host every three seconds. A wait
-is made [in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-go-in-the-background).
+is made [in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
 
 ⛔ **A rate-limit refusal is failed and throttled.** Its wait: `retry-after`, else to the reset,
 else 60 s, doubled per repeat; paused in a wait's bound, else `throttled`.
