@@ -1406,6 +1406,15 @@ def self_test() -> int:
             verdict = covers(selecting, "a-mirrored-command", PUSH_EVENT, ref, None, ["far.py"])
             check(f"a push to `{ref}` starts it whatever changed, under `{mode}`",
                   verdict["verdict"] == REACHED, repr(verdict))
+    steps: config.Value = [{"workflow": "A group", "triggers": ["pull_request -> *", "push -> main"],
+                            "jobs": [{"job": "a", "step": name, "mirrors": f"the-{name}-command",
+                                      "watches": {"paths": [f"{name}.py"]}}
+                                     for name in ("first", "second")]}]
+    selecting = _a_configuration(steps, selection={"mode": "radius", "watched_by_all": ["all"]})
+    answered = {name: covers(selecting, f"the-{name}-command", CHANGE_EVENT, "main", "opened",
+                             ["second.py"])["verdict"] for name in ("first", "second")}
+    check("a check of a shared job answers for its own files and not for another check's",
+          answered == {"first": OUT_OF_SCOPE, "second": REACHED}, repr(answered))
     check("the setting is read with whether it holds",
           _a_configuration(watching, selection={"mode": "radius", "watched_by_all": ["all"]}
                            ).selection()["holds"] is True

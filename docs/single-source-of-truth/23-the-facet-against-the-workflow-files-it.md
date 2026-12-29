@@ -27,8 +27,9 @@ Where a project selects its checks by what a change can break, the **change filt
 ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)).
 The file's filter under `pull_request` has to list what the entry's checks watch, with no file more
 and none fewer, and a filter under any other event is red, since the run after a merge starts every
-check. A step of a shared job may then carry a second form of its condition, which names that check
-and no other. With the setting off neither is asked for, and the second form is refused.
+check. A filter left in a file whose lists filter nothing is red too. A step of a shared job may
+then carry a second form of its condition, which names that check and no other. With the setting off
+no filter is asked for, and the second form is refused.
 
 Another dimension is not an entry's: each job's own `runs-on` and `timeout-minutes` and each
 workflow's concurrency group, held to `host.runner`
@@ -59,7 +60,8 @@ Each of the three answers is planted, and so is the fourth reading:
   spelled differently, a job no file defines, a top-level key named as a job, and other paths than
   the file's beside a bare `workflow_dispatch`. Where the checks are selected: a watched file the
   filter lacks, a filter on a file no check watches, a stated list the file does not filter on, a
-  filter under a push, a step whose condition names another check, and a step that waits to be
+  filter under a push, a filter left with the setting off or beside a check that states no list, a
+  step whose condition names another check, and a step that waits to be
   selected with the setting off. And on the runner dimension, each on a planted
   statement the files were first put in agreement with: a job on another label, a job naming none,
   a job on another budget, a job with nothing bounding it, a workflow in another group, a group

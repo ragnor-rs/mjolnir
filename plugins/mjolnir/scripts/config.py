@@ -13666,6 +13666,7 @@ WATCHES = "watches"
 WATCHED_PATHS = "paths"
 WATCHED_IMPORTS = "imports"
 CHANGE_PATHS = "change_paths"
+SELECTS = "selects"
 SELECTION_KEY = "host.selection"
 SELECTION_MODES = ("none", "radius")
 WATCHED_BY_ALL = "watched_by_all"
@@ -14056,7 +14057,7 @@ def mirrored_runs(data: Block) -> list[Block]:
                     "triggers": run["triggers"],
                     "paths": {"workflow": run["paths"], "job": mirrored["paths"]},
                     WATCHES: mirrored[WATCHES] or run[WATCHES],
-                    CHANGE_PATHS: run[CHANGE_PATHS],
+                    CHANGE_PATHS: mirrored[CHANGE_PATHS],
                     NOT_LOCALLY: mirrored[NOT_LOCALLY],
                 }
             )
@@ -14128,8 +14129,18 @@ def defined_runs(data: Block) -> list[Block]:
     selection = host_selection(data)
     holds = selection_stop(data, selection, out) is None
     for run in out:
-        run[CHANGE_PATHS] = _change_filter(run, selection) if holds else None
+        run[SELECTS] = holds and states_lists(run)
+        run[CHANGE_PATHS] = _change_filter(_all_watched(run), selection) if holds else None
+        for command in as_blocks(run["commands"]):
+            own = [as_block(command[WATCHES])] if command[WATCHES] is not None else []
+            command[CHANGE_PATHS] = (_change_filter(own, selection) if holds and command[STEP]
+                                     else run[CHANGE_PATHS])
     return out
+
+
+def states_lists(run: Block) -> bool:
+    return run[WATCHES] is not None or any(
+        command[WATCHES] is not None for command in as_blocks(run["commands"]))
 
 
 def _all_watched(run: Block) -> list[Block]:
@@ -14139,8 +14150,7 @@ def _all_watched(run: Block) -> list[Block]:
     return [] if None in stated else [as_block(one) for one in stated]
 
 
-def _change_filter(run: Block, selection: Block) -> Block | None:
-    watched = _all_watched(run)
+def _change_filter(watched: list[Block], selection: Block) -> Block | None:
     if not watched:
         return None
     globs = {glob for lists in watched for key in (WATCHED_PATHS, WATCHED_IMPORTS)
@@ -14180,16 +14190,29 @@ def selection_stop(data: Block, selection: Block, runs: list[Block]) -> str | No
     if _get(data, RADIUS_MODE) != RADIUS_READ:
         return f"`{RADIUS_MODE}` is not `{RADIUS_READ}`, so no change's radius is read (§ 57)"
     for run in runs:
-        if not _all_watched(run):
+        if not states_lists(run):
             continue
         stated = run["triggers"]
         patterns = as_texts(stated) if isinstance(stated, list) else [as_text(stated)]
-        events = {parsed[0] for one in patterns if (parsed := parse_trigger(one)) is not None}
-        if PUSH_TRIGGER not in events:
-            return (f"the `{run['workflow']}` workflow states what it watches and no "
-                    f"`{PUSH_TRIGGER}` trigger, so no full run after a merge would find what a "
-                    "selection missed (§ 2)")
+        refs: dict[str, list[str]] = {CHANGE_TRIGGER: [], PUSH_TRIGGER: []}
+        for one in patterns:
+            parsed = parse_trigger(one)
+            if parsed is not None and parsed[0] in refs:
+                refs[parsed[0]].append(parsed[2])
+        for ref in refs[CHANGE_TRIGGER] or [ANY_REF]:
+            if not _run_after_a_merge(ref, refs[PUSH_TRIGGER]):
+                return (f"the `{run['workflow']}` workflow states what it watches and no "
+                        f"`{PUSH_TRIGGER}` trigger for the branch `{ref}` names, so no full run "
+                        "after a merge would find what a selection missed (§ 2)")
     return None
+
+
+def _run_after_a_merge(ref: str, pushes: list[str]) -> bool:
+    if ref in pushes or ANY_REF in pushes:
+        return True
+    if "*" in ref:
+        return any("*" not in one for one in pushes)
+    return any(globs.glob(one).fullmatch(ref) for one in pushes)
 
 
 def _hold_check_names(runs: list[Block], workflows: dict[str, int]) -> None:

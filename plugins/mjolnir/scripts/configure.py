@@ -356,8 +356,8 @@ ANSWERED_BY: dict[str, Answer] = {
         "every change.",
     ),
     "host.checks.triggers.imports": ask(
-        "Which code does this check reach through another file, as a direct dependent? A small "
-        "change to it does not run this check on a session's machine, and a larger one does.",
+        "Which code does this check reach through another file, as a direct dependent? A pull "
+        "request that changes a file of it starts this check too.",
     ),
     "host.checks.command_root": ask(
         "Which command root does this check's mirrored command run in?",
@@ -414,9 +414,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "Which paths does this job of the workflow run for?",
     ),
     "host.selection.mode": ask(
-        "Does a change run only the checks it can break? `none` is proposed, and is what holds "
-        "where nothing is stated: every change runs every check. With `radius` a change runs what "
-        "its size of effect calls for, and the run after each merge still starts all of them. It "
+        "Does a pull request start only the checks it can break? `none` is proposed, and is what holds "
+        "where nothing is stated: every change runs every check. With `radius` it starts the "
+        "ones that watch a file it changes, and the run after each merge still starts all of them. It "
         "needs each check to state the files it watches, and `levels.radius.mode: read`.",
     ),
     "host.selection.watched_by_all": ask(
@@ -424,8 +424,7 @@ ANSWERED_BY: dict[str, Answer] = {
         "from the repository's top? Asked only where a change runs a part of the checks.",
     ),
     "host.selection.read_by_none": ask(
-        "Which tracked files does no check read? A new file that is in no check's list and not "
-        "named here is then noticed. Leave it out where there is none.",
+        "Which tracked files does no check read? Leave it out where there is none.",
     ),
     "host.run_checks_locally": ask(
         "Does a session run the checks a push would start on its own machine first, and push "

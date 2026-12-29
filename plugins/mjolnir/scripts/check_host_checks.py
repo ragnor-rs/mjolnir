@@ -5,13 +5,14 @@ The rule is
 `plugins/mjolnir/config/schema.md § 2 -> The facet against the host's own definitions`,
 which states it and carries the argument behind it. Neither is restated here.
 
-⛔ Six dimensions are compared, the first three in both directions, because
+⛔ Six dimensions are compared, the first four in both directions, because
 neither direction shows from the other's output: the **name** an entry is keyed
 on, the **triggers** that start the run, the **paths** it covers and in which of
-§ 2's two senses, the **jobs** an entry names where it states them, and the
-**runner** the project states its jobs run on. A renamed workflow leaves an entry
-naming a run the host does not make *and* a run no entry names, and a check
-reading one side only reports half of it.
+§ 2's two senses, the **change filter** where checks are selected, the **jobs**
+an entry names where it states them, and the **runner** the project states its
+jobs run on. A renamed workflow leaves an entry naming a run the host does not
+make *and* a run no entry names, and a check reading one side only reports half
+of it.
 
 ⚠️ **The runner dimension is the project's rather than an entry's**, and is the
 one dimension a project may legitimately have nothing on either side of: § 2
@@ -989,7 +990,14 @@ def check_every_filter_of_a_change_is_what_its_checks_watch(subject: Subject) ->
     problems: list[str] = []
     for run in subject.checks:
         found = named.get(reader.as_text(run["workflow"]))
-        if found is None or run[reader.CHANGE_PATHS] is None:
+        if found is None or not reader.states_lists(run):
+            continue
+        if run[reader.CHANGE_PATHS] is None:
+            problems += [] if found.paths is not UNKNOWN else [
+                f"{found.path} filters `{event}` on {_shown_filter(on_file)}, and the lists of "
+                f"{run['where']} filter nothing: the selection does not hold, or one check of the "
+                "workflow states no list (§ 2)."
+                for event, on_file in found.filters.items() if on_file is not None]
             continue
         wanted = reader.as_block(run[reader.CHANGE_PATHS])
         for event, on_file in found.filters.items():
@@ -1072,10 +1080,11 @@ def selected_step_condition(ready: str, name: str) -> str:
 
 
 def _condition(text: reader.Value) -> str:
-    inside = " ".join(str(text).split())
+    inside = str(text).strip()
     if inside.startswith(AN_EXPRESSION) and inside.endswith("}}"):
         inside = inside[len(AN_EXPRESSION):-2]
-    return "".join(inside.split())
+    return "'".join(part if index % 2 else "".join(part.split())
+                    for index, part in enumerate(inside.split("'")))
 
 
 def _shared_job_problems(where: str, found: Definition, job: str, names: list[str],
@@ -1127,7 +1136,7 @@ def check_every_shared_jobs_steps_are_the_stated_checks(subject: Subject) -> lis
             continue
         grouped: dict[str, list[str]] = {}
         selected = [reader.as_text(one[reader.STEP]) for one in reader.as_blocks(run["commands"])
-                    if one[reader.WATCHES] is not None and run[reader.CHANGE_PATHS] is not None]
+                    if one[reader.WATCHES] is not None and run[reader.SELECTS]]
         for job in reader.as_blocks(run["jobs"]):
             if reader.STEP in job:
                 grouped.setdefault(reader.as_text(job.get("job")), []).append(
@@ -1293,7 +1302,7 @@ def undeterminable(subject: Subject) -> list[str]:
                 notes.append(f"{found.path} {reason}")
     named = _named(subject)
     unnamed = _unnamed(subject)
-    filtered = {run["workflow"] for run in subject.checks if run[reader.CHANGE_PATHS] is not None}
+    filtered = {run["workflow"] for run in subject.checks if reader.states_lists(run)}
     notes += [f"{found.path} {found.split}" for found in subject.definitions
               if found.split and found.name not in filtered]
     for run in subject.checks:
@@ -1444,6 +1453,13 @@ def _read_from_a_project(shape: str, root: str | None) -> str:
     reader.as_blocks(reader.as_block(stated[1])["jobs"])[0][reader.COMMAND_ROOT_REF] = (
         "a-package-root"
     )
+    texts = PLANTED
+    if shape == "selects":
+        path = os.path.join(".github", "workflows", "first.yml")
+        texts = {**PLANTED, path: PLANTED[path].replace(
+            "on:\n  pull_request:\n  push:\n    branches: [main]\n", A_FILTERED_CHANGE)}
+        reader.as_block(stated[0])["triggers"] = [
+            {"trigger": A_CHANGE, "paths": ["first.py"], "imports": ["near.py"]}, "push -> main"]
     blocks: reader.Block = {reader.COMMAND_ROOTS: {"a-package-root": {"path": "a-package"}}}
     data = planted_configs._a_valid_example()
     host = reader.as_block(data["host"])
@@ -1451,7 +1467,10 @@ def _read_from_a_project(shape: str, root: str | None) -> str:
     host["checks"] = stated
     data["checks_local"] = []
     roots = reader.as_block(data["roots"])
-    if shape == "single":
+    if shape == "selects":
+        host["selection"] = {"mode": "radius", "watched_by_all": ["all.py"]}
+        reader.as_block(reader.as_block(data["levels"])["radius"])["mode"] = reader.RADIUS_READ
+    if shape != "one-root":
         roots["code"] = "."
         data.update(blocks)
     else:
@@ -1462,7 +1481,7 @@ def _read_from_a_project(shape: str, root: str | None) -> str:
         os.makedirs(os.path.dirname(written), exist_ok=True)
         with open(written, "w", encoding="utf-8") as handle:
             handle.write(reader._dump_yaml(data))
-        for path, text in PLANTED.items():
+        for path, text in texts.items():
             os.makedirs(os.path.join(project, os.path.dirname(path)), exist_ok=True)
             with open(os.path.join(project, path), "w", encoding="utf-8") as handle:
                 handle.write(text)
@@ -1899,6 +1918,16 @@ def _a_group_that_selects(condition: str, mode: str = "radius") -> Callable[[Sub
     return apply
 
 
+def _partly_watched(filtered: str = "") -> Callable[[Subject], Subject]:
+    def apply(subject: Subject) -> Subject:
+        _a_group_that_selects(SELECTED)(subject)
+        del reader.as_blocks(reader.as_block(subject.entries[-1])["jobs"])[1][reader.WATCHES]
+        return _edit("group.yml", "    paths: [all.py, the-first-check.py, the-second-check.py]\n",
+                     filtered)(subject)
+
+    return apply
+
+
 def _plant_a_step_the_entry_leaves_out(subject: Subject) -> Subject:
     _states_a_group(subject)
     reader.as_list(reader.as_block(subject.entries[-1])["jobs"]).pop()
@@ -1931,6 +1960,11 @@ VIOLATIONS = [
      _a_filtered_change("near.py", "near.py, far.py")),
     (CHANGE_FILTER, "a watched change the file does not filter",
      _a_filtered_change("    paths: [all.py, first.py, near.py]\n", "")),
+    (CHANGE_FILTER, "a filter left in the file with the setting off", _a_filtered_change(mode="none")),
+    (CHANGE_FILTER, "a filter on a shared job where one check states no list", _partly_watched(
+        "    paths: [all.py, the-first-check.py]\n")),
+    (SHARED, "a selected check whose name lacks its space",
+     _a_group_that_selects(SELECTED.replace("First check", "Firstcheck"))),
     (CHANGE_FILTER, "a filter under a push",
      _a_filtered_change("[main]\n", "[main]\n    paths: [first.py]\n")),
     ("every entry names a workflow the host defines", "a workflow renamed with the facet left alone",
@@ -2330,6 +2364,7 @@ EXEMPTIONS = [
                    "${{!cancelled()&&steps.ready.outcome=='success'}}")),
     ("a change filtered on what its checks watch, and a push on nothing", _a_filtered_change()),
     ("a shared job that selects its checks", _a_group_that_selects(SELECTED)),
+    ("a shared job that selects one check and always runs the other", _partly_watched()),
     ("a shared job that runs each check it could select",
      _a_group_that_selects("${{ !cancelled() && steps.ready.outcome == 'success' }}")),
     ("a trigger list in another order", _plant_reordered_triggers),
@@ -2597,6 +2632,7 @@ def self_test() -> int:
         ("the single form, command roots at the top level", "single", None),
         ("a collection of one root, command roots in its entry", "one-root", None),
         ("the same collection with its root named", "one-root", "a-root"),
+        ("a project that selects its checks", "selects", None),
     ):
         said = _read_from_a_project(shape, root)
         if said:

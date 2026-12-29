@@ -13181,18 +13181,33 @@ def _what_a_check_watches(check: _Check) -> None:
     check("each check of a shared job watches its own files, and the workflow all of them",
           [record["watches"] for record in shared]
           == [{"paths": ["one.py"], "imports": []}, {"paths": ["two.py"], "imports": []}]
-          and all(_must_block(record["change_paths"])["globs"] == ["all.py", "one.py", "two.py"]
-                  for record in shared), repr(shared))
+          and [_must_block(record["change_paths"])["globs"] for record in shared]
+          == [["all.py", "one.py"], ["all.py", "two.py"]]
+          and _must_block(defined_runs(_watching(steps))[0]["change_paths"])["globs"]
+          == ["all.py", "one.py", "two.py"], repr(shared))
     partly: Block = {**steps, "jobs": [as_blocks(steps["jobs"])[0],
                                        {"job": "a", STEP: "Second", "mirrors": "three"}]}
-    check("a shared job with a check that states no list has no filter",
-          [record["change_paths"] for record in mirrored_runs(_watching(partly))] == [None, None])
+    halves = [record["change_paths"] for record in mirrored_runs(_watching(partly))]
+    check("a shared job with a check that states no list has no filter, and each check its own",
+          defined_runs(_watching(partly))[0]["change_paths"] is None
+          and _must_block(halves[0])["globs"] == ["all.py", "one.py"] and halves[1] is None,
+          repr(halves))
+    for on_change, on_push, held in (
+            ("main", "main", True), ("release/1", "release/*", True), ("*", "main", True),
+            ("*", "*", True), ("*", "release/*", False), ("main", "release/*", False)):
+        reached: Block = {**entry, "triggers": [
+            {"trigger": f"pull_request -> {on_change}", **lists}, f"push -> {on_push}"]}
+        check(f"a change to `{on_change}` with a run after a push to `{on_push}` "
+              + ("is filtered" if held else "is not filtered"),
+              (mirrored_runs(_watching(reached))[0]["change_paths"] is not None) == held)
     unset: Block = {**_watching(entry), "host": {"checks": [entry]}}
     unfiltered: tuple[tuple[str, Block], ...] = (
         ("with the setting off", _watching(entry, mode="none")),
         ("with no setting stated", unset),
         ("with no radius read", _watching(entry, radius="none")),
-        ("with no run after a merge", _watching({**entry, "triggers": [own]})))
+        ("with no run after a merge", _watching({**entry, "triggers": [own]})),
+        ("with no run after a merge for a job one of whose checks states no list",
+         _watching({**partly, "triggers": [CHANGE]})))
     for name, data in unfiltered:
         check(f"{name} no change is filtered",
               mirrored_runs(data)[0]["change_paths"] is None)

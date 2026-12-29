@@ -1327,6 +1327,22 @@ def self_test() -> int:
                    *refused(lambda: excuse(grouped, together, "A group", host("success")),
                             "Name one of them"))
 
+        selected: list[reader.Value] = [
+            {"trigger": "pull_request -> *", "paths": ["app/core.txt"]}, "push -> main"]
+        selecting = a_project(
+            os.path.join(scratch, "selecting"),
+            [a_check("Unmirrored", None, triggers=selected),
+             a_check("Mirrored", "true", triggers=selected)],
+            {"selection": {"mode": "radius", "watched_by_all": ["all.txt"]}},
+            {"levels": {"radius": {"mode": reader.RADIUS_READ, "guarded": ["all.txt"],
+                                  "irreversible": ["all.txt"]}}})
+        resolved_there = reader.load(selecting)
+        for path, wanted in (("app/core.txt", [RUNS, NOT_HERE]), ("all.txt", [RUNS, NOT_HERE]),
+                             ("app/far.txt", [NOT_STARTED, NOT_STARTED])):
+            found = [one["answer"] for one in planned(resolved_there, "feature/1-a-change", "main", [path])]
+            check_that(f"a change to {path} starts what watches it, with a local command or none",
+                       found == wanted, found)
+
         by_jobs: reader.Block = {"workflow": "Jobs", "triggers": ON_EVERY_CHANGE, "jobs": [
             {"job": name, "mirrors": f"sh check.sh {name}"} for name in ("one", "three")]}
         unnamed_jobs = a_project(os.path.join(scratch, "by-jobs"), [by_jobs], files={

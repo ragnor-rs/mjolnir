@@ -187,8 +187,9 @@ A `triggers` member is then a mapping: `trigger` is the pattern, and `paths` and
 the check watches. Every reader of `triggers` gets the pattern back, whichever way it was written.
 
 - **`paths` is required, and `imports` is stated where the check reaches code through another
-  file.** The two are apart because a small change runs the first here, and a medium one both. A
-  document or a configuration file the test reads is in `paths`, like code.
+  file.** The first is what the check reads by itself, and the second what it only reaches. A pull
+  request that changes a file of either starts the check. A document or a configuration file the
+  test reads is in `paths`, like code.
 - **The lists stand on a `pull_request` trigger and on no other.** On a push they are refused: the
   full run after a merge is what finds a break the selection missed.
 - **`paths` on the entry or on one of its jobs is refused beside them**, and beside a `watches`. It
@@ -200,19 +201,23 @@ the check watches. Every reader of `triggers` gets the pattern back, whichever w
   needed.
 - **A check that states neither always runs.** A shared job with one such check is never filtered.
 
-**`selection` turns this on, and is off where nothing is stated.** Under `radius` a change runs the
-checks its radius calls for, the radius being the one § 57 reads.
+**`selection` turns this on, and is off where nothing is stated.** Under `radius` a pull
+request starts the checks that watch a file it changes.
 `watched_by_all` is then required: the files that make a change large, which every check watches.
-`read_by_none` names the tracked files no check reads, so a new file in no list is seen.
+`read_by_none` names the tracked files no check reads. Its form is held, and nothing here compares
+it with the files of the repository.
 
 **The selection holds only where all of these are true, and everything runs where one is not:**
 
 - `mode` is `radius`;
 - `levels.radius.mode` is `read`;
-- each workflow that states what it watches also has a `push` trigger, which states no filter.
+- each workflow with a check that states what it watches also has a `push` trigger for the branch
+  its `pull_request` trigger names. Where that one is a pattern, a `push` trigger states the same
+  pattern, `*`, or a branch by its full name.
 
 **Where it holds, the filter of the workflow file is `paths`, `imports` and `watched_by_all`
-together, under `pull_request` alone.** For a shared job it is that of all its checks together.
+together, under `pull_request` alone.** For a shared job it is that of all its checks together, and
+whether the host answers for one of them is read from that check's own lists.
 Where the selection does not hold, the lists state no filter, and a file that carries one does not
 agree with this facet.
 
@@ -598,8 +603,9 @@ host's to say. **Both cases take the same ranking**; a consumer applying it to o
 other answers two ways about one configuration — measured as exactly that, two triggers reading
 `reached` split across two entries and `unreadable` written as one entry's list.
 
-**The path filters rank the other way**, the two levels being a conjunction: a command's run covers
-a change within the workflow's filter *and* the job's, so one level admitting says nothing while the
+**The path filters rank the other way**, the levels being a conjunction: a command's run covers
+a change within the workflow's filter *and* the job's, and a pull request also within what the check
+[watches](#what-a-check-watches-and-the-change-that-starts-only-some-of-them), so one level admitting says nothing while the
 other excludes, and what the ranking decides there is only which of the three non-covering answers
 to report.
 
@@ -813,7 +819,7 @@ changed trigger invalidates an entry without touching it: the guard that refuses
 strength of a host run then ships unchecked code, and the role that waits for a run waits for one
 that will never exist.
 
-**Six dimensions**, and the first three are compared **in both directions** — a renamed workflow
+**Six dimensions**, and the first four are compared **in both directions** — a renamed workflow
 is at once an entry naming a run the host does not make and a run no entry names, so a comparison
 run one way reports half of it.
 
@@ -892,7 +898,8 @@ executes.
   named by the host kind's own facts — is not a second filter: the host starts it on no change and
   it carries no path filter at all, so written bare beside a filtered event it leaves the
   comparison to that event's filter. Any other event written bare beside a filtered one still
-  leaves the dimension unestablished.
+  leaves the dimension unestablished, except in a workflow whose checks state what they watch: its
+  filters are the change filter's to compare.
 - **A supersession group the file states on a job rather than on the workflow.** The host carries
   the key at both levels and this facet states one group for the whole workflow. Read at the
   workflow alone such a file comes back as stating *no* group, which reports a correct project

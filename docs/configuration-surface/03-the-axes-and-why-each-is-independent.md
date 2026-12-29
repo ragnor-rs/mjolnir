@@ -86,8 +86,9 @@ independent:
 
    - **One `paths` for the whole entry could not say that.** It filters the push too, and the full
      run after a merge is what finds a break the selection missed.
-   - **`paths` and `imports` are two lists** because how much a change can break decides whether the
-     second is used. One list would make a small change and a medium one run the same checks.
+   - **`paths` and `imports` are two lists** because they say two things: what a check reads by
+     itself, and what it only reaches. One list would leave a reader that weighs how much a change
+     can break with nothing to tell the two apart by.
    - **The filter is stated here and written into the workflow file**, and the comparison with the
      host's definitions holds the two to each other. A file somebody missed then shows as a red
      check, and never as a check that quietly did not start.
