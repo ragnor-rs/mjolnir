@@ -98,7 +98,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `release_suites.py` | takes a release's suites for `release_runs.py`, which keeps the record |
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
 | `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
-| `holder.py` | keeps which session holds a claim: the state of a process, not a text |
+| `holder.py` | keeps which session holds a claim, and which item the claim is on or that it has none: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_evidence_suite.py` | keeps ledgers and evidence bundles whose inputs are observed, in planted repositories |
@@ -121,4 +121,6 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_merge_policy_suite.py` | keeps ledgers and evidence and has the policy read them, in planted repositories |
 | `_save_suite.py` | keeps saves, plans and memory entries, in planted repositories |
 | `_proof_suite.py` | asserts what `proof.py` answers, in a planted repository |
+| `_qa_dormant.py` | answers `qa.py` and `merge_policy.py` over the dormant findings a kept QA pass holds, and writes none |
+| `_qa_dormant_suite.py` | keeps evidence and QA passes, in planted repositories |
 | `configure.py` | names the store in the questions setup puts |

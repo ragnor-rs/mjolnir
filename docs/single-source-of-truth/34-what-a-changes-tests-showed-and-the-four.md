@@ -16,6 +16,11 @@ lets it hold at a later commit that changed none of its inputs. The results here
 each commit. `_evidence_inputs.py` observes the inputs, and its cases are in `_evidence_suite.py`,
 which `_ledger_suite.py --self-test` and `_qa_suite.py --self-test` each run a half of.
 
+A dormant finding the QA critic's pass keeps holds the merge ask and the merge policy too, by
+[schema § 48](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass).
+`_qa_dormant.py` reads it, and its cases are in `_qa_dormant_suite.py`, which
+`_qa_suite.py --self-test` runs.
+
 ### What this check deliberately does not hold
 
 - **That a record is true.** The records are files on this machine, and one edited by hand is read

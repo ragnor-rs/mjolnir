@@ -61,7 +61,9 @@ limit.
 - `workflow` that `host.checks` does not state, `workflow` beside `against`, and a command some
   `host.checks` entry mirrors where `workflow` is unstated, since
   [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
-  refuses that command a local run.
+  refuses that command a local run;
+- `workflow` whose job several checks share (§ 2): its log holds the other checks' lines, and it is
+  red for any of them.
 
 ### How a target is measured, and what each reading does to the merge
 

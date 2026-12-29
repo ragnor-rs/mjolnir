@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
+import json
 import os
 import shutil
 import sys
@@ -19,6 +21,7 @@ import _planted_ledgers as plants  # noqa: E402
 import config as reader  # noqa: E402
 import critic  # noqa: E402
 import ledger  # noqa: E402
+import merge_policy  # noqa: E402
 import proof  # noqa: E402
 import qa  # noqa: E402
 from _test_results import FAILING, PASSING  # noqa: E402
@@ -580,8 +583,115 @@ def _kept_apart(check: Check) -> None:
               "does not cover criteria c1" in _rendered(this, answer), _rendered(this, answer))
 
 
+FLAG = "the notes name a flag nothing has"
+
+
+def _doc(this: _Project, agent: str, *words: str) -> reader.Block:
+    found: list[reader.Value] = [{
+        "id": f"f{at + 1}", "claim": FLAG, "where": "other.txt", "firing": False,
+        "dormancy": "nobody has read the notes",
+        "probe": {"command": f"grep -q -e {word} other.txt", "expect_exit": 0}}
+        for at, word in enumerate(words)]
+    return {"format": critic.FORMAT, "use": "qa", "agent": agent, "head": ledger.head(this.root),
+            "findings": found}
+
+
+def _confirm(this: _Project, document: reader.Block) -> reader.Block:
+    copied: object = json.loads(json.dumps(document))
+    return qa.confirm(this.bundle, ITEM, this.root, ledger.config_digest(this.resolved),
+                      critic.reproduce(reader.as_block(reader.as_value(copied)), this.root),
+                      item_ledger=ledger.load(this.path, ITEM), later=this.later())
+
+
+def _refusal(call: Callable[[], object]) -> str:
+    try:
+        return f"held: {call()}"
+    except qa.QAError as error:
+        return f"refused: {error}"
+
+
+def _dormant_held(check: Check) -> None:
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.change("other.txt", "--fast\n")
+        first = _doc(this, "agent-1", "--fast")
+        _confirm(this, first)
+        this.change("other.txt", "--fast, and more\n")
+        this.forget_runs()
+        answer = this.qa_answer()
+        check("⛔ a pass that still holds keeps the ask back for the dormant finding it keeps",
+              answer["holds"] is True and FLAG in str(_asked(this, answer)["withdrawn"]), str(answer))
+        replaced = _refusal(lambda: _confirm(this, _doc(this, "agent-9")))
+        check("⛔ and no other pass is confirmed in its place", "would drop them" in replaced, replaced)
+        this.change("other.txt", "nothing\n")
+        stood = _confirm(this, first)
+        verdict = _asked(this, this.qa_answer())
+        check("the fix of a file no reading reads is confirmed over the same findings, with nothing run",
+              [one.get("id") for one in reader.as_blocks(stood.get("fixed"))] == ["f1"]
+              and this.runs() == 0 and FLAG not in str(verdict["withdrawn"])
+              and FLAG in str(verdict["disclosed"]), f"{this.runs()} {stood} {verdict}")
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.change("other.txt", "--fast --mode\n")
+        first = _doc(this, "agent-1", "--fast")
+        _confirm(this, first)
+        this.change("b.txt", "good\nand more\n")
+        this.take("c2", C2)
+        second = _doc(this, "agent-2", "--mode")
+        _confirm(this, second)
+        withdrawn = str(_asked(this, this.qa_answer())["withdrawn"])
+        check("⛔ a dormant finding of the earlier pass and one of the newest each keep the ask back",
+              withdrawn.count(FLAG) == 2, withdrawn)
+        verdict_of = merge_policy.bundle_reading(
+            {**this.qa_answer(), "holds": True}, qa.load(this.bundle, ITEM), "h", "h", [ITEM])
+        check("⛔ and the merge policy refuses both", "f1, f1" in str(verdict_of.get("why")),
+              str(verdict_of))
+        settle = functools.partial(qa.settle, this.bundle, ITEM, "leave it", "the review", "the person",
+                                   "f1", this.root, qa._standing_here(  # noqa: SLF001
+                                       this.resolved, this.root, ITEM))
+        unnamed = _refusal(settle)
+        check("⛔ an answer to an id two passes keep is refused until its pass is named",
+              "--pass" in unnamed, unnamed)
+        settle(of_pass=critic.claims_digest(first)[:12])
+        left = _confirm(this, first)
+        withdrawn = str(_asked(this, this.qa_answer())["withdrawn"])
+        check("the person leaves the finding of a pass held from an earlier commit",
+              [one.get("id") for one in reader.as_blocks(left.get("answered"))] == ["f1"]
+              and withdrawn.count(FLAG) == 1, f"{left} {withdrawn}")
+        check("⛔ and that pass covers only what it judged, the other beside it",
+              [one.get("id") for one in reader.as_blocks(left.get("judged"))] == ["c1"]
+              and [[held.get("id") for held in reader.as_blocks(one.get("judged"))]
+                   for one in reader.as_blocks(left.get("earlier"))] == [["c2"]], str(left))
+        this.change("other.txt", "nothing\n")
+        this.forget_runs()
+        _confirm(this, second)
+        verdict = _asked(this, this.qa_answer())
+        check("each pass is confirmed again over its own findings, and nothing is run",
+              FLAG not in str(verdict["withdrawn"]) and this.runs() == 0
+              and str(verdict["disclosed"]).count(FLAG) == 2, str(verdict))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.change("other.txt", "--fast\n")
+        first = _doc(this, "agent-1", "--fast")
+        _confirm(this, first)
+        this.change("b.txt", "good\nand more\n")
+        this.change("other.txt", "nothing\n")
+        early = _refusal(lambda: _confirm(this, first))
+        check("⛔ a reading the fix made stale is taken again first", "taken again first" in early, early)
+        this.take("c2", C2)
+        this.forget_runs()
+        _confirm(this, first)
+        answer = this.qa_answer()
+        check("and then the pass covers it and the one that held, with no critic and nothing run",
+              answer["holds"] is True and this.runs() == 0
+              and FLAG not in str(_asked(this, answer)["withdrawn"]), str(answer))
+
+
 def qa_cases(check: Check) -> None:
     _kept_apart(check)
+    _dormant_held(check)
     print("\nOne run for the ledger and the reading, and both at a later commit:")
     with tempfile.TemporaryDirectory() as where:
         this = _Project(where)

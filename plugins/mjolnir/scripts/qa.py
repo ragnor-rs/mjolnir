@@ -33,7 +33,8 @@ Usage:
                                   [--finding ID] [--root R]
                                                    keep an answer the person gave before the
                                                    first edit, or against a finding a refused
-                                                   pass counted, handed to every QA critic
+                                                   pass counted or a dormant one the confirmed
+                                                   pass keeps, handed to every QA critic
     qa.py [--skills-root S] confirm --item N --findings F [--root R]
                                                    record the QA critic's pass over the bundle
     qa.py [--skills-root S] at-cap --item N --answer keep|carry --by WHO [--root R]
@@ -70,7 +71,7 @@ import shlex
 import shutil
 import sys
 import tempfile
-from typing import TYPE_CHECKING, Callable, Protocol
+from typing import TYPE_CHECKING, Callable, NamedTuple, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -82,6 +83,7 @@ import critic  # noqa: E402
 import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
 import ties  # noqa: E402
 from _evidence_inputs import INPUTS_FORM, extended, malformed  # noqa: E402
+import _qa_dormant as dormancy  # noqa: E402
 from _test_results import (  # noqa: E402
     CITATION, ENVIRONMENT_KEYS, FAILING, LOCAL as LOCAL, PASSING, QAError as QAError, Reads,
     _cell, _code, counts as counts, handed, passes, refuse_live,
@@ -111,13 +113,18 @@ FORM: reader.Block = {
         "item": "the item, by identifier; a bundle read for another item is refused",
         "criteria": "one entry per criterion the bundle has evidence or a reason for, by the "
                     "ledger's id",
-        "confirmed": "{findings, bundle, head, worktree, config, taken, agent, claims, dormant, "
-                     "answered, carried, carried_by}: the QA critic's pass that counted no firing "
+        "confirmed": "{findings, bundle, head, worktree, config, taken, agent, claims, wrote, "
+                     "seen, dormant, answered, carried, carried_by, fixed, read_at, touched}: the "
+                     "QA critic's pass that counted no firing "
                      "finding, written by `confirm`, with a digest of the readings it judged and, "
                      "where its findings name the critic's agent, that agent and a digest of what "
                      "the critic itself wrote; `dormant` {id, claim, dormancy}, `answered` {id, "
                      "claim, settled, record} and `carried` {id, claim} are the reproduced findings "
                      "it kept rather than refused on, `carried_by` the person who answered carry; "
+                     "`wrote` that same digest with or without an agent, `seen` how many `passes` "
+                     "there were; where the pass stands past the commit the critic read, `read_at` "
+                     "is that commit, `touched` the paths changed since and `fixed` {id, claim} "
+                     "the dormant findings that no longer reproduce; "
                      "`judged` [{id, digest}] is each criterion it judged with a digest of that "
                      "reading or reason, and `earlier` each earlier pass that still covers a "
                      "criterion this one did not judge; the bundle is confirmed while every "
@@ -126,9 +133,9 @@ FORM: reader.Block = {
         "settled": "[{id, answer, record, by, taken, finding?, head?, pass?}]: the person's "
                    "answers, s1, s2, ..., written by `settle` and handed to every QA critic by "
                    "`read`; one given before the first edit is kept before any reading is taken, "
-                   "and one given against a finding the last refused pass counted carries that "
-                   "finding, the head and that pass's digest, and clears that finding on that "
-                   "pass alone",
+                   "and one given against a finding the last refused pass counted, or a dormant "
+                   "one the confirmed pass keeps, carries that finding, the head and that pass's "
+                   "digest, and clears that finding on that pass alone",
         "passes": "[{head, findings, counted, taken} | {head, answer, findings, by, taken}]: each "
                   "QA critic's pass that refused on a firing finding, by a digest of what the "
                   "critic wrote, and each answer the person gave at the cap, bound to the refused "
@@ -181,13 +188,15 @@ READING_KEYS = {"text", *ledger.BOUND, "environment", "command", "status", "exec
 SKIP_KEYS = {"count", "wanted"}
 ARTIFACT_KEYS = {"path", "digest"}
 CONFIRMED_KEYS = {"findings", "bundle", *ledger.BOUND, "taken", "agent", "claims", "dormant",
-                  "answered", "carried", "carried_by", "judged", "earlier"}
+                  "answered", "carried", "carried_by", "judged", "earlier", "wrote", "seen", "fixed",
+                  "read_at", "touched"}
 JUDGED_KEYS = {"id", "digest"}
 BY_LEDGER = "ledger"
 # What a confirmation keeps of each reproduced finding it did not refuse on, per kind.
 KEPT_KEYS = {"dormant": ("id", "claim", "dormancy"), "answered": ("id", "claim", "settled", "record"),
-             "carried": ("id", "claim")}
-# A settled answer the person gave against one finding of a refused pass carries all three.
+             "carried": ("id", "claim"), "fixed": ("id", "claim")}
+STANDS_LATER = ("fixed", "read_at", "touched")
+# A settled answer the person gave against one finding carries all three.
 SETTLED_BINDING = ("finding", "head", "pass")
 SETTLED_KEYS = {"id", "answer", "record", "by", "taken", *SETTLED_BINDING}
 SETTLED_ID = re.compile(r"^s[1-9][0-9]*$")
@@ -402,7 +411,7 @@ def _confirmation(confirmed: reader.Value, where: str, nested: bool = False) -> 
         if kind not in confirmed:
             continue
         kept = confirmed.get(kind)
-        if not isinstance(kept, list) or not kept:
+        if not isinstance(kept, list) or (not kept and kind != "fixed"):
             raise QAError(f"{where} `{kind}` is not a list of findings "
                           f"({CITATION}).")
         for index, held in enumerate(kept):
@@ -417,6 +426,7 @@ def _confirmation(confirmed: reader.Value, where: str, nested: bool = False) -> 
                       f"carry, or the person with none ({CITATION}).")
     if "carried_by" in confirmed:
         _text(confirmed.get("carried_by"), f"{where} `carried_by`")
+    _stands_later(confirmed, where)
     if "judged" in confirmed:
         judged_here = confirmed.get("judged")
         if not isinstance(judged_here, list) or not judged_here:
@@ -437,6 +447,24 @@ def _confirmation(confirmed: reader.Value, where: str, nested: bool = False) -> 
             _confirmation(held, named, nested=True)
             if "judged" not in reader.as_block(held):
                 raise QAError(f"{named} names no criterion it judged ({CITATION}).")
+
+
+def _stands_later(confirmed: reader.Block, where: str) -> None:
+    if "wrote" in confirmed:
+        _digest(confirmed.get("wrote"), ledger.DIGEST, f"{where} `wrote`")
+    seen = confirmed.get("seen", 0)
+    if not isinstance(seen, int) or not _int(seen) or seen < 0:
+        raise QAError(f"{where} `seen` is {seen!r}, not a count ({CITATION}).")
+    held = [part for part in STANDS_LATER if part in confirmed]
+    if not held:
+        return
+    if len(held) != len(STANDS_LATER):
+        raise QAError(f"{where} stands past the commit its critic read with only "
+                      f"{held}, not all of {list(STANDS_LATER)} ({CITATION}).")
+    _digest(confirmed.get("read_at"), ledger.SHA, f"{where} `read_at`")
+    touched = confirmed.get("touched")
+    if not isinstance(touched, list) or not all(isinstance(path, str) and path for path in touched):
+        raise QAError(f"{where} `touched` is not a list of paths ({CITATION}).")
 
 
 def _settled(value: reader.Block) -> None:
@@ -757,9 +785,10 @@ def _route_named(by: str, what: str) -> None:
 
 
 def settle(path: str, item: str, answer: str, record: str, by: str, finding: str | None = None,
-           root: str | None = None) -> reader.Block:
+           root: str | None = None, standing: list[str] | None = None,
+           of_pass: str = "") -> reader.Block:
     """Keep one answer the person gave, as the next `s<N>`: before the first edit, or against one
-    finding a refused QA pass counted.
+    finding a refused QA pass counted or the confirmed one keeps dormant.
 
     ⛔ Refused where `by` names the route. Without `finding`, refused once the
     bundle holds any reading or any QA pass: an answer kept after the critic
@@ -767,7 +796,9 @@ def settle(path: str, item: str, answer: str, record: str, by: str, finding: str
     given before the first edit is the role's to keep true. With `finding`, the
     answer is bound to the last refused pass at the head `root` stands at, the
     one the person was shown, and refused where that pass did not count the
-    finding; `confirm` keeps the finding as answered over that pass alone.
+    finding; `confirm` keeps the finding as answered over that pass alone. A dormant
+    finding is one a pass confirmed at that head, or one in `standing`, keeps, with
+    none refused since. `of_pass` names the pass where several keep one of that id.
     """
     _text(answer, "the answer")
     _text(record, "the record the answer was given in")
@@ -781,25 +812,41 @@ def settle(path: str, item: str, answer: str, record: str, by: str, finding: str
         if binding:
             at = reader.as_text(binding["head"])[:12]
             shown = last_refused(bundle, reader.as_text(binding["head"]))
-            if shown is None:
-                raise QAError(f"no QA critic's pass refused at {at}, so there is no finding the "
-                              f"answer is given against ({CITATION}).")
-            if finding not in reader.as_list(shown.get("counted")):
+            kept_dormant = dormancy.settled_against(bundle, finding or "",
+                                                    reader.as_text(binding["head"]), standing or [],
+                                                    of_pass)
+            if kept_dormant is None and shown is None:
+                raise QAError(f"no QA critic's pass refused at {at}, and none confirmed there keeps "
+                              f"dormant finding {finding!r}, so there is no finding the answer is "
+                              f"given against ({CITATION}).")
+            if kept_dormant is None and shown is not None and finding not in reader.as_list(
+                    shown.get("counted")):
                 raise QAError(f"the last QA critic's pass refused at {at}, the one the person was "
-                              f"shown, did not count finding {finding!r}, so there is no such "
-                              f"finding the answer is given against ({CITATION}).")
-            binding["pass"] = reader.as_text(shown.get("findings"))
+                              f"shown, did not count finding {finding!r}, and none confirmed there "
+                              f"keeps it dormant, so there is no such finding the answer is given "
+                              f"against ({CITATION}).")
+            binding["pass"] = kept_dormant or reader.as_text(reader.as_block(shown).get("findings"))
         elif reader.as_blocks(bundle.get("criteria")) or reader.as_blocks(bundle.get("passes")):
             raise QAError(f"the bundle already holds readings or a QA critic's pass, so an answer "
                           f"kept now is not one given before the first edit; one the person gives "
-                          f"against a finding a refused pass counted is kept with `--finding` "
-                          f"({CITATION}).")
+                          f"against a finding a QA critic's pass counted is kept with "
+                          f"`--finding` ({CITATION}).")
         settled = reader.as_blocks(bundle.get("settled"))
         entry: reader.Block = {"id": f"s{len(settled) + 1}", "answer": answer, "record": record,
                                "by": by, **binding, "taken": ledger._now()}  # noqa: SLF001
         bundle["settled"] = [*settled, entry]
         save(path, bundle)
     return entry
+
+
+def _standing_here(resolved: reader.Config, root: str, item: str) -> list[str]:
+    ledger_path = ledger.path_for(resolved, root, item)
+    if not os.path.exists(ledger_path):
+        return []
+    over = _over(load(path_for(resolved, root, item), item), ledger.load(ledger_path, item),
+                 ledger.binding(root, ledger.config_digest(resolved)),
+                 ledger.Later(root, resolved, os.environ.get("PATH")))
+    return [reader.as_text(one.get("wrote")) for one, _ in over.standing]
 
 
 def last_refused(bundle: reader.Block, head: str) -> reader.Block | None:
@@ -853,13 +900,17 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
     answered only on the pass they were shown, the last refused at this head,
     and only that pass is judged past the cap. A finding a critic names as
     contradicting a settled answer is kept as answered on any pass, whichever
-    way the answer was kept, as the critic's reading of it.
+    way the answer was kept, as the critic's reading of it. Findings read at an
+    earlier head confirm only as `_qa_dormant.later` admits: the kept pass, after
+    a commit that fixed a dormant finding it kept.
     """
     if findings.get("use") != "qa":
         raise QAError(f"the findings are the critic's {findings.get('use')!r} use; a bundle is "
                       f"confirmed only by the `qa` use (§ 45, {CITATION}).")
     tally = critic.tally(findings, root)
-    if not tally.get("read_at_this_head"):
+    past = not tally.get("read_at_this_head")
+    wrote = critic.claims_digest(findings)
+    if past and all(one.get("wrote") != wrote for one in passes_of(load(path, item))):
         raise QAError(f"the critic read at {findings.get('head')!r}, not at the head the tree "
                       f"stands at; it judged another state of the work ({CITATION}).")
     unrun = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(tally.get("unreproduced"))
@@ -869,13 +920,27 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
         raise QAError(f"the critic's probes {unrun + stale} were not run at the tree's state now; "
                       f"`critic.py reproduce` runs them first ({CITATION}).")
     digest = hashlib.sha256(json.dumps(findings, sort_keys=True).encode("utf-8")).hexdigest()
-    wrote = critic.claims_digest(findings)
     head = reader.as_text(tally.get("head"))
     with ledger._locked(path):  # noqa: SLF001
         bundle = load(path, item)
         if not reader.as_blocks(bundle.get("criteria")):
             raise QAError(f"the bundle holds no reading and no reason, so a pass over it judged "
                           f"nothing ({CITATION}).")
+        if past:
+            now = ledger.binding(root, config)
+            over = _over(bundle, item_ledger, now, later)
+            again = next((one for one in passes_of(bundle) if one.get("wrote") == wrote
+                          and one.get("agent") == findings.get("agent")), {})
+            beside = [one for one, _ in over.standing if one is not again]
+            elsewhere = {ident for one, covered in over.standing if one is not again
+                         for ident in covered}
+            stood = dormancy.later({**bundle, "confirmed": again}, findings, tally, root, now,
+                                   dormancy.Over(judged, judged_each, over.shown, over.here,
+                                                 elsewhere))
+            bundle["confirmed"] = {**_signed({"findings": digest, **stood}, findings, wrote),
+                                   **({"earlier": _alone(beside)} if beside else {})}
+            save(path, bundle)
+            return reader.as_block(bundle.get("confirmed"))
         count, carry, last = at_cap(bundle, head)
         carried_here = carry is not None and carry.get("findings") == wrote
         settled = {reader.as_text(entry.get("id")): entry
@@ -886,8 +951,11 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
                  if entry.get("head") == head and entry.get("pass") == wrote} if wrote == last else {}
         if count >= cap and not carried_here and not bound:
             raise QAError(f"{_cap_stop(count, cap, head)} ({CITATION}).")
-        dormant: list[reader.Value] = []
-        answered: list[reader.Value] = []
+        answers = dormancy.left(bundle, wrote)
+        now = ledger.binding(root, config)
+        same = next((one for one in passes_of(bundle) if _same_pass(one, findings, digest, wrote)), None)
+        view: reader.Block = {**bundle, "confirmed": same or bundle.get("confirmed")}
+        kept: dict[str, list[reader.Value]] = {"dormant": [], "answered": []}
         firing: list[reader.Value] = []
         for entry in reader.as_blocks(tally.get("counted")):
             ident, claim = reader.as_text(entry.get("id")), reader.as_text(entry.get("claim"))
@@ -899,13 +967,19 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
                     raise QAError(f"finding {ident} names the settled answer {named!r}, which the "
                                   f"bundle does not keep; `qa.py settle` keeps the person's "
                                   f"answers ({CITATION}).")
-                answered.append({"id": ident, "claim": claim, "settled": named,
-                                 "record": reader.as_text(settled[named].get("record"))})
+                kept["answered"].append({"id": ident, "claim": claim, "settled": named,
+                                         "record": reader.as_text(settled[named].get("record"))})
             elif entry.get("firing") is False:
-                dormant.append({"id": ident, "claim": claim,
-                                "dormancy": reader.as_text(entry.get("dormancy"))})
+                kind, one = dormancy.sorted_out(entry, answers)
+                kept[kind].append(one)
             else:
                 firing.append({"id": ident, "claim": claim})
+        counted = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(tally.get("counted"))}
+        unsettled = dormancy.still_kept(view, wrote, now, counted)
+        for entry in unsettled.get("dormant", []):
+            kind, one = dormancy.sorted_out(entry, answers)
+            kept[kind].append(one)
+        kept["answered"].extend(unsettled.get("answered", []))
         if firing and not carried_here:
             ids: list[reader.Value] = [reader.as_block(entry).get("id") for entry in firing]
             seen = any(entry.get("head") == head and entry.get("findings") == wrote
@@ -923,52 +997,85 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
             raise QAError(f"the QA critic's firing findings {ids} reproduced, so the bundle is not "
                           f"confirmed: the work is fixed and the readings taken again "
                           f"({CITATION}).{stop}")
-        now = ledger.binding(root, config)
-        shown = (latest(bundle, item_ledger) if item_ledger is not None else
-                 [{**entry, "latest": reader.as_list(entry.get("readings"))[-1]}
-                  if entry.get("readings") else entry
-                  for entry in reader.as_blocks(bundle.get("criteria"))])
-        each, earlier = judged_each(shown), list[reader.Value]()
-        if item_ledger is not None:
-            answer = read(bundle, item_ledger, now, later)
-            owed = reader.as_texts(reader.as_block(answer.get("critic")).get("owed"))
-            stale_now = {reader.as_text(entry.get("id"))
-                         for entry in reader.as_blocks(answer.get("refused"))}
-            standing = [one for one in passes_of(bundle)
-                        if covered_by(one, shown, now, stale_now) - set(owed)]
-            newest = reader.as_block(bundle.get("confirmed"))
-            again = newest.get("findings") == digest or (
-                "agent" in newest and newest.get("agent") == findings.get("agent"))
-            if again and not owed and "judged" in newest:
-                named = [entry.get("id") for entry in reader.as_blocks(newest.get("judged"))]
-                each = {ident: held for ident, held in each.items() if ident in named}
-                earlier = reader.as_list(newest.get("earlier"))
-            elif owed and standing:
-                each = {ident: held for ident, held in each.items() if ident in owed}
-                earlier = [{part: held for part, held in one.items() if part != "earlier"}
-                           for one in standing]
-        pass_record: reader.Block = {"findings": digest, "bundle": judged(bundle), **now,
-                                     "judged": [{"id": ident, "digest": held}
-                                                for ident, held in each.items()],
-                                     "taken": ledger._now()}  # noqa: SLF001
-        # The agent the dispatching role says it dispatched, and a digest of what
-        # that critic wrote, carried so a merge policy can hold both against the
-        # harness's own record of the agent ending (§ 49).
-        if isinstance(findings.get("agent"), str):
-            pass_record["agent"] = findings.get("agent")
-            pass_record["claims"] = wrote
-        if earlier:
-            pass_record["earlier"] = earlier
-        if dormant:
-            pass_record["dormant"] = dormant
-        if answered:
-            pass_record["answered"] = answered
+        over = _over(bundle, item_ledger, now, later)
+        beside = [one for one, _ in over.standing if one is not same] if over.owed or same else []
+        dormancy.not_replaced([one for one in passes_of(bundle)
+                               if one is not same and one not in beside],
+                              [one for one, _ in over.standing], bundle, now)
+        each = over.each
+        if (over.owed and over.standing) or (same is not None and "judged" in same):
+            mine = {ident for one, covered in over.standing if one is same for ident in covered}
+            each = {ident: held for ident, held in each.items() if ident in mine or ident in over.owed}
+        pass_record = _signed({"findings": digest, "bundle": judged(bundle), **now, "wrote": wrote,
+                               "seen": dormancy.seen(view, wrote, carried_here or bool(bound)),
+                               "judged": _judged_list(each)}, findings, wrote)
+        if beside:
+            pass_record["earlier"] = _alone(beside)
+        for kind, entries in kept.items():
+            if entries:
+                pass_record[kind] = entries
         if firing and carry is not None and carried_here:
-            pass_record["carried"] = firing
             pass_record["carried_by"] = reader.as_text(carry.get("by"))
+        elif unsettled.get("carried"):
+            pass_record["carried_by"] = reader.as_block(view.get("confirmed")).get("carried_by")
+        firing.extend(unsettled.get("carried", []))
+        if firing:
+            pass_record["carried"] = firing
         bundle["confirmed"] = pass_record
         save(path, bundle)
     return reader.as_block(bundle.get("confirmed"))
+
+
+class _Over(NamedTuple):
+    shown: list[reader.Block]
+    each: dict[str, str]
+    owed: list[str]
+    here: set[str]
+    standing: list[tuple[reader.Block, set[str]]]
+
+
+def _over(bundle: reader.Block, item_ledger: reader.Block | None, now: reader.Block,
+          later: ledger.Later | None) -> _Over:
+    if item_ledger is not None:
+        shown = latest(bundle, item_ledger)
+        refused = {reader.as_text(entry.get("id"))
+                   for entry in reader.as_blocks(read(bundle, item_ledger, now, later).get("refused"))}
+    else:
+        shown = [{**entry, "latest": reader.as_list(entry.get("readings"))[-1]}
+                 if entry.get("readings") else entry
+                 for entry in reader.as_blocks(bundle.get("criteria"))]
+        refused = {reader.as_text(one.get("id")) for one in shown
+                   if "latest" in one and ledger.stale_by(reader.as_block(one["latest"]), now)}
+    covers = [(one, covered_by(one, shown, now, refused)) for one in passes_of(bundle)]
+    owed = reader.as_texts(_critic_answer(bundle, shown, now, refused).get("owed"))
+    here = {reader.as_text(one.get("id")) for one in shown if "latest" in one} - refused
+    return _Over(shown, judged_each(shown), owed, here,
+                 [(one, covered) for one, covered in covers if covered - {*owed}])
+
+
+def _same_pass(one: reader.Block, findings: reader.Block, digest: str, wrote: str) -> bool:
+    if "agent" in one or "agent" in findings:
+        return one.get("agent") == findings.get("agent")
+    return one.get("findings") == digest or one.get("wrote") == wrote
+
+
+def _judged_list(each: dict[str, str]) -> list[reader.Value]:
+    return [{"id": ident, "digest": held} for ident, held in each.items()]
+
+
+def _alone(passes: list[reader.Block]) -> list[reader.Value]:
+    return [{part: held for part, held in one.items() if part != "earlier"} for one in passes]
+
+
+def _signed(pass_record: reader.Block, findings: reader.Block, wrote: str) -> reader.Block:
+    # The agent the dispatching role says it dispatched, and a digest of what
+    # that critic wrote, carried so a merge policy can hold both against the
+    # harness's own record of the agent ending (§ 49).
+    signed: reader.Block = {**pass_record, "taken": ledger._now()}  # noqa: SLF001
+    if isinstance(findings.get("agent"), str):
+        signed["agent"] = findings.get("agent")
+        signed["claims"] = wrote
+    return signed
 
 
 def answer_at_cap(path: str, item: str, root: str, answer: str, by: str,
@@ -1059,8 +1166,8 @@ def _critic_answer(bundle: reader.Block, shown: list[reader.Block], now: reader.
 
 
 def _shown_pass(one: reader.Block) -> reader.Block:
-    return {part: one.get(part) for part in ("taken", "head", "agent", *KEPT_KEYS, "carried_by")
-            if part in one}
+    return {part: one.get(part) for part in ("taken", "head", "agent", "wrote", *KEPT_KEYS, "carried_by",
+                                           "read_at", "touched") if part in one}
 
 
 def read(bundle: reader.Block, item_ledger: reader.Block, now: reader.Block,
@@ -1180,7 +1287,7 @@ def _kept_lines(critic_reading: reader.Block) -> list[str]:
     for held in reader.as_blocks(critic_reading.get("carried")):
         lines.append(f"open finding {reader.as_text(held.get('id'))} carried to the merge ask by "
                      f"{by} at the pass cap: {reader.as_text(held.get('claim'))}")
-    return lines
+    return [*lines, *dormancy.fixed_lines(critic_reading)]
 
 
 def current(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
@@ -1248,10 +1355,13 @@ def _ledger_lines(answer: reader.Block) -> tuple[str, list[str]]:
     critic_reading = reader.as_block(answer.get("critic"))
     moved = reader.as_texts(critic_reading.get("moved"))
     if critic_reading.get("confirmed") is True:
-        passed = "the QA critic's pass is confirmed at this state"
+        read_at = reader.as_text(critic_reading.get("read_at"))
+        past = (f", past the commit `{read_at}` the critic read, on the fix of what it kept dormant"
+                if read_at else "")
+        passed = f"the QA critic's pass is confirmed at this state{past}"
         if critic_reading.get("held_at"):
             passed = (f"the QA critic's pass, confirmed at "
-                      f"`{reader.as_text(critic_reading.get('head'))[:12]}`, holds here")
+                      f"`{reader.as_text(critic_reading.get('head'))[:12]}`{past}, holds here")
     elif moved:
         passed = (f"the QA critic's pass was taken before its {', '.join(moved)} moved, and "
                   f"confirms nothing")
@@ -1449,8 +1559,9 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
     to tests (§ 55), withdrawn too over a tie that does not hold and over a
     named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing by itself: it is shown in the section, and the
-    person reads it there. `held` is every reason the change's done checks hold the ask,
-    read on the host by `done_held` (§ 7), each withdrawing it.
+    person reads it there. A dormant finding the pass keeps withdraws it until it is
+    fixed or the person decided to leave it. `held` is every reason the change's
+    done checks hold the ask, read on the host by `done_held` (§ 7), each withdrawing it.
     """
     if not ledger.SHA.match(change_head):
         raise QAError(f"the change's head {change_head!r} is not a whole commit name; the ask is "
@@ -1476,6 +1587,7 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
         elif critic_reading.get("confirmed") is not True:
             withdrawn.append("no QA critic's pass is recorded over the bundle, so no reader "
                              "judged the readings")
+        withdrawn.extend(dormancy.withheld(critic_reading))
         tied = reader.as_block(answer.get("ties"))
         for tie_refusal in reader.as_texts(tied.get("refused")):
             withdrawn.append(f"a tie does not hold (§ 55): {tie_refusal}")
@@ -1587,7 +1699,11 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="where it was given: the approach record, the question")
             command.add_argument("--by", required=True, help="the person who gave it")
             command.add_argument("--finding", default=None,
-                                 help="the finding a refused QA pass counted that it answers")
+                                 help="the finding it answers: one the last refused QA pass counted, or "
+                                      "one the confirmed pass keeps dormant")
+            command.add_argument("--pass", dest="of_pass", default=None,
+                                 help="the start of the `wrote` digest of the pass that keeps it, where "
+                                      "several keep a finding of that id")
         if name == "at-cap":
             command.add_argument("--answer", required=True, choices=GOES)
             command.add_argument("--by", required=True, help="the person who answered")
@@ -1723,7 +1839,8 @@ def main(argv: list[str], *,
                 raise QAError(str(error)) from error
         if chosen == "settle":
             _print(settle(path, item, _arg(args, "answer") or "", _arg(args, "record") or "",
-                          _arg(args, "by") or "", _arg(args, "finding"), root))
+                          _arg(args, "by") or "", _arg(args, "finding"), root,
+                          _standing_here(resolved, root, item), _arg(args, "of_pass") or ""))
             return 0
         if chosen == "at-cap":
             _print(answer_at_cap(path, item, root, _arg(args, "answer") or "", _arg(args, "by") or "", cap))

@@ -11,8 +11,9 @@ in writing that it has no tests.
 ```yaml
 test_tiers:
   at_release:                # exactly one of the first two; stating neither refuses every release
-    full_suite:              # every suite the project has, each entry exactly one of the three
+    full_suite:              # every suite the project has, each entry exactly one of the four
       - workflow: "<a host.checks workflow that runs a suite>"
+      - check: "<a check that is a step of a shared job, by its name>"
       - command: "<a checks_local command that runs a suite>"
       - tier: "<a § 31 tier, for every suite classified under it>"
     no_tests: "<why this project has no tests>"
@@ -29,9 +30,11 @@ The list is every suite the project has, wherever it runs, and `full_suite` and 
 be stated beside `test_tiers.carrier: none`, which a project writes where no suite of its own needs
 anything. ⛔ Refused at the load:
 
-- both keys, an empty list, a blank reason, or an entry that is not exactly one of the three;
-- a workflow, command or tier the configuration states nowhere, the person-judged tier, and a
+- both keys, an empty list, a blank reason, or an entry that is not exactly one of the four;
+- a workflow, check, command or tier the configuration states nowhere, the person-judged tier, and a
   suite listed twice;
+- a `workflow` entry naming a workflow whose job several checks share: its green says nothing of a
+  check that was skipped, so each is listed by its own `check`;
 - a list leaving out a machine-run § 31 suite, and `no_tests` beside one;
 - `no_tests` beside `item_tests: true`, and `smoke` or `item_tests` beside
   `test_tiers.carrier: none`.
@@ -60,6 +63,7 @@ A tree carrying changes beyond its head is refused, since a run there is not of 
 |---|---|---|
 | a local command | here, in its command root, after its `invalidate` | its exit status and the count it printed (§ 16) |
 | a host workflow | on the host | the newest run of it at exactly this commit that no pull request started, waited for while it goes, green by [§ 2](05-s2-code-host.md#2-code-host), and the count in its log |
+| a check that is a [step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step) | on the host | the same run as the row above, read once for all its checks: this check's own reading, and the count in the log lines of its own step. One that did not run is not run, and refuses the release by its name. Lines the log gives to no step leave the count unread, and `executed 0` among them leaves the result not established |
 | an `end_to_end` suite | here, against a copy of this commit; on the host where `test_tiers.remote_end_to_end` is true and it states a workflow ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)) | the same as its kind above, a count and no skip required, and the target serving exactly this commit |
 
 - **The needs of a suite run here are established first**, by

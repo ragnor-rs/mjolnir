@@ -44,19 +44,25 @@
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" confirm --item <the item> --findings <the file> --root <work-root>
    ```
 
-   The brief carries the settled answers `qa.py read` prints. A firing finding that counted is step
-   5's to fix, and one of § 2's fix cycles. ⛔ After the fix is committed, run `qa.py read` first and
-   take again only the readings it refuses, then dispatch the critic over the criteria it lists as
-   owed: a reading whose inputs the fix left alone still holds. ⛔ A dormant finding, and one naming
-   a settled answer, is kept on the pass and never chased ([§
-   48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)).
-   Where the person decides a counted finding in the conversation, keep their decision against it
-   with `qa.py settle --item <the item> --finding <its id> --answer "<their words>" --record "<where
-   they gave it>" --by "<who gave it>" --root <work-root>`, and run `confirm` again over the same
-   pass. ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
-   finding, whether to keep going or to carry them to the merge ask; record the answer with `qa.py
-   at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`, and on
-   `carry` run `confirm` again over the pass they were shown.
+   The brief carries the settled answers `qa.py read` prints. A firing finding that counted is
+   step 5's to fix, and one of § 2's fix cycles. ⛔ After the fix is committed, run `qa.py read`
+   first and take again only the readings it refuses, then dispatch the critic over the criteria it
+   lists as owed: a reading whose inputs the fix left alone still holds. ⛔ A dormant finding does
+   not refuse the pass, and it is still step 5's to fix before the merge
+   ([§ 48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)):
+   in a commit of its own, then the readings `qa.py read` refuses again, `critic.py reproduce` over
+   the findings file of the pass that kept it and `confirm` over that file again, with no new critic,
+   even where the pass still holds. Where `confirm` refuses there, it names why
+   a new pass is owed. One naming a settled answer is kept on the pass and not acted on.
+   Where the person decides a counted finding in the conversation, or to leave a dormant one, keep
+   their decision against it with `qa.py settle --item <the item> --finding <its id> --answer
+   "<their words>" --record "<where they gave it>" --by "<who gave it>" --root <work-root>`, and run
+   `confirm` again over the same pass. ⛔ Never offer to leave a dormant finding: where its fix needs
+   the person's decision, stop and put that finding to them.
+   ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
+   finding, whether to keep going or to carry them to the merge ask; record the answer with
+   `qa.py at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`,
+   and on `carry` run `confirm` again over the pass they were shown.
 3. **Run exactly the tests the item names**, as part of this step's launch, where the item ties
    its criteria ([`§ 55`](../../../config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)):
 

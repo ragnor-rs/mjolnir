@@ -60,7 +60,9 @@ transcript's tool parts. The turn is the records after the last prompt a person 
 a skill's expanded body, a peer agent's message, a harness notification, a queued prompt and a local
 command's echo open none, and a typed slash command does. It applies only to a turn holding a
 `claim.py take` whose result carries the carrier's `claimed` line and, after it, an `EnterWorktree`
-whose result is no error. After that entry, the turn has gone on where it holds:
+whose result is no error. A take whose command carries `--no-item` is not counted, since no
+implementing role follows a claim with no issue. After that entry, the turn has gone on where it
+holds:
 
 - a `Skill` call, its result no error, naming the shipped skill that declares `implement`, bare or
   under a plugin's prefix;

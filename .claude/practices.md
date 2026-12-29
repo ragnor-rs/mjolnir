@@ -393,6 +393,15 @@ issue 874: the end-to-end reading holds each recorded run's head to the change's
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
 
+## A review stands over a later commit that only fixes its minor remarks, and what stands is said
+
+Applies to: a review or a critic's pass followed by a commit that fixes only what it noted
+
+issue 1016: a QA pass stands after the fix of a dormant finding it kept, and the merge ask names the
+commit the critic read and the paths changed since
+
+Looked up at: https://google.github.io/eng-practices/review/reviewer/speed.html
+
 ## The tests a release rests on are run again on the code being released, not taken from elsewhere
 
 Applies to: which test results let a release be tagged
@@ -847,16 +856,16 @@ Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A confirming question asks one thing, in one positive sentence, and names what it is about
 
-issue 896: found_work.py reads a typed yes as a filing request only after a reply that left one
-question open, to file named work; that only the next prompt counts is this design's own rule
+issue 896: the filing check's question names each title and the tracker and asks one thing; a typed
+yes counts only straight after a reply that asked whether to file
 
 Looked up at: https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confirm
 
 ## A confirmation whose wording leaves the person's aim in doubt is asked again, not acted on whole
 
-issue 904: found_work.py files nothing on a typed yes where the question it answers still has two
-readings, and has the person asked again, about one title; issue 908 does the same for any typed
-wording it does not know
+issue 990: found_work.py asks again over a message that says nothing of filing or refuses it in
+part. It departs where a message mentions filing and does not refuse it, which files when quoted:
+the person ruled so on 2026-12-28, after being asked four times for one plain request
 
 Looked up at: https://www.microsoft.com/en-us/haxtoolkit/guideline/scope-services-when-in-doubt/
 
@@ -876,8 +885,9 @@ Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A person's approval covers the exact action it was shown for, and a changed field voids it
 
-issue 908: a yes to the filing check's question admits one title on one tracker; the source wants
-each approval used once, while this one lasts until the person types again, for a create that failed
+issue 990: a yes to the filing check's question admits the titles it lists on one tracker and no
+other. It departs from the source, which wants each approval used once: this one lasts until the
+person calls the filing off, which they accepted on the issue
 
 Looked up at: https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html
 
@@ -1267,3 +1277,29 @@ issue 965: shared code moves to lower modules; the import check counts an import
 as an edge
 
 Looked up at: https://docs.python.org/3/faq/programming.html
+
+## A GitHub Actions step that must run after an earlier failure uses !cancelled(), never always()
+
+Applies to: several checks as steps of one GitHub Actions job
+
+issue 1002: each check of a shared job runs under !cancelled() and only where the last setup step
+succeeded
+
+Looked up at: https://docs.github.com/en/actions/reference/workflows-and-actions/expressions
+
+## A skipped GitHub Actions job reports success, so a reader that needs a pass reads the skip itself
+
+Applies to: reading GitHub job and check results before a merge or a release
+
+issue 1002: the wait, automatic merge and the release read a skipped check as not run
+
+Looked up at:
+https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
+
+## A step whose result is read never carries continue-on-error: its conclusion reads success
+
+Applies to: steps of a GitHub Actions job whose own result is read
+
+issue 1002: check_host_checks.py refuses a stated step with continue-on-error
+
+Looked up at: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts

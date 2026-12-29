@@ -25,7 +25,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_branch.py" branch --version <the 
 - **It exits 0** ⇒ the branch is on the remote. Each claim it names is put to the person: under the
   targeting rule its finishing role stops, naming the default and the new branch.
 
-Then, on a branch cut from the default, the default moves to the next version's development
+Then, on a branch cut from the default and claimed by
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes), the default moves to the next version's development
 version, and the change lands through the finishing role:
 
 ```bash
@@ -40,7 +41,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" develop --branched <the versi
 Steps 4 and 5 run in a tree at the branch's remote tip: a tree cut from it, as a claim on an item of
 that version is. Anywhere else the plan refuses naming the branch, and that refusal is a stop with
 nothing written. Step 3's full test suite is run in that same tree, at that commit: a run on the
-default is of other code. The write lands on the branch as a change through the finishing role. Once
+default is of other code. That tree is claimed with the version's branch as its base, by
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes).
+The write lands on the branch as a change through the finishing role. Once
 it has landed, the commit the tag belongs on is read off the remote:
 
 ```bash
@@ -56,7 +59,9 @@ by a patch, and anywhere else it refuses naming the branch.
 
 ## Bringing fixes back
 
-After the cut, and whenever the person asks, on a branch cut from the default's tip:
+After the cut, and whenever the person asks, on a branch cut from the default's tip, its worktree
+claimed first and released once the change has landed, by
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_branch.py" bring-back --version <the version> \

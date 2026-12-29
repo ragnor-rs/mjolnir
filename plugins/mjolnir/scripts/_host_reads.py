@@ -13,7 +13,7 @@ if str(HERE) not in sys.path:
 
 import throttle  # noqa: E402
 from _leases import HOST_TIMEOUT  # noqa: E402
-from _values import Block, Value, as_blocks, as_value  # noqa: E402
+from _values import Block, Value, as_block, as_blocks, as_value  # noqa: E402
 
 if TYPE_CHECKING:
     from _leases import HostRun, HostRunIn
@@ -162,6 +162,9 @@ def _throttled(printed: str, what: str, again: str = RERUN) -> str | None:
     return throttle.refusal(what, found, again) if found is not None else None
 
 
+RUNS_PAGE = 100
+
+
 def runs_for_commit(slug: str, head: str, root: str,
                     run: HostRunIn | None = None) -> tuple[list[Block], str | None]:
     """Every run the host made for this commit, or why they could not be read.
@@ -172,15 +175,14 @@ def runs_for_commit(slug: str, head: str, root: str,
     once it has finished. What is read is the runs themselves; a non-zero exit is
     the host not answering, which proceeds.
 
-    ⚠️ **The page is bounded and the bound errs towards proceeding**: a commit
-    with more runs than this asks for may come back without the mirroring one,
-    and the answer is then *nothing has run* rather than a refusal.
+    ⚠️ **The page is bounded**: a listing of `RUNS_PAGE` runs may be cut, so a
+    workflow missing from a full one is not established rather than not run.
     """
     runner = run if run is not None else _run_host_in
     what = "which runs exist for this commit"
     try:
         code, out = runner(
-            ["run", "list", "--repo", slug, "--commit", head, "--limit", "50",
+            ["run", "list", "--repo", slug, "--commit", head, "--limit", str(RUNS_PAGE),
              "--json", "databaseId,workflowName,status,conclusion"],
             root, ALREADY_RUN_TIMEOUT,
         )
@@ -195,6 +197,72 @@ def runs_for_commit(slug: str, head: str, root: str,
     except json.JSONDecodeError:
         return [], "the host's answer about this commit's runs did not parse"
     return as_blocks(as_value(parsed)), None
+
+
+def jobs_of_run(slug: str, ident: str, root: str,
+                run: HostRunIn | None = None) -> tuple[list[Block], str | None]:
+    runner = run if run is not None else _run_host_in
+    what = "which jobs this commit's run executed"
+    try:
+        code, out = runner(["run", "view", ident, "--repo", slug, "--json", "jobs"],
+                           root, ALREADY_RUN_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return [], _timed_out(what, ALREADY_RUN_TIMEOUT, READ_AGAIN)
+    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
+        return [], f"{type(error).__name__} while reading the jobs of the run for this commit"
+    if code != 0:
+        return [], _throttled(out, what, READ_AGAIN) or f"the host did not say {what}"
+    try:
+        parsed: object = json.loads(out or "{}")
+    except json.JSONDecodeError:
+        return [], "the host's answer about this run's jobs did not parse"
+    return as_blocks(as_block(as_value(parsed)).get("jobs")), None
+
+
+def steps_of(jobs: list[Block]) -> list[list[Block]]:
+    return [[{"name": str(step.get("name") or ""),
+              "status": str(step.get("status") or "").lower(),
+              "conclusion": str(step.get("conclusion") or "").lower()}
+             for step in as_blocks(job.get("steps"))] for job in jobs]
+
+
+ENDED = {"success": True, "failure": False, "timed_out": False}
+
+
+def _steps_named(name: str, jobs: list[list[Block]]) -> list[tuple[list[Block], int]]:
+    return [(steps, position) for steps in jobs for position, step in enumerate(steps)
+            if step["name"] == name]
+
+
+def step_reading(name: str, names: list[str], jobs: list[list[Block]] | None) -> Block:
+    import host_checks  # noqa: PLC0415 -- the guard loads this module on every call
+
+    held = _steps_named(name, jobs or [])
+    if not held and (not jobs or not all(jobs)):
+        return host_checks.check_reading(
+            None, None, False, "the host states no step list for this run, so its result is not "
+            "established (§ 2)")
+    if len(held) != 1:
+        return host_checks.check_reading(len(held), None, False)
+    steps, position = held[0]
+    concluded = steps[position]["conclusion"]
+    if concluded in ENDED:
+        return host_checks.check_reading(1, True, ENDED[str(concluded)])
+    if concluded == "cancelled":
+        return host_checks.check_reading(1, False, False, "its step was cancelled")
+    if concluded == "skipped":
+        broke = [step for step in steps[:position] if step["name"] not in names
+                 and step["conclusion"] not in ("success", "skipped")]
+        return host_checks.check_reading(
+            1, False, False,
+            f"the setup step `{broke[0]['name']}` ended as {broke[0]['conclusion'] or 'unknown'} "
+            "before it" if broke else "its step was skipped")
+    return host_checks.check_reading(1, None, False)
+
+
+def step_awaited(name: str, jobs: list[list[Block]]) -> bool:
+    held = _steps_named(name, jobs)
+    return not held or (len(held) == 1 and not held[0][0][held[0][1]]["conclusion"])
 
 
 def _run_host_in(args: list[str], root: str, timeout: int) -> tuple[int, str]:

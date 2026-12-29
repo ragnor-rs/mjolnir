@@ -72,7 +72,8 @@
   reading. The proof is the section, so the ask does not restate its rows. ⛔ It names what the
   `summary` line says of the end-to-end scenarios that did not run: how many the change's radius left
   out, a missing smoke set, and each one the person declined. It does name each line
-  `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than refused on.
+  `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than
+  refused on, one fixed since the critic read, and the paths changed since.
 - **The ask names every criterion held on the item**, by
   [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
   as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under

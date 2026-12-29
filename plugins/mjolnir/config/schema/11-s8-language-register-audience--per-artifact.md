@@ -262,7 +262,7 @@ handed and refuses the words for a change that carries an item. ⚠️ Not held:
 address, or one the host did not answer for in time, goes through, and the session is told that the
 statement went unread. An issue that a body names in no closing reference is not seen. A text given
 to `check --file`, and a change an offer's facts name beside the one offered, are held to the words
-alone. The filing check's own question is the one it lets through unread, quoting a title and a
+alone. The filing check's own question is the one it lets through unread, quoting its titles and a
 message as they stand ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)).
 That is a reading of whether a referent is identified, not a judgement of the prose around it.
 
