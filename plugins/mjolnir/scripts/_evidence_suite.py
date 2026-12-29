@@ -485,6 +485,12 @@ def _kept_apart(check: Check) -> None:
               and "command was changed" in str(refused[0].get("why"))
               and _states(this.ledger_read()) == {"c1": ledger.PASSING, "c2": ledger.STATED},
               str(answer))
+        this.record("c2")
+        refused = reader.as_blocks(this.qa_answer().get("refused"))
+        check("⛔ and it stays stale once the ledger holds passing evidence of the new command",
+              _states(this.ledger_read()) == {"c1": ledger.PASSING, "c2": ledger.PASSING}
+              and [one.get("id") for one in refused] == ["c2"]
+              and "command was changed" in str(refused[0].get("why")), str(refused))
 
     with tempfile.TemporaryDirectory() as where:
         this = _both(where)
