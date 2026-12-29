@@ -10,10 +10,10 @@ cannot place runs every self-test and is named. A script importing by a name it 
 importing every module its own text names in a string.
 
 MJOLNIR_RADIUS says how much the change can break, where the project selects its checks by it. At
-`small` a script reaches its own self-test alone, or its importers' where it has none; at `medium` it
-reaches what is said above; at `large` every self-test runs. The lists `host.checks` states then also
-place a path: a self-test whose `paths` hold it runs, a document's included. With the variable unset
-no list is read.
+`small` a script reaches its own self-test alone, or its importers' where it has none, and a test file
+its own and those of the test files importing it; at `medium` it reaches what is said above; at
+`large` every self-test runs. The lists `host.checks` states then also place a path: a self-test
+whose `paths` hold it runs, a document's included. With the variable unset no list is read.
 
 Usage:
     affected_tests.py [PATH ...]   the self-tests these paths reach; with no path, those the file
@@ -260,7 +260,8 @@ def select(changed: Iterable[str], project: Project, radius: Optional[str] = Non
         if path.endswith(".md") or path.startswith("docs/"):
             continue
         is_script = path.endswith(".py") and path.partition("/")[0] in TOPS
-        found = self_tests_of(path, project) if is_script and radius == SMALL else set()
+        its_own_alone = is_script and radius == SMALL and not script_tested_by(path)
+        found = self_tests_of(path, project) if its_own_alone else set()
         if is_script and not found:
             found = reached_from(path, project, importers)
         if not found and not listed and not (radius is not None and any(
@@ -418,7 +419,7 @@ PLANTED: Dict[str, str] = {
     "plugins/mjolnir/scripts/after_tested.py": "import tested\n" + GREEN,
     "plugins/mjolnir/scripts/parted.py": "import base\n",
     "plugins/mjolnir/scripts/_parted_suite_one.py": "import parted\n" + GREEN,
-    "plugins/mjolnir/scripts/_parted_suite_two.py": "import parted\n" + GREEN,
+    "plugins/mjolnir/scripts/_parted_suite_two.py": "import _parted_suite_one\n" + GREEN,
     "plugins/mjolnir/scripts/after_parted.py": "import parted\n" + GREEN,
     "plugins/mjolnir/scripts/port.py": GREEN,
     "plugins/mjolnir/scripts/kinds/__init__.py": "",
@@ -512,6 +513,12 @@ def self_test() -> int:
         check("a small change to a script with no self-test runs those of its importers",
               at("small", f"{SCRIPTS}/through.py") == ["beyond"],
               at("small", f"{SCRIPTS}/through.py"))
+        check("a changed test file selects each test file importing it too, whatever the radius",
+              at("small", f"{SCRIPTS}/_parted_suite_one.py")
+              == at("medium", f"{SCRIPTS}/_parted_suite_one.py")
+              == at(None, f"{SCRIPTS}/_parted_suite_one.py")
+              == ["_parted_suite_one", "_parted_suite_two"],
+              at("small", f"{SCRIPTS}/_parted_suite_one.py"))
         check("a medium change runs the self-tests a change told no radius runs",
               at("medium", f"{SCRIPTS}/base.py") == reached, at("medium", f"{SCRIPTS}/base.py"))
         for radius in ("large", "unheard-of"):
