@@ -23,7 +23,7 @@ One project may hold both positions in two of its own carriers: one stages every
 exceptions, the other names the paths it means, both are correct for what they are, and a
 project-level key cannot express that project without making one of the two wrong. The two positions
 and the reason each is right are in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md#staging-is-per-role), beside the other reasons behind this surface.
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-it.md#staging-is-per-role), beside the other reasons behind this surface.
 
 One of those roles reaches a commit only where it is configured to — the bookkeeping role, whose
 commit is a third of itself ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs)) — so
@@ -147,7 +147,7 @@ must never be read as licence to rewrite it. The only thing it asks of the past 
 
 ### The rail under the authorship rule, and the three halves it cannot reach
 
-**The rule above is held by a `commit-msg` hook and not by prose.** An agent setting is not
+**The rule above is held by a `commit-msg` hook and not by prose.** An agent setting is reported not
 honoured when the commit is made by a shell command rather than through an internal commit path —
 the common case for a procedure made of commands — and an instruction in a project's rules file
 survives neither a compaction nor a new agent arriving. A git hook runs below both, on every commit

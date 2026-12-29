@@ -64,7 +64,7 @@ must not assume survived.
 
 A store outside the tree is outside `.gitignore` as well, so the argument that two copies of a thing
 are safe when both are ignored does not reach it: these facts are neither committed nor ignored,
-they are elsewhere. The measurements are in
+they are elsewhere. The reasons are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface/29-the-memory-store-is-derived-from-the.md#the-memory-store-is-derived-from-the-working-directory).
 
 ### The carriers, and what each of them closes
@@ -157,7 +157,7 @@ its rules fails in the direction that under-claims:
 - The one foreign shape the carrier reads is read rather than refused, and whatever it does not
   carry is named: the reader is left with the fact **and** the knowledge that it is neither
   provenanced nor checkable. Which shape it is, is the carrier's — a store's own layout is the
-  harness's fact, and the one measured here is recorded in
+  harness's fact, and the one it reads is described in
   [`docs/configuration-surface.md`](../../../../docs/configuration-surface/29-the-memory-store-is-derived-from-the.md#what-the-admission-costs-a-store-it-cannot-reach).
   ⛔ Anything outside it is refused: a file with no structure could be anything, and reading its
   whole text as a fact asserts a fact nobody wrote. A project whose store writes some other layout

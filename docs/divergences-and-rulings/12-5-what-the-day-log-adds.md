@@ -1,6 +1,6 @@
 ## 5. What the day log adds
 
-None of it reverses a ruling; two items extend the surface.
+None of it contradicts a ruling.
 
 - **Rounding has three positions, not two.** A log may round to **one decimal** rather than to a
   half hour at all, and a checker for it then has no grid to assert. So `round_to` and *whether the
@@ -45,7 +45,7 @@ a total only where the sub-window's minutes fall outside its parent's idle cutof
   a worktree by its resolved path and the harness names a transcript store after the working
   directory *as the session saw it*, so the two never meet and that tree's whole store is dropped.
 - **A store is globbed from the configured root alone**, so a tree cut outside that prefix is never
-  a candidate. Both of these lose minutes with no symptom but a low total. Under § 10's current
+  a candidate. Both of these lose minutes with no symptom but a low total. Under § 10's
   placement, one level under the harness's own managed directory, trees sit inside the globbed
   prefix and lose nothing this way; the symlinked ancestor is unaffected.
 - **A pattern can stop matching what the harness injects.** A role installed as a
@@ -60,12 +60,8 @@ is asserted, the exclusion set, the section shape, the register and the language
 stated. A day in progress is not comparable: two runs on one can disagree, the later having more of
 the day in it.
 
-What a configuration could **not** state is a shorter list and all of it is one facet or one
-open item:
+What a configuration does **not** settle is a shorter list:
 
-- **A repository with two package roots and nothing at the top cannot state a command once.** Every
-  `mirrors` in its facet carries the directory inline, which is #61 read from the other
-  side: the key that would factor it out is the one that is open.
 - **A runner block is all three of its keys or none**, and the account's capacity and a job's
   budget are facts about the account rather than about the repository — so a project whose
   jobs run on its own scale set may state no block, and the reader reports that rather than the

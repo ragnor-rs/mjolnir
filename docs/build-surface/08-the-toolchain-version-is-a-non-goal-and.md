@@ -7,7 +7,7 @@ role read it to decide what to do next — against everything a project pins:
 - a language runtime is read by the build's toolchain declaration, the host workflow's setup step,
   or the image;
 - a linter version is read by the command that installs it, inside the mirrored command;
-- a release file's version string is read by the project's own release step, which is #36's.
+- a release file's version string is read by the project's own release step.
 
 No role reads any of them, and the preconditions a command does not check for itself are
 presences, states and credentials rather than versions — so a version is not a `requires:` entry
@@ -15,15 +15,13 @@ either. It is a non-goal, stated at
 [`schema § What the procedure models`](../../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
 with the other facts a project's own command reads, and no key is owed for it.
 
-The argument for the opposite answer is a triple. Three parts of the surface separately know which
-tools a project builds and tests with —
-the capacity probe at
-[`schema § 10 → Exclusive resources`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#exclusive-resources), the
-spend guard's argument shape at
-[`schema § 19`](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
-and the deploy script (#13) — which reads like three copies of
-one fact and therefore like a reason to declare the toolchain once. None of the three is derivable
-from a toolchain name:
+The argument for the opposite answer is a triple. Three things separately know which tools a project
+builds and tests with — the capacity probe at [`schema § 10 → Exclusive
+resources`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#exclusive-resources), the
+spend guard's argument shape at [`schema §
+19`](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
+and the project's deploy script — which reads like three copies of one fact and therefore like a
+reason to declare the toolchain once. None of the three is derivable from a toolchain name:
 
 - the capacity rule is not *the build tool* but **busy daemons plus leases too young to have
   registered one, held to a cap** — a sum rather than a maximum, because a build started outside the

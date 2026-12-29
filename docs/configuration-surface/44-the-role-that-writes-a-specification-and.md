@@ -55,11 +55,11 @@ exists. They ship as procedure on that leg.
 
 A project's specification — its top-level documents, its entries and its plans — does not depend on
 this toolkit authoring it. Entries kept as files move onto a real tracker and the documents stay
-documents. The two things that bear on such a corpus are both carried: what *holds* it is [§
-38](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property),
-and which *copy* of it governs a given item is [the corpus
-facet](43-the-specification-corpus-a-block-of-three.md#the-specification-corpus-a-block-of-three-keys-one-of-which-was-already-carried) the filing
-role reads. What is dropped is the authoring.
+documents. The two things that bear on such a corpus are both carried: what *holds* it is
+[§ 38](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property),
+and which *copy* of it governs a given item is
+[the corpus facet](43-the-specification-corpus-the-keys-it.md#the-specification-corpus-the-keys-it-carries-and-the-two-it-does-not-need)
+the filing role reads. What is dropped is the authoring.
 
 The filing role reads a specification corpus it did not author, at the ref the item's grouping
 names

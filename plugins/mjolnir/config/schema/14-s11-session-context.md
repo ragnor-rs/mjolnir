@@ -16,7 +16,7 @@ context:
 The window a role runs in is **finite, and it degrades before it fills** — recall of what the role
 needs falls as unrelated tokens pile up beside it, so a longer window is a worse one. That makes the
 session's context a resource the loop spends, like a tree or an exclusive resource (§ 10), and
-spending it is the loop's business, not the harness's. The measurements are in
+spending it is the loop's business, not the harness's. The reasons are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-window-is-a-resource-the-loop-spends),
 and the threshold a project states is read while the window fills, below.
 
@@ -134,7 +134,7 @@ is never reported as one that needed none. Nothing per-project is in any of this
 [§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)'s sign that a shared
 file rather than a facet is wanted; these are procedure because a leg of the route already reads a
 source somebody else wrote, so they attach to a role that exists
-([the measurement](../../../../docs/configuration-surface/44-the-role-that-writes-a-specification-and.md#the-part-with-nothing-per-project-in-it)).
+([the reasons](../../../../docs/configuration-surface/44-the-role-that-writes-a-specification-and.md#the-part-with-nothing-per-project-in-it)).
 
 ### A report names what it could not establish
 
@@ -173,7 +173,7 @@ and the adoption check reports which row a project is in.
 nothing while looking like a reading. That size follows from the model's window and the harness's
 own settings, which no hook is handed: a project whose models have a smaller window states a
 smaller threshold
-([the sizes measured](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)).
+([the reasons](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)).
 
 The reading is the transcript the hook event names: its latest assistant record whose model is not
 `<synthetic>` (a synthetic record carries zero usage and is no request), summing input, cache read
@@ -192,7 +192,7 @@ blocks nothing.
 hand in the same turn, and the person is handed nothing to run. The harness compacts the window by
 itself and the turn goes on after it, while a turn that ended waits for the person, whatever the
 harness does to the idle window meanwhile
-([the measurement](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)).
+([the reasons](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)).
 
 This reverses the window half of ruling 79, which kept the window unbudgeted because no hook could
 read it as it filled; every assistant record carries its usage, and every hook is handed the

@@ -10,9 +10,9 @@ name: Research carrier
 #
 # ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
 # that the harness fires the plugin's hook on a worker's shell call and names the worker's agent
-# type in the payload is a live reading, taken once and recorded in
+# type in the payload is a fact of the harness, stated in
 # docs/configuration-surface/53-an-items-research-handed-to-workers-that.md,
-# and no run here repeats it.
+# and no run here reads it.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of

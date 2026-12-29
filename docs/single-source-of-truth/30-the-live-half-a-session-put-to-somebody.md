@@ -13,22 +13,22 @@ and the table below names the arm that carries them.
 |---|---|---|---|
 | `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command's own command positions, the entries the project wrote, the file those entries name and the mode the event arrived in | **forbidding** | puts the call to the person, refuses it, or says nothing |
 
-The command position is the sibling guard's, imported
-([schema § 19 → The command position](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)).
+The command position is the sibling guard's, imported ([schema § 19 → The command
+position](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)).
 There is one parse, one set of lexer settings, one answer about which token is the command. The
 suite's own position shapes are asserted here as well, since what this carrier could get wrong is
-the use of the parse. With the import replaced by a match on the raw text, fourteen assertions
-redden — the shapes where the command is named and not called.
+the use of the parse. With the import replaced by a match on the raw text, the shapes where the
+command is named and not called redden.
 
-Every green plant reddens when the mechanism it names is broken. With the allowlist never read,
-forty-three assertions redden. A call whose machine sits behind a flag the entry states takes a
-separate word passes; its plant points at an **allowlisted** machine behind such a flag, since a
-flag's value in no list is held exactly as a live machine is.
+Every green plant reddens when the mechanism it names is broken. One of those breaks leaves the
+allowlist unread. A call whose machine sits behind a flag the entry states takes a separate word
+passes; its plant points at an **allowlisted** machine behind such a flag, since a flag's value in
+no list is held exactly as a live machine is.
 
-The mode table is asserted per member and in both groups: with the session-answered arm answering
-like a person-answered one, five assertions redden; with an unrecognised mode read as
-person-answered, two. The table is the harness's vocabulary, so a mode the harness adds is read as
-unrecognised and refused until somebody classifies it.
+The mode table is asserted per member and in both groups: it reddens with the session-answered arm
+answering like a person-answered one, and with an unrecognised mode read as person-answered. The
+table is the harness's vocabulary, so a mode the harness adds is read as unrecognised and refused
+until somebody classifies it.
 
 ### What this check deliberately does not hold
 

@@ -22,7 +22,7 @@ the simplest case.
 | what the call costs | yes: a refusal names it | `reason`, a key. **The figure itself never leaves the project** |
 | whether a go covers one call or more | yes | `approval`, a key with two values: the legitimate use can be frequent, or a metered release |
 | how much of a budget is left | no: there is no figure the procedure can read | nowhere, by the threshold argument [below](18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against) |
-| where the command is in a call | no: it is the same parse everywhere | procedure, and the one of these that was paid for |
+| where the command is in a call | no: it is the same parse everywhere | procedure |
 | which wrappers stand between a call and its command | no | procedure |
 | what an unanswered ask becomes | no | the harness's, which is why the facet states no timeout |
 

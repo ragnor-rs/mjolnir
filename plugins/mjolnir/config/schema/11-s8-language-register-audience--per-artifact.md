@@ -143,7 +143,8 @@ one that opens a session is named back by the session it opens. The table above 
 this file at run time, so a row edited here is a row every later session is handed. A check holding
 six of these rows over finished replies for three days never reached the writer from its reporting
 arms, and its hand-back arms bought a second reply each; over thirty hand-backs it was right three
-times, all on the Completeness row. The record is
+times, all on the Completeness row. What holds the row
+that is an act is in
 [`docs/single-source-of-truth.md § The reply defers nothing`](../../../../docs/single-source-of-truth/14-the-reply-defers-nothing-held-in-the.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate).
 
 The Completeness row is the one exception. Work a reply names and the turn does not do is an act,

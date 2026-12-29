@@ -5,48 +5,39 @@ The axes are stated in
 independent:
 
 1. **Work-item tracker.** The kinds are GitHub Issues, GitHub Projects, Jira, Trello, and **none**.
-   The port's implementations are one module per kind, built as their items land; a project whose
-   work items are files on disk moves onto a real tracker rather than the toolkit growing a
-   filesystem adapter — and the trackerless case was proved against a deliberately trackerless
-   scratch config, because the next project to adopt this may have no tracker on its first day.
+   The port's implementations are one module per kind; a project whose work items are files on disk
+   moves onto a real tracker rather than the toolkit growing a filesystem adapter — and the
+   trackerless case is carried, because a project adopting this may have no tracker on its first
+   day.
 2. **Code host.** The host is a separate axis from the tracker, because a project's cards can be
-   somewhere its code is not. The host's own runs later forced a facet inside the axis,
-   [`schema.md § 2`](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host): a guard keyed
-   on job names can refuse a build on the strength of a check that only validates a title, because
-   two unrelated workflows may name their job identically — and a conflicted pull request produces
-   **zero** runs, which reads as green to anything that treats an empty check list as a pass. Hence
-   `checks` keyed by workflow name, with absence-of-signal-is-not-an-answer stated beside it.
+   somewhere its code is not. The host's own runs need a facet inside the axis,
+   [`schema.md § 2`](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host): a guard
+   keyed on job names can refuse a build on the strength of a check that only validates a title,
+   because two unrelated workflows may name their job identically — and a conflicted pull request
+   produces **zero** runs, which reads as green to anything that treats an empty check list as a
+   pass. Hence `checks` keyed by workflow name, with absence-of-signal-is-not-an-answer stated
+   beside it.
 
-   **A second facet inside the same axis was measured on this repository.** How a pull request
-   lands — squash, a merge commit, or rebase — is read in three places in this backlog: the role
-   that performs the merge, the commit-message hook that has to survive a concatenated message, and
-   the role that prunes a landed tree and deletes its branch. Two of them *tolerated* both shapes;
-   the merging role silently **assumed** squash, the half of the gap a tolerant reading hides. At
-   `756ab7a`, `squash` matched six lines across the surface, this repository's configuration, every
-   document under `docs/` and every file under `config/examples/`, and not one of the six stated
-   the fact: every one is the landed reading explaining why a rewritten hash defeats ancestry — the
-   one reader this facet does not simplify — and no key, and no sentence anywhere, said which method
-   a project lands by.
+   **A second facet inside the same axis is how a pull request lands** — squash, a merge commit, or
+   rebase. It is read in three places: the role that performs the merge, the commit-message hook
+   that has to survive a concatenated message, and the role that prunes a landed tree and deletes
+   its branch. A reader that *tolerates* every shape hides the gap: with no key for the method, the
+   merging role silently **assumes** one of them.
 
-   Two measurements on this repository are why the key exists:
+   Two properties of a host and its history are why the key exists:
 
-   - **A landing picked a method with nothing to read.** `main` was linear and the previous change
-     had landed as a single commit, so squash was inferred. A linear history is equally consistent
-     with rebase, so the inference was a coin toss that read as a reading. What establishes the
-     method is that a branch of six commits and one of three each added **exactly one** commit to
-     a `main` that carries no merge commit at all, which a rebase merge cannot do and a merge
-     commit cannot do either. So the convention was in the history to be read, and nothing said
-     it.
+   - **A landing with no stated method has to guess it.** A linear integration branch is equally
+     consistent with squash and with rebase, so inferring squash from it is a coin toss that reads
+     as a reading. What establishes the method is that a branch of several commits adds **exactly
+     one** commit to an integration branch that carries no merge commit at all, which neither a
+     rebase merge nor a merge commit can do.
 
-     The `(#N)` suffix on 26 of the 33 commits is not the host's squash marker: this project's
+     The `(#N)` suffix on a commit's subject is not the host's squash marker: this project's
      finishing role **passes** that subject itself, because a host appends the reference only to a
-     subject it generates — so the suffix is evidence of the convention and not of the merge
-     method. Of the seven commits without it, six predate the loop running on itself, and one is a
-     merged pull request whose subject was passed without its reference, which is the defect the
-     finishing role's squash-subject rule exists for.
-   - **The host constrains nothing.** `allow_squash_merge`, `allow_merge_commit` and
-     `allow_rebase_merge` are all true, and `delete_branch_on_merge` is false — so every method is
-     available, nothing on the host enforces the convention the history implies, and the branch
+     subject it generates — so the suffix is evidence of the convention and not of the merge method.
+   - **The host may constrain nothing.** `allow_squash_merge`, `allow_merge_commit` and
+     `allow_rebase_merge` can all be true while `delete_branch_on_merge` is false — so every method
+     is available, nothing on the host enforces the convention the history implies, and the branch
      deletion that *looks* like the host's job is nobody's until a project says whose it is.
 
    Hence [`schema.md § 2 → How a pull request lands`](../../plugins/mjolnir/config/schema/05-s2-code-host.md#how-a-pull-request-lands),
@@ -112,11 +103,10 @@ independent:
    every call; what changes is how many of them there are.
 
    **The same section's other root is the one root the surface cannot carry.** The shared reader
-   resolves `.claude/mjolnir.yaml` against the
-   skills root, so that root is needed before any configuration can be read. Every in-band
-   candidate was tried:
+   resolves `.claude/mjolnir.yaml` against the skills root, so that root is needed before any
+   configuration can be read. No in-band candidate reaches it:
 
-   | Candidate | Measured outcome |
+   | Candidate | What it gives |
    |---|---|
    | `${CLAUDE_PROJECT_DIR}` | not set in the environment a skill's command runs in |
    | `${CLAUDE_PLUGIN_ROOT}` | the plugin's own location — outside the project entirely under a user-scope install |
@@ -146,9 +136,8 @@ independent:
    whose register is easily left unstated. It has one reader — the person running the role — so
    there is no divergence to reconcile and nothing to make configurable from.
 
-   The evidence for what to put there instead is the stated requirement of the person the replies
-   are written to, recorded on [#79](https://github.com/ragnor-rs/mjolnir/issues/79) in their own
-   words. Why that settles it as *procedure* rather than as a setting is the rule's own, at
+   What it states instead is *procedure* rather than a setting, for the reason the rule itself
+   gives, at
    [`schema.md § 8 → The reply to the person running a role`](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role),
    which this document does not restate.
 6. **Branch model.** A project cuts a working tree per work item or never does. Even one that never
@@ -158,11 +147,11 @@ independent:
    would make this configuration. What makes it an **axis** is that, stated in no one place, the
    layers that read it can disagree: a starting role that aborts on a dirty tree — the in-place
    behaviour — beside hooks that exist to manage parallel worktrees and the resources those trees
-   contend for. The incident it prevents is a `git checkout` in the shared clone that switches it
-   off the branch another session is mid-flight on. See
+   contend for. What it prevents is a `git checkout` in the shared clone that switches it off the
+   branch another session is mid-flight on. See
    [`schema.md § 10`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#10-branch-model).
 
-   What gave § 10 its shape rather than merely its existence:
+   What gives § 10 its shape rather than merely its existence:
 
    - **The steps belong in a reference file, not in a skill.** One file carries the routing, the
      setup steps and the teardown, and the rule is read-it-from-one-place again: a skill on the
@@ -179,10 +168,10 @@ independent:
      mechanism ends with teardown — drop what the tree held, then remove the tree, on the merge as
      the signal. So the facet is read by the role that finishes work as well as by the one that
      starts it, which is why `mechanics` points at setup *and* teardown.
-   - **The half that *deletes files* belonged to neither role, and it is the half that destroys
+   - **The half that *deletes files* needs a carrier of its own, and it is the half that destroys
      data.** The merge is only one of the two moments a tree stops being wanted: a change merged in
-     the host's web interface, in another session, or before any rule existed leaves a tree nothing
-     is watching, and the trees then accumulate until somebody notices —
+     the host's web interface, or in another session leaves a tree nothing is watching, and the
+     trees then accumulate until somebody notices —
      [`schema.md § 10 → Pruning a tree whose branch has landed`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed)
      states both carriers. The subsection reads as several rules rather than one because each points
      at a different half — what *landed* means, what makes a tree disposable, and how long a kept
@@ -221,7 +210,7 @@ independent:
      generalise and stays behind the `mechanics` pointer. The **placement** is a path, nested or
      beside the main checkout, and differs in the value rather than in the steps — so it is a key,
      [`schema.md § 10 → Where a tree is created`](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it).
-     The value is ruled rather than left to each project: one level under the agent harness's own
+     The value is fixed rather than left to each project: one level under the agent harness's own
      managed directory, the only placement a session is moved into without a person answering a
      prompt the project cannot configure away. It stays a key — the depth is the rule, the directory
      is each project's to state, and a project carrying several code roots takes the prompt on the

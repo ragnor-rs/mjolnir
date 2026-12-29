@@ -1,7 +1,6 @@
 ## Where a deploy lives
 
-[#13](https://github.com/ragnor-rs/mjolnir/issues/13) left the deploy script project-local and
-expected a script. The shapes are three:
+A deploy has one of three shapes:
 
 - **a script** — with the environment as a required argument, or with one target only; it may refuse
   a target by name rather than half-attempting it, and may build and create a service without

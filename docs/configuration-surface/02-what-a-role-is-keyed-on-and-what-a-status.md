@@ -14,15 +14,15 @@ when a role's carrier changes, which is why the day log's test file asserts both
 ### A carrier of the project's own, reached by route rather than carried
 
 A project can have a design skill of its own that its design items go to, rather than through the
-loop's implementing leg. Three answers were weighed:
+loop's implementing leg. Three designs are possible:
 
 - a map from a label or type to a carrier the project names;
 - an exemption through [`schema.md § 30`](../../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop);
 - leaving the hand-over to the person.
 
-The map was ruled for. § 30 classifies a change by the paths it touches, so it has no reading of
-an item before any path exists. Leaving it to the person makes every such item start the wrong
-leg first.
+The map is the one the surface carries. § 30 classifies a change by the paths it touches, so it has
+no reading of an item before any path exists. Leaving it to the person makes every such item start
+the wrong leg first.
 
 The map does not contradict [`schema.md § 36`](../../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here),
 because what it configures is which carrier a leg the loop already has is entered through, and
@@ -48,7 +48,7 @@ The reverse also happens, and a name-keyed merge produces nonsense on it:
 - **One name, a subset role.** A bookkeeping carrier can be the *commit part* of the role with the
   board and memory parts absent. Counting such a copy as a full one overstates adoption; counting it
   as unrelated loses that project's commit behaviour. [The section on that
-  role](28-the-bookkeeping-role-and-the-two-keys-that.md#the-bookkeeping-role-and-the-two-keys-that-came-out-of-it) names the parts.
+  role](28-the-bookkeeping-role-and-the-two-keys-it.md#the-bookkeeping-role-and-the-two-keys-it-needs) names the parts.
 
 So the inventory key is *(role, carrier)*, established by reading the body, and a merge must be able
 to say "this copy implements part of that role".

@@ -57,5 +57,5 @@ than making `--self-test` — the command the workflow runs — die on a `KeyErr
 When a check goes red, the assertion is as likely to be wrong as the document, by the reading rule
 [`schema.md § 38 → What a red
 says`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#what-a-red-says-and-what-stays-in-a-projects-own-script)
-states. An anchor rule that collapsed runs of whitespace, where the code host replaces each space
-individually, reported six sound citations as broken.
+states. An anchor rule that collapses runs of whitespace, where the code host replaces each space
+individually, reports sound citations as broken.

@@ -34,8 +34,8 @@ an arm per direction so the mode cannot become a blanket exemption; and the chan
 the new heading on a line of its own on a file with no final newline (not `# Changelog## 1.0.0`)
 and after a preamble that ends in a single newline.
 
-What the module does not promise it names, by
-[schema § 11 → A report names what it could not establish](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish):
+What the module does not promise it names, by [schema § 11 → A report names what it could not
+establish](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish):
 atomicity against a crash. The write loop can be interrupted between two files, so what is closed is
-a plan that was never going to work being carried out part of the way. No project in this tree
-states the facet, so a release cut against one that does is the first exercise of that half.
+a plan that was never going to work being carried out part of the way. No arm of the suite
+interrupts a write between two files.

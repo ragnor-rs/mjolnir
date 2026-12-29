@@ -8,12 +8,12 @@ split falls where the thing being described stops generalising.
 | the part | does a role or a guard read it to decide what to do next | where it lands |
 |---|---|---|
 | what the resource is — a build daemon's slots, an app instance, a container stack, a database | no: nothing branches on it | nowhere. It reaches a guard as a name and a number and never as a kind |
-| how many may be held | yes | `cap`, which already existed |
-| what holds a place | yes | `subject`, which already existed |
+| how many may be held | yes | `cap`, a key |
+| what holds a place | yes | `subject`, a key |
 | which calls put it at stake | yes: a guard takes a place or does not | `claimed_by`, a key. Two projects' claiming commands have nothing in common but being commands |
 | how many are held right now | yes: it is half the comparison | `probe`, a key. **The one question the procedure cannot answer about somebody else's resource** |
 | whether there is room for one more | yes: it is the other half of whether a place is granted | `room`, a key. A count of holders cannot answer it, since what is left depends on what else runs |
-| how long a new holder is missing from that answer | yes: until then nobody else is admitted on it | `room_grace`, a key, a measurement of how long the resource takes to come up |
+| how long a new holder is missing from that answer | yes: until then nobody else is admitted on it | `room_grace`, a key: how long the resource takes to come up |
 | how long a lease counts | yes | `ttl`, a key |
 | whether other projects use the same thing | yes: it decides whose leases are counted | `shared_as`, a key. The name is what the projects meet on, and none of them can read it off the resource |
 | whose holders a probe counts | yes: a partial count needs other projects' leases added to it | `probe_reaches`, a key. A count of two reads the same from either kind of probe |
@@ -53,8 +53,8 @@ happen unread.
 recorder for the answer and a guard refusing a merge where no record exists — or a single hook
 holding every merge behind an ask that reads no record and that no review can silence. They are not
 two halves of one design: the second cannot be satisfied, so it is argued with, and a guard that is
-argued with is a guard nobody has to satisfy again. The first is the one extracted, and what it
-needs that nothing stated is the record's own form — which is why
+argued with is a guard nobody has to satisfy again. The first is the one carried, and what it needs
+stated is the record's own form — which is why
 [`schema § 7 → What a hook refuses, and the record it reads`](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)
 fixes the keying rather than leaving it to whichever role wrote the answer. The failure there is
 specific: where the recorder keys the answer by repository and number, a question that names the

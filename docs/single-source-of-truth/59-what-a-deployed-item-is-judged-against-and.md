@@ -18,17 +18,19 @@ and each arm reddens on a planted violation of its own:
 | **the role is refused the `accepted` write however it asks** | asserted against the tracker port rather than described: as the procedure, the deploy, the automation and the sweep it is refused against the configured writer, and as that writer itself it is refused before the configuration is read at all |
 
 The arithmetic arm runs against a repository the suite makes a commit in, not against a stubbed
-stamp reader — the rule it asserts being
-[`schema.md § 41 → `identity``](../../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong). A fake at that seam would have compared a reading against a value the suite
-chose. The fixture sets the committer date, the stamp the module reads; setting only the
-**author** date leaves the commit's arrival time at *now*, so every arm would assert against the
-clock.
+stamp reader — the rule it asserts being [`schema.md § 41 →
+`identity``](../../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong).
+A fake at that seam would compare a reading against a value the suite chooses. The fixture sets the
+committer date, the stamp the module reads; setting only the **author** date leaves the commit's
+arrival time at *now*, so every arm would assert against the clock.
 
 Every green-side call in that suite goes through one helper that turns an unexpected refusal into a
-red rather than a raise, this repository's own rule about a planted violation
-read against [`schema.md § 38 → Every check carries a violation`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#every-check-carries-a-violation-it-reddens-on). An arm has to survive the defect it tests: a refusal raised where
-the suite expected an answer would otherwise stop the run at that line and take every arm after it,
-reported as one red where the truth is one red and a dozen unrun.
+red rather than a raise, this repository's own rule about a planted violation read against
+[`schema.md § 38 → Every check carries a
+violation`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#every-check-carries-a-violation-it-reddens-on).
+An arm has to survive the defect it tests: a refusal raised where the suite expects an answer would
+otherwise stop the run at that line and take every arm after it, reported as one red where the truth
+is one red and the rest unrun.
 
 ### What this check deliberately does not hold
 
