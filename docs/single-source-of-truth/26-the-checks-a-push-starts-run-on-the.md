@@ -44,7 +44,9 @@ imports inside a function included. A script's test files, `_<name>_suite.py` an
 its self-test, so an edit to one of them alone selects that one. It asserts, over planted trees,
 which self-tests a change reaches, that a planted defect turns the run red, and that another Python
 version, or a Python lacking a package the scripts need, stops the run with nothing reported as
-failed.
+failed. Its `--one` runs a single self-test for a QA reading and prints how many cases it printed,
+and the suite holds its answers to the reader that judges such a reading: a green self-test passes,
+and a red one, or one that printed no case, fails.
 
 ### What these checks deliberately do not hold
 

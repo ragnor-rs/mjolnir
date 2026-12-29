@@ -4,9 +4,9 @@ The commands that register this tree as its own marketplace are on the front pag
 [*Working on the toolkit itself*](../README.md#working-on-the-toolkit-itself): two for the core
 plugin, and a third for the optional `mjolnir-orchestration` plugin, which only a project whose
 orchestration setting starts one of its workflows needs
-([§ 50](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)). This document covers what they write and which copy of the
-plugin a session resolves. What the toolkit installs into an
-adopting repository is
+([§ 50](../plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)). This document covers what they write, which copy of the
+plugin a session resolves, and how a self-test here shows a criterion. What the toolkit installs
+into an adopting repository is
 [`schema.md`'s own section](../plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)
 instead. Every rule and flow is stated in
 [`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md).
@@ -60,3 +60,16 @@ Two consequences:
 - Only the registered tree is served, so a branch in a git worktree is served **nowhere** until it
   reaches that tree. A change to the procedure cannot be dogfooded from the worktree it was written
   in.
+
+## Showing a criterion with a self-test
+
+A QA reading of a criterion needs a command that prints how many cases it ran (schema § 48), and
+the self-tests here print one line for each case and no count. This command runs one of them and
+prints the count last:
+
+```bash
+python3 tools/affected_tests.py --one plugins/mjolnir/scripts/_merge_policy_suite.py
+```
+
+It takes any script whose self-test `host.checks` in `.claude/mjolnir.yaml` runs, and refuses any
+other. A red self-test, and one that printed no case, both read as failing.

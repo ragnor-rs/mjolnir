@@ -4494,6 +4494,9 @@ NOT_CARRIED: dict[str, str] = {
         "the suites are the ones this project's own tree runs (§ 56)",
     config.NO_TESTS:
         "whether a project has tests is its own fact (§ 56)",
+    "merge":
+        "who merges is each project's own decision, and the default is that the person is asked "
+        "(§ 49)",
 }
 
 TESTING_WORDS = frozenset({
