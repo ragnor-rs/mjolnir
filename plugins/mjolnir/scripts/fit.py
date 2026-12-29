@@ -569,7 +569,7 @@ def self_test() -> int:
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
-    return 1 if failures else 0
+    return 1 if failures or os.environ.get("GITHUB_ACTIONS") else 0
 
 
 if __name__ == "__main__":
