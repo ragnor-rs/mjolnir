@@ -99,8 +99,9 @@ the probes in the item's tree with `critic.py reproduce`, and `critic.py tally` 
 only where its probe exited as the finding said it would. The carrier computes that from the exit
 status every time and never reads it off the file. A finding with no probe, one whose probe has not
 run, one whose probe timed out, and one whose probe exited otherwise are each **unreproduced**. A
-probe that timed out settled nothing, so it counts under no expectation, `nonzero` included, and
-one the shell could not run (exit 126 or 127) is no reproduction under `nonzero` either. An
+probe that timed out settled nothing, so it counts under no expectation, `nonzero` included. The reason
+tells one the shell could not run, and one a signal ended, from one that ran and exited otherwise,
+since neither shows the defect gone. An
 unreproduced finding is
 reported with why, and ⛔ **it never counts toward a verdict**. Nothing gives a finding a confidence
 number instead: a confidence cut once read *no issues* on a file carrying fourteen reproduced

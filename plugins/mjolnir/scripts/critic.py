@@ -135,7 +135,8 @@ FORM: reader.Block = {
     "readings": {
         "counted": "the probe ran at the tree's state now and exited as expected",
         "unreproduced": "no probe, a probe not yet run, a probe that timed out, or one that did "
-                        "not exit as expected",
+                        "not exit as expected, one the shell could not run (126, 127) and one a "
+                        "signal ended among them",
         "stale": "the probe ran at another state of the tree, or the probe was edited after it "
                  "ran, so the run reproduced nothing about this tree or this probe",
     },
@@ -326,6 +327,7 @@ def save(path: str, document: reader.Block) -> None:
 
 OTHERWISE = "probe did not exit as expected"
 NOT_RUN = (126, 127)
+SIGNALLED = range(129, 193)
 
 
 def reproduced(finding: reader.Block) -> bool:
@@ -333,8 +335,7 @@ def reproduced(finding: reader.Block) -> bool:
 
     ⛔ Computed from the status and the expectation every time, never stored:
     a file that said `reproduced` would be a word, and the count is the run's.
-    A run that timed out settled nothing, whatever the expectation, and nor did
-    one the shell could not run where any failure was expected. A run under
+    A run that timed out settled nothing, whatever the expectation. A run under
     a probe edited since is read stale by `tally` before this is asked.
     """
     probe = finding.get("probe")
@@ -345,7 +346,11 @@ def reproduced(finding: reader.Block) -> bool:
     status = reader.as_block(run).get("status")
     if not isinstance(status, int) or isinstance(status, bool):
         return False
-    return status not in (0, *NOT_RUN) if expect == NONZERO else status == expect
+    return status != 0 if expect == NONZERO else status == expect
+
+
+def _signalled(status: reader.Value) -> bool:
+    return isinstance(status, int) and (status < 0 or status in SIGNALLED)
 
 
 def edited(finding: reader.Block) -> bool:
@@ -430,7 +435,8 @@ def tally(document: reader.Block, root: str) -> reader.Block:
             why = ("no probe" if finding.get("probe") is None
                    else "probe not run" if run is None
                    else "probe timed out" if status is None
-                   else "the shell could not run the probe" if status in NOT_RUN else OTHERWISE)
+                   else "the shell could not run the probe" if status in NOT_RUN
+                   else "a signal ended the probe" if _signalled(status) else OTHERWISE)
             unreproduced.append({"id": ident, "claim": finding.get("claim"), "why": why})
     # The head the critic read at is reported beside the one the runs are read at, and
     # never counted against: a run at the head being judged is what reproduces a finding.
@@ -1434,18 +1440,20 @@ def self_test() -> int:
         check_that("a probe that timed out settles nothing, even against \"nonzero\"",
                    not timed["counted"] and timed_why == ["probe timed out"], str(timed))
 
-        for command, status in (("no-such-command-here", 127), ("./a.txt", 126)):
+        for command, why in (("no-such-command-here", "the shell could not run the probe"),
+                             ("./a.txt", "the shell could not run the probe"),
+                             ("kill -9 $$", "a signal ended the probe"),
+                             ("sh -c 'kill -9 $$'; exit $?", "a signal ended the probe")):
             not_run = planted(lambda d: d.update({"findings": [
                 {"id": "f1", "claim": "a probe no shell runs", "where": "nowhere", "firing": True,
-                 "probe": {"command": command, "expect_exit": NONZERO}}]}))
+                 "probe": {"command": command, "expect_exit": 0}}]}))
             _write(path, not_run)
             _quiet_main(["reproduce", "--file", path, "--root", root])
             settled = tally(load(path), root)
             settled_why = [reader.as_block(entry).get("why")
                            for entry in reader.as_list(settled["unreproduced"])]
-            check_that(f"a probe the shell could not run ({status}) settles nothing, even against "
-                       "\"nonzero\"", not settled["counted"]
-                       and settled_why == ["the shell could not run the probe"], str(settled))
+            check_that(f"`{command}` is told apart from a probe that ran and exited otherwise",
+                       not settled["counted"] and settled_why == [why], str(settled))
 
         only_unreproduced = planted(lambda d: d.update({"findings": list[reader.Value](_findings(d)[1:3])}))
         _write(path, only_unreproduced)

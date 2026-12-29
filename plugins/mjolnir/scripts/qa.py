@@ -31,7 +31,8 @@ Usage:
                                   [--finding ID] [--root R]
                                                    keep an answer the person gave before the
                                                    first edit, or against a finding a refused
-                                                   pass counted, handed to every QA critic
+                                                   pass counted or a dormant one the confirmed
+                                                   pass keeps, handed to every QA critic
     qa.py [--skills-root S] confirm --item N --findings F [--root R]
                                                    record the QA critic's pass over the bundle
     qa.py [--skills-root S] at-cap --item N --answer keep|carry --by WHO [--root R]
@@ -183,7 +184,7 @@ CONFIRMED_KEYS = {"findings", "bundle", *ledger.BOUND, "taken", "agent", "claims
 KEPT_KEYS = {"dormant": ("id", "claim", "dormancy"), "answered": ("id", "claim", "settled", "record"),
              "carried": ("id", "claim"), "fixed": ("id", "claim")}
 STANDS_LATER = ("fixed", "read_at", "touched")
-# A settled answer the person gave against one finding of a refused pass carries all three.
+# A settled answer the person gave against one finding carries all three.
 SETTLED_BINDING = ("finding", "head", "pass")
 SETTLED_KEYS = {"id", "answer", "record", "by", "taken", *SETTLED_BINDING}
 SETTLED_ID = re.compile(r"^s[1-9][0-9]*$")
@@ -819,9 +820,11 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
             else:
                 firing.append({"id": ident, "claim": claim})
         counted = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(tally.get("counted"))}
-        for entry in dormancy.still_kept(bundle, wrote, now, counted):
+        unsettled = dormancy.still_kept(bundle, wrote, now, counted)
+        for entry in unsettled.get("dormant", []):
             kind, one = dormancy.sorted_out(entry, answers)
             kept[kind].append(one)
+        kept["answered"].extend(unsettled.get("answered", []))
         if firing and not carried_here:
             ids: list[reader.Value] = [reader.as_block(entry).get("id") for entry in firing]
             seen = any(entry.get("head") == head and entry.get("findings") == wrote
@@ -839,14 +842,20 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
             raise QAError(f"the QA critic's firing findings {ids} reproduced, so the bundle is not "
                           f"confirmed: the work is fixed and the readings taken again "
                           f"({CITATION}).{stop}")
+        dormancy.not_replaced(bundle, wrote, now)
         pass_record = _signed({"findings": digest, "bundle": judged(bundle), **now, "wrote": wrote,
-                               "seen": len(reader.as_blocks(bundle.get("passes")))}, findings, wrote)
+                               "seen": dormancy.seen(bundle, wrote, carried_here or bool(bound))},
+                              findings, wrote)
         for kind, entries in kept.items():
             if entries:
                 pass_record[kind] = entries
         if firing and carry is not None and carried_here:
-            pass_record["carried"] = firing
             pass_record["carried_by"] = reader.as_text(carry.get("by"))
+        elif unsettled.get("carried"):
+            pass_record["carried_by"] = reader.as_block(bundle.get("confirmed")).get("carried_by")
+        firing.extend(unsettled.get("carried", []))
+        if firing:
+            pass_record["carried"] = firing
         bundle["confirmed"] = pass_record
         save(path, bundle)
     return reader.as_block(bundle.get("confirmed"))

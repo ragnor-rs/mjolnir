@@ -76,11 +76,31 @@ def sorted_out(entry: reader.Block, answers: dict[str, reader.Block]) -> tuple[s
 
 
 def still_kept(bundle: reader.Block, wrote: str, now: reader.Block,
-               counted: set[str]) -> list[reader.Block]:
+               counted: set[str]) -> dict[str, list[reader.Block]]:
     confirmed = reader.as_block(bundle.get("confirmed"))
     if confirmed.get("wrote") != wrote or ledger.stale_by(confirmed, now):
-        return []
-    return [entry for entry in undecided(confirmed) if _ident(entry) not in counted]
+        return {}
+    return {kind: [entry for ident, entry in _held(confirmed, kind).items() if ident not in counted]
+            for kind in ("dormant", "answered", "carried")}
+
+
+def seen(bundle: reader.Block, wrote: str, answered_since: bool) -> int:
+    confirmed = reader.as_block(bundle.get("confirmed"))
+    before = confirmed.get("seen")
+    if confirmed.get("wrote") == wrote and isinstance(before, int) and not answered_since:
+        return before
+    return len(reader.as_blocks(bundle.get("passes")))
+
+
+def not_replaced(bundle: reader.Block, wrote: str, now: reader.Block) -> None:
+    confirmed = reader.as_block(bundle.get("confirmed"))
+    if confirmed.get("wrote", wrote) == wrote or ledger.stale_by(confirmed, now):
+        return
+    open_here = [_ident(entry) for entry in undecided(confirmed)]
+    if open_here:
+        raise QAError(f"the pass confirmed at this state keeps dormant findings {open_here}, neither "
+                      f"fixed nor left by the person, and this pass would drop them. "
+                      f"{ANSWERS_IT[0].upper()}{ANSWERS_IT[1:]} ({CITATION}).")
 
 
 def _not_again(entry: reader.Block, confirmed: reader.Block, now: reader.Block) -> str:
@@ -127,6 +147,14 @@ def _touched(root: str, since: str, head: str) -> list[str]:
     return [name for name in listed.decode("utf-8", "replace").split("\0") if name]
 
 
+def _reads_an_artifact(bundle: reader.Block, finding: reader.Block) -> bool:
+    command = reader.as_text(reader.as_block(finding.get("probe")).get("command"))
+    kept = (reader.as_text(reader.as_block(reading.get("artifact")).get("path"))
+            for entry in reader.as_blocks(bundle.get("criteria"))
+            for reading in reader.as_blocks(entry.get("readings")))
+    return any(path and path in command for path in kept)
+
+
 def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, root: str,
           now: reader.Block, judged: Callable[[reader.Block], str]) -> reader.Block:
     read_at = reader.as_text(findings.get("head"))
@@ -156,12 +184,12 @@ def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, roo
     if fresh:
         raise owed(f"findings {fresh} reproduce here and the pass did not keep them, so the work is "
                    f"fixed and a new pass is owed")
-    gone = sorted(set(carried) - counted)
+    shown_fixed = {_ident(entry) for entry in reader.as_blocks(tally.get("unreproduced"))
+                   if entry.get("why") == critic.OTHERWISE}
+    gone = sorted(set(carried) & shown_fixed)
     if gone:
         raise owed(f"findings {gone} the person carried no longer reproduce, and the fix of a firing "
                    f"finding is one the critic has to read, so a new pass is owed")
-    shown_fixed = {_ident(entry) for entry in reader.as_blocks(tally.get("unreproduced"))
-                   if entry.get("why") == critic.OTHERWISE}
     answers = left(bundle, wrote)
     kept: dict[str, list[reader.Value]] = {"dormant": [], "answered": [*answered.values()],
                                            "carried": [*carried.values()], "fixed": []}
@@ -173,7 +201,12 @@ def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, roo
             kind, one = sorted_out(written[ident], answers)
             kept[kind].append(one)
     moved = ledger.stale_by(confirmed, now)
-    if moved and not {_ident(entry) for entry in undecided(confirmed)} & shown_fixed:
+    waiting = {_ident(entry) for entry in undecided(confirmed)}
+    if moved and not waiting & shown_fixed:
+        copied = sorted(ident for ident in waiting if _reads_an_artifact(bundle, written[ident]))
+        if copied:
+            raise owed(f"the probes of findings {copied} read an artifact kept from an earlier "
+                       f"reading, which no fix changes, so they cannot show one")
         raise owed(f"its {', '.join(moved)} moved and no dormant finding it keeps was fixed since, so "
                    f"the change is one the critic has to read and a new pass is owed")
     touched = _touched(root, read_at, reader.as_text(now.get("head")))

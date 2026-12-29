@@ -109,14 +109,19 @@ hold, and `confirm` refuses naming the one that does not, which is when a new pa
 - every criterion was read again here by the same command, with the same state, an executed count no
   lower, and an artifact where there was one;
 - no finding reproduces here that the pass did not keep;
+- no firing finding the person carried is shown gone here, since its fix is one a critic reads;
 - at least one dormant finding it kept no longer reproduces.
 
-A probe that timed out, or that the shell could not run, shows nothing fixed, and its finding stays
-dormant. ⚠️ Whether the commit holds only the fix is the role's to keep true. So the pass keeps the
-commit the critic read and the paths changed since, and the `Evidence` section and the merge ask
-name both beside each finding fixed. ⚠️ `ask` reads the pass confirmed now and no other: a dormant
-finding of a pass that refused, or of one a new pass replaced, is fixed all the same, and that is
-the role's to keep true.
+A probe that timed out, that the shell could not run or that a signal ended shows nothing fixed, and
+its finding stays as it was kept. So does a probe that reads a kept artifact, which no fix changes,
+so the probe of a dormant finding reads the work itself.
+
+⚠️ Whether the commit holds only the fix is the role's to keep true. So the pass keeps the commit
+the critic read and the paths changed since, and the `Evidence` section and the merge ask name both
+beside each finding fixed. ⛔ Another critic's pass at the same state is not confirmed in
+place of one that keeps a dormant finding neither fixed nor left. ⚠️ `ask` reads the pass confirmed
+now and no other: a dormant finding of a pass that refused, or of one a new pass at a later state
+replaced, is fixed all the same, and that is the role's to keep true.
 
 A finding that names a settled answer it contradicts does not refuse the pass either. It is kept as
 answered, with that answer's record, and it is not acted on. Each finding kept is named in the
@@ -168,8 +173,8 @@ QA finding is one of § 2's fix cycles on the pass, so a loop that fixes at ever
 there, and a loop that only reads again is bounded here.
 
 ⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
-now or `uncovered` with a reason, under a QA critic's pass taken at that same state.** A criterion
-with no reading is open.
+now or `uncovered` with a reason, under a QA critic's pass confirmed at that same state.** A
+criterion with no reading is open.
 
 ### Where the bundle is kept
 
@@ -251,7 +256,8 @@ since each is recorded on the change or its runs and nowhere else.
 
 `plugins/mjolnir/scripts/qa.py` is the one carrier. `take` runs one reading and keeps it, refusing a
 command that would reach a live environment. `uncover` refuses a blank reason. `settle` keeps one of
-the person's answers, before the first edit or against a counted finding. `confirm` records the QA
+the person's answers, before the first edit, or against a counted finding or a dormant one the
+confirmed pass keeps. `confirm` records the QA
 critic's pass, at a later commit too where only a dormant finding was fixed, or the refused pass it
 counts against the cap, and `at-cap` records the person's
 answer at the cap. `read` reports every criterion's evidence

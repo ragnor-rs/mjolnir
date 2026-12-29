@@ -72,10 +72,10 @@ class Work:
         qa.take(self.path, self.resolved, "7", "c1", self.root, command, artifact)
 
     def confirm(self, document: reader.Block | None = None,
-                timeout: float | None = None) -> reader.Block:
+                timeout: float | None = None, cap: int = qa.DEFAULT_PASSES) -> reader.Block:
         given = reader.as_block(reader.as_value(json.loads(json.dumps(document or self.document))))
         return qa.confirm(self.path, "7", self.root, self.config,
-                          critic.reproduce(given, self.root, timeout))
+                          critic.reproduce(given, self.root, timeout), cap)
 
     def fix(self, *words: str) -> None:
         self.commit("guide.md", _guide(*words))
@@ -290,6 +290,20 @@ def self_test() -> int:  # noqa: PLR0915
                 pass
             one.fix()
 
+        def uncovered(one: Work) -> None:
+            one.fix()
+            kept = ledger.load(ledger.path_for(one.resolved, one.root, "7"), "7")
+            qa.uncover(one.path, "7", "c1", "no command shows it", kept)
+
+        with Work(flag) as work:
+            plants._write(work.root, "stray.txt", "x\n")  # noqa: SLF001
+            work.take()
+            work.confirm()
+            work.fix()
+            refused("⛔ a tree with uncommitted changes where the pass was confirmed", work.confirm,
+                    "not committed")
+
+        owed("a criterion uncovered since", "as they were when the pass judged them", uncovered)
         owed("a reading not taken again", "taken again first", not_taken)
         owed("a reading taken by another command", "`command` differs", another_command)
         owed("an edited probe", "another state of the work", edited_probe)
@@ -348,6 +362,90 @@ def self_test() -> int:  # noqa: PLR0915
             work.fix()
             refused("and it stands at no later commit", work.confirm, "another state of the work")
 
+    def once_more() -> None:
+        say("the pass confirmed again, or replaced, at the commit it was confirmed at")
+        firing: reader.Block = {"id": "f3", "claim": "the guide runs the wrong script",
+                                "where": "guide.md", "firing": True,
+                                "probe": {"command": "grep -q Run guide.md", "expect_exit": 0}}
+        with Work(flag) as work:
+            work.confirm()
+            refused("another pass refuses on a firing finding",
+                    lambda: work.confirm({**work.document, "findings": [firing]}), "f3")
+            work.confirm()
+            work.fix()
+            refused("⛔ confirming the first pass once more does not forget that refusal",
+                    work.confirm, "refused since")
+        with Work(flag) as work:
+            work.confirm()
+            work.settle("f1")
+            work.confirm()
+            again = work.confirm(timeout=0.000001)
+            check("⛔ a finding the person left stays named where its probe settles nothing",
+                  ids(again, "answered") == ["f1"] and FLAG in str(work.ask()["disclosed"]), again)
+        with Work(flag) as work:
+            work.confirm()
+            other = {**work.document, "findings": []}
+            refused("⛔ another pass does not replace one whose dormant finding waits",
+                    lambda: work.confirm(other), "would drop them")
+            check("and the ask still names it", FLAG in str(work.ask()["withdrawn"]), work.ask())
+            work.settle("f1")
+            work.confirm()
+            check("and it does once the person left that finding", "dormant" not in work.confirm(other))
+
+    def shows_no_fix() -> None:
+        say("a probe that can show no fix")
+        ended = {**flag, "probe": {"command": "test -e marker && kill -9 $$; "
+                                              "grep -q -e --fast guide.md", "expect_exit": 0}}
+        with Work(ended) as work:
+            work.confirm()
+            work.commit("marker", "x\n")
+            work.take()
+            refused("⛔ one a signal ended does not show its finding fixed", work.confirm,
+                    "no dormant finding it keeps was fixed")
+        with Work(flag) as work:
+            shot = os.path.join(os.path.dirname(work.root), "shot.txt")
+            drawn = f"cp guide.md {shot}; printf 'executed 1\\n'"
+            work.take(drawn, shot)
+            entry = reader.as_blocks(qa.load(work.path, "7").get("criteria"))[0]
+            kept = reader.as_block(reader.as_blocks(entry.get("readings"))[-1].get("artifact"))
+            copied = {**flag, "probe": {"command": f"grep -q -e --fast {kept.get('path')}",
+                                        "expect_exit": 0}}
+            work.document["findings"] = [copied]
+            work.confirm()
+            work.commit("guide.md", _guide())
+            work.take(drawn, shot)
+            refused("one that reads a kept artifact is refused by that reason", work.confirm,
+                    "read an artifact kept from an earlier")
+
+    def carried() -> None:
+        say("a firing finding the person carried")
+        firing: reader.Block = {"id": "f3", "claim": "the guide runs the wrong script",
+                                "where": "guide.md", "firing": True,
+                                "probe": {"command": "test -e slow && sleep 5; grep -q Run guide.md",
+                                          "expect_exit": 0}}
+        for name, slow, text in (("shown gone", False, "Nothing.\n"),
+                                 ("whose probe times out", True, _guide())):
+            with Work(flag, firing) as work:
+                refused(f"one {name}: the pass refuses first", lambda: work.confirm(cap=1), "f3")
+                qa.answer_at_cap(work.path, "7", work.root, qa.CARRY, PERSON, 1)
+                work.confirm(cap=1)
+                again = work.confirm(timeout=0.000001, cap=1)
+                check("it stays carried where its probe settles nothing at the same commit",
+                      ids(again, "carried") == ["f3"] and again.get("carried_by") == PERSON, again)
+                work.confirm(cap=1)
+                if slow:
+                    work.commit("slow", "x\n")
+                work.commit("guide.md", text)
+                work.take()
+                if slow:
+                    stood = work.confirm(timeout=1.0)
+                    check("⛔ and at the commit of the fix, with the ask put",
+                          ids(stood, "carried") == ["f3"] and ids(stood, "fixed") == ["f1"]
+                          and work.ask()["put"] is True, stood)
+                else:
+                    refused("⛔ a carried finding shown gone owes a new pass", work.confirm,
+                            "the person carried no longer reproduce")
+
     def shown_paths() -> None:
         reading: reader.Block = {"confirmed": True, "read_at": "a" * 40, "fixed": [],
                                  "touched": [f"p{n}" for n in range(7)]}
@@ -356,7 +454,8 @@ def self_test() -> int:  # noqa: PLR0915
 
     with ThreadPoolExecutor(WORKERS) as pool:
         for lines in pool.map(run, (held, unsettled, left_by_the_person, one_after_another, owing,
-                                    measures, older, shown_paths)):
+                                    measures, older, once_more, shows_no_fix, carried,
+                                    shown_paths)):
             print("\n".join(lines))
     print(f"{'FAILED' if failed else 'passed'}: {len(failed)} failure(s)")
     return 1 if failed else 0
