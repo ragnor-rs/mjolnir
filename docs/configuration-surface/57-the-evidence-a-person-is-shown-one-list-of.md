@@ -28,6 +28,12 @@ with the accepting half at
   is shown in the section and named in the ask, and the person decides on it. A test result the
   change owes is the exception: one that failed or did not run withdraws the ask, by
   [`schema.md § 7`](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
+- **A dormant finding withdraws until it is fixed or the person leaves it.** The QA critic's pass is
+  confirmed over it, because a critic can always name one more, and the ask waits for the fix,
+  because a defect nobody returns to is the one the first rule is about. The fix does not send the
+  bundle back to a critic: the same pass is confirmed again once the readings and the critic's own
+  probes were run at the new commit, and the ask names the commit the critic read and what changed
+  since. A pass owed for every such fix would make the passes endless again.
 - **Accept names the ledger's ids.** Where a ledger is kept, `verify.py record` refuses a criterion
   the ledger does not hold and reports one it holds no reading for, which holds the item. Each row
   carries the bundle's latest reading beside the deploy reading, from the same derivation the

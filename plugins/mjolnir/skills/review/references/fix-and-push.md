@@ -23,7 +23,9 @@ notes.
 
 ⛔ **Under this item, in this pass.** [*Nothing is
 deferred*](../../../config/schema/03-the-loop.md#nothing-is-deferred) rules it: a finding is fixed in this change,
-firing or dormant, and whatever outcome it could be argued to belong to. ⛔ **This role never
+firing or dormant, and whatever outcome it could be argued to belong to. A dormant finding the QA
+critic's pass kept is fixed in a commit of its own, and only the person's own decision leaves one,
+by [`§ 48`](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass). ⛔ **This role never
 enters the filing role for a finding of its own**, and no exception admits one. A change can merge
 carrying its own list of open items, which is why the completeness statement is read back by a gate
 rather than asserted here.

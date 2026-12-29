@@ -53,6 +53,7 @@ import critic  # noqa: E402 -- the agent id's shape and the findings digest, nev
 from globs import glob as glob  # noqa: E402, PLC0414
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 import _merge_record as merge_record  # noqa: E402
+import _qa_dormant as dormancy  # noqa: E402
 
 # The class this hook carrier declares beside itself (§ Whether a project can adopt
 # → Which carriers are classified). `critic-ran` refuses nothing: it records what
@@ -421,8 +422,13 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
         return {"admits": False,
                 "why": f"the QA critic's pass carries open findings {', '.join(carried)} the person "
                        f"sent to the merge ask at the pass cap (§ 48), so the merge is asked"}
+    undecided = [reader.as_text(entry.get("id")) for entry in dormancy.undecided(confirmed)]
+    if undecided:
+        return {"admits": False,
+                "why": f"the QA critic's pass keeps dormant findings {', '.join(undecided)}, neither "
+                       f"fixed nor left by the person (§ 48), so the merge is asked"}
     # A settled answer bound to a finding is a decision the person gave after the first edit, in
-    # answer to a refused pass: what it clears is put to them beside the merge, never admitted.
+    # answer to a QA pass: what it clears is put to them beside the merge, never admitted.
     after = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(bundle.get("settled"))
              if "finding" in entry}
     decided_after = [reader.as_text(entry.get("id"))
