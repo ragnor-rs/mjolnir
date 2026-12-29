@@ -1,9 +1,9 @@
 ## The third surface: what a project's own stores hold, and the classes the loop's share misses
 
-[The memory facet](29-the-memory-store-is-derived-from-the.md#the-memory-store-is-derived-from-the-working-directory) says
-where a project's memory store is; this section covers what is in one, together
-with the project's own instructions file — the two stores a migration leaves standing when it
-deletes a project's loop carriers and writes its configuration. The ruling is
+[The memory facet](29-the-memory-store-is-derived-from-the.md#the-memory-store-is-derived-from-the-working-directory)
+says where a project's memory store is; this section covers what is in one, together with the
+project's own instructions file — the two stores a migration leaves standing when it deletes a
+project's loop carriers and writes its configuration. The rule is
 [`schema.md § What a project already holds`](../../plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that).
 
 As in [`build-surface.md`](../build-surface.md), these are living stores that move independently of
@@ -84,11 +84,11 @@ surface, and needs no re-deriving.
 
 [`schema.md § 38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)'s
 `forbidden` is what holds the instructions-file half in an adopting project. This repository writes
-no such entry for itself. Swept over the 21 governed documents, a pattern for the bare form of every
-loop name matches exactly one line — a statement in a role's own carrier that transcripts can carry
-the namespaced and the bare form side by side, which is why the day log's ritual list reads both.
-That document is correct, and a lexical ban cannot tell it from one naming a dead route; this is the
-failure [the sweep for the role-resolution shortcut](32-the-role-to-person-map-and-why-it-is-a.md#the-shortcut-that-is-forbidden) also met: a
-forbidding check about a rule is the one most likely to forbid the prose that states it. An adopting
-project's documents have no reason to quote the form as evidence, so the entry is sound there and is
-stated as that project's.
+no such entry for itself. A pattern for the bare form of every loop name matches a correct statement
+in a role's own carrier: that transcripts can carry the namespaced and the bare form side by side,
+which is why the day log's ritual list reads both. A lexical ban cannot tell that document from one
+naming a dead route; this is the failure
+[the sweep for the role-resolution shortcut](32-the-role-to-person-map-and-why-it-is-a.md#the-shortcut-that-is-forbidden)
+also meets: a forbidding check about a rule is the one most likely to forbid the prose that states
+it. An adopting project's documents have no reason to quote the form as evidence, so the entry is
+sound there and is stated as that project's.

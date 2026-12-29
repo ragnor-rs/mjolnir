@@ -1,21 +1,21 @@
-# Divergences, and how each was settled
+# Divergences, and the answer that holds for each
 
 A process role can be carried out in more than one way, and where each way has a reason, neither
 settles itself: a role copied by hand from project to project keeps whichever way it was given, and
 the copies drift apart.
 
-This document records the questions the procedure could answer in more than one way and which
-behaviour was kept. Every divergence was resolved by a decision, not by taking whichever form was
-longest or most recent.
+This document lists the questions the procedure could answer in more than one way. Each is a ruling:
+the question, the answer that holds and its reason, with the answers it declines and why. No answer
+holds for being the longest form or the most recent one.
 
-This is the decision record, not the rule. The binding statement of each ruling's outcome is
-[`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md) — or, for a role
-not yet extracted, the numbered work item that will carry it — and each ruling below names
-where its outcome lives. Where this record and that statement disagree, this record is stale.
+This is not the rule. The binding statement of each ruling's outcome is
+[`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md), and each ruling below
+names the section its outcome lives in. Where this document and that statement disagree, this
+document is stale.
 
-Those are the only two homes a ruling's outcome may have, and the `Single source of truth`
-workflow holds the table to it: a cell naming a document would make this record a second
-authority, and an unnumbered work item cannot be resolved. A ruling may add `the skill` beside a
+That is the only home a ruling's outcome may have, and the `Single source of truth` workflow holds
+the table to it: a cell naming a document would make this document a second authority, and a cell
+naming a work item would point at work rather than at a rule. A ruling may add `the skill` beside a
 section, for an outcome split between the surface and the skill that carries it, never instead
 of one.
 
@@ -63,7 +63,7 @@ No other project is named or described here.
   - 107. Whether a person may approve a session's merges before the changes exist
   - 108. Whether the configuration repeats the links the documents state
   - 109. Which design choices a role takes without asking
-  - Where a ruling overrode a stated counter-argument
+  - Where a ruling stands against a stated counter-argument
   - Further things that are configuration, not procedure
 - [5. What the day log adds](divergences-and-rulings/12-5-what-the-day-log-adds.md)
   - What running the script finds that reading it does not

@@ -1,8 +1,8 @@
 # How the single-authority claim is held
 
 [`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md) declares itself the
-single statement of every rule and flow; this document and its sibling explain or record without
-being a second authority. This document states none of the rules. It records what the gate
+single statement of every rule and flow; this document and its sibling explain without being a
+second authority. This document states none of the rules of the procedure. It states what the gate
 checks, which kind of check each one is, and what it deliberately does not check.
 
 The check is `tools/check_single_source.py`, run by the `Single source of truth` workflow on every
@@ -39,8 +39,7 @@ states. It has its own `Prose width` check and `host.checks` entry, and is recor
 `tools/check_no_audit_trail.py` holds that no artifact a change writes carries a record of the pass
 that wrote it. It has its own `No audit trail` check and `host.checks` entry, and is recorded in
 [its own section](single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds).
-Like the gate above, its scope is a **diff** rather than a tree, so on a push it runs its planted
-cases alone.
+It reads the lines a change adds, as the gate above does, and every document under `docs/` whole.
 
 `tools/check_typing.py` holds every tracked Python module to strict static typing with no dynamic
 typing admitted and no module skipped. It has its own `Strict typing`
@@ -72,12 +71,13 @@ It is recorded in [its own section](single-source-of-truth/37-the-install-half-w
 
 `plugins/mjolnir/scripts/check_reply_defers_nothing.py` holds that a role's reply names no work the
 turn does not do, that a session does not stop in an item's tree while the item's goal is open, and
-that a turn which took a claim and entered its tree does not end there; what runs on the gate is
-its assertion suite, a reply being the one artifact a change does not carry. It is in
-[its own section](single-source-of-truth/14-the-reply-defers-nothing-held-in-the.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate). A sibling that
-held three properties of file prose is retired, with the ruling and the measurement in
-[§ The file-prose floor, retired](single-source-of-truth/18-the-file-prose-floor-retired.md#the-file-prose-floor-retired). No count of these scripts is
-written down, here or anywhere: a count in prose is a copy, and goes stale green.
+that a turn which took a claim and entered its tree does not end there; what runs on the gate is its
+assertion suite, a reply being the one artifact a change does not carry. It is in [its own
+section](single-source-of-truth/14-the-reply-defers-nothing-held-in-the.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate).
+No check reads a file's prose for its style, by [its own
+section](single-source-of-truth/18-no-check-reads-a-files-prose-for-its.md#no-check-reads-a-files-prose-for-its-style).
+No count of these scripts is written down, here or anywhere: a count in prose is a copy, and goes
+stale green.
 
 ## The parts
 
@@ -107,8 +107,8 @@ written down, here or anywhere: a count in prose is a copy, and goes stale green
   - The lines said again before a reply
   - What it deliberately does not do
 - [The reply defers nothing: held in the session, not on the gate](single-source-of-truth/14-the-reply-defers-nothing-held-in-the.md)
-  - What the record says, measured 2026-10-20
-  - The forms #709 added
+  - Which field of an answer reaches the writer
+  - The forms a reply closes on over work it could do
   - The two forms about what a stack left
   - What each arm handed back, and whether it was right
   - What it deliberately does not hold
@@ -119,7 +119,7 @@ written down, here or anywhere: a count in prose is a copy, and goes stale green
   - What this check deliberately does not hold
 - [Prose line width: held on the gate for files, and nowhere for bodies](single-source-of-truth/17-prose-line-width-held-on-the-gate-for.md)
   - What this check deliberately does not hold
-- [The file-prose floor, retired](single-source-of-truth/18-the-file-prose-floor-retired.md)
+- [No check reads a file's prose for its style](single-source-of-truth/18-no-check-reads-a-files-prose-for-its.md)
 - [An artifact states what is true now: held on the lines a change adds](single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md)
   - What this check deliberately does not hold
 - [The boundary: three arms, two of them held in the session](single-source-of-truth/20-the-boundary-three-arms-two-of-them-held.md)
@@ -164,7 +164,7 @@ written down, here or anywhere: a count in prose is a copy, and goes stale green
 - [The files a version is written in, and what a release carrier cannot promise](single-source-of-truth/42-the-files-a-version-is-written-in-and-what.md)
 - [A release announced to a visitor, and what the person is asked about first](single-source-of-truth/43-a-release-announced-to-a-visitor-and-what.md)
   - What this check deliberately does not hold
-- [The live data step performed in order, and the reading the carrier gave up on](single-source-of-truth/44-the-live-data-step-performed-in-order-and.md)
+- [The live data step performed in order, and the output it reads no verdict from](single-source-of-truth/44-the-live-data-step-performed-in-order.md)
 - [A deploy's tree, read without a write](single-source-of-truth/45-a-deploys-tree-read-without-a-write.md)
 - [Several deploy targets, one advance](single-source-of-truth/46-several-deploy-targets-one-advance.md)
 - [A released write, against the change that would rewrite it](single-source-of-truth/47-a-released-write-against-the-change-that.md)

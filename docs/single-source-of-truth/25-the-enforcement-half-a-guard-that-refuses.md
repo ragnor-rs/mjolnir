@@ -71,6 +71,6 @@
   nothing here knows the two were meant to meet.
 - **What a shared count cannot see.** Two users of one machine count apart, and a holder with no
   lease is unseen where no stated probe reaches the machine.
-- **A shared count between live sessions of two adopting projects.** The suite plants two real
+- **A shared count between live sessions of two adopting projects.** The suite plants two
   repositories, separate processes with different `TMPDIR` and `HOME`, and every exit event, and
-  nothing here has run it between two projects at work.
+  runs nothing between two projects at work.

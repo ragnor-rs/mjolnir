@@ -100,8 +100,8 @@ NONE_KEPT = 1
 RADIUS_OFF = 3
 
 # The model maker's pricing page, the one place a question sends the person for a figure. ⛔ No
-# figure is carried here: a price class is read from the family order, which the pricing reading in
-# the measurement § 57 links found prices following.
+# figure is carried here: a price class is read from the family order, which the document
+# § 57 links states prices as following.
 PRICING = "https://platform.claude.com/docs/en/about-claude/pricing"
 
 # What a go allows besides a family: the session's own family at the configured effort, or no

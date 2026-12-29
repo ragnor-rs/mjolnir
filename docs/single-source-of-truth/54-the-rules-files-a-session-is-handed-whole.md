@@ -26,7 +26,7 @@ prints the always-loaded total as recommended and refuses no size.
 - **A list moved without its lead-in.** Each item is found word for word, and the sentence that
   gave it meaning is found too, wherever it stayed.
 - **A rule scoped by `paths` where files are read by a shell command.** Whether the harness loads
-  the rule then is not measured, which is why a named document is preferred.
+  the rule then is not established, which is why a named document is preferred.
 - **The mark of a claim taken in another clone.** It is that clone's git configuration, so a
   change merged from here is read by its content alone, and one that left the file over its ceiling
   is not told apart from ordinary work.

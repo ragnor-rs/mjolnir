@@ -15,22 +15,20 @@ and the table below names the arms that carry them.
 | `guard` (`PreToolUse`) | whether the project states a configuration at all; then, for a command, its own command positions and the entries the project wrote; for a read, the path and range the call states and the file's own size and modification time | **forbidding** | refuses the call, rewrites its arguments, or says nothing |
 | `result` (`PostToolUse`) | the command the result came from, the result's own text, the stated limit and the directory a full text goes to — and, for a read, the path and range it was made over | **computed**, then forbidding | replaces a result with a path, a head and a tail; or records the read the arm above compares against |
 
-The command position is the spend guard's, imported
-([schema § 19 → The command position](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)).
+The command position is the spend guard's, imported ([schema § 19 → The command
+position](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)).
 The suite's own position shapes are asserted here as well. With the entries matched against the raw
-text of the call instead of its positions, twenty-five assertions redden — the shapes where the
-command is named and not called.
+text of the call instead of its positions, the shapes where the command is named and not called
+redden.
 
-Every green reddens when the mechanism it names is broken, by these counts: with the exemption never
-read, four; with a call that already carries its own bound no longer recognised, seven; with the
-bounded form a refusal names no longer recognised as a route, three; with every call treated as one
-command so that every rewrite is attempted, seventeen; with none treated as one so that nothing is
-rewritten, twenty; with a file's signature frozen, the one assertion that a changed file is readable
-again; with the ledger forgetting, eight; with the session not told of a rewrite, five; with a
-replacement made whether or not it is shorter, eighteen; with the sidecar reported written without
-being read back, eight; with a command compared as a word rather than as a path, two; with no text
-read out of a structured response, two. A read-back of a path naming no file reports what it could
-not read instead of killing the suite.
+Every green reddens when the mechanism it names is broken: the exemption never read; a call that
+already carries its own bound not recognised; the bounded form a refusal names not recognised as a
+route; every call treated as one command, so that every rewrite is attempted; none treated as one,
+so that nothing is rewritten; a file's signature frozen, which reddens the assertion that a changed
+file is readable again; the ledger forgetting; the session not told of a rewrite; a replacement made
+whether or not it is shorter; the sidecar reported written without being read back; a command
+compared as a word rather than as a path; and no text read out of a structured response. A read-back
+of a path naming no file reports what it could not read instead of killing the suite.
 
 What the arms do, each against a failure a reading of them would not catch:
 
@@ -48,8 +46,8 @@ What the arms do, each against a failure a reading of them would not catch:
   session already chose.
 - A rewrite is not appended past a comment or past the end-of-flags marker, where the shell reads no
   flag at all and the dump would run unbounded while the session was told it was bounded.
-- The ledger is a file per read, the lease carrier's shape: a whole-file read-modify-write lost six
-  of eight entries of a parallel read batch.
+- The ledger is a file per read, the lease carrier's shape: a read-modify-write of one whole file
+  loses entries of a parallel read batch.
 
 The one arm that acts on a call rather than refusing it is asserted on what it produced. A rewrite
 answers with no decision at all, so *nothing* is what a passing call and a dead rewrite arm both
@@ -64,13 +62,11 @@ are the two shapes where a longer flag or a named-but-not-called exemption could
   would carry a table of every project's tooling, which
   [schema § 22](../../plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)
   keeps out by naming none. A wrong bound is a call that fails loudly on its own next run.
-- **Whether a replacement the harness accepted is the one a model read.** What the harness does with
-  the field is no longer unestablished: read out of the installed client (the reference states
-  none of it), it validates a
-  non-external tool's replacement against that tool's own output schema. No run here can confirm
-  that the accepted replacement is what reached a window, the plugin's hooks being served from the
-  installed checkout rather than from a tree under work
-  ([what a session serves](../working-on-the-toolkit.md#what-a-session-actually-serves)).
+- **Whether a replacement the harness accepted is the one a model read.** The harness validates a
+  non-external tool's replacement against that tool's own output schema, which its reference does
+  not state. No run here can confirm that the accepted replacement is what reached a window, the
+  plugin's hooks being served from the installed checkout rather than from a tree under work ([what
+  a session serves](../working-on-the-toolkit.md#what-a-session-actually-serves)).
 - **A narrower re-read of a file already read whole.** The key is the path and the range as the call
   states them, so a read of part of a file this session read in full passes. That is also what
   releases a refusal from inside the session, by
@@ -78,9 +74,10 @@ are the two shapes where a longer flag or a named-but-not-called exemption could
   so narrowing it would close the only route past the arm a session has.
 - **Which window a session's reads were read into.** The ledger is keyed by the session the event
   names, and whether a subagent's calls arrive under their own session or under the one that
-  launched them is **unestablished**, for the same reason. If they arrive under the parent's, a
-  subagent can be refused a read whose content its own window does not hold, and what releases it is
-  the same route a summarised window takes: a different range.
+  launched them is **unestablished**: the plugin's hooks are served from the installed checkout, so
+  no run here can show it. If they arrive under the parent's, a subagent can be refused a read whose
+  content its own window does not hold, and what releases it is the same route a summarised window
+  takes: a different range.
 - **Whether what a read put in the window is what the ledger recorded.** The signature is taken when
   the read has already happened, so a file written by something outside the session between the read
   and the event is recorded as the content read. The refusal that follows is a false refusal with a

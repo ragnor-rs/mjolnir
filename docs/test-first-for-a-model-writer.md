@@ -1,23 +1,23 @@
 # Writing the test first, when the writer is a model
 
-The reading comes back against test-first as an ordering rule, and for oracle independence as the
-property worth ruling on. Every measurement that isolates the ordering — the sequence in which a
+The published evidence stands against test-first as an ordering rule, and for oracle independence as
+the property worth ruling on. Every measurement that isolates the ordering — the sequence in which a
 test and its implementation are written — reports no effect, on human writers and on model writers
 alike. Every measurement that isolates *what the test was conditioned on* reports a large effect.
 Those are two different rules, they are easy to confuse because the usual spelling of the second is
 the first, and only one of them survives the evidence.
 
-This document records what the published work measures, what writer each measurement was taken on,
-which of the ways a model writer can satisfy the ordering without earning it have been observed, and
-what nothing in this toolkit would catch today. Every rule and flow is stated in
+This document states what the published work measures, what writer each measurement was taken on,
+which of the ways a model writer can satisfy the ordering without earning it are observed, and what
+nothing in this toolkit catches. Every rule and flow is stated in
 [`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md), whose
 [§ *What earns a test, and what makes its red believable*](../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable)
-is the subsection an ordering rule would have extended.
+is the subsection an ordering rule would extend.
 
 ## The parts
 
 - [The result, stated as three answers](test-first-for-a-model-writer/01-the-result-stated-as-three-answers.md)
-- [The sources, and what each one measured on](test-first-for-a-model-writer/02-the-sources-and-what-each-one-measured-on.md)
+- [The sources, and the work each one studied](test-first-for-a-model-writer/02-the-sources-and-the-work-each-one.md)
   - Human writers
   - Model writers
 - [What the human evidence supports, and the part that does not transfer](test-first-for-a-model-writer/03-what-the-human-evidence-supports-and-the.md)

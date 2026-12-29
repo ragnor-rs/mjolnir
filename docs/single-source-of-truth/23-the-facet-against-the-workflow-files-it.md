@@ -11,10 +11,9 @@ it are the whole input — which is why it can be a host check at all.
 What it holds: the **name** an entry is keyed on, the **triggers** that start the run, the **paths**
 a run covers and in which of the two senses — each in both directions, because neither shows from
 the other's output, and a rename is at once an entry naming a run the host does not make and a run
-no entry names, which is this gate's acceptance case. And the **jobs** an entry names where it
-states that form, one way only: a job the file defines and no member names is the ordinary case
-rather than drift
-([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#a-workflow-whose-jobs-mirror-more-than-one-command)).
+no entry names. And the **jobs** an entry names where it states that form, one way only: a job the
+file defines and no member names is the ordinary case rather than drift ([schema §
+2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#a-workflow-whose-jobs-mirror-more-than-one-command)).
 The kind is **computed**: two statements of one fact, compared. Where the host's definitions are not
 files a reader can open, the comparison is undeterminable whole and the run says so.
 
@@ -80,11 +79,11 @@ Each of the three answers is planted, and so is the fourth reading:
   default would redden
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run)).
 
-That last exemption is verified by disabling it twice: with the label comparison's *no statement*
-arm replaced by a guessed `ubuntu-latest` the plant goes red, and with the budget comparison's arm
-replaced by a guessed thirty minutes it goes red again, reddening the suite's **baseline** too.
-The group arm alone is not covered by disabling, a plant that states no supersession group having
-no group divergence to be found; it is the same guard and the same three lines.
+Two breaks redden that last exemption: the label comparison's *no statement* arm replaced by a
+guessed `ubuntu-latest`, and the budget comparison's arm replaced by a guessed thirty minutes, which
+reddens the suite's **baseline** too. The group arm alone is not covered by disabling, a plant that
+states no supersession group having no group divergence to be found; it is the same guard and the
+same three lines.
 
 An absence plant asserts two things: that the dimension is reported, and that it does *not* arrive
 in the problem list
@@ -94,23 +93,21 @@ read takes every entry keyed on it out of the name comparison, so the entry read
 unless the comparison stands down; and a workflow excluding a set of refs has the refs it *can*
 state compared, so a correct entry is reported wrong unless the dimension is dropped. Each is drift
 on the strength of what the check could not establish — the one outcome
-[ruling 15](../divergences-and-rulings/11-4-the-rulings-part-8.md#where-a-ruling-overrode-a-stated-counter-argument) rules
+[ruling 15](../divergences-and-rulings/11-4-the-rulings-part-8.md#where-a-ruling-stands-against-a-stated-counter-argument) rules
 out.
 
-The reader's cost is asserted, per the red-believable rule at
-[schema § The loop](../../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable)
-— a property no problem list can carry. An adversarial definition — a thousand refs under one
-event, blank lines inside the block and left-margin keys after it — is read under an enforced wall
-clock that fails the run, with its answer asserted beside it, since a reader can be fast and wrong.
-A pattern that can backtrack exponentially is a gate that hangs the session it runs in rather than
-reddening, and the assertion was verified by defeating the budget and watching it redden.
+The reader's cost is asserted, per the red-believable rule at [schema § The
+loop](../../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable)
+— a property no problem list can carry. An adversarial definition — a thousand refs under one event,
+blank lines inside the block and left-margin keys after it — is read under an enforced wall clock
+that fails the run, with its answer asserted beside it, since a reader can be fast and wrong. A
+pattern that can backtrack exponentially is a gate that hangs the session it runs in rather than
+reddening, and defeating the budget reddens the assertion.
 
-The shape it guards against is measured. A pattern whose repetition is
-not line-anchored — `\s` matching a newline, so a blank line cannot be a repetition of its own and
-is glued to the line after it — has no reachable stopping point at a left-margin line, and proves
-its failure by partitioning the rest of the file. Over the same block it takes 0.097 s at five refs,
-0.59 s at six and 3.4 s at seven: about sixfold per added line, so past a minute before ten. The
-shipped reader takes 41 ms at a thousand.
+The shape it guards against is a pattern whose repetition is not line-anchored — `\s` matching a
+newline, so a blank line cannot be a repetition of its own and is glued to the line after it. Such a
+pattern has no reachable stopping point at a left-margin line, and proves its failure by
+partitioning the rest of the file, at a cost that multiplies with every line added to the block.
 
 ### What this check deliberately does not hold
 

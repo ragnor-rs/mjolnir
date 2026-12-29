@@ -7,24 +7,23 @@ operations, which is why none of them could be assumed.
 
 Each row is keyed by the operation § 3 states. § 3's list is longer than the table, and
 `advance_on_merge`, `set_labels`, `assign`, `checklist_read` and `checklist_write` are argued below
-rather than in the table. The operations § 3 gained later have a table of their own,
+rather than in the table. Further operations of § 3 have a table of their own,
 [below](#the-operations-with-a-table-of-their-own).
 
-`search_items` is on § 3's list and not in the table. Its shapes were measured separately, against
-plain issues rather than against the three trackers below: terms and a field's value with no terms,
-each across every state the tracker holds, and two ways an empty answer lies — a state qualifier
-carried in with the terms, which narrows the search while the all-states flag is still on the
-command line, and a label the repository does not have, which the host answers identically to a
-label nothing carries. Both are refused there rather than reported, because this is the one search
-the filing role performs.
+`search_items` is on § 3's list and not in the table. Its shapes are those of plain issues rather
+than of the three trackers below: terms and a field's value with no terms, each across every state
+the tracker holds, and two ways an empty answer lies — a state qualifier carried in with the terms,
+which narrows the search while the all-states flag is still on the command line, and a label the
+repository does not have, which the host answers identically to a label nothing carries. Both are
+refused there rather than reported, because this is the one search the filing role performs.
 
 `set_field` has no row either. It serves the gating role: of the two values that role writes, the
 estimate can reach the item as a label, and the date
 ([`schema.md § 4.5`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#45-due-date))
 reaches it as a field, which no other operation carries. Two of the implementations perform the
 write, and each shapes a value by the field's own type rather than by what the value is — a column's
-type on the board, and a site-wide field catalogue on the issue tracker, where the estimate turns
-out to be a member of a composite field rather than a scalar.
+type on the board, and a site-wide field catalogue on the issue tracker, where the estimate is a
+member of a composite field rather than a scalar.
 
 | Operation | GitHub Projects | Jira | Trello |
 |---|---|---|---|
@@ -57,25 +56,27 @@ project using it, which is the reason for
 No comment action, no short-id field, no label at creation time — each of those is one tracker's API
 and not one project's choice, and no configuration a project writes can reach any of them.
 
-The four Trello cells are properties of the **interface** they were read through, not of the
-tracker: under
+The four Trello cells are properties of the **interface** they are read through, not of the tracker:
+under
 [`schema.md § 3 → Who declares a capability`](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability),
-measured against a live Trello through a different interface and read against the published
-reference — the detail is [below](06-the-tracker-port-part-2.md#what-building-the-card-implementation-established) — three of the
-four reproduce on that second interface and one does not: **comments exist**. None of the four is a
-configuration a project writes, and a project cannot reach any of them either way; none may be read
-as *this tracker cannot*. A difference between two projects on a single tracker cannot be a
-capability difference at all. What projects differ in is which mechanism carries the type, the
-estimate and the template, which is [a facet](09-the-work-item-facets-and-the-absent-case.md#the-work-item-facets-and-the-absent-case) and already has a home of its own.
+read through a different interface and against the published reference — the detail is
+[below](06-the-tracker-port-part-2.md#what-the-card-tracker-answers-and-where-each-answer-is-read) —
+three of the four hold on that second interface and one does not: **comments exist**. None of the
+four is a configuration a project writes, and a project cannot reach any of them either way; none
+may be read as *this tracker cannot*. A difference between two projects on a single tracker cannot
+be a capability difference at all. What projects differ in is which mechanism carries the type, the
+estimate and the template, which is [a
+facet](09-the-work-item-facets-and-the-absent-case.md#the-work-item-facets-and-the-absent-case) and
+already has a home of its own.
 
 ### The operations with a table of their own
 
-These operations joined § 3's list later, each because a role needed a reading or a write the
-operations above do not give it: `read_comments`, `read_vocabulary`, `read_closing_list`,
-`grouping_items`, `read_current_grouping`, `open_groupings`, `read_grouping_released`,
-`link_relation`, `read_relations`, `create_label`, `close_item` and `write_body`. The table records
-what each implementation in `plugins/mjolnir/scripts/adapters/` does. An absence is that
-implementation's, declared in its module with the reason
+Each of these operations is on § 3's list because a role needs a reading or a write the operations
+above do not give it: `read_comments`, `read_vocabulary`, `read_closing_list`, `grouping_items`,
+`read_current_grouping`, `open_groupings`, `read_grouping_released`, `link_relation`,
+`read_relations`, `create_label`, `close_item` and `write_body`. The table records what each
+implementation in `plugins/mjolnir/scripts/adapters/` does. An absence is that implementation's,
+declared in its module with the reason
 ([`schema.md § 3 → Who declares a capability`](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability)),
 and § 3's stated fallback is what a role gets there.
 
@@ -94,18 +95,17 @@ and § 3's stated fallback is what a role gets there.
 | `close_item` | the issue read first and closed with the reason `completed` only where it is open | the issue behind the card, the same way: a column never closes it | **absent**: the transition into the `terminal` status is the close | **absent**: a card's list is its status, and archiving it hides it |
 | `write_body` | the issue read, its body compared with the one handed as read, edited in one call and read again | the issue behind the card, the same way | the stored document compared as text and written as a document, only where its text form reproduces it; **absent** for a description holding a table, a nested list or a mark inside a sentence | the description sent in the request's body rather than its address, and refused over 16384 characters before any call |
 
-What the table states is the code, and this document records no live run of any of them. For
-`write_body`, whose rule is
+What the table states is the code, and it establishes nothing about how a live tracker answers any
+of them. For `write_body`, whose rule is
 [`schema.md § 3 → A body is replaced only where it is still the one that was read`](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read),
-that leaves unmeasured what each tracker does to a written body beyond line endings and trailing
+that leaves unestablished what each tracker does to a written body beyond line endings and trailing
 whitespace, which its read-back reports as a failure, and whether a live Jira adds attributes to a
-stored description, which would take the comment fallback. `link_relation` and `read_relations` in
-particular were exercised only against the Jira suite's fake host: the link-type names a real site
-uses, and which side of a link each item reads, are unmeasured. So is `read_current_grouping`
-against a live board: the sprint field's schema and its custom type were read from a live field
-catalogue, and the board and sprint listings only from the Jira suite's fake host. So is
-`open_groupings`: the version listing and the milestone order were exercised on the suites' fake
-hosts only, and so was `read_grouping_released`.
+stored description, which would take the comment fallback. For `link_relation` and `read_relations`
+it leaves unestablished the link-type names a real site uses, and which side of a link each item
+reads. For `read_current_grouping`, the sprint field's schema and its custom type are a live field
+catalogue's, and the answers of the board and sprint listings are unestablished. So are the version
+listing and the milestone order `open_groupings` reads, and the marks `read_grouping_released`
+reads.
 
 ### What a blocked item needs, and what the item filed to unblock it can leave out
 
@@ -125,8 +125,8 @@ what a product leaves out, which a reading answers in one line and nobody is ask
 
 ### Reading a dependency back, per tracker, and the one tracker that cannot
 
-This is the read half. The write half is that table's `link_dependency` row and
-[the Jira reference section](06-the-tracker-port-part-2.md#what-building-the-issue-implementation-established).
+This is the read half. The write half is that table's `link_dependency` row and [the Jira reference
+section](06-the-tracker-port-part-2.md#what-the-issue-tracker-answers-and-where-each-answer-is-read).
 
 § 5 carries a blocker predicate in the shared library, and without a statement of **where a blocker
 is recorded** a tracker that cannot be asked is indistinguishable from a tracker with nothing to
@@ -136,8 +136,8 @@ and the operations are `link_dependency` and `read_blockers`.
 
 | Tracker | How a dependency reads back | Source |
 |---|---|---|
-| plain issues, and a board | one endpoint, read on the *blocked* item — the same one the write posts to, the board holding no relation of its own. **Every page**, under the same silent ceiling [the search rows](06-the-tracker-port-part-2.md#what-building-the-issue-implementation-established) record, and the client merges them only when the paging flag is passed. **The entries are issues and carry their own repository address**, which is the half a bare number loses: a relation is recordable across repositories and a board draws cards from more than one, so a blocker read as `#13` resolves against the wrong backlog and the wrong `#13` answers perfectly. **And the state word is not the whole state**: this host records *why* an item closed, so an item abandoned rather than finished is `closed` with a reason that says so — and § 5's bar is what the dependency produced | a live host |
-| Jira | **no call of its own**: the links arrive with the item. The sense is read from which side an entry carries and never from the type's wording — the inversion [the reference section](06-the-tracker-port-part-2.md#what-building-the-issue-implementation-established) measured, where the write is the other chance to invert it — and each entry holds the project's own status word *and* the tracker's category behind it, with the blocker's own summary and address beside them. **And this is the tracker that cannot answer *why* a blocker closed**: a resolution is not in a link payload and the read makes no call, so a blocker abandoned and one finished arrive in the category that means neither. A reader here has the category and not what the dependency produced, which is the half § 5's bar is about | a live site, through a different interface |
+| plain issues, and a board | one endpoint, read on the *blocked* item — the same one the write posts to, the board holding no relation of its own. **Every page**, under the same silent ceiling [the search rows](06-the-tracker-port-part-2.md#what-the-issue-tracker-answers-and-where-each-answer-is-read) record, and the client merges them only when the paging flag is passed. **The entries are issues and carry their own repository address**, which is the half a bare number loses: a relation is recordable across repositories and a board draws cards from more than one, so a blocker read as `#13` resolves against the wrong backlog and the wrong `#13` answers perfectly. **And the state word is not the whole state**: this host records *why* an item closed, so an item abandoned rather than finished is `closed` with a reason that says so — and § 5's bar is what the dependency produced | a live host |
+| Jira | **no call of its own**: the links arrive with the item. The sense is read from which side an entry carries and never from the type's wording — the inversion [the reference section](06-the-tracker-port-part-2.md#what-the-issue-tracker-answers-and-where-each-answer-is-read) records, where the write is the other chance to invert it — and each entry holds the project's own status word *and* the tracker's category behind it, with the blocker's own summary and address beside them. **And this is the tracker that cannot answer *why* a blocker closed**: a resolution is not in a link payload and the read makes no call, so a blocker abandoned and one finished arrive in the category that means neither. A reader here has the category and not what the dependency produced, which is the half § 5's bar is about | a live site, through a different interface |
 | Trello | **absent.** There is no relation object to read, there being none to write either, so § 5's blocker predicate reports *unanswered* on this tracker. Never *no blockers*: a prose edge in two card descriptions is readable by a person and is not a verdict a gate may pass on | the published reference |
 
 The absence is why the predicate's stated behaviour is *unanswered* rather than a pass —
@@ -147,17 +147,15 @@ every item on that tracker whose dependency had not landed, which is § 2's abse
 arriving at a readiness gate. Which implementations carry a capability is declared by implementing
 it rather than listed anywhere.
 
-**The measurement behind the ruling, taken in this repository's own backlog.** Sixty-eight
-dependency edges were stated as prose in issue bodies while the configured readiness list carried
-the blocker predicate with nothing to read; the host's dependency relations carried three of the
-sixty-eight. The prose line and the relation were two statements of one fact. Some of those
-sentences carried what a relation cannot express — that two items were decided together, or that
-one sits below another in an order without blocking it — which is why the ruling separates the edge
-from the reasoning about the edge rather than banning prose, and why its test is what a gate would
-answer rather than what a sentence looks like.
+**An edge stated as prose is an edge the gate cannot read.** Where dependencies stand in item bodies
+and the host's relations do not carry them, a readiness list holding the blocker predicate has
+nothing to read, and the prose line and the relation are two statements of one fact. A sentence can
+also carry what a relation cannot express — that two items were decided together, or that one sits
+below another in an order without blocking it — which is why the rule separates the edge from the
+reasoning about the edge rather than banning prose, and why its test is what a gate would answer
+rather than what a sentence looks like.
 
-Two project-local roles in this repository had written a tracker's own field name and endpoint path
-into their prose, and the naming sweep was green over both — it forbids a tracker's *name* and these
-are a level down from it, the tracker's vocabulary. That is its own check, recorded with the sweep
-in
+A project-local role can write a tracker's own field name or endpoint path into its prose with the
+naming sweep green over it — the sweep forbids a tracker's *name*, and these are a level down from
+it, the tracker's vocabulary. That is its own check, stated with the sweep in
 [`single-source-of-truth.md`](../single-source-of-truth/06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project).

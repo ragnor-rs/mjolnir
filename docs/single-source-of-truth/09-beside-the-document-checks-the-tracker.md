@@ -62,17 +62,16 @@ trackers.
 
 ### What it deliberately does not check
 
-- **That an adapter is correct.** The gate imports whatever is installed, and what it asserts
-  about an implementation is that the install is load-bearing and that the report names exactly
-  the operations that implementation leaves alone. It performs no operation against a host —
-  the job carries no credential, and every branch that invokes an operation runs against a double
-  or a stated-empty registry rather than against whatever happens to be built. An
-  implementation's **own** decisions — a cursor followed to the end, an id resolved by name, a
-  guard that refuses before it writes — are held by
-  [each implementation's own suite](10-beside-the-contract-each-implementations.md#beside-the-contract-each-implementations-own-suite), which
-  is a different subject and a different workflow. Whether a call actually does what the
-  tracker's API documents is held by neither; it is held by running it, and the measurements live
-  on the work item.
+- **That an adapter is correct.** The gate imports whatever is installed, and what it asserts about
+  an implementation is that the install is load-bearing and that the report names exactly the
+  operations that implementation leaves alone. It performs no operation against a host — the job
+  carries no credential, and every branch that invokes an operation runs against a double or a
+  stated-empty registry rather than against whatever happens to be built. An implementation's
+  **own** decisions — a cursor followed to the end, an id resolved by name, a guard that refuses
+  before it writes — are held by [each implementation's own
+  suite](10-beside-the-contract-each-implementations.md#beside-the-contract-each-implementations-own-suite),
+  which is a different subject and a different workflow. Whether a call actually does what the
+  tracker's API documents is held by neither; it is held by running it.
 - **Any module but the contract.** `plugins/*/scripts/` sits outside the sweep's strict set, an
   implementation being written in some language; that exemption is an artifact of the strict set
   being path-shaped, not a reason to exempt a module from the *tracker*-name rule. So the contract

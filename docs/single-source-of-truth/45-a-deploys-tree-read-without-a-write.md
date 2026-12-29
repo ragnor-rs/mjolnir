@@ -18,5 +18,4 @@ that could not be read, is held as not met rather than as met.
 moved so that a status would refresh the index, and the arm compares its bytes and its time before
 and after. With git's optional locks left on, that arm alone reddens.
 
-No target in this repository states a condition, so a deploy against a project that states one is
-the first exercise of that half.
+No target in this repository states a condition, so no deploy from here exercises that half.

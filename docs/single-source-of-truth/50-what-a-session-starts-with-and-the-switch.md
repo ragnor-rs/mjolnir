@@ -18,7 +18,7 @@ What it holds, over projects, settings and transcripts it plants per run:
   bytes. A tracked file and a symbolic link are refused.
 
 **What is not held.** That the harness honours the settings, and that it still writes its
-transcripts in the shape read here, are facts about a live session, measured in
+transcripts in the shape read here, are facts about a live session, stated in
 [`docs/configuration-surface.md`](../configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#what-a-session-starts-with-and-what-switches-it-off).
 The harness may write the same file in the moment between the last comparison and the replace, and
 nothing locks it.

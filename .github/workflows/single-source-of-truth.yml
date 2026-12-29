@@ -4,8 +4,7 @@ name: Single source of truth
 #
 # ⚠️ The workflow name and the job name are deliberately the same string, as in every sibling:
 # `host.checks` is keyed by the workflow name and never by a job name, and identical names leave
-# no key to get wrong. Why this file in particular is where that was learned is recorded in
-# docs/single-source-of-truth.md, not here.
+# no key to get wrong.
 
 on:
   pull_request:

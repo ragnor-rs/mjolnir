@@ -18,8 +18,8 @@ What it holds, in repositories and stores it plants per run:
 - **That `hooks.json` still registers the arm on `PreCompact`.**
 
 **What is not held.** Whether the harness fires the event, and what its stdout does to the summary,
-are facts about a live session: measured on 2026-12-20 and recorded in
-[`docs/configuration-surface.md`](../configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md#a-save-is-owed-at-a-compaction-boundary-and-a-script-leaves-one).
-Whether a snapshot is enough to resume from is the quoting kind of judgement
-[the round trip](48-the-bookkeeping-roles-derivations-and-the.md#the-bookkeeping-roles-derivations-and-the-round-trip-that-is-the-resumability-arm)
+are facts about a live session, stated in
+[`docs/configuration-surface.md`](../configuration-surface/28-the-bookkeeping-role-and-the-two-keys-it.md#a-save-is-owed-at-a-compaction-boundary-and-a-script-leaves-one).
+Whether a snapshot is enough to resume from is the quoting kind of judgement [the round
+trip](48-the-bookkeeping-roles-derivations-and-the.md#the-bookkeeping-roles-derivations-and-the-round-trip-that-is-the-resumability-arm)
 leaves to a reader.

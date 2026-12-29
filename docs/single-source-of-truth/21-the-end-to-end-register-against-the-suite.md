@@ -41,8 +41,7 @@ comparison with a constant and watching it go green.
 The fixture's own premises are asserted before any plant runs — that it starts green, that its
 change touches a judged tree, and that its register names every case it has. A plant measured
 against a baseline that is already red proves nothing. The fixture's register is file rows only, and
-the suite asserts it reads no case's source, reports no scenario line and reaches nothing — the
-register written before node-id rows existed behaves as it did.
+the suite asserts it reads no case's source, reports no scenario line and reaches nothing.
 
 The reach listing is asserted in both directions: a touched file in a covered tree reaches the rows
 covering it, a touched case reaches the row naming it, a node-id row reaches as the node id a runner
@@ -101,14 +100,13 @@ taken out.
 - **Whether an entry in `host.checks` may be registered at all under the stated absence.** Held by
   the configuration reader rather than by this check — at load time and for every role rather than
   once on a push, planted in both directions in its own suite, with the rule and the residue it
-  leaves open both
-  [schema § 15](../../plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)'s. The
-  recognition is the carrier's own directory and file name, read off
-  the reader's own location, so a project's script that merely shares the name is not reached and a
-  command naming the path without running it is; the asserting flag is read off the call that names
-  the carrier rather than off the command string, in any spelling the carrier's own parser accepts.
-  Each spelling that hid one or the other — quotation marks round the path, shell punctuation
-  against it, a chain supplying the flag from another command, the module form, the name cased
-  differently — is planted, in the direction it was measured failing. So is the map of carrier
-  names against files that are there: a rename with the map left behind would otherwise match
-  nothing and report green.
+  leaves open both [schema §
+  15](../../plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)'s.
+  The recognition is the carrier's own directory and file name, read off the reader's own location,
+  so a project's script that merely shares the name is not reached and a command naming the path
+  without running it is; the asserting flag is read off the call that names the carrier rather than
+  off the command string, in any spelling the carrier's own parser accepts. Each spelling that hid
+  one or the other — quotation marks round the path, shell punctuation against it, a chain supplying
+  the flag from another command, the module form, the name cased differently — is planted, in the
+  direction that would otherwise fail. So is the map of carrier names against files that are there:
+  a rename with the map left behind would otherwise match nothing and report green.

@@ -1,8 +1,7 @@
 ## The role-to-person map, and why it is a pointer
 
-The readiness library carried `assignee_matches_role` with no configured source for it to read, and
-the gating role said so: presence and correspondence are two questions, and only the first was
-answerable. What closed it is
+The readiness library's `assignee_matches_role` needs a configured source to read: presence and
+correspondence are two questions, and the tracker alone answers only the first. That source is
 [`schema.md § 27`](../../plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md#27-the-role-to-person-map).
 
 Such a map can live in any of several kinds of store — a reference file, a project instructions
@@ -22,7 +21,7 @@ the shape, and the lookup is the shared reader's — one implementation rather t
 
 Such stores are prose, and a reader that parsed one would be guessing at a table's columns, so a
 project keeping the fact in a document writes a mapping beside it. A command carrier, as the
-ordering facet has, is what `revisit_when` on this facet records; one parser is cheaper now than one
+ordering facet has, is what `revisit_when` on this facet records; one parser is cheaper than one
 more configured command for every project that keeps its map as data already.
 
 ### The shortcut that is forbidden

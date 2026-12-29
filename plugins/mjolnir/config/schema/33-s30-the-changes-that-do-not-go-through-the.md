@@ -23,7 +23,7 @@ judgement with a configured hint.
 
 A project has to state the fact: a commit with no work item is otherwise indistinguishable from one
 that skipped the process by accident, so a gate cannot tell a deliberate bypass from a missed item.
-The reasons are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface/34-the-changes-that-never-entered-the-loop.md#the-changes-that-never-entered-the-loop-and-the-rule-nobody-had-written), by [§ 6](09-s6-commit-behaviour.md#the-pull-request-title-and-body)'s rule that the reasons behind
+The reasons are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface/34-the-changes-that-do-not-enter-the-loop.md#the-changes-that-do-not-enter-the-loop-and-why-a-rule-says-which), by [§ 6](09-s6-commit-behaviour.md#the-pull-request-title-and-body)'s rule that the reasons behind
 this surface live there.
 
 ### Why the axis is kind and never size

@@ -30,10 +30,10 @@ excluded, since an arm that writes down what it forbids finds its own prose.
 **The expression is composed in a named dialect, because the two engines are not equally safe.**
 `grep -E` decides the language without backtracking. This language's own engine does not, and a
 reference ending in its own identifier makes the sequence ambiguous — `<number>` alone is the
-shortest such form, and the suite states it as legitimate. Measured: 24 digits refused in 1.2
-seconds, 28 in 19, and 40 in no time anybody waits, on
-the one call a role makes to read back a title it has just written. So the gate carries the
-expression and the role **walks** the sequence one reference at a time, which is linear.
+shortest such form, and the suite states it as legitimate. Its time to refuse a long run of digits
+grows exponentially, on the one call a role makes to read back a title it has just written. So the
+gate carries the expression and the role **walks** the sequence one reference at a time, which is
+linear.
 
 An arm compares the walk to the gate over every form including the ambiguous one. `grep` on `PATH`
 is this suite's one unchecked precondition, so the arm asserts that `grep` *answered* before it

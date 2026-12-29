@@ -28,7 +28,7 @@ What it holds:
   the store reported as having matched nothing, and the warning that the first entry may be the
   caller's own **not** silenced by a value that excluded nothing. The field carries what was
   dropped, not the argument, so one mistake cannot switch off both the failure and its alarm; each
-  arm reddens alone when its one line is reverted.
+  arm reddens alone when its one line is taken out.
 - **Whether a file that is gone replays, and from what.** Six shapes: first written whole, written
   whole *before* a compaction boundary, only ever edited, never written at all, a whole write of
   **another** path, and a path that does not resolve — plus the backup record that names the second
@@ -39,8 +39,8 @@ What it holds:
   window; a session that merely opened is said nothing to; and a project that configures nothing, or
   maps no restoring role, is said nothing to either.
 - **That every reading writes nothing** — the one property here that cannot be read off an output,
-  by
-  [schema § 24](../../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s
+  by [schema §
+  24](../../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s
   read-only half. Every subcommand runs against a fixture where a naive implementation would have
   written: a store that is not there, a transcript that is not there, a working file that is
   missing. The fixture is digested before and after, and held to carrying the same entries — files,
@@ -48,7 +48,7 @@ What it holds:
   which a read of a working tree may refresh and which is git's cache rather than this module's
   output. Directories and symlinks are both in the snapshot, since a narrower one passes a module
   creating the store it could not find, or planting a link. The exemption passes vacuously in the
-  fixture measured.
+  suite's fixture.
 - **What a person needs to choose the work, against real repositories.** A bare repository and a
   clone carrying four claims: one landed by a squash, one with an open change and nobody in it, one
   in a sibling work tree another session occupies, and one published with no work, no tree and no

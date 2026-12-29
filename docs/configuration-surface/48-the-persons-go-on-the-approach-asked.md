@@ -1,6 +1,6 @@
-## The person's go on the approach, ruled out and then admitted as a project's act
+## The person's go on the approach, asked where a project states it
 
-The loop asked the person one thing, the merge, and ruled out every question about how the route
+The loop asks the person one thing, the merge, and rules out every question about how the route
 works before it reaches that act. A project can want one more: the item as read and the intended
 change are shown before the first edit, and implementation begins on a yes. Where an item is a
 contract its owner validates, work written against a misreading of it is work the owner would have

@@ -317,4 +317,4 @@ separate and the report says which of them said nothing.
 this was written against, a resumed session's event carried no token count, no time since the last
 response and nothing about the prompt cache — so a role relying on them would report a resume as
 cheap, an unstated figure and a small one reading identically
-([the measurement](../../../../docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md#what-a-resumed-session-is-actually-handed)).
+([the reasons](../../../../docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md#what-a-resumed-session-is-actually-handed)).

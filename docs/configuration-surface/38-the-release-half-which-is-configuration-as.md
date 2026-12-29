@@ -19,9 +19,9 @@ projects is a file list, which
 [`schema.md § What the procedure models`](../../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
 makes configuration.
 
-`development` and `announce` each rest on a measurement of this repository's own
-([the first](#the-development-version-measured-on-this-repository),
-[the second](#the-announcement-measured-on-this-repository-as-well)).
+`development` and `announce` each close a gap a cut leaves on its own
+([the first](#the-development-version-and-the-gap-it-closes),
+[the second](#the-announcement-and-the-gap-it-closes)).
 
 ### The three switches, and the one of them that is not a key
 
@@ -78,23 +78,22 @@ rule, not a second command ([the reading
 above](36-what-a-deploy-role-has-to-do-and-what-its.md#the-batch-and-the-two-assemblies-that-lose-an-item)); closing whatever the release
 corresponds to is the grouping axis's question.
 
-### The development version, measured on this repository
+### The development version, and the gap it closes
 
-The key exists because of a gap measured on this repository. `v0.1.0` was tagged on `d73bcdf`, and
-seven changes later both manifests still read `0.1.0`, while an adopting project resolves the plugin
-from the marketplace's working tree rather than from a tag. So code developed after the release
-reported itself as the release, and nothing told the two apart.
+An adopting project resolves the plugin from the marketplace's working tree rather than from a tag.
+So where the files still carry the version cut, code developed after the release reports itself as
+the release, and nothing tells the two apart.
 
-`development` is optional and absent by default, so every configuration written before it behaves as
-before. The suffix goes inside the capture because only a capture is what a cut reads the current
-version out of:
+`development` is optional and absent by default, so a configuration that omits it has the version
+cut written and nothing after it. The suffix goes inside the capture because only a capture is what
+a cut reads the current version out of:
 [`schema.md § 34 → The development version a cut is followed by`](../../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by).
 
-### The announcement, measured on this repository as well
+### The announcement, and the gap it closes
 
-A release can have a reader outside the build, and a changelog is written for one inside it.
-`announce` comes from a gap measured here: `v0.2.0` was tagged with a changelog section
-of its own, and neither the readme nor the host showed a visitor that anything had been released.
+A release can have a reader outside the build, and a changelog is written for one inside it. Without
+`announce`, a version is tagged with a changelog section of its own, and neither the readme nor the
+host shows a visitor that anything has been released.
 
 Each key is one a step has to be told. The readme, the images' directory and the changelog are paths
 of the project's; the command that draws the images is its own, since what a screen of its product
