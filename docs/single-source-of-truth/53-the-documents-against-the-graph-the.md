@@ -25,7 +25,7 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 | a box diagram keeps its edges | where a project turns it on, every corner, tee and cross in a fenced box-character diagram meeting a line that reaches back, columns counted by display width | computed |
 | a quoted sentence is still in its document | the kind that does not work, performed as configured and warned about on every run | quoting |
 | a document keeps its budget | where a project states a budget, a file two classes match, a governed document no class holds, and a file or command the budget could not read; every size above a target or ceiling, a section's and a whole file's, is printed as recommended and never refused | computed |
-| the budget's base is read | where a project states a budget, the configuration at the merge base read, so what a change does to the budget is never read as nothing; a value raised, an entry added or a glob dropped against it is printed as recommended and never refused | computed |
+| the budget's base is read | where a project states a budget, the configuration at the merge base read, on a session's machine as on the host, so what a change does to the budget is never read as nothing; a value raised, an entry added or a glob dropped against it is printed as recommended and never refused | computed |
 
 The quoting kind is admitted and not refused, as that section rules: refusing it would leave a
 project already carrying such a check unable to state what holds its documents at all. So it runs,

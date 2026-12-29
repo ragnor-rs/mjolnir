@@ -61,6 +61,9 @@ creates in a temporary directory, since an in-memory subject never calls the mat
 directions, including a base that is the change's own head, which is refused rather than read as
 nothing to hold
 ([schema § 15](../../plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)).
+A rendered copy is run there isolated, with no base stated and with one: it finds the default, reads
+a base the claim recorded before it, compares with the stated one, and fails once its derivation is
+taken out.
 
 ### What this check deliberately does not hold
 

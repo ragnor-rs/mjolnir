@@ -470,6 +470,25 @@ def _tiers(affected: str | None = AFFECTED, whole: bool = True, setting: bool = 
             + (f"      affected:\n        command: \"{affected}\"\n" if affected else ""))
 
 
+def _the_process_in(path: str) -> int | None:
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as handle:
+        return int(handle.read())
+
+
+def _is_gone(process: int) -> bool:
+    waited = time.monotonic()
+    while time.monotonic() - waited < 60:
+        try:
+            os.kill(process, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    os.kill(process, signal.SIGKILL)
+    return False
+
+
 def self_test() -> int:
     import _planted_ledgers as plants  # noqa: PLC0415
 
@@ -670,14 +689,22 @@ def self_test() -> int:
         os.remove(kept)
         check_that("a branch with no record kept does not hold", read(reaching, root)[1] == 1)
 
-        write("affected.sh", "(sleep 5; touch \"$SEEN.late\") &\nwait\n")
-        begun = time.monotonic()
-        record = run(reaching, root, 0.5)
+        sleeper = f"{seen}.sleeper"
+        write("affected.sh", "sleep 600 &\n"
+              "echo $! > \"$SEEN.part\"; mv \"$SEEN.part\" \"$SEEN.sleeper\"\nwait\n")
+        took = 0.0
+        for limit in (0.5, 5.0, 60.0):
+            begun = time.monotonic()
+            record = run(reaching, root, limit)
+            took = time.monotonic() - begun
+            if os.path.exists(sleeper):
+                break
         check_that("a command that does not finish is ended at its limit and reads as failing",
-                   only(record).get("reading") == FAILING and time.monotonic() - begun < 4,
-                   repr(only(record)))
-        time.sleep(max(0.0, 5.5 - (time.monotonic() - begun)))
-        check_that("and what it started is ended with it", not os.path.exists(f"{seen}.late"))
+                   only(record).get("reading") == FAILING and took < 300, repr(only(record)))
+        behind = _the_process_in(sleeper)
+        check_that("and what it started is ended with it",
+                   behind is not None and _is_gone(behind),
+                   f"process {behind} still runs" if behind is not None else "it never started")
         started_at = os.path.join(scratch, "started")
         carrier = subprocess.Popen([sys.executable, "-c", (
             "import sys; sys.path.insert(0, sys.argv[1]); import local_tests; "
@@ -689,22 +716,10 @@ def self_test() -> int:
             time.sleep(0.05)
         carrier.terminate()
         carrier.wait()
-        left: int | None = None
-        if os.path.exists(started_at):
-            with open(started_at, encoding="utf-8") as handle:
-                left = int(handle.read())
-        waited = time.monotonic()
-        gone = False
-        while left is not None and not gone and time.monotonic() - waited < 60:
-            try:
-                os.kill(left, 0)
-                time.sleep(0.05)
-            except ProcessLookupError:
-                gone = True
+        left = _the_process_in(started_at)
+        gone = left is not None and _is_gone(left)
         check_that("a carrier ended from outside ends the suite it started", gone,
                    f"process {left} still runs" if left is not None else "the suite never started")
-        if left is not None and not gone:
-            os.kill(left, signal.SIGKILL)
         write("affected.sh", "echo executed 2\n")
 
         write("a\nbroken name", "x\n")

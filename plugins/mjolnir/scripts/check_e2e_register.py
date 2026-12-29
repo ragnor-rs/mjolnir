@@ -65,10 +65,8 @@ Facet = Dict[str, FacetValue]
 # checkout holding neither the toolkit nor the configuration.
 STATED: Optional[Facet] = None
 
-# Where the integration branch comes from when the run states no base. ⛔ `None`
-# above the sentinel, so a rendered copy carries no derivation of its own and
-# refuses rather than guessing; the toolkit's copy sets it below the sentinel to
-# the claim carrier's, the one derivation of which branch that is.
+# Where the base comes from when the run states none: the claim carrier's
+# derivation, set below the sentinel here and written in by `render`.
 DERIVE_BASE: Optional[Callable[[str], str]] = None
 
 FACET = "e2e_register"
@@ -128,8 +126,7 @@ def integration(root: str) -> str:
     if DERIVE_BASE is None:
         raise Unreadable(
             "this run states no base branch and this copy carries no derivation of one. "
-            "A rendered copy is run on a pull-request event, which states the base; run "
-            "anywhere else it has no change to hold."
+            "Run the install step again, which writes one into the copy."
         )
     try:
         return DERIVE_BASE(root)
@@ -917,8 +914,8 @@ def vendored_main(argv: list[str]) -> int:
     """The rendered copy's entry point: the facet rendered in, the checkout read.
 
     ⛔ **It reads no configuration and imports nothing of the toolkit's**: the
-    checkout holds this file, the suite and the register, and the event states
-    the base -- nothing else is assumed to be there.
+    checkout holds this file, the suite and the register, and the base comes from
+    the event, or from the checkout's own git record where no event states one.
     """
     parser = argparse.ArgumentParser(
         description="Hold this repository's end-to-end register and this change to both.",
@@ -954,7 +951,7 @@ import config as reader  # noqa: E402 -- the one reader of the surface
 
 
 def _from_the_claim_carrier(root: str) -> str:
-    return git_refs.integration_branch(root, "origin")
+    return git_refs.tree_base(root, "origin")
 
 
 DERIVE_BASE = _from_the_claim_carrier
@@ -993,6 +990,7 @@ def render(stated: reader.Value) -> str:
     revived: object = ast.literal_eval(literal)
     if revived != stated:
         raise ValueError("the facet does not survive as a Python literal")
+    head = git_refs.with_standalone_base(head)
     return head.replace(PLACEHOLDER, f"STATED: Optional[Facet] = {literal}", 1) + RENDER_TAIL
 
 
@@ -1354,6 +1352,73 @@ def _a_repository(where: str) -> tuple[str, str]:
     return root, base
 
 
+def _hold_a_rendered_copy(check: Callable[[str, bool, str], None]) -> None:
+    with tempfile.TemporaryDirectory() as where:
+        root, base = _a_repository(where)
+        published = os.path.join(where, "published.git")
+        git(where, "init", "--quiet", "--bare", "-b", "main", published)
+        git(root, "remote", "add", "origin", published)
+        git(root, "push", "--quiet", "origin", f"{base}:refs/heads/main")
+        git(root, "remote", "set-head", "origin", "main")
+        rendered = render({**_a_subject().facet})
+        copy = os.path.join(root, "a-tool-directory", "the-check.py")
+        os.makedirs(os.path.dirname(copy))
+
+        def ran(text: str, stated: Optional[str] = None) -> subprocess.CompletedProcess[str]:
+            with open(copy, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            told = {name: value for name, value in os.environ.items() if name != "GITHUB_BASE_REF"}
+            if stated is not None:
+                told["GITHUB_BASE_REF"] = stated
+            return subprocess.run([sys.executable, "-I", copy], cwd=where, env=told,
+                                  capture_output=True, text=True, check=False)
+
+        unwritten = ran(rendered)
+        check(
+            "a rendered copy told no base finds it, and is red on a change nobody wrote down",
+            unwritten.returncode == 1 and "a-judged-tree/thing.src" in unwritten.stdout,
+            unwritten.stdout + unwritten.stderr,
+        )
+        planted = ran(rendered.replace("= _derived_base", "= None"))
+        check(
+            "with its derivation taken out the same copy fails for the base alone",
+            planted.returncode == 1 and "states no base branch" in planted.stderr,
+            planted.stdout + planted.stderr,
+        )
+        git(root, "checkout", "--quiet", "-b", "another-base", base)
+        the_register = os.path.join(root, "a-suite", "a-register.md")
+        with open(the_register, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(the_register, "w", encoding="utf-8") as handle:
+            handle.write(text.replace("- nothing yet.", "- `a-judged-tree/thing.src`: moved, "
+                                      "and nothing drives it end to end."))
+        git(root, "commit", "--quiet", "-am", "a row on the other base")
+        git(root, "push", "--quiet", "origin", "another-base")
+        git(root, "checkout", "--quiet", "-b", "a-change")
+        with open(os.path.join(root, "a-judged-tree", "thing.src"), "w", encoding="utf-8") as handle:
+            handle.write("the behaviour, moved again\n")
+        git(root, "commit", "--quiet", "-am", "a change on the other base")
+        written = ran(rendered)
+        check(
+            "told no base, it is green where the change against the default is written down",
+            written.returncode == 0,
+            written.stdout + written.stderr,
+        )
+        against = ran(rendered, "another-base")
+        check(
+            "told a base other than the default, it compares with that one",
+            against.returncode == 1 and "a-judged-tree/thing.src" in against.stdout,
+            against.stdout + against.stderr,
+        )
+        git_refs.record_base(root, "a-change", "another-base")
+        recorded = ran(rendered)
+        check(
+            "told none on a branch whose claim recorded its base, it compares with that one",
+            recorded.returncode == 1 and "a-judged-tree/thing.src" in recorded.stdout,
+            recorded.stdout + recorded.stderr,
+        )
+
+
 def self_test() -> int:
     subject = _a_subject()
     by_name = dict(CHECKS)
@@ -1591,6 +1656,8 @@ def self_test() -> int:
             refused is not None and "hold nothing" in refused,
             f"reported {refused!r}",
         )
+
+    _hold_a_rendered_copy(check)
 
     if failures:
         print(
