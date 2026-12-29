@@ -133,8 +133,8 @@ What it deliberately does not check:
   ([§ 29](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)), and
   do not reach this module.
 - **Whether `paths` is the filter the workflow really carries.** Both levels are read as written.
-  This repository filters nothing; what asserts the arm is a plant that states a filter *and* names
-  it in a carrier, in
+  This repository filters its pull requests alone, by what each check watches; what asserts the arm
+  is a plant that states a filter *and* names it in a carrier, in
   [the port's sweep](28-beside-that-consumer-the-hosts-run.md#beside-that-consumer-the-hosts-run-operations-behind-a-port).
 - **Whether a consumer called it.** A role's text naming the command is prose. What holds the
   outcome mechanically is the sweep's value rule, which forbids a workflow name, a trigger pattern

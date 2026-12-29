@@ -70,13 +70,15 @@ a changed `_reads.py`, which it puts into that environment, gives another one.
 writer and holder of
 [what each check watches](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them).
 A list is made of what the check's script imports, read as `tools/affected_tests.py` reads it, and
-of what the check was seen to open, read by `_reads.py`. Once a check states a list it holds that:
+of what the check was seen to open, read by `_reads.py`, with the workflow file that runs it. Once a
+check states a list it holds that:
 
 - each list has what its script reaches;
 - every tracked file is in a list, under `watched_by_all` or under `read_by_none`;
 - `watched_by_all` has each file that makes a change large;
 - a test the change touched opens nothing outside its list. On the host the check runs those tests
-  itself, and before a push `local_checks.py` reads it of every check it runs.
+  itself, and before a push `local_checks.py` reads it of every check it runs;
+- it states no list itself, so a new file in no list starts it.
 
 While no check states a list it says so and passes. Over a planted repository the suite has a test
 edited to open another file and a new file in no list each turn it red and be named, a second

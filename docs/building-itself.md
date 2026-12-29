@@ -88,13 +88,27 @@ document states.
 
 ## Which checks a change starts here, and what they cost
 
-Every check runs on every change while `.claude/mjolnir.yaml` states no `host.selection`.
+A change starts the checks it can break, by `host.selection` in `.claude/mjolnir.yaml` and the list
+of files each check states there. `Names no other project` and `Nothing deferred` read the whole
+repository or the pull request, and `Check lists` has to see a new file, so these three state no list
+and always run. A push to `main` or to a release branch starts every check.
+
 `tools/check_lists.py write` runs each check, works out the files it watches, and writes the lists
-into the configuration and the filters into the workflows. An entry a person added stays. It names
-each file no check reads, and a person decides whether that file belongs under `read_by_none` or in
-a list. The `Check lists` check then holds the lists on every change. The files `write` cannot see
-are the ones that make the Python the checks run in, such as `.python-version`: a person puts them
-under `watched_by_all`.
+into the configuration and the filters into the workflows. With `--check` it runs one of them. An
+entry a person added stays. It names each file no check reads, and a person decides whether that
+file belongs under `read_by_none` or in a list. The `Check lists` check then holds the lists. The
+files `write` cannot see are the ones that make the Python the checks run in, such as
+`.python-version`: a person puts them under `watched_by_all`.
+
+| What a change needs | What is done |
+|---|---|
+| A check starts to read or import a file its list lacks | `python3 tools/check_lists.py write --check "<the check>"` |
+| A new file that no check reads | It goes under `read_by_none` |
+| A new check | Its entry is written without a list, then the same command writes one. In a job several checks share, the condition of its step names it |
+
+Three of the shared jobs select their checks in the last step of their setup. `Checks without
+packages` runs all of its checks once one of them is needed, because the selection needs PyYAML and
+that job installs nothing.
 
 What the checks cost before a push is read from the records kept in the clone, by the radius of the
 change:

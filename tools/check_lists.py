@@ -6,14 +6,15 @@ starts only some of them*. Two readings make them: what a check's script imports
 check was seen to open while it ran.
 
   * `paths`: the check's script, the script it tests, each module they reach that has no test of
-    its own, and each file the check opens;
+    its own, each file the check opens, and the workflow file that runs it;
   * `imports`: each module they reach first that has a test of its own, and each script the check
     runs;
   * a file `watched_by_all` holds is in no list, but for the check's own script where nothing else
     is left to name;
   * a folder a check reads whole, and files of one name it reads in every folder, are written as a
     pattern;
-  * a check that opens most of the repository gets no list, so it always runs.
+  * a check that opens most of the repository gets no list, so it always runs, and neither does
+    this one, which has to see a new file.
 
 `write` adds what is missing and takes out what matches no tracked file, so an entry a person added
 stays. For a list made anew, delete it and write. The filter of each workflow is written from the
@@ -69,7 +70,8 @@ import radius as radius_reader  # noqa: E402
 
 FOLDED = 5
 MOST = 0.75
-COMMAND = "python3 tools/check_lists.py write"
+ITSELF = "tools/check_lists.py"
+COMMAND = f"python3 {ITSELF} write"
 
 Edges = Dict[str, Set[str]]
 
@@ -95,6 +97,7 @@ class Check(NamedTuple):
     lists: Optional[Lists]
     record: reader.Block
     here: bool
+    workflow: Optional[str]
 
 
 class Repository:
@@ -110,6 +113,9 @@ class Repository:
         stated = self.resolved.selection()
         self.watched_by_all = reader.as_texts(stated[reader.WATCHED_BY_ALL])
         self.read_by_none = reader.as_texts(stated[reader.READ_BY_NONE])
+        definitions = check_host_checks.read_subject(root).definitions
+        self.workflows = {str(one.name): one.path for one in (
+            definitions if isinstance(definitions, list) else [])}
         self.checks = [self._check(record) for record in self.resolved.mirrors()]
         self.edges = self._edges()
 
@@ -122,7 +128,8 @@ class Repository:
             reader.as_texts(stated[reader.WATCHED_PATHS]),
             reader.as_texts(stated[reader.WATCHED_IMPORTS]))
         return Check(reader.as_text(record["check"]), script, lists, record,
-                     local_checks.left_out(self.resolved, record) is None)
+                     local_checks.left_out(self.resolved, record) is None,
+                     self.workflows.get(reader.as_text(record["workflow"])))
 
     def _edges(self) -> Edges:
         importers = affected_tests.importers_of(self.project)
@@ -133,9 +140,11 @@ class Repository:
                 edges.setdefault(importer, set()).add(script)
         return edges
 
-    def reached(self, script: str) -> Reached:
-        tested = affected_tests.script_tested_by(script)
-        paths = {script, *({tested} & self.scripts)}
+    def reached(self, check: Check) -> Reached:
+        if check.script is None:
+            return Reached(set(), set())
+        tested = affected_tests.script_tested_by(check.script)
+        paths = {check.script, *({tested} & self.scripts)}
         imports: Set[str] = set()
         waiting = sorted(paths)
         while waiting:
@@ -145,7 +154,7 @@ class Repository:
                 else:
                     paths.add(target)
                     waiting.append(target)
-        return Reached(paths, imports)
+        return Reached(paths | (self.tracked & {check.workflow or ""}), imports)
 
     def held(self, patterns: Iterable[str]) -> Set[str]:
         expressions = [globs.glob(one) for one in patterns]
@@ -254,9 +263,10 @@ def watch(repository: Repository, checks: Sequence[Check]) -> Dict[str, "Watched
 
 
 def made(repository: Repository, check: Check, watched: "Watched | str | None") -> Optional[Lists]:
-    if check.script is None or (check.lists is None and not isinstance(watched, Watched)):
+    if check.script in (None, ITSELF) or (
+            check.lists is None and not isinstance(watched, Watched)):
         return check.lists
-    reached = repository.reached(check.script)
+    reached = repository.reached(check)
     seen = watched if isinstance(watched, Watched) else Watched([], [])
     if check.lists is None and len(seen.opened) >= MOST * len(repository.tracked):
         return None
@@ -473,7 +483,7 @@ def write(root: str, names: Sequence[str] = ()) -> Tuple[int, List[str]]:
         found = made(repository, check, seen)
         if found is not None:
             lists[check.name] = found
-        elif isinstance(seen, Watched):
+        elif isinstance(seen, Watched) and check.script != ITSELF:
             said.append(f"{check.name}: it opens {len(seen.opened)} of {len(repository.tracked)} "
                         "files or runs no script here, so it states no list and always runs")
     path = os.path.join(root, reader.CONFIG_PATH)
@@ -482,11 +492,8 @@ def write(root: str, names: Sequence[str] = ()) -> Tuple[int, List[str]]:
     changed = [reader.CONFIG_PATH] if _replaced(
         path, stated(text, lists, repository.watched_by_all)) else []
     after = Repository(root)
-    subject = check_host_checks.read_subject(root)
-    definitions = subject.definitions if isinstance(subject.definitions, list) else []
-    files = {str(one.name): one.path for one in definitions}
     for run in after.resolved.defined_runs():
-        name = files.get(reader.as_text(run["workflow"]))
+        name = after.workflows.get(reader.as_text(run["workflow"]))
         if name is None:
             continue
         wanted = run[reader.CHANGE_PATHS]
@@ -518,12 +525,15 @@ def problems(repository: Repository) -> List[str]:
     for check in repository.checks:
         if check.lists is None or check.script is None:
             continue
-        reached = repository.reached(check.script)
+        if check.script == ITSELF:
+            said.append(f"{check.name}: states a list, so a new file outside it would not start "
+                        "the check that names it. Take the list out.")
+        reached = repository.reached(check)
         read = repository.held(check.lists.paths) | for_all
         lacking = sorted((reached.paths - read) | (
             reached.imports - read - repository.held(check.lists.imports)))
         if lacking:
-            said.append(f"{check.name}: its list lacks {', '.join(lacking)}, which its script "
+            said.append(f"{check.name}: its list lacks {', '.join(lacking)}, which it "
                         f"reaches. `{COMMAND} --check {shlex.quote(check.name)}` adds it.")
     said += [f"{path}: is in no check's list, so what a change to it can break is not known. Add "
              f"it to the list of the check that reads it, or to `{reader.READ_BY_NONE}`."
@@ -693,16 +703,17 @@ def _cases(check: local_checks.Check, root: str) -> None:
 
     status, said = write(root)
     one = lists("One")
-    check("the script, a module with no test of its own and what the test opens are its paths",
-          one is not None and one.paths == [
-              "docs/page.md", "settings.yaml", "tools/deep.py", "tools/helper.py", "tools/one.py"],
+    check("the script, a module with no test of its own, what the test opens and the workflow file "
+          "that runs it are its paths", one is not None and one.paths == [
+              ".github/workflows/one.yml", "docs/page.md", "settings.yaml", "tools/deep.py", "tools/helper.py", "tools/one.py"],
           one)
     check("a module with a test of its own and a script it starts are its imports, and what lies "
           "past them is in neither",
           one is not None and one.imports == ["tools/other.py", "tools/started.py"], one)
     folder = lists("Folder")
     check("a folder a check reads whole is written as a pattern",
-          folder is not None and folder.paths == ["docs/set/**", "tools/folder.py"], folder)
+          folder is not None and folder.paths == [
+              ".github/workflows/folder.yml", "docs/set/**", "tools/folder.py"], folder)
     check("a check that opens the whole repository states no list, and is named",
           lists("Sweeps") is None and any(line.startswith("Sweeps: it opens") for line in said), said)
     check("a file no check reads is named and not written", status == 1
@@ -772,11 +783,18 @@ def _cases(check: local_checks.Check, root: str) -> None:
     write(root)
 
     repository = Repository(root)
-    repository.watched_by_all = ["tools/**"]
+    repository.watched_by_all = ["tools/**", ".github/**"]
     alone = next(one for one in repository.checks if one.name == "Other")
     found = made(repository, alone._replace(lists=None), Watched([], []))
     check("a check whose every file is watched by all lists its own script, so no list is empty",
           found is not None and (found.paths, found.imports) == (["tools/other.py"], []), found)
+
+    itself = alone._replace(script=ITSELF, lists=None)
+    check("this check gets no list, whatever it opens",
+          made(repository, itself, Watched(["docs/page.md"], [])) is None)
+    repository.checks = [itself._replace(lists=Lists([ITSELF], []))]
+    check("and one that states a list turns it red",
+          any(line.startswith("Other: states a list") for line in problems(repository)))
 
     edit(reader.CONFIG_PATH, "        paths:\n", f"        paths:\n          - {reader.CONFIG_PATH}\n")
     listed = [name for name in CHECKS if (held := lists(name)) is not None
