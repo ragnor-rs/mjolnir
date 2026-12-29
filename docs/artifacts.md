@@ -27,7 +27,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 |---|---|---|---|---|---|
 | Save artifact | `mjolnir/artifacts`, or the directory the project states | `save.py`, for the save and finish roles | the load role through `save.py check`; `save_owed.py`; `compaction.py` | at a landing, before a compaction, at the end of a session with no item, when a person asks | |
 | Compaction snapshot | the same store | `compaction.py` | the load role | before a compaction where no fresh save exists | |
-| Stated plan for the next session | `mjolnir/plans` | `save.py`, for the save and start roles | `plan_first.py`; `load.py` | when a person states, confirms or retires one | |
+| Stated plan for the next session | `mjolnir/plans` | `save.py`, for the save role | `plan_first.py`; `load.py` | when a person states, confirms or retires one | Kept because a person states it, and a start only reads it |
 | Load report | `mjolnir/loads` | `load.py`, and the load role for its verdicts | nobody | at each load | Made smaller: the carrier keeps the detail once and the role writes a line or two for each reading. Kept because a person may ask what a load read |
 | Research plan and its binding | `records/research` | `research.py`, for the planner | `research.py` | design stage | |
 | Research | `records/research` | `research.py`, for the planner | the implement role; a fresh planner after an answered question; `built.py` | design stage | |
@@ -99,6 +99,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
 | `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
 | `holder.py` | keeps which session holds a claim, and which item the claim is on or that it has none: the state of a process, not a text |
+| `_session_work.py` | keeps what a session's turn is doing, and the helper that keeps the computer awake, under `mjolnir/awake`: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_evidence_suite.py` | keeps ledgers and evidence bundles whose inputs are observed, in planted repositories |
