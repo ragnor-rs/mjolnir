@@ -732,6 +732,24 @@ end means killed is an inference from the source
 
 Looked up at: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
 
+## A tool that regenerates a configuration entry keeps a field a person added to it
+
+Applies to: a command that rewrites entries in a configuration file people also edit
+
+issue 987: install.py keeps a not_locally reason the project wrote on an entry it registers; every
+other difference is still rewritten
+
+Looked up at: https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/
+
+## Shared code a standalone script needs is written into it when the script is generated
+
+Applies to: generating a script that has to run without the modules it came from
+
+issue 987: render writes the base derivation of _git_refs.py into the installed register and
+documents checks, so that module stays the one source
+
+Looked up at: https://esbuild.github.io/api/#bundle
+
 ## Where a change is asked to name its issue, one with none says so in a fixed written form
 
 Applies to: a change with no issue behind it
