@@ -636,6 +636,9 @@ def clean_tree(resolved: reader.Config, root: str, commit: str, branch: str) -> 
         if address.returncode == 0:
             _git(at, "config", f"remote.{REMOTE}.url", address.stdout.strip())
         _git(at, "checkout", "--quiet", "--no-track", "-B", branch, commit)
+        recorded = git_refs.recorded_base(top, branch)
+        if recorded:
+            git_refs.record_base(at, branch, recorded)
         stated = resolved.config_path
         if stated:
             beneath = os.path.relpath(os.path.realpath(stated), os.path.realpath(top))
@@ -1088,6 +1091,46 @@ def a_project(where: str, checks: list[reader.Block], host: reader.Block | None 
     in_repository(root, "remote", "set-head", "origin", "main")
     in_repository(root, "checkout", "-q", "--no-track", "-b", "feature/1-a-change")
     return root
+
+
+REGISTER = "suite/register.md"
+A_ROW = "- `judged/thing.src`: moved, and nothing drives it end to end."
+
+
+def a_project_with_the_installed_checks(where: str) -> str:
+    import yaml  # noqa: PLC0415
+
+    root = a_project(where, [], more={
+        "e2e_register": {
+            "carrier": "file", "suite": "suite", "cases": "*.case", "register": REGISTER,
+            "heading": "Coverage", "exemptions": "Not covered", "judged": ["judged"]},
+        "documents": {
+            "carrier": "list", "files": ["docs/**/*.md"], "entry_points": ["docs/a.md"],
+            "graph": [{"document": "docs/a.md", "may_name": [], "derived_from": []}],
+            "forbidden": [], "quoted": [],
+            "budget": {"chars_per_token": 4, "baseline": [], "classes": [
+                {"name": "document", "files": ["docs/**/*.md"], "lines": 9, "tokens": 90}]}},
+    }, files={
+        "docs/a.md": "# A document\n",
+        "suite/first.case": "the first case\n",
+        REGISTER: "# Register\n\n## Coverage\n\n| group | case |\n|---|---|\n"
+                  "| the first | `suite/first.case` |\n\n## Not covered\n\n- nothing yet.\n",
+        "judged/thing.src": "the behaviour\n"})
+    in_repository(root, "checkout", "-q", "main")
+    write_in(root, ".claude/mjolnir.yaml",
+             yaml.safe_dump(reader.load(root).data, sort_keys=False, allow_unicode=True))
+    subprocess.run([sys.executable, os.path.join(HERE, "install.py"), "install",
+                    "--skills-root", root], capture_output=True, text=True, check=True)
+    commit_in(root, "app/installed.txt", "the checks\n")
+    in_repository(root, "push", "-q", "origin", "main")
+    in_repository(root, "checkout", "-q", "-B", "feature/1-a-change", "main")
+    return root
+
+
+def write_the_row(root: str) -> None:
+    with open(os.path.join(root, REGISTER), encoding="utf-8") as handle:
+        text = handle.read()
+    commit_in(root, REGISTER, text.replace("- nothing yet.", A_ROW))
 
 
 class Check(Protocol):
@@ -1626,6 +1669,53 @@ def self_test() -> int:
         check_that("two passes at once leave one whole record",
                    set(states(both).values()) == {PASSED} and [one.returncode for one in pair]
                    == [0, 0], states(both))
+
+        stated_base = os.environ.pop("GITHUB_BASE_REF", None)
+        try:
+            installed = a_project_with_the_installed_checks(os.path.join(scratch, "installed"))
+            register, governed = "End-to-end coverage recorded", "Governed documents"
+            commit_in(installed, "judged/thing.src", "moved\n")
+            unwritten = run(reader.load(installed), installed, [])
+            check_that("the installed register check fails here on a change nobody wrote down",
+                       states(unwritten).get(register) == FAILED and status_of(unwritten) == 1
+                       and any("judged/thing.src" in line for line in report(unwritten)),
+                       report(unwritten))
+            write_the_row(installed)
+            sound = run(reader.load(installed), installed, [])
+            check_that("with no base stated both installed checks pass here on a sound change",
+                       states(sound) == {register: PASSED, governed: PASSED}
+                       and status_of(sound) == 0, report(sound))
+
+            in_repository(installed, "checkout", "-q", "-b", "release/x", "main")
+            write_the_row(installed)
+            in_repository(installed, "push", "-q", "origin", "release/x")
+            in_repository(installed, "checkout", "-q", "--no-track", "-b", "feature/2-on-x")
+            git_refs.record_base(installed, "feature/2-on-x", "release/x")
+            commit_in(installed, "judged/thing.src", "moved on the release\n")
+            for in_a_clone, tree in ((False, "the tree"), (True, "a clean tree")):
+                on_x = run(reader.load(installed), installed, [register], in_a_clean_tree=in_a_clone)
+                check_that(f"in {tree} the check reads the base the claim recorded",
+                           states(on_x).get(register) == FAILED
+                           and any("judged/thing.src" in line for line in report(on_x)),
+                           report(on_x))
+                commit_in(installed, "app/more.txt", f"after {tree}\n")
+
+            with open(os.path.join(installed, ".claude/mjolnir.yaml"), encoding="utf-8") as handle:
+                kept_config = handle.read()
+            told_not_to: reader.Block = {**reader.load_text(kept_config, installed).data}
+            for entry in reader.as_blocks(reader.as_block(told_not_to["host"])["checks"]):
+                if entry["workflow"] == register:
+                    entry[reader.NOT_LOCALLY] = "the project's own reason"
+            commit_in(installed, ".claude/mjolnir.yaml", json.dumps(told_not_to, indent=2))
+            named = run(reader.load(installed), installed, [])
+            check_that("a register check the project says is not run here is named with the reason",
+                       states(named) == {register: NOT_HERE, governed: PASSED}
+                       and report(named)[0].split(": ")[1].startswith("1.")
+                       and any("the project's own reason" in line for line in report(named)),
+                       report(named))
+        finally:
+            if stated_base is not None:
+                os.environ["GITHUB_BASE_REF"] = stated_base
     print(f"{failures} failed" if failures else "every case holds")
     return 1 if failures else 0
 

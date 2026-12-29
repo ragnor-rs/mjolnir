@@ -75,7 +75,8 @@ blank command is refused.
 **`not_locally` is the reason one command cannot be run on a session's machine**, written beside the
 `mirrors` it is about, on the entry or on the job member. The reason is shown wherever the check is
 named as not run, so a blank one is refused. On an entry whose commands are its `jobs` each member
-states its own.
+states its own. A reason the project writes on an entry the install step registered is the
+project's own, and an install keeps it.
 
 **The comparison is the name as written, and case is not folded** — unlike
 [§ 20](23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry)'s heading, whose own collision rule folds
