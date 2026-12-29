@@ -261,6 +261,31 @@ when its workflow did not start. Setup says so before it speaks of `selection`, 
 filter where a check is required or where that could not be read. A trigger that names its branches
 by a pattern other than `*` is such a case.
 
+### A check red on the base, and the merges it holds
+
+**Where the selection holds, a merge can break a check the change left out, and the full run on the
+base is what finds it.** So that run is read, and a check red there holds every merge but the fix.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/base_runs.py" read --root <the tree or the checkout>
+```
+
+- **What is read is the newest finished push run of each workflow on the base**, from one listing of
+  the newest 100. The jobs of a run are read only where it is red, to name the check and not the job
+  it shares. A cancelled run answers nothing, and the one before it stands.
+- **The start of an item names each red check and the commit it is red at.** A run not finished is
+  named and holds nothing. A host that did not answer is named as not read.
+- ⛔ **A red check holds every merge, whoever approves it**: the merge ask is withdrawn and
+  `land.py` refuses, before anything is merged. One change is let through: one whose own head
+  contains the red commit and passes that check there. That is the fix, or the revert.
+- **The hold ends when the newest finished run of the check on the base is green.** A failure the
+  change did not cause ends the same way, once its run is made again and passes.
+- **At a merge a host that does not answer is no green.** The ask and the merge wait until it does.
+- **Each break is recorded once, by commit and check**, beside the results of the checks a push
+  starts, so how often a selection missed one can be counted.
+
+Where the selection does not hold, every change runs every check, and nothing here is read.
+
 ### A workflow whose jobs mirror more than one command
 
 ```yaml

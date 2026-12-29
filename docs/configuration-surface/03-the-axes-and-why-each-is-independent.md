@@ -96,6 +96,10 @@ independent:
      radius it has to read, and a host that requires a check holds the merge when a filter skips it.
    - **How far it goes follows the radius and is no key of its own.** A second statement of how much
      a change can break would be free to disagree with the one that sets the review's depth.
+   - **A result that stands at a later commit, and the hold on a check red on the base, come with it
+     and are no keys.** The first follows from the files a check opened, so there is nothing to
+     state. The second is what makes it safe to leave a check out: without it a break the selection
+     missed would be built on.
 
    The surface does not carry the default itself. A per-kind table of runner labels here would be a
    second statement of the host's own naming, wrong silently the next time the host changed one —

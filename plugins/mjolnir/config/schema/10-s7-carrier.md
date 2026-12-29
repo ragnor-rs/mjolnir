@@ -588,10 +588,11 @@ suite that states an `affected` command is owed as a unit suite is.
 |---|---|
 | passed, with a count above zero | holds |
 | the change `affects no test`, in the suite's own words | holds |
+| passed at an earlier commit, by a check of which [nothing it read has changed](21-s18-the-guard-on-a-command-the-host-has.md#a-passed-result-that-stands-at-a-later-commit) | holds, and is shown with that commit |
 | no count, from a command beside another of its suite that printed one above zero | holds: a workflow's lint job runs no test |
 | the suite is not covered, or its check is one this change does not start or starts for another workflow alone | not owed, and shown with its reason |
 | [the change's radius](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them) left the check out | not owed, and shown apart from the results as not run, with the radius and the reason: never as passed |
-| missing, failed, unfinished, `executed nothing`, or taken at another commit or under another configuration | refuses |
+| missing, failed, unfinished, `executed nothing`, or otherwise taken at another commit or under another configuration | refuses |
 | no command of the suite printed a readable count, it has no way to run here, or it was not run here for any reason | refuses, naming what to configure |
 | a scenario the commit does not contain | refuses |
 | a scenario [the change's radius added](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break) and the person declined at this commit | not owed, and shown as `not run, declined by the person` |
@@ -610,7 +611,8 @@ suite that states an `affected` command is owed as a unit suite is.
 - **The tree of the branch stands at the published commit.** A result is bound to
   that commit, to a tree with nothing uncommitted when it ran, and to the configuration. Edits made
   beside the commit later are not read, except the configuration's: an edit there puts every result
-  out of date.
+  out of date. A check's result that stands from an earlier commit is taken into the record of the
+  published one, by the pass taken there.
 - **The section is compared with the records**, by
   [§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
   and a body whose `Evidence` section, or whose list of the choices a role took, is not what they

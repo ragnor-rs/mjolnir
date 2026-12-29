@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The self-test of `_selection.py`: which checks a change runs, by how much it can break.
+"""The self-test of `_selection.py`, `_reuse.py` and `base_runs.py`: which checks a change runs,
+which passed result stands at a later commit, and what a check red on the base holds.
 
 Usage:
     _selection_suite.py --self-test
@@ -11,17 +12,23 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from typing import Callable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _reads as reads  # noqa: E402
+import _reuse as reusing  # noqa: E402
 import _selection as selecting  # noqa: E402
+import base_runs  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
+import land  # noqa: E402
 import local_checks  # noqa: E402
 
 BRANCH = "feature/1-a-change"
@@ -78,6 +85,371 @@ def _changed(root: str, *paths: str) -> str:
 def _in(answer: reader.Block, state: str) -> list[str]:
     return sorted(name for check in local_checks.in_state(answer, state)
                   for name in reader.as_texts(check.get("names")))
+
+
+COUNTS = "open(sys.argv[1], 'a').write('ran ')\nprint('executed 1')\n"
+SCRIPTS = {
+    ".gitignore": "__pycache__/\n",
+    "reads.py": "import subprocess, sys\nimport helper\nopen('page.md').read()\n"
+                "open('settings.yaml').read()\n"
+                "subprocess.run([sys.executable, 'child.py'], check=True)\n" + COUNTS,
+    "helper.py": "HELPER = 1\n", "child.py": "open('deep.txt').read()\n",
+    "lists.py": "import os, sys\nassert os.listdir('folder')\n" + COUNTS,
+    "bare.py": "import subprocess, sys\n"
+               "subprocess.run([sys.executable, 'child.py'], check=True, env={})\n" + COUNTS,
+    "shell.py": "import subprocess, sys\nsubprocess.run(['cat', 'page.md'], check=True)\n" + COUNTS,
+    "breaks.py": "import sys\n" + COUNTS + "sys.exit(1)\n",
+    "turns.py": "import os, sys\n" + COUNTS + "sys.exit(os.path.exists(sys.argv[1] + '.red'))\n",
+    "page.md": "a page\n", "deep.txt": "deep\n", "folder/one.txt": "one\n",
+    "listed.txt": "listed\n",
+}
+
+
+def _python_for(where: str) -> str:
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", where], check=True)
+    python = os.path.join(where, "bin", "python3")
+    subprocess.run([python, os.path.join(HERE, "_reads.py"), "--install"], check=True)
+    return os.path.join(where, "bin")
+
+
+def reuse_cases(check: local_checks.Check, scratch: str) -> None:
+    told = os.path.join(scratch, "python-directory")
+    first, second = (_python_for(os.path.join(scratch, name)) for name in ("one-py", "two-py"))
+    packages = subprocess.run(
+        [os.path.join(second, "python3"), "-c",
+         "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
+        capture_output=True, text=True, check=True).stdout.strip()
+    os.makedirs(os.path.join(packages, "another-1.0.dist-info"))
+
+    def use(directory: str) -> None:
+        local_checks.write_in(scratch, "python-directory", directory + "\n")
+
+    names = {"Reads": "reads.py", "Lists": "lists.py", "Bare": "bare.py", "Shell": "shell.py"}
+
+    def marker(name: str) -> str:
+        return os.path.join(scratch, f"ran-{name}")
+
+    def entries(command: Callable[[str], str]) -> list[reader.Block]:
+        return [local_checks.a_check(name, command(name), triggers=(
+            [{"trigger": "pull_request -> *", "paths": ["listed.txt"]}, *PUSHES]
+            if name == "Lists" else ["pull_request -> *", *PUSHES])) for name in names]
+
+    def plain(name: str) -> str:
+        return f"python3 {names[name]} {marker(name)}"
+
+    def project(where: str, checks: list[reader.Block], mode: str = "radius") -> str:
+        use(first)
+        root = _project(os.path.join(scratch, where), checks=checks, mode=mode, more={})
+        for name, text in SCRIPTS.items():
+            local_checks.write_in(root, name, text)
+        config = os.path.join(root, ".claude/mjolnir.yaml")
+        with open(config, encoding="utf-8") as handle:
+            stated: reader.Value = json.load(handle)
+        whole = reader.as_block(stated)
+        whole["host"] = {**reader.as_block(whole["host"]), "local_environment": f"cat {told}"}
+        local_checks.write_in(root, ".claude/mjolnir.yaml", json.dumps(whole))
+        local_checks.commit_in(root, "app/more.txt", "more\n")
+        local_checks.in_repository(root, "branch", "-f", "main", "HEAD")
+        local_checks.in_repository(root, "push", "-q", "origin", "main")
+        return root
+
+    def times(name: str) -> int:
+        try:
+            with open(marker(name), encoding="utf-8") as handle:
+                return len(handle.read().split())
+        except FileNotFoundError:
+            return 0
+
+    root = project("reuse", entries(plain))
+    local_checks.in_repository(root, "checkout", "-q", "-B", BRANCH, "main")
+    local_checks.commit_in(root, "guard.txt", "the change\n")
+
+    def pass_at(edited: str | None = None, *only: str) -> tuple[reader.Block, dict[str, int]]:
+        before = {name: times(name) for name in names}
+        if edited is not None:
+            text = SCRIPTS.get(edited, FILES.get(edited, ""))
+            count = local_checks.in_repository(root, "rev-list", "--count", "HEAD")
+            local_checks.commit_in(root, edited, f"{text}# {count}\n")
+        answer = local_checks.run(reader.load(root), root, [*only])
+        return answer, {name: times(name) - before[name] for name in names}
+
+    def reused(answer: reader.Block) -> list[str]:
+        return sorted(name for one in reader.as_blocks(answer["checks"]) if "reused" in one
+                      for name in reader.as_texts(one["names"]))
+
+    answer, ran = pass_at()
+    at = reader.as_text(answer["head"])
+    check("a first pass runs every check", ran == {"Reads": 1, "Lists": 1, "Bare": 1, "Shell": 1}
+          and reused(answer) == [], (ran, local_checks.report(answer)))
+    why = {name: one.get("unwatched") for one in reader.as_blocks(answer["checks"])
+           for name in reader.as_texts(one["names"])}
+    check("a check that starts a program with no recorder is not recorded whole, and says why",
+          why["Reads"] is None and why["Lists"] is None and "without the setting" in str(why["Bare"])
+          and "`cat` ran in the tree" in str(why["Shell"]), why)
+
+    answer, ran = pass_at("notes.txt")
+    check("a commit that touches no file a check read keeps its result",
+          ran == {"Reads": 0, "Lists": 0, "Bare": 1, "Shell": 1}
+          and reused(answer) == ["Lists", "Reads"], (ran, reused(answer)))
+    lines = local_checks.report(answer)
+    check("the report names the checks not run again and the commit they passed at",
+          any(line.startswith(f"Passed at {at[:12]} and not run again") and "Reads" in line
+              and "Lists" in line for line in lines) and ": 2. " in lines[0], lines)
+    check("the pass counts them, and the push is let go",
+          reader.as_block(answer["pass"]).get("reused") == 2
+          and local_checks.status_of(answer) == 0, answer["pass"])
+    answer, _ran = pass_at("notes.txt")
+    check("two commits on, the commit named is still the one it ran at",
+          {one["reused"] for one in reader.as_blocks(answer["checks"]) if "reused" in one} == {at},
+          answer["checks"])
+
+    for edited, said in (("reads.py", "script"), ("helper.py", "module it imports"),
+                         ("page.md", "document"), ("settings.yaml", "configuration file"),
+                         ("deep.txt", "file a program it started reads")):
+        answer, ran = pass_at(edited)
+        check(f"a changed {said} runs the check again, and leaves the other",
+              (ran["Reads"], ran["Lists"]) == (1, 0), (edited, ran))
+    _answer, ran = pass_at("folder/two.txt")
+    check("a file added to a folder a check lists runs it again", ran["Lists"] == 1, ran)
+    _answer, ran = pass_at("listed.txt")
+    check("a changed file of its list that it did not open runs it again",
+          (ran["Reads"], ran["Lists"]) == (0, 1), ran)
+
+    answer, ran = pass_at("notes.txt")
+    _answer, ran = pass_at(None, "Reads")
+    check("one named by `--check` runs, whatever stands",
+          "Reads" in reused(answer) and ran["Reads"] == 1, ran)
+
+    use(second)
+    _answer, ran = pass_at("notes.txt")
+    check("another Python, or another package in it, runs every check again",
+          (ran["Reads"], ran["Lists"]) == (1, 1), ran)
+
+    changed = entries(lambda name: f"{plain(name)} again")
+    config = os.path.join(root, ".claude/mjolnir.yaml")
+    with open(config, encoding="utf-8") as handle:
+        stated: reader.Value = json.load(handle)
+    whole = reader.as_block(stated)
+    whole["host"] = {**reader.as_block(whole["host"]), "checks": [*changed]}
+    local_checks.commit_in(root, ".claude/mjolnir.yaml", json.dumps(whole))
+    answer, ran = pass_at()
+    check("a changed command runs the check again",
+          reused(answer) == [] and (ran["Reads"], ran["Lists"]) == (1, 1), ran)
+    local_checks.in_repository(root, "checkout", "-q", "-B", "main")
+    answer, ran = pass_at("notes.txt")
+    check("a push to the base reuses nothing", reused(answer) == [] and ran["Reads"] == 1, ran)
+
+    names.clear()
+    names.update({"Breaks": "breaks.py", "Turns": "turns.py"})
+    root = project("breaks", entries(plain))
+    local_checks.in_repository(root, "checkout", "-q", "-B", BRANCH, "main")
+    pass_at("guard.txt")
+    answer, ran = pass_at("notes.txt")
+    check("a failed result is never reused",
+          ran["Breaks"] >= 1 and reused(answer) == ["Turns"], (ran, reused(answer)))
+    local_checks.write_in(scratch, "ran-Turns.red", "red\n")
+    pass_at(None, "Turns")
+    os.unlink(marker("Turns") + ".red")
+    answer, ran = pass_at("notes.txt")
+    check("and a check that failed since gives up the result kept before it",
+          reused(answer) == [] and ran["Turns"] == 1, (ran, reused(answer)))
+
+    names.clear()
+    names.update({"Reads": "reads.py"})
+    root = project("off", entries(plain), mode="none")
+    local_checks.in_repository(root, "checkout", "-q", "-B", BRANCH, "main")
+    pass_at("notes.txt")
+    answer, ran = pass_at("notes.txt")
+    kept = [name for name in os.listdir(os.path.dirname(reader.as_text(answer["record"])))
+            if name.startswith("reuse-")]
+    check("with the setting off nothing is kept or reused",
+          ran == {"Reads": 1} and reused(answer) == [] and kept == [], (ran, kept))
+
+
+def recorded_cases(check: local_checks.Check, scratch: str) -> None:
+    tree = os.path.join(scratch, "recorded")
+    own = os.path.join(tree, ".git")
+    away = os.path.join(scratch, "elsewhere")
+    os.makedirs(own)
+    os.makedirs(away)
+    local_checks.write_in(tree, "page.md", "a page\n")
+    places = reusing.Places(tree, own)
+
+    def seen(*facts: tuple[object, ...]) -> str | None:
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            with open(os.path.join(folder, "7-a"), "w", encoding="ascii") as out:
+                out.write(ascii((reads.START, "1")) + "\n")
+                out.writelines(ascii(fact) + "\n" for fact in facts)
+            return reusing.Seen(folder, places, 7, []).doubt
+
+    def ran(at: str, *words: str) -> tuple[object, ...]:
+        return (reads.RUN, words[0], [*words], at, [])
+
+    page = os.path.join(tree, "page.md")
+    kept: list[tuple[str, tuple[object, ...]]] = [
+        ("a git command in a folder outside the repository", ran(away, "git", "log")),
+        ("git sent to such a folder", ran(tree, "git", "-C", away, "commit")),
+        ("a new repository made outside it", ran(tree, "git", "init", os.path.join(away, "new"))),
+        ("the list of the tracked files", ran(tree, "git", "ls-files", "-z", "*.md")),
+        ("where the repository is", ran(tree, "git", "rev-parse", "--show-toplevel")),
+        ("a program that reads no file", ran(tree, "ps", "-p", "1")),
+        ("a state file the run made itself", (reads.WROTE, os.path.join(own, "mjolnir/log")))]
+    for name, fact in kept:
+        check(f"{name} leaves the run recorded whole", seen(fact) is None, seen(fact))
+    doubted: list[tuple[str, tuple[object, ...]]] = [
+        ("a commit read by git", ran(tree, "git", "show", "HEAD:page.md")),
+        ("the content of the tracked files", ran(tree, "git", "ls-files", "-s")),
+        ("a file of it handed to a program outside", ran(away, "cat", page)),
+        ("and named inside a longer word", ran(away, "sh", "-c", f"cat {page}")),
+        ("and handed in the environment", (reads.RUN, "sh", ["sh"], away, [f"PAGE={page}"])),
+        ("the repository's own state", (reads.READ, os.path.join(own, "HEAD"))),
+        ("a Python that recorded nothing", (reads.PYTHON, "python3")),
+        ("another machine", (reads.DOUBT, "it reached another machine")),
+        ("a line cut short", ("",))]
+    for name, fact in doubted:
+        check(f"{name} makes the run not recorded whole", seen(fact) is not None)
+    state = os.path.join(own, "mjolnir/log")
+    check("a state file read before the run wrote it is one the run depends on",
+          seen((reads.READ, state), (reads.WROTE, state)) is not None)
+
+
+def base_cases(check: local_checks.Check, scratch: str) -> None:
+    shared: reader.Block = {
+        "workflow": "Shared", "triggers": ["pull_request -> *", *PUSHES],
+        "jobs": [{"job": "all", reader.STEP: name, "mirrors": f"echo {name}",
+                  reader.WATCHES: {"paths": [f"{name.lower()}.py"]}} for name in ("Tool", "Leaf")]}
+    root = _project(os.path.join(scratch, "base"), checks=[shared, _entry("User")])
+    resolved = reader.load(root)
+    sound = local_checks.in_repository(root, "rev-parse", "main")
+    local_checks.in_repository(root, "checkout", "-q", "main")
+    red = local_checks.commit_in(root, "tool.py", "TOOL = 'broken'\n")
+    fix = _changed(root, "leaf.py")
+    local_checks.in_repository(root, "checkout", "-q", "-B", "feature/2-apart", sound)
+    apart = local_checks.commit_in(root, "leaf.py", "LEAF = 4\n")
+
+    listed: list[reader.Value] = []
+    at_head: list[reader.Value] = []
+    steps: dict[str, dict[str, str]] = {}
+    calls: list[list[str]] = []
+
+    def a_run(ident: int, workflow: str, commit: str, concluded: str | None) -> reader.Block:
+        return {"databaseId": ident, "workflowName": workflow, "headSha": commit,
+                "status": "completed" if concluded else "in_progress", "conclusion": concluded}
+
+    def host(args: list[str], _bound: int) -> tuple[int, str]:
+        calls.append(args)
+        if args[:2] == ["run", "list"]:
+            return 0, json.dumps(listed if "--branch" in args else at_head)
+        if args[:2] == ["run", "view"]:
+            ended: list[reader.Value] = [
+                {"name": name, "status": "completed", "conclusion": concluded}
+                for name, concluded in steps[args[2]].items()]
+            jobs: reader.Block = {"jobs": [{"steps": ended}]}
+            return 0, json.dumps(jobs)
+        return 1, "refused"
+
+    def held(head: str, on: str | None = None) -> list[str]:
+        return base_runs.held(resolved, on or root, "main", head, host)
+
+    listed[:] = [a_run(9, "User", red, None), a_run(8, "Shared", red, "failure"),
+                 a_run(7, "User", sound, "success"), a_run(6, "Shared", sound, "success")]
+    steps["8"] = {"Tool": "failure", "Leaf": "success"}
+    found = base_runs.reading(resolved, root, "main", host)
+    check("a check red on the base is named with the commit it is red at",
+          [(one["check"], one["commit"]) for one in reader.as_blocks(found["red"])]
+          == [("Tool", red)], found)
+    check("a run not finished is named, and the finished one before it is read",
+          [one["workflow"] for one in reader.as_blocks(found["unfinished"])] == ["User"], found)
+    said = "\n".join(base_runs.report(found))
+    check("the start's reply names the check, the commit and what is not finished",
+          f"Tool, at {red[:12]}" in said and "holding nothing: User" in said, said)
+
+    check("a change that does not contain the red commit is held",
+          len(held(apart)) == 1 and "does not contain that commit" in held(apart)[0], held(apart))
+    at_head[:] = [a_run(12, "Shared", fix, "failure")]
+    steps["12"] = {"Tool": "failure", "Leaf": "success"}
+    check("one that contains it and does not pass the check is held",
+          len(held(fix)) == 1 and "has not passed at its head" in held(fix)[0], held(fix))
+    steps["12"] = {"Tool": "success", "Leaf": "failure"}
+    check("one that contains it and passes the check is not", held(fix) == [], held(fix))
+    steps["12"] = {"Tool": "skipped", "Leaf": "success"}
+    check("a check its head did not run is no pass", len(held(fix)) == 1, held(fix))
+    at_head[:] = [a_run(12, "Shared", fix, None)]
+    check("and neither is a run that has not finished", len(held(fix)) == 1, held(fix))
+    check("a head this clone lacks is held, and named so",
+          "is not in this clone" in held("a" * 40)[0], held("a" * 40))
+
+    breaks = os.path.join(local_checks._store(resolved, root),  # noqa: SLF001
+                          base_runs.BREAKS)
+    with open(breaks, encoding="utf-8") as handle:
+        recorded = handle.read().splitlines()
+    check("each break is recorded once, by commit and check, however often it is read",
+          len(recorded) == 1 and '"Tool"' in recorded[0] and red in recorded[0], recorded)
+
+    merges: list[list[str]] = []
+
+    def merged(head: str) -> dict[str, object]:
+        def client(argv: Sequence[str], timeout: int) -> tuple[int, str]:
+            args = list(argv)[1:]
+            if args[:1] == ["api"]:
+                change: reader.Block = {"head": {"sha": head}, "base": {"ref": "main"}}
+                return 0, json.dumps(change)
+            if args[:1] == ["pr"]:
+                merges.append(args)
+                state: reader.Block = {"state": "MERGED", "mergedAt": "x",
+                                       "mergeCommit": {"oid": "b" * 40}}
+                return 0, json.dumps(state)
+            return host(args, timeout)
+
+        merges.clear()
+        args, landing = land.read(["--change", "OWNER/REPO#1", "--method", "squash", "--subject",
+                                   "a change (#1)", "--no-item"])
+        before = os.getcwd()
+        os.chdir(root)
+        try:
+            return land.land(args, landing, client)
+        finally:
+            os.chdir(before)
+
+    report = merged(apart)
+    check("the merge is refused before anything is merged, naming the check",
+          report["landed"] is False and report["exit"] == land.REFUSED and merges == []
+          and "`Tool` is red on `main`" in str(report["refused"]), report)
+    at_head[:] = [a_run(12, "Shared", fix, "success")]
+    steps["12"] = {"Tool": "success", "Leaf": "success"}
+    report = merged(fix)
+    check("the fix is merged", report["landed"] is True and merges != [], report)
+
+    listed.insert(0, a_run(10, "Shared", fix, "success"))
+    check("a later green on the base ends the hold", held(apart) == [], held(apart))
+    listed.insert(0, a_run(11, "Shared", fix, "cancelled"))
+    check("a cancelled run there answers nothing, and the one before it stands",
+          held(apart) == [], held(apart))
+    listed[:] = [a_run(8, "Shared", red, "failure")]
+    steps["8"] = {"Tool": "skipped", "Leaf": "skipped"}
+    found = base_runs.reading(resolved, root, "main", host)
+    check("a job that broke before its checks is red by its workflow's name, and a workflow with "
+          "no finished run is named",
+          [one["check"] for one in reader.as_blocks(found["red"])] == ["Shared"]
+          and found["unknown"] == ["User"], found)
+    try:
+        base_runs.held(resolved, root, "main", apart, lambda _args, _bound: (1, "no answer"))
+        unread = ""
+    except base_runs.Unread as error:
+        unread = str(error)
+    check("a host that does not answer is named as not read", "were not read" in unread, unread)
+
+    off = _project(os.path.join(scratch, "base-off"), mode="none")
+    calls.clear()
+    check("with the setting off nothing is read and nothing is held",
+          base_runs.held(reader.load(off), off, "main", apart, host) == []
+          and base_runs.main(["read", "--root", off, "--skills-root", off], host) == 3
+          and calls == [], calls)
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        status = base_runs.main(["read", "--root", root, "--skills-root", root], host)
+    check("the start's command exits 1 where a check is red",
+          status == 1 and "Red on `main`" in printed.getvalue(), printed.getvalue())
 
 
 def self_test() -> int:
@@ -337,6 +709,9 @@ def self_test() -> int:
 
         check("the affected-tests command is told the radius over a commit, and none over an edited "
               "tree", [heard(), heard(dirty=True)] == ["small", ""])
+        reuse_cases(check, os.path.realpath(scratch))
+        recorded_cases(check, os.path.realpath(scratch))
+        base_cases(check, scratch)
 
     print(f"{failures} failed" if failures else "every case holds")
     return 1 if failures else 0

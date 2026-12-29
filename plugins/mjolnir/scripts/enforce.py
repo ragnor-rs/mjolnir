@@ -2794,6 +2794,13 @@ def _the_local_passes(config: Configuration, records: list[Block], command: str,
         return _held_nothing(f"what this machine has already checked could not be read: {error}")
     for record in here:
         result = as_block(kept.get(local_checks.key_of(record)))
+        if result.get("state") == local_checks.PASSED and "reused" in result:
+            return _deny(
+                f"{REPORT_PREFIX} — {ALREADY_GREEN_HERE}: "
+                f"`{_ran(record, command, launchers)}`{_where(record)} passed on this machine at "
+                f"{as_text(result.get('reused'))[:12]}, and nothing it read has changed since "
+                f"({LOCAL_PASS_CITATION}). Go on: commit and push, or edit first. To run it again "
+                f"all the same, `local_checks.py run --check` with the check's name.")
         if result.get("state") == local_checks.PASSED:
             return _deny(
                 f"{REPORT_PREFIX} — {ALREADY_GREEN_HERE}: "

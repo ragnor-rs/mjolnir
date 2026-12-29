@@ -34,6 +34,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [05-s2-code-host.md](schema/05-s2-code-host.md)
   - What a trigger states: the event, the types of it, and the ref
   - What a check watches, and the change that starts only some of them
+  - A check red on the base, and the merges it holds
   - A workflow whose jobs mirror more than one command
   - Several checks in one job, each a named step
   - A command that runs other commands, and the parts its run answers for
@@ -181,6 +182,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 18. The guard on a command the host has already run
   [21-s18-the-guard-on-a-command-the-host-has.md](schema/21-s18-the-guard-on-a-command-the-host-has.md)
   - The checks a push starts, run here before it
+  - A passed result that stands at a later commit
   - What may be guarded, and the two ways a refusal stands down
   - How often an answer that holds the call to nothing is said
 - 19. A command that spends, and the supervision it is refused without
