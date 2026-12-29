@@ -12,6 +12,7 @@ DRAFTS = "drafts"
 DRAFT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 REJECTED = "rejected"
 CORRECTIONS = "corrections"
+CHOICES = "choices"
 FROZEN = "frozen"
 SUBDIR = "research"
 
@@ -41,7 +42,7 @@ def item_dir(store: str, root: str, item: str) -> str:
 FILES = {"plan": "plan.json", "research": "research.md", "implementation": "implementation.md",
          "binding": "binding.json", REJECTED: "rejected.json", "tests": "tests.json",
          "condition": "condition.json", "scenarios": "scenarios.json",
-         CORRECTIONS: "corrections.json", FROZEN: "frozen.json"}
+         CORRECTIONS: "corrections.json", FROZEN: "frozen.json", CHOICES: "choices.json"}
 
 
 def _replace(path: str, text: str) -> None:

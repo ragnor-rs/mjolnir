@@ -407,6 +407,10 @@ def _asked(put: bool = True, offer: bool = False, reading: str = "passing") -> r
     return {"put": put, "offer": offer, "withdrawn": withdrawn, "criteria": criteria}
 
 
+def _with_choice(decide: bool) -> reader.Block:
+    return {**_asked(), "choices": [{"id": "d1", "line": "Name of the file: a.txt", "decide": decide}]}
+
+
 def _hold_the_command(check: Check, where: Path) -> None:
     repo = plants._scratch_repository(str(where))  # noqa: SLF001
     project = plants._scratch_project(str(where), repo, str(where / "store"))  # noqa: SLF001
@@ -544,7 +548,7 @@ def _hold_the_command(check: Check, where: Path) -> None:
                          "startedAt": f"2026-01-01T0{at}:00:00Z"}
                         for at, ended in enumerate(conclusions, 1)]
 
-        def read(*_args: object) -> reader.Block:
+        def read(*_args: object, **_more: object) -> reader.Block:
             held, unread = done_checks.gate_unread(resolved, SLUG, "7", HEAD, host=planted)
             if unread:
                 raise qa.Unreadable(unread)
@@ -602,6 +606,16 @@ def _hold_the_command(check: Check, where: Path) -> None:
                                        host=open_one)
     check("⛔ a design decision nobody settled: the merge is asked for it",
           code == 1 and not open_one.sent and "which name" in str(said.get("reasons")), str(said))
+
+    listed = _Host(green)
+    code, said = ran(listed, [_typed(PLAIN)], verdict=_with_choice(False))
+    check("a choice a role took does not bring the question back, and the reply is handed its line",
+          code == 0 and len(listed.sent) == 1 and said.get("choices") == ["Name of the file: a.txt"],
+          str(said))
+    decided = _Host(green)
+    code, said = ran(decided, [_typed(PLAIN)], verdict=_with_choice(True))
+    check("⛔ a choice the review found to be the person's: the merge is asked for it",
+          code == 1 and not decided.sent and "Name of the file" in str(said.get("reasons")), str(said))
 
     stated("person_on_host")
     on_host = _Host(green)

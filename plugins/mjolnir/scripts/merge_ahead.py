@@ -38,6 +38,7 @@ if str(HERE) not in sys.path:
 import _done_checks as done_checks  # noqa: E402
 import _merge_ahead as ahead  # noqa: E402
 import _merge_record as merge_record  # noqa: E402
+import choices  # noqa: E402
 import config as reader  # noqa: E402
 import critic  # noqa: E402
 import host_checks  # noqa: E402
@@ -232,8 +233,10 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
         waiting: list[reader.Value] = [*pending]
         return {**said, "unready": waiting}, NOT_READY
     try:
-        verdict = qa.asked(resolved, items, root, body, change, head, host, no_item)
-    except (qa.Unreadable, ledger.Unreadable, critic.Unreadable, subprocess.TimeoutExpired) as error:
+        verdict = qa.asked(resolved, items, root, body, change, head, host, no_item,
+                           question=False)
+    except (qa.Unreadable, ledger.Unreadable, critic.Unreadable, choices.Unreadable,
+            subprocess.TimeoutExpired) as error:
         return {**said, "unready": [str(error)]}, NOT_READY
     if not verdict["put"]:
         return {**said, "unready": verdict["withdrawn"]}, NOT_READY
@@ -242,12 +245,17 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
                 for one in reader.as_blocks(verdict.get("criteria"))
                 if one.get("reading") == ledger.FAILING]
     reasons += [f"a design decision nobody settled: {one}" for one in undecided]
+    taken = reader.as_blocks(verdict.get("choices"))
+    reasons += [f"a choice the review found to be the person's: {reader.as_text(one.get('line'))}"
+                for one in taken if one.get("decide") is True]
     reasons += performance_reasons(resolved, root, reader.as_text(read.get("baseRefName")))
     if verdict["offer"]:
         reasons.append("the project has a person check the change before it merges, and no such "
                        "check is recorded at this commit: put the offer `merge_offer.py compose` "
                        "prints")
     noted: list[reader.Value] = [*notes]
+    if taken:
+        said["choices"] = [one.get("line") for one in taken]
     if reasons:
         named: list[reader.Value] = [*reasons]
         return {**said, "reasons": named, "notes": noted}, ASKED
@@ -265,8 +273,9 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
         f"{change} was merged at {head} on the approval given in advance, typed {approval.at}: "
         f'"{approval.words}".',
         "Say with it what the merge question would have carried: the change's address, the issue "
-        "and its title, the runs, each design decision, each criterion held or unread, and what "
-        "the project's merge policy did not find proven, where it states one."]}, ADMITTED
+        "and its title, the runs, each design decision, every line under `choices`, each "
+        "criterion held or unread, and what the project's merge policy did not find proven, where "
+        "it states one."]}, ADMITTED
 
 
 def _parser() -> argparse.ArgumentParser:

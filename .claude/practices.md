@@ -302,6 +302,32 @@ ask; one nothing settles is carried to that ask
 
 Looked up at: https://www.samuelfaj.com/en/blog/when-should-ai-agent-ask-clarifying-question/
 
+## A decision record names the options considered and the one chosen, with its justification
+
+Applies to: the fields of a short decision record
+
+a record of a choice with no other option or no reason is refused
+
+Looked up at: https://adr.github.io/madr/
+
+## An easily reversed design decision is made by who does the work, any other with consultation
+
+Applies to: who makes a design decision
+
+a role takes its recommended option where undoing it is small and complete, and asks the person
+about every other choice
+
+Looked up at: https://www.sec.gov/Archives/edgar/data/1018724/000119312516530910/d168744dex991.htm
+
+## A change's description says why its approach was chosen, its shortcomings and what code hides
+
+Applies to: how a decision its author took reaches the approver
+
+every choice a role took is listed in the pull request with its reason, the other options and what
+undoing it takes
+
+Looked up at: https://google.github.io/eng-practices/review/developer/cl-descriptions.html
+
 ## A merge gate refuses while any one required person answer is unrecorded at the merging head
 
 issue 712: held_to_record reads each person-answered done check before merged beside merge_now,

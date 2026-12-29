@@ -1601,6 +1601,52 @@ def check_every_design_question_cites_the_rejection_rule(tree: Tree) -> list[str
     ]
 
 
+CHOICE_ANCHOR = "a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked"
+CHOICE_CITERS = (
+    "plugins/mjolnir/agents/planner.md",
+    f"{CARRIERS}/implement/SKILL.md",
+    f"{CARRIERS}/implement/references/design-steps.md",
+    f"{CARRIERS}/review/references/diff.md",
+    f"{CARRIERS}/review/references/fix-and-push.md",
+    f"{CARRIERS}/implement/references/ledger.md",
+    f"{CARRIERS}/review/SKILL.md",
+    f"{CARRIERS}/finish/SKILL.md",
+    f"{CARRIERS}/finish/references/open-the-change.md",
+    f"{CARRIERS}/finish/references/merge-ask.md",
+    f"{CARRIERS}/finish/references/merge-policy.md",
+    f"{CARRIERS}/finish/references/evidence-withdrawn.md",
+    f"{CARRIERS}/finish/references/person-on-host.md",
+    f"{CARRIERS}/finish/references/reply.md",
+    f"{CARRIERS}/file-work-item/references/open-questions.md",
+)
+CHOICE_LINE = re.compile(r"^\| \*\*([^*|]+)\*\* \|", re.M)
+
+
+def _choice_lines(tree: Tree) -> list[str]:
+    text = tree.text.get(DESIGN_QUESTION_PART, "")
+    for unit in f"\n{text}".split("\n### "):
+        if anchor(unit.partition("\n")[0]) == CHOICE_ANCHOR:
+            return [str(found[1]) for found in CHOICE_LINE.finditer(unit)]
+    return []
+
+
+def check_every_text_that_takes_or_lists_a_choice_cites_the_test(tree: Tree) -> list[str]:
+    names = _choice_lines(tree)
+    if not names:
+        return [f"{DESIGN_QUESTION_PART}: carries no table of lines under #{CHOICE_ANCHOR}, the one "
+                "statement of when a role takes a choice without asking."]
+    out = [
+        f"{path}: takes or lists a choice and does not cite {DESIGN_QUESTION_PART}#{CHOICE_ANCHOR}, "
+        "the one statement of when a role takes a choice without asking."
+        for path in CHOICE_CITERS
+        if not re.search(rf"03-the-loop\.md#{CHOICE_ANCHOR}(?![\w-])", tree.text.get(path, ""))
+    ]
+    return out + [
+        f"{path}: copies the line `{name}` of the test it cites. Cite it and repeat none of its lines."
+        for path in CHOICE_CITERS for name in names if name in tree.text.get(path, "")
+    ]
+
+
 # The rule check 17 holds, by its anchor in the loop's part, and the texts that put a question one
 # of whose answers ends the work. ⛔ Each cites the rule rather than restating the order.
 ENDING_ANCHOR = "a-question-that-can-end-the-work-is-put-alone-and-before-the-rest"
@@ -1894,6 +1940,8 @@ CHECKS = [
     ("a shared job's step runs its stated command",
      check_a_shared_jobs_step_runs_its_stated_command),
     ("the configuration carries no comment", check_the_configuration_carries_no_comment),
+    ("every text that takes or lists a choice cites the test",
+     check_every_text_that_takes_or_lists_a_choice_cites_the_test),
 ]
 
 
@@ -2915,6 +2963,21 @@ def _plant_a_reference_dropping_the_rejection_rule(tree: Tree) -> Tree:
     return tree
 
 
+def _dropping_the_choice_test(path: str) -> Callable[[Tree], Tree]:
+    return _plant(path, lambda text: text.replace(CHOICE_ANCHOR, "nothing-is-deferred"))
+
+
+def _plant_a_role_copying_the_choice_lines(tree: Tree) -> Tree:
+    path = CHOICE_CITERS[1]
+    tree.text[path] += "\n" + "".join(f"- {name}\n" for name in _choice_lines(tree))
+    return tree
+
+
+def _plant_the_choice_test_with_no_table(tree: Tree) -> Tree:
+    tree.text[DESIGN_QUESTION_PART] = CHOICE_LINE.sub("| a line |", tree.text[DESIGN_QUESTION_PART])
+    return tree
+
+
 def _plant_a_skill_dropping_the_ending_rule(tree: Tree) -> Tree:
     """A role's own file putting a question that can end the work with the citation gone."""
     path = ENDING_CITERS[0]
@@ -3325,6 +3388,12 @@ VIOLATIONS = [
      _plant_a_reference_dropping_the_ending_rule),
     ("every question that can end the work cites the rule", "an ask naming no mark",
      _plant_an_ending_ask_naming_no_mark),
+    *(("every text that takes or lists a choice cites the test", f"{path} dropping the citation",
+       _dropping_the_choice_test(path)) for path in CHOICE_CITERS),
+    ("every text that takes or lists a choice cites the test", "a role copying the lines of the test",
+     _plant_a_role_copying_the_choice_lines),
+    ("every text that takes or lists a choice cites the test", "the test stated with no lines",
+     _plant_the_choice_test_with_no_table),
 ]
 
 
@@ -3412,7 +3481,8 @@ def run(tree: Tree) -> dict[str, list[str]]:
 # The checks whose red must name the file its plant changed, held here rather than read off the
 # message: a plant reddening the check through a message that stopped naming the file it is about
 # asserts the count and not the finding (issue 780).
-RED_NAMES_THE_FILE = frozenset({"every design question cites the rejection rule"})
+RED_NAMES_THE_FILE = frozenset({"every design question cites the rejection rule",
+                                "every text that takes or lists a choice cites the test"})
 PLANTED_LINE = re.compile(r"#.*\bplanted\b")
 
 

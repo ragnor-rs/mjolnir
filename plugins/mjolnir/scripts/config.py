@@ -1700,6 +1700,32 @@ def _mappable_facets(facts: Facts) -> list[str]:
     )
 
 
+def _default_by_order(data: Block, entry: Block, at: str) -> None:
+    if entry.get(DEFAULT_MAP_KEY) is not None:
+        raise ConfigError(
+            f"{at}.{DEFAULT_MAP_KEY}",
+            f"is stated beside `{DEFAULT_FROM_KEY}: {BY_ORDER}`, which takes the first open "
+            "grouping in the stated order and reads no map. Delete one of the two (§ 4.8).",
+        )
+    if entry.get("current") != "stated":
+        raise ConfigError(
+            f"{at}.{DEFAULT_FROM_KEY}",
+            f"is `{BY_ORDER}` while `current` is {entry.get('current')!r}. The tracker marks the "
+            "current grouping there, and a default beside it would be a second answer. Delete "
+            f"`{DEFAULT_FROM_KEY}` (§ 4.8).",
+        )
+    record = as_block(_get(data, "ordering.record"))
+    named = as_text(record.get(GROUPING_ENTRY_KEY))
+    kept_here = record.get("carrier") == "grouping" and (not named or grouping_at(named) == at)
+    if not kept_here or record.get("order") in (None, "none"):
+        raise ConfigError(
+            f"{at}.{DEFAULT_FROM_KEY}",
+            f"is `{BY_ORDER}`, and `ordering.record` states no order between this grouping's "
+            f"values, so none of them is the first. State `ordering.record.order`, or delete "
+            f"`{DEFAULT_FROM_KEY}` (§ 4.8, § 40).",
+        )
+
+
 def _grouping_default(data: Block, facts: Facts, entry: Block, at: str) -> None:
     """§ 4.8's stated default: `default_from` and `default_map`, held together."""
     source, mapping = entry.get(DEFAULT_FROM_KEY), entry.get(DEFAULT_MAP_KEY)
@@ -1717,6 +1743,9 @@ def _grouping_default(data: Block, facts: Facts, entry: Block, at: str) -> None:
             "name, so with no map it describes nothing (§ 4.8).",
         )
     if source is None and mapping is None:
+        return
+    if source == BY_ORDER:
+        _default_by_order(data, entry, at)
         return
     if source is None or mapping is None:
         missing = DEFAULT_FROM_KEY if source is None else DEFAULT_MAP_KEY
@@ -1740,7 +1769,8 @@ def _grouping_default(data: Block, facts: Facts, entry: Block, at: str) -> None:
         raise ConfigError(
             f"{at}.{DEFAULT_FROM_KEY}",
             f"is {source!r}; a default is mapped from a § 4 facet that lists its "
-            f"values, which the surface makes {' | '.join(sources)} (§ 4.8).",
+            f"values, which the surface makes {' | '.join(sources)}, or is "
+            f"`{BY_ORDER}`, the first open grouping in the stated order (§ 4.8).",
         )
     facet = _get(data, f"work_item.{source}") or {}
     if not isinstance(facet, dict) or facet.get("carrier") in (None, "none"):
@@ -2461,6 +2491,10 @@ class Config:
                         "report": "the tracker names the current grouping; read it there (§ 4.8)"}
             return {**answer, "source": "ask",
                     "report": f"`{at}` states no default, so the grouping is asked for (§ 4.8)"}
+        if source == BY_ORDER:
+            return {**answer, "source": BY_ORDER,
+                    "report": f"`{at}.{DEFAULT_FROM_KEY}: {BY_ORDER}` takes the first open grouping "
+                    "in the stated order; `port.py --default-of` reads which it is (§ 4.8)"}
         if from_value is None or not str(from_value).strip():
             return {**answer, "source": "ask",
                     "report": f"`{at}.{DEFAULT_FROM_KEY}` maps from `{source}`, and no "
@@ -5877,6 +5911,7 @@ REF_ABSENT_VALUES = (REF_ABSENT_REFUSE, REF_ABSENT_DEFAULT)
 # facet's values to the grouping's.
 DEFAULT_FROM_KEY = "default_from"
 DEFAULT_MAP_KEY = "default_map"
+BY_ORDER = "order"
 # What each value of that map names: a grouping by its own value, or a position
 # among the groupings the tracker holds open, counted in the tracker's order.
 # ⛔ `value` is the reading where the key is absent, so a project stating nothing

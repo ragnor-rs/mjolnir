@@ -223,6 +223,9 @@ def reply_lines(path: str, digest: str, document: Block, limit: int | None) -> s
     corrections = document.get("corrections")
     if isinstance(corrections, list):
         counts += f", corrections: {len(corrections)}"
+    taken = document.get("choices")
+    if isinstance(taken, list):
+        counts += f", choices: {len(taken)}"
     worker = document.get("worker")
     if isinstance(worker, str):
         counts += f", worker: {worker}"
@@ -488,10 +491,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     worker_findings: dict[str, object] = {"worker": "w1", "findings": [one_finding],
                                           "unestablished": [], "outside": []}
     planned: Block = {"worker": "planner", "findings": [], "unestablished": [], "outside": [],
-                      "corrections": [{"old": "a", "new": "b", "where": "c", "changes": "fact"}]}
+                      "corrections": [{"old": "a", "new": "b", "where": "c", "changes": "fact"}],
+                      "choices": [{"id": "d1", "choice": "a", "taken": "b"}]}
     check("the reply counts the corrections a planner reported, where its report has the list",
           "corrections: 1" in reply_lines("p", "d", planned, None)
           and "corrections" not in reply_lines("p", "d", {"worker": "w1", "findings": []}, None))
+    check("and the choices it took without asking",
+          "choices: 1" in reply_lines("p", "d", planned, None)
+          and "choices" not in reply_lines("p", "d", {"worker": "w1", "findings": []}, None))
     stop: Block = {"hook_event_name": "SubagentStop", "agent_id": "ag5",
                    "agent_type": "mjolnir:researcher", "cwd": "/nowhere",
                    "stop_hook_active": False,

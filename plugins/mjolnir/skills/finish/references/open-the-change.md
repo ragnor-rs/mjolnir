@@ -226,7 +226,10 @@ until it is read.
 touched, which the diff already states better. One paragraph, where one will do. ⛔ It states each
 design decision the route settled or carried after the first edit, in the form
 [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
-gives.
+gives. ⛔ A choice taken by
+[the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+is not one of those decisions: it is listed in its own section below, and the summary does not
+state it as open.
 
 **Where the project reads how much a change can break, the summary ends on that reading**, by
 [`§ 57`](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break).
@@ -258,7 +261,8 @@ mirrors, or for a run
 on the change the host can report unresolved — and the gate refuses the merge while one stands. The
 section carries what the count returned.
 
-**The `Evidence` section is rendered into the body, never written by hand**, by
+**The `Evidence` and `Choices taken without asking` sections are rendered into the body by one
+command, never written by hand**, by
 [`§ 48`](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
 Write the rest of the body to a file first, then:
 
@@ -272,7 +276,8 @@ takes it. The section shows what each planned test showed at the commit, by
 [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened),
 so it is rendered after the commit's tests, checks and scenarios have run, and any later commit
 renders it again. Where the item keeps a ledger, its readings are taken later by the reviewing role,
-which renders the section again.
+which renders the section again. ⛔ A body that leaves a recorded choice out is refused before the
+change opens.
 
 The body goes through the outward check before it is written, which is
 [`§ 14`](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s

@@ -17,7 +17,7 @@ SCRIPTS: dict[str, tuple[str, ...] | None] = {
     "ledger.py": ("read", "path", "form"),
     "critic.py": ("form",),
     "approach.py": ("decide", "form", "read"),
-    "research.py": ("decide", "form", "path", "read", "corrections"),
+    "research.py": ("decide", "form", "path", "read", "corrections", "choices"),
 }
 
 # The planner's scripts: every read a worker may run, and the commands whose writes land in
@@ -30,7 +30,7 @@ PLANNER_SCRIPTS: dict[str, tuple[str, ...] | None] = {
     **SCRIPTS,
     "boundary.py": ("read", "env", "write"),
     "research.py": ("decide", "form", "path", "read", "write", "draft", "corrections",
-                    "correction"),
+                    "correction", "choices", "choice", "drop-choice"),
     "practices.py": ("decide", "form", "check", "read", "keep", "questions", "list", "show"),
 }
 

@@ -77,6 +77,7 @@ class Proof:
     refusals: tuple[str, ...] = ()
     tree: str = ""
     notes: tuple[str, ...] = ()
+    choices: tuple[dict[str, object], ...] = ()
 
     def declined(self) -> tuple[str, ...]:
         return tuple(row.test for row in self.scenarios if not row.owed)

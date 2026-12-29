@@ -161,7 +161,7 @@ def _published(root: str, remote: str, branch: str) -> str:
     raise test_plan.Unreadable(f"no commit of `{branch}` is here to read")
 
 
-def hold_what_was_shown(args: _Arguments, resolved: config.Config) -> str:
+def hold_what_was_shown(args: _Arguments, resolved: config.Config) -> dict[str, str]:
     import _record_store as record_store  # noqa: PLC0415
     import proof  # noqa: PLC0415
     import qa  # noqa: PLC0415
@@ -178,7 +178,7 @@ def hold_what_was_shown(args: _Arguments, resolved: config.Config) -> str:
         raise Refused(f"what the change's tests showed: {error}") from None
     if proven.refusals:
         raise Refused(proof.refused(proven))
-    return qa.section(answers, proven)
+    return qa.sections(answers, proven)
 
 
 def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
@@ -264,7 +264,7 @@ def prepared(args: _Arguments,
         raise Refused(f"the body file could not be read: {error}") from None
     import qa  # noqa: PLC0415
 
-    apart = qa.differs(body, shown)
+    apart = qa.apart(body, shown)
     if apart:
         raise Refused(apart)
     try:

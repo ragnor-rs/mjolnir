@@ -587,7 +587,7 @@ work_item:
     closed_by: orderer           # required when a grouping is carried; one of § 4.2's writers
     ref_prefix: "release/"       # when a ref is named after the grouping's own value
     ref_absent: refuse | default # with ref_prefix; what a value with no branch is cut from
-    default_from: priority       # under `current: stated` only; a § 4 facet that lists its values
+    default_from: priority       # under `current: stated` only; a § 4 facet that lists its values, or `order`
     default_map: {}              # that facet's value -> this grouping's value; with default_from
     default_by: value | position # with default_map; what each of its values names; value when absent
     absent_reason: "…"           # required when carrier is none
@@ -638,7 +638,8 @@ procedure that guessed the current grouping under `stated` would put a new item 
 it picked, and a grouping is the one field whose wrong value is invisible on the item itself.
 
 **A stated grouping may have a default the project maps from another facet, and that map is the
-project's answer rather than a guess.** `default_from` names the facet and `default_map` carries
+project's answer rather than a guess.** `default_from` names the facet, or is `order`, which the
+last of these paragraphs states and which takes no map. `default_map` carries
 one entry per value of it, so a project whose release scope follows the tier writes that rule once
 instead of having it asked for on every item. The value is decided in one order, and a role reads
 it through `config.py --grouping-default` rather than applying the map itself:
@@ -648,6 +649,9 @@ it through `config.py --grouping-default` rather than applying the map itself:
 | a value given on the request | that value, whatever the map says | that it was given |
 | no value given, and the source facet's value is a key of the map | the map's value | the rule: which facet, which value, which entry |
 | no value given, and the source value is missing or not a key of the map | nothing until a person answers | that it was asked for, and why the map did not answer |
+| no value given, and `default_from` is `order` | the first open grouping in the stated order, or nothing until a person answers | which one it is and why, or why it was asked for |
+
+The bullets below are the map's:
 
 - **Only under `current: stated`.** A `discoverable` grouping is named by the tracker, and a map
   beside it would be a second answer free to disagree with the first, so the reader refuses it.
@@ -684,6 +688,22 @@ order above and counts the position only where the map answers:
   open groupings went unread.
 - `config.py --grouping-default` answers `position` with the position and no value, the reader
   holding no tracker to count in.
+
+**`default_from: order` takes the first open grouping, and reads no facet and no map.** A project
+that works its groupings one after another states it once, and a new item goes into the one being
+worked on. A role reads it through `port.py --default-of`:
+
+- **It stands alone.** The reader refuses `default_map` or `default_by` beside it, any `current` but
+  `stated`, and a project whose `ordering.record` is not kept in this grouping or states no order
+  between its values (§ 40).
+- **The order is the tracker's own where it places every open grouping**, and the record's
+  `sequence` otherwise, matched by value or name with case set aside.
+- **The grouping is asked for, with the reason**, where an open one is missing from the order, where
+  the open groupings or the first one's items went unread or were cut by a page bound, and where
+  every item of the first one is closed, since a new item would hold a finished grouping open. ⛔ The
+  next one in the order is never taken instead.
+- **One with no items yet is taken**: it is new and not finished.
+- **None open is a stop**, as under a position.
 
 **`closed_by` is [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s writer argument one
 level up: a role that closes a grouping is refused where this is not the writer that role asks

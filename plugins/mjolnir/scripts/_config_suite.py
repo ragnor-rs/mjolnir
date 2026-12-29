@@ -37,8 +37,8 @@ from config import (  # noqa: E402
     ABSENT_FACET_CARRIERS, ABSENT_REASON_CLAUSE, ADDENDUM, ADMITTED, ADVANCE_DEFAULT_HOLDS,
     ADVANCE_OUTCOMES, ADVANCE_RELEASES, ADVANCE_REQUIRES, ADVANCE_UNREPORTED, AFTER_VERIFIED,
     ANY_REF, ARTIFACTS_DIR, ASK, ASSERTS_ITSELF, ASSIGNEE_CHECK, BLOCKERS_CHECK, BORDERLINE_ASKS,
-    BOUND_ANSWERERS, BRANCH_RULES_PATH, BUILT_CHECK_KEY, BUILT_CHECK_POINTS_PATH, BY_POSITION,
-    BY_VALUE, CARRIER_DIR, CHAT_BLOCK, CHAT_KIND_PATH, CHAT_STREAM, CLASSIFICATION_KEY,
+    BOUND_ANSWERERS, BRANCH_RULES_PATH, BUILT_CHECK_KEY, BUILT_CHECK_POINTS_PATH, BY_ORDER,
+    BY_POSITION, BY_VALUE, CARRIER_DIR, CHAT_BLOCK, CHAT_KIND_PATH, CHAT_STREAM, CLASSIFICATION_KEY,
     CLEARS_AT_KEY, CLOSE_OUT_ROLE, CODE_ROOT_RUNS_NOTHING, COMMAND_PLACEHOLDER, COMMAND_ROOTS,
     COMMAND_ROOT_KEYS, COMMAND_ROOT_REF, COMMITTED_ROLE, COMMIT_RULE_FLAG, COMMIT_THIRD,
     CONFIG_PATH, Config, DECLARED, DEFAULT_BY_KEY, DEFAULT_FROM_KEY, DEFAULT_MAP_KEY,
@@ -4965,6 +4965,9 @@ def self_test() -> int:
                                          "entry": f"{GROUPING_KEY}.{DEFAULT_MAP_KEY}"}
           and "a-hotfix-scope" in _text_at(mapped_default, "report"),
           f"answered {mapped_default!r}")
+    said_of_a_typo = _refusal_said(_a_stated_default(_a_valid_example(), default_from="ordre"))
+    check("a default read from no facet is refused naming `order` among what it takes",
+          f"`{BY_ORDER}`" in said_of_a_typo, said_of_a_typo)
     no_default = _a_stated_default(_a_valid_example(), default_from=_ABSENT,
                                    default_map=_ABSENT)
     asked_default = _resolve(no_default, EXAMPLES, default_facts, False).grouping_default(
@@ -4992,6 +4995,14 @@ def self_test() -> int:
         _a_stated_default(_a_valid_example(), default_by=BY_VALUE), EXAMPLES,
         default_facts, False,
     ).grouping_default(from_value="High")
+    by_order = _resolve(_an_order_default(_a_valid_example()), EXAMPLES, default_facts, False)
+    in_order = by_order.grouping_default()
+    check("a default by order answers its source and no value, naming what reads it",
+          (in_order["source"], in_order["value"]) == (BY_ORDER, None)
+          and "--default-of" in _text_at(in_order, "report"), f"answered {in_order!r}")
+    in_order = by_order.grouping_default(given="another-scope")
+    check("a grouping given on the request wins over a default by order",
+          (in_order["source"], in_order["value"]) == ("given", "another-scope"), f"answered {in_order!r}")
     check("a map stated as names reads as one with no `default_by`",
           (named_default["source"], named_default["value"]) == ("map", "a-scope"),
           f"answered {named_default!r}")
@@ -8173,6 +8184,21 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          f"{GROUPING_KEY}.{DEFAULT_MAP_KEY}",
          lambda data: _a_stated_default(data, default_by=BY_POSITION,
                                         default_map={"High": "a-scope"})),
+        ("a default by order beside a map", f"{GROUPING_KEY}.{DEFAULT_MAP_KEY}",
+         lambda data: _an_order_default(data, default_map={"High": "a-scope"})),
+        ("a default by order beside a map's reading", f"{GROUPING_KEY}.{DEFAULT_BY_KEY}",
+         lambda data: _an_order_default(data, default_by=BY_POSITION)),
+        ("a default by order where the tracker marks the current grouping",
+         f"{GROUPING_KEY}.{DEFAULT_FROM_KEY}",
+         lambda data: _an_order_default(data, current="discoverable")),
+        ("a default by order with no order stated", f"{GROUPING_KEY}.{DEFAULT_FROM_KEY}",
+         lambda data: _an_order_default(data, order="none")),
+        ("a default by order where the order of work is kept in no grouping",
+         f"{GROUPING_KEY}.{DEFAULT_FROM_KEY}",
+         lambda data: _an_order_default(data, record={"carrier": "none",
+                                                      "absent_reason": "no order is kept"})),
+        ("a default by order on a grouping the order is not kept in",
+         f"{GROUPING_KEY}.one-scope.{DEFAULT_FROM_KEY}", _an_order_on_the_other_grouping),
         ("a carrier outside its alternation", "work_item.type.carrier",
          at("work_item.type.carrier", "telepathy")),
         # § 6's per-role block, one plant per arm. ⛔ The scalar arm is the
@@ -15124,6 +15150,27 @@ def _a_stated_default(data: Block, *, priority: Value = None,
         **overrides,
     }
     node[ONE_GROUPING] = _stated(entry)
+    return data
+
+
+def _an_order_default(data: Block, *, order: str = "stated", record: Block | None = None,
+                      default_map: Value = None, default_by: Value = None,
+                      current: str = "stated") -> Block:
+    _a_stated_default(data, default_from=BY_ORDER, default_map=default_map or _ABSENT,
+                      default_by=default_by or _ABSENT, current=current)
+    kept: Block = {"carrier": "grouping", GROUPING_ENTRY_KEY: ONE_GROUPING, "order": order,
+                   "dir": "/somewhere/outside"}
+    if order == "stated":
+        kept["sequence"] = ["a-hotfix-scope", "a-scope"]
+    as_block(data["ordering"])["record"] = record or kept
+    return data
+
+
+def _an_order_on_the_other_grouping(data: Block) -> Block:
+    _an_order_default(_two_groupings(data))
+    _two_groupings(data)
+    as_block(_get(data, f"{GROUPING_KEY}.one-scope"))[DEFAULT_FROM_KEY] = BY_ORDER
+    as_block(as_block(data["ordering"])["record"])[GROUPING_ENTRY_KEY] = "another-scope"
     return data
 
 

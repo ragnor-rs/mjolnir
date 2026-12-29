@@ -24,6 +24,12 @@
 |---|---|---|---|
 | 108 | Whether the configuration repeats the links the documents state | **A governed document needs no row, and its links are read from its text.** A row for every document, held against the text both ways as (46) has it, makes most of the configuration a copy of links measured from the text, none of them chosen as a restriction. A row stays for a document a project restricts, held both ways, and it may leave `derived_from` out. An unreachable document and a broken link still fail. This goes against (46), and two things are lost: adding a document or a link is no deliberate edit of the configuration, so a link nobody intended is reported only where its document keeps a row; and no row records what a document was written from | [schema § 38 → The two edges](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced) |
 
+### 109. Which design choices a role takes without asking
+
+| # | Question | Ruling | Outcome lives in |
+|---|---|---|---|
+| 109 | Which design choices a role takes without asking | **A role takes its recommended option where the choice is easy to undo, and lists it in the change; a new issue may go into the first open milestone unasked.** Product behaviour, public text, spending and releases are still asked about. A question for every choice stops the work for an answer that is nearly always the recommended option. It is not always that one, so what is taken is recorded with its other options, listed, read again by the review and named in the merge question. It is never kept as the person's answer. A listed choice does not hold a merge the project's policy admits, and the reply after that merge lists it. A project turns the milestone default on by a setting | [schema § The loop](../../plugins/mjolnir/config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked), [schema § 4.8](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) |
+
 ### Where a ruling stands against a stated counter-argument
 
 - **(8) is a choice and not procedure.** The argument against configuring it is that a project would
