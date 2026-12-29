@@ -32,8 +32,8 @@ answer's `additionalContext` is named back exactly by the session it opens
 that enters a tree, is named back by the session that just entered one
 (2026-10-24). A `UserPromptSubmit` answer's `additionalContext`, and that of a
 `SessionStart` a compaction fires, inside a turn or between two, are named back by
-the reply that follows (2026-12-29). The channel that reaches the writer before the
-writing is the only one that can carry a rule, and these are it.
+the reply that follows. The channel that reaches the writer before the writing is
+the only one that can carry a rule, and these are it.
 
 ⛔ **A rule scoped to the tree is handed again at the moment the session enters
 one, and the claim that said it could not be is the defect this corrects.** *A

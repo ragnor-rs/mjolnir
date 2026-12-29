@@ -40,14 +40,11 @@ failure mode. What is held per rule is the assertion — the self-test runs its 
 anchor, and asserts that a rule it cannot read leaves the others loaded.
 
 **A context past the harness's limit does not arrive.** The harness puts one hook's context into the
-window whole up to 10,000 characters; past that it saves the text to a file and shows a preview of
-about 2,000. It was measured on 2026-12-22 on Claude Code 2.1.355 with a probe plugin: 10,000
-arrived and 10,001 did not, the count is of characters and not bytes, and two hooks of 6,000 on one
-event both arrived, so the limit is each registration's own. One registration for every rule printed
-about 12,000. In [the range measured](../configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#how-many-calls-a-request-carries),
-every one of this repository's sessions that made a request, those begun earlier and resumed in it
-included, read the register table and none of the rules after it, while the self-test, asserting
-what the script prints, was green. So the opening event registers the script once per scope, and the
+window whole up to 10,000 characters, counted in characters and not bytes; past that it saves the
+text to a file and shows a preview of about 2,000. The limit is each registration's own, so two
+hooks of 6,000 on one event both arrive. One registration for every rule would pass it: a session
+would read the register table and none of the rules after it, while the self-test, asserting what
+the script prints, stayed green. So the opening event registers the script once per scope, and the
 run asserts that each registered call is under the limit with a long tree path in it, that each
 prints its own scope's rules from the command line on, that the scopes together carry each rule
 once, and that a carrier missing any registration is red. The limit asserts delivery and is no size
@@ -61,34 +58,30 @@ matcher would fire on every shell call in the session and still satisfy a check 
 whether the event named this script, so the suite finds the entry **by its matcher** and requires
 that one to call it.
 
-The events were chosen by three probes, each with a random token no session could otherwise know.
-A `Stop` answer's `systemMessage` was written to the transcript, rendered to the person, and
-**absent from the next request** — so a register reported after a reply changes no text. A
-`SessionStart` answer's `additionalContext` was **named back exactly** by the session it opened. A
-`PostToolUse` answer's `additionalContext`, on the tool that enters a tree, was named back by the
-session that had just entered one, with the tree the harness reported in it. Only the channel that
-reaches a writer before the writing can carry a rule.
+Only the channel that reaches a writer before the writing can carry a rule. A `Stop` answer's
+`systemMessage` is written to the transcript and rendered to the person, and is **absent from the
+next request**, so a register reported after a reply changes no text. A `SessionStart` answer's
+`additionalContext` reaches the session it opens. A `PostToolUse` answer's `additionalContext`, on the
+tool that enters a tree, reaches the session that has just entered one, with the tree the harness
+reported in it.
 
 The rows are rendered as a table because the cells have to be delimited: rendered as
-`- Property — required. Not: forbidden`, a session read the last row's third cell as running into
-the paragraph after it and quoted the splice back as the rule.
+`- Property — required. Not: forbidden`, a session reads the last row's third cell as running into
+the paragraph after it and quotes the splice back as the rule.
 
 The tree rule — [schema § 10 → What a session standing in a tree can
 run](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run) — is handed over
 again when the session enters a tree. Entering is a **tool call**, so `PostToolUse` matched on it
 fires then, and the payload carries the tree in `cwd` and in `tool_response.worktreePath`. The
-opening event alone does not reach the moment the rule is live: across 25 sessions in this
-project's session store handed the tree rule by it, **not one was standing in a tree when it
-arrived**; 19 of the 24 that were not the probe session had a call refused as unverifiable in their
-tree, 52 refusals in all, each session's first one 134 to 1,030 transcript entries after the rule
-and after the session had entered a tree. So the closing sentence is a function of where the
-session is standing, not a constant.
+opening event alone does not reach the moment the rule is live: a session opens in the shared
+checkout and enters its tree later, by when the rule is far behind it. So the closing sentence is a
+function of where the session is standing, not a constant.
 
 `WorktreeCreate` is not the carrier. It fires on the same operation, but `additionalContext` is not
 a valid shape in its output, and the invalid answer **fails the worktree creation outright**,
 leaving the session in the checkout. A hook that loads a rule must not be able to stop the work;
 and that event's payload predates the tree, naming the checkout as `cwd` and the new tree by name
-alone. `CwdChanged` did not fire on entering one at all.
+alone. `CwdChanged` does not fire on entering one at all.
 
 Every rule reaches every session, including the ones the tree rule is not live for yet; where the
 session is standing decides the sentence, never whether the table arrives. It is read off the
@@ -111,24 +104,13 @@ for a compaction, inside a turn or between two. It is silent where the session h
 the project states no configuration, for a subagent, and on anything it cannot read. It always ends
 with exit 0: exit 2 on `UserPromptSubmit` rejects what the person typed.
 
-It was read live on 2026-12-29 on Claude Code 2.1.355, in headless sessions of a scratch repository
-with a copy of the plugin. A made-up word stood in the copy's table, another in the table read after
-a compaction, and the hook that hands the table over was taken out, so the words could reach a
-session through the reminder alone.
+The text stands before the reply in each case: beside a typed message, between a background task's
+notification and the reply it starts, and after a compaction inside a turn, where the session goes
+on with no prompt.
 
-| Session | What the reply named |
-|---|---|
-| a typed message, with a claim held | the word |
-| the turn a background command's end started | the word, the reminder standing again before that turn's reply |
-| `/compact`, then a typed message | the word of the message's reminder; the compaction's stood before the prompt |
-| a compaction inside a turn that read four files | the compaction's word, with no prompt after it |
-| a typed message, with no claim held | none |
-| a typed message, in a project with no configuration | none |
-
-It costs one process for each prompt and each compaction, and none for a tool call. Over 20 runs
-each, alternating on one busy machine, it took a median of 72 ms of processor time and 86 ms in all,
-beside 40 ms and 47 ms for the run log's hook on the same event, which runs in parallel with it. It
-parses no configuration and loads no configuration reader, which the run asserts.
+It costs one process for each prompt and each compaction, and none for a tool call. On
+`UserPromptSubmit` it runs in parallel with the run log's hook. It parses no configuration and loads
+no configuration reader, which the run asserts.
 
 The run holds four properties, each by one function that passes on the real reminder and reddens on
 a planted one: every moment gets it, none is given where none is due, no line is copied, and no
@@ -148,9 +130,9 @@ failure of it blocks.
   [#87](https://github.com/ragnor-rs/mjolnir/issues/87)'s ruling.
 - **The reminder judges no reply.** Whether a message was a side question is the session's to say.
   How often replies open with the header is read by `session_figures.py openings`, over a range.
-- **A session keeps the hooks it started with.** One already open when the reminder lands is not
-  reminded. One opened later over a checkout moved back to a loader without `--remind` has its
-  prompts rejected, that loader ending with exit 2 on an argument it does not know.
+- **A session keeps the hooks it started with**, so an edit to them reaches the sessions started
+  after it. One opened over a checkout whose loader has no `--remind` has its prompts rejected, that
+  loader ending with exit 2 on an argument it does not know.
 - **Nothing is handed over when a session *leaves* a tree.** After an exit the live sentence names
   a tree the session has left, so the rule reads as live where it no longer is. That is the safe
   direction: the cost is one plain command per call where a chain was possible, against a refused

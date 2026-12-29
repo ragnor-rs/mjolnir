@@ -2426,7 +2426,6 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/13-the-rules-loaded-rather-than-checked.md"
       may_name:
-        - "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
