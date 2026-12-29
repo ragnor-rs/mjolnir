@@ -12,7 +12,7 @@ others is not established:
 | Suite | When it asserts less |
 |---|---|
 | `plugins/mjolnir/scripts/destinations/_file_suite.py` | run as the root user |
-| `plugins/mjolnir/scripts/_claim_suite.py` | `lsof` is not installed |
+| `plugins/mjolnir/scripts/_claim_suite.py` and `_claim_suite_trees.py` | `lsof` is not installed |
 | `plugins/mjolnir/scripts/_prune_suite.py` | the user can read a directory whatever its mode |
 | `plugins/mjolnir/scripts/_configure_suite.py` | `git init` fails, or `tools/check_no_project_names.py` is not in the tree |
 | `plugins/mjolnir/scripts/_port_suite.py` | the configured tracker kind cannot be made to fail |

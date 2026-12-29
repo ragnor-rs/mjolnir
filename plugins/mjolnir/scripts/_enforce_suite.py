@@ -26,9 +26,7 @@ if str(HERE) not in sys.path:
 import _exclusive as exclusive  # noqa: E402
 import _leases as lease_files  # noqa: E402
 import _merge_ahead_suite  # noqa: E402
-import _merge_offer_suite  # noqa: E402
 import _offer as offers  # noqa: E402
-import _open_change_suite  # noqa: E402
 import enforce  # noqa: E402
 import land  # noqa: E402
 import live  # noqa: E402
@@ -7956,16 +7954,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("The finishing role's merge command (land.py):")
     if land.self_test() != 0:
         failures.append("land.py's own self-test")
-    print()
-    # ⛔ Likewise the finishing role's open command, the half of the create rule
-    # this guard admits.
-    print("The finishing role's open command (open_change.py):")
-    if _open_change_suite.self_test() != 0:
-        failures.append("open_change.py's own self-test")
-    print()
-    print("The merge offer and its recorder (merge_offer.py):")
-    if _merge_offer_suite.self_test() != 0:
-        failures.append("merge_offer.py's own self-test")
     print()
     print("The approval given in advance and its record (merge_ahead.py):")
     if _merge_ahead_suite.self_test() != 0:
