@@ -85,15 +85,15 @@ Each piece of evidence is bound to what produced it:
 | `files` | each file of the criterion's test, with a digest of what it held when it ran |
 | `commands` | the test's command as it was run, with its exit status and the tail of its output |
 | `taken` | when, in UTC |
+| `inputs` | what the run read, or why that is not known; absent from evidence kept before inputs were |
+| `run` | the environment, the executed count, the skips and the § 16 lines, where the command ran in the environment a QA reading runs in, so [§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#one-run-for-the-ledger-and-the-reading) can read it off |
 
-⛔ **Evidence taken at any other state reads `stale`, never as the state it recorded.** A reading
-compares the binding against the tree and the configuration as they are now. Stale is a reading,
-not a stored state: the file keeps what the commands said and when, and the reading says it no
-longer describes this tree. A commit made after the evidence makes it stale too, even where the
-commit holds exactly what the evidence ran over. That is deliberate: what was tested and what is
-about to merge have to be read as one state, and the commit is the moment they could stop being
-one. Evidence moved onto another criterion, or kept under a criterion whose wording changed, is
-refused rather than read: it answered a different question.
+⛔ **Evidence taken at any other state reads `stale`, never as the state it recorded**, unless it
+passed and [none of its inputs changed](#evidence-held-at-a-later-commit-and-what-its-inputs-are). A
+reading compares the binding against the tree and the configuration as they are now. Stale is a
+reading, not a stored state: the file keeps what the commands said and when, and the reading says it
+no longer describes this tree. Evidence moved onto another criterion, or kept under a criterion
+whose wording changed, is refused rather than read: it answered a different question.
 
 Evidence over a tree that changed while its commands ran is refused and nothing is recorded,
 because it describes no one state. ⚠️ Three things fall outside the binding. A file the repository
@@ -103,6 +103,49 @@ records `passing` on fresh evidence, and defeating that is the command's own
 [§ 17](20-s17-the-local-verdict-and-the-conditions.md#what-a-pass-does-not-prove-and-the-command-that-defeats-a-stale-one) `invalidate`, run as
 one of the recorded commands. [§ 28](31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)'s private
 file is outside the configuration digest, so moving a value into it stales nothing.
+
+### Evidence held at a later commit, and what its inputs are
+
+⛔ **Passing evidence holds at a later commit where its inputs are known and none of them changed.**
+Both trees are clean: evidence taken over uncommitted work, or read over it, does not hold. The
+answer names the commit the evidence was taken at and the commit it holds at, and no command is run.
+Evidence that is stale names each input that changed, or why its inputs are not known. ⛔ Failing
+evidence never holds at another commit.
+
+| input | what is bound |
+|---|---|
+| each file the run read, and every empty file of the tree | a digest of what it held. The configuration file is one where the run read it |
+| the criterion's test and its command | the test's files, and the command word for word |
+| the tree's list of tracked files | the paths, their modes and each link's target. A file added, removed or renamed makes every criterion stale, since a run cannot show which names it looked for and did not find |
+| the platform, and each program the command names | the bytes of the program the run found, on the `PATH` it was handed or, where none was, on the shell's own |
+| each configuration key the carrier applies to the run | `environment.inherits`, `deploy`, `live_guard.session_tools` and `live_guard.local_names`, each by itself |
+| what the role adds | a file with `--input` and a configuration key with `--key`. Both only add |
+
+**What a run read is observed, never taken from a list.** Before the command, the carrier sets the
+access time of each file of the tree back before its last change. After it, a file whose access time
+moved was read. The carrier first reads one file itself, and where that moves nothing the inputs are
+not known. One thing cannot be observed, so the role states it with `--self-contained`: ⛔ **the
+command starts everything it drives, builds it from the tree, keeps nothing from an earlier run and
+clones no file.** It is said only where it is true, and the QA critic judges it.
+
+⛔ **Inputs that are not known leave the evidence stale after any commit.** They are not known where:
+
+- the record keeps none, or nobody made that statement;
+- the evidence was taken over uncommitted work;
+- the file system does not record that a file was read, or a time could not be set;
+- another observed run was going on in the same tree;
+- the run read a file git ignores, or one that a link git ignores leads to. Pytest's own cache is
+  allowed, except where an option such as `--lf` chooses the cases by it;
+- the run read git's own files, such as `HEAD` or the index, or a compiled Python file git tracks;
+- the run did not open its own test, or read no other file of the tree;
+- the command reaches an environment a deploy or a live session does;
+- the tree holds a submodule or another work tree, or over 50,000 files;
+- a configuration key above is private or could not be read.
+
+⚠️ **Four changes are not seen**, so a command that depends on one is not stated self-contained, or
+names it with `--input`: a file asked only for its size, its time or whether it exists; a file
+outside the tree, an installed package among them; a file cloned rather than read; and the value of
+an environment variable.
 
 ### The test a criterion is read by, and the context that writes it
 
@@ -209,7 +252,7 @@ critic's pass over it. `record` runs the confirmed test, or the check, in the tr
 back and takes the state from its exit code. `uncover` refuses a blank reason. `iterate` counts.
 `read` reports
 every criterion's reading at the tree's state now and exits zero only where every criterion is
-`passing` on fresh evidence or `uncovered` with a reason; a ledger that does not hold to the format
+`passing` on evidence that holds or `uncovered` with a reason; a ledger that does not hold to the format
 exits as unreadable rather than as open. `path` says where the item's ledger is kept, and `form`
 prints the format. Whether a test encodes its criterion is the test critic's reading, and whether a
 criterion truly has no test form is the person's to dispute. The carrier holds neither: it holds

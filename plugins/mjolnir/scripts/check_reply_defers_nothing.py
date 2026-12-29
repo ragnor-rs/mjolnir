@@ -1394,7 +1394,7 @@ def goal_reading(cwd: str, transcript: str | None = None,
                               f"handed back ({GOAL_CITATION})."}
         kept = ledger.load(path, item)
         now = ledger.binding(cwd, ledger.config_digest(resolved))
-        read = ledger.read(kept, now)
+        read = ledger.read(kept, now, ledger.Later(cwd, resolved, os.environ.get("PATH")))
     except Exception as error:  # noqa: BLE001 -- every reader failure is the same report
         if not named:
             return {}
@@ -2895,6 +2895,37 @@ def _goal_suite() -> int:
     check("_id_runs spans three or more and leaves pairs and strays as they are",
           _id_runs(["c2", "c3", "c4", "c5", "c9", "c10", "x"]) == "c2–c5, c9, c10, x",
           _id_runs(["c2", "c3", "c4", "c5", "c9", "c10", "x"]))
+
+    held_root, held_path, held_digest = project("held", condition)
+    ledger.init(held_path, "7", ["the export carries the field"])
+    ledger.classify(held_path, "7", "c1", ledger.CHECK_FORM, "cat a.txt", "the suite")
+
+    def committed(name: str, text: str) -> None:
+        import subprocess  # noqa: PLC0415
+
+        (Path(held_root) / name).write_text(text, encoding="utf-8")
+        for command in (["add", "-A"], ["commit", "-q", "-m", name]):
+            subprocess.run(["git", "-C", held_root, *command], check=True, capture_output=True)
+
+    committed("unread.txt", "nothing reads it\n")
+    held_config = reader.load(held_root)
+    ledger.record(held_path, "7", "c1", held_root, held_digest, resolved=held_config,
+                  stated=ledger.Stated(self_contained=True))
+
+    def held_and_quiet(turn: str) -> tuple[bool, bool]:
+        by_ledger = ledger.read(ledger.load(held_path, "7"), ledger.binding(held_root, held_digest),
+                                ledger.Later(held_root, held_config, os.environ.get("PATH")))
+        return by_ledger["holds"] is True, ask(held_root, turn) == {}
+
+    kept_evidence = reader.as_block(reader.as_blocks(ledger.load(held_path, "7")["criteria"])[0]
+                                    .get("evidence"))
+    known = "unknown" not in reader.as_block(kept_evidence.get("inputs"))
+    committed("unread.txt", "nothing reads this either\n")
+    check("evidence whose inputs a later commit left alone is answered as the ledger reads it",
+          held_and_quiet("h1") == (known, known), (known, held_and_quiet("h2")))
+    committed("a.txt", "two\n")
+    check("⛔ and evidence whose input a later commit changed blocks the stop, as the ledger reads "
+          "it", held_and_quiet("h3") == (False, False), held_and_quiet("h4"))
 
     Path(path).write_text("{ not a ledger", encoding="utf-8")
     broken = ask(root, "g6")

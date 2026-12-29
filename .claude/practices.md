@@ -384,7 +384,34 @@ a first pass
 
 Looked up at: https://playwright.dev/docs/test-retries
 
+## What a reused test result depends on is read from the files its run opened, not from a list alone
+
+Applies to: reusing a recorded test result
+
+issue 1014: a criterion's inputs are observed in its recorded run, and stated ones only add to them
+
+Looked up at: https://gittup.org/tup/manual.html
+
+## Access times find a run's inputs only where a probe first shows that a read is recorded
+
+Applies to: finding a command's inputs from access times
+
+issue 1014: the times are set back first; a failed probe, or a second observed run in the tree,
+gives inputs that are not known
+
+Looked up at: https://raw.githubusercontent.com/brushtechnology/fabricate/master/fabricate.py
+
+## An access time is set earlier than the modification time before a run that is to be observed
+
+Applies to: finding a command's inputs from access times
+
+issue 1014: relatime does not record a read otherwise
+
+Looked up at: https://man7.org/linux/man-pages/man2/mount.2.html
+
 ## A recorded test result counts only for the commit it was taken at, and a later push voids it
+
+Applies to: the test results a change owes, not a criterion's evidence
 
 issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host
 

@@ -25,7 +25,10 @@ the merge ask and the merge policy, and only to withhold them: a green pass here
 
 The suite's cases are real repositories with a bare remote on disk. A check is shown to be not
 started by a marker file it would have written, and checks sharing one place to be apart by the
-times they wrote.
+times they wrote. In this repository the suite also reads the project's own configuration, and
+asserts that every command block of the roles that starts the full pass takes a place in the line
+kept for it, whatever the block starts it with, and that a single check and a search for the text
+take none.
 
 `tools/local_python.py --self-test` runs in the `Local Python` workflow. It is this repository's
 own `host.local_environment`: it reads the interpreter's version out of `.python-version` and the

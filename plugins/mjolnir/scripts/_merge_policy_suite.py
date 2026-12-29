@@ -601,6 +601,35 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    closes_none.get("admits") is False and "no item" in why(closes_none, "bundle"),
                    why(closes_none, "bundle"))
 
+        def two_passes(earlier: reader.Block, **said: reader.Value) -> reader.Block:
+            made = _a_bundle()
+            reader.as_block(made["confirmed"]).update({
+                "judged": [{"id": "c1", "digest": DIGEST}],
+                "earlier": [{**reader.as_block(earlier["confirmed"]), **said,
+                             "judged": [{"id": "c2", "digest": DIGEST}]}]})
+            return made
+
+        _store_with(scratch, "agent-first", head=OTHER)
+        held_answer: reader.Block = {**_held_answer(), "criteria": [
+            {"id": "c1", "reading": "passing"},
+            {"id": "c2", "reading": "passing", "held_from": OTHER}]}
+        both = decided(bundle=two_passes(_a_bundle("agent-first", OTHER)), answer=held_answer)
+        check_that("a bundle resting on two recorded passes, each at its own head, is admitted",
+                   both.get("admits") is True, str(both.get("fell_back")))
+        check_that("and its record names both critics and what is held from the earlier commit",
+                   "critic agent-1, agent-first;" in record_answer(both)
+                   and f"c2 from {OTHER[:12]}" in record_answer(both), record_answer(both))
+        for name, earlier in (("names an agent nothing recorded", _a_bundle("agent-nobody", OTHER)),
+                              ("names no agent", _a_bundle(None, OTHER)),
+                              ("was recorded at another head", _a_bundle("agent-first", HEAD))):
+            got = decided(bundle=two_passes(earlier), answer=held_answer)
+            check_that(f"⛔ one whose earlier pass {name} falls back",
+                       got.get("admits") is False and why(got, "critic") != "", str(got))
+        got = decided(bundle=two_passes(_a_bundle("agent-first", OTHER), carried=[
+            {"id": "f8", "claim": "x"}], carried_by="the person"), answer=held_answer)
+        check_that("⛔ and so does one whose earlier pass carries an open finding",
+                   got.get("admits") is False and "f8" in why(got, "bundle"), str(got))
+
         # Acceptance 1: the critic is the implementing session.
         for name, bundle, wanted in (
             ("a QA pass naming no agent", _a_bundle(agent=None), "names no agent"),
