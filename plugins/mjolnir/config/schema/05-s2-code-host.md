@@ -267,20 +267,32 @@ by a pattern other than `*` is such a case.
 base is what finds it.** So that run is read, and a check red there holds every merge but the fix.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/base_runs.py" read --root <the tree or the checkout>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/base_runs.py" read --skills-root <skills-root> [--root <one code root>]
 ```
 
-- **What is read is the newest finished push run of each workflow on the base**, from one listing of
-  the newest 100. The jobs of a run are read only where it is red, to name the check and not the job
-  it shares. A cancelled run answers nothing, and the one before it stands.
+- **What is read is the newest result of each check on the base**, from the push runs there, newest
+  first. A green run answers for each check in it. The jobs of a run are read only where it is red,
+  to name the check and not the job it shares. A check that run did not reach is read at the run
+  before it. A run that failed before any of its checks is red by its workflow's name.
+- **A run that is cancelled, or not finished, answers nothing**, and the one before it stands. A red
+  run being made again stays red by its earlier attempt until the new one ends.
+- **One listing of the newest 100 runs is read, and one of the newest 500 where a check has no
+  result among those.** A check with no result there is named, and holds nothing.
 - **The start of an item names each red check and the commit it is red at.** A run not finished is
   named and holds nothing. A host that did not answer is named as not read.
 - ⛔ **A red check holds every merge, whoever approves it**: the merge ask is withdrawn and
   `land.py` refuses, before anything is merged. One change is let through: one whose own head
-  contains the red commit and passes that check there. That is the fix, or the revert.
-- **The hold ends when the newest finished run of the check on the base is green.** A failure the
+  contains the red commit and passes that check there. That is the fix, or the revert. A merge made
+  in the clone, with no change on the host, is held the same way.
+- ⛔ **A fix or a revert whose own files do not start the check adds those files to
+  [the check's lists](#what-a-check-watches-and-the-change-that-starts-only-some-of-them).** The
+  lists missed them once, which is how the break landed, and the check then runs at the fix's head.
+- **The hold ends when the newest result of the check on the base is green.** A failure the
   change did not cause ends the same way, once its run is made again and passes.
-- **At a merge a host that does not answer is no green.** The ask and the merge wait until it does.
+- **At a merge a host that does not answer is no green.** The ask and the merge wait until it does,
+  and so do they where the jobs of a red run could not be read.
+- **Where a project has several code roots**, the one read is the change's own, by the repository it
+  names. A change of a repository the project does not state is not read.
 - **Each break is recorded once, by commit and check**, beside the results of the checks a push
   starts, so how often a selection missed one can be counted.
 

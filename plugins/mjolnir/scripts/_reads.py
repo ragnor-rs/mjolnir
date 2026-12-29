@@ -17,6 +17,7 @@ from __future__ import annotations
 import _thread
 import os
 import sys
+import time
 
 FOLDER = "MJOLNIR_READS"
 MODULE = "_mjolnir_reads"
@@ -24,6 +25,7 @@ START, READ, WROTE, RUN, PYTHON, DOUBT = "start", "read", "wrote", "run", "pytho
 PYTHONS = ("python", "python2", "python3")
 UNNAMED = ("<", "/dev/")
 THIS_MACHINE = ("127.", "::1", "localhost")
+BEGAN = "environment"
 
 
 def is_python(program: str) -> bool:
@@ -38,13 +40,26 @@ class Watch:
         self.token = os.urandom(6).hex()
         self.busy: set[int] = set()
         self.said: set[tuple[str, str]] = set()
-        self.say(START, str(os.getppid()))
+        self.began = self._began()
+        self.say(START, str(os.getppid()), sys.orig_argv if sys.version_info >= (3, 10) else [])
+
+    def _began(self) -> set[str]:
+        path = os.path.join(self.folder, BEGAN)
+        try:
+            number = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            with open(path, "rb") as handle:
+                return set(os.fsdecode(handle.read()).split("\0"))
+        given = [f"{key}={value}" for key, value in os.environ.items()]
+        with open(number, "wb") as out:
+            out.write(os.fsencode("\0".join(given)))
+        return set(given)
 
     def say(self, *fact: object) -> None:
         path = os.path.join(self.folder, f"{os.getpid()}-{self.token}")
         number = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         try:
-            os.write(number, (ascii(fact) + "\n").encode("ascii"))
+            os.write(number, (ascii((time.monotonic_ns(), *fact)) + "\n").encode("ascii"))
         finally:
             os.close(number)
 
@@ -74,22 +89,26 @@ class Watch:
             if given.get(FOLDER) != self.folder:
                 self.say(DOUBT, f"`{name}` was started without the setting that records it")
             return
-        added = [f"{key}={value}" for key, value in given.items() if os.environ.get(key) != value]
+        added = sorted({f"{key}={value}" for key, value in given.items()} - self.began)
         self.say(RUN, name, words, os.path.realpath(directory), added)
 
     def heard(self, event: str, given: tuple[object, ...]) -> None:
         if event == "open":
             flags = given[2] if isinstance(given[2], int) else 0
             access = flags & os.O_ACCMODE
-            if access != os.O_WRONLY and not flags & os.O_TRUNC:
-                self.opened(given[0])
-            if access != os.O_RDONLY:
-                self.opened(given[0], wrote=True)
+            made = access != os.O_RDONLY and bool(flags & (os.O_TRUNC | os.O_EXCL))
+            if made or access != os.O_WRONLY:
+                self.opened(given[0], wrote=made)
         elif event == "exec":
             named: object = getattr(given[0], "co_filename", None)
             self.opened(named)
         elif event in ("cpython.run_file", "os.link", "os.symlink", "sqlite3.connect"):
             self.opened(given[0])
+        elif event == "import":
+            self.opened(given[1])
+        elif event == "ctypes.dlopen":
+            if isinstance(given[0], (str, bytes)) and os.sep in os.fsdecode(given[0]):
+                self.opened(given[0])
         elif event == "subprocess.Popen":
             self.started(given[0], given[1], given[2], given[3])
         elif event == "os.posix_spawn":
@@ -100,7 +119,7 @@ class Watch:
             self.started(given[0], given[1], None, given[2])
         elif event == "os.system":
             self.started("/bin/sh", ["/bin/sh", "-c", given[0]], None, None)
-        elif event == "socket.connect":
+        elif event in ("socket.connect", "socket.sendto", "socket.sendmsg"):
             address: object = given[1]
             if isinstance(address, tuple) and not str(address[0]).startswith(THIS_MACHINE):
                 self.say(DOUBT, "it reached another machine")
@@ -122,7 +141,7 @@ class Watch:
 
 HEARD = frozenset(("open", "exec", "cpython.run_file", "os.link", "os.symlink", "sqlite3.connect",
                    "subprocess.Popen", "os.posix_spawn", "os.exec", "os.system",
-                   "socket.connect"))
+                   "socket.connect", "socket.sendto", "socket.sendmsg", "import", "ctypes.dlopen"))
 
 
 def _packages() -> str:
@@ -133,12 +152,14 @@ def _packages() -> str:
 
 def identity() -> str:
     import hashlib  # noqa: PLC0415
+    import sysconfig  # noqa: PLC0415
 
     with open(__file__, "rb") as handle:
         observer = hashlib.sha256(handle.read()).hexdigest()
     packages = sorted(name for name in os.listdir(_packages()) if name.endswith(".dist-info"))
+    library = [sysconfig.get_paths()[name] for name in ("stdlib", "platstdlib")]
     return ascii((sys.version, os.path.realpath(sys.executable), sys.prefix, sys.base_prefix,
-                  packages, observer))
+                  *library, packages, observer))
 
 
 def install() -> None:

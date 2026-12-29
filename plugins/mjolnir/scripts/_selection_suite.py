@@ -32,6 +32,7 @@ import land  # noqa: E402
 import local_checks  # noqa: E402
 
 BRANCH = "feature/1-a-change"
+EXAMPLES = os.path.join(HERE, "../config/examples")
 PUSHES: tuple[str, ...] = ("push -> main",)
 FILES = {
     "tool.py": "TOOL = 1\n", "user.py": "import tool\nimport leaf\n", "bare.py": "import tool\n",
@@ -89,7 +90,7 @@ def _in(answer: reader.Block, state: str) -> list[str]:
 
 COUNTS = "open(sys.argv[1], 'a').write('ran ')\nprint('executed 1')\n"
 SCRIPTS = {
-    ".gitignore": "__pycache__/\n",
+    ".gitignore": "__pycache__/\nlocal.txt\n",
     "reads.py": "import subprocess, sys\nimport helper\nopen('page.md').read()\n"
                 "open('settings.yaml').read()\n"
                 "subprocess.run([sys.executable, 'child.py'], check=True)\n" + COUNTS,
@@ -99,6 +100,8 @@ SCRIPTS = {
                "subprocess.run([sys.executable, 'child.py'], check=True, env={})\n" + COUNTS,
     "shell.py": "import subprocess, sys\nsubprocess.run(['cat', 'page.md'], check=True)\n" + COUNTS,
     "breaks.py": "import sys\n" + COUNTS + "sys.exit(1)\n",
+    "seeks.py": "import sys\n" + COUNTS + "try:\n    open('local.txt').read()\n"
+                "except OSError:\n    sys.exit(0)\nsys.exit(1)\n",
     "turns.py": "import os, sys\n" + COUNTS + "sys.exit(os.path.exists(sys.argv[1] + '.red'))\n",
     "page.md": "a page\n", "deep.txt": "deep\n", "folder/one.txt": "one\n",
     "listed.txt": "listed\n",
@@ -254,6 +257,29 @@ def reuse_cases(check: local_checks.Check, scratch: str) -> None:
     check("and a check that failed since gives up the result kept before it",
           reused(answer) == [] and ran["Turns"] == 1, (ran, reused(answer)))
 
+    pass_at("notes.txt")
+    local_checks.write_in(scratch, "ran-Turns.red", "red\n")
+    local_checks.write_in(root, "notes.txt", "an edit not committed\n")
+    over_an_edit = local_checks.run(reader.load(root), root, ["Turns"])
+    os.unlink(marker("Turns") + ".red")
+    answer, ran = pass_at("notes.txt")
+    check("and so does one that failed over an edit not committed",
+          _in(over_an_edit, local_checks.FAILED) == ["Turns"] and reused(answer) == []
+          and ran["Turns"] == 1, (ran, reused(answer)))
+
+    names.clear()
+    names.update({"Seeks": "seeks.py"})
+    root = project("seeks", entries(plain))
+    local_checks.in_repository(root, "checkout", "-q", "-B", BRANCH, "main")
+    local_checks.commit_in(root, "guard.txt", "the change\n")
+    first_pass = local_checks.run(reader.load(root), root, [], in_a_clean_tree=True)
+    local_checks.write_in(root, "local.txt", "here now\n")
+    answer, ran = pass_at("notes.txt")
+    check("a file of the repository that was absent in a clean tree, and is there now, runs the "
+          "check that sought it again",
+          _in(first_pass, local_checks.PASSED) == ["Seeks"] and reused(answer) == []
+          and _in(answer, local_checks.FAILED) == ["Seeks"], (ran, answer["checks"]))
+
     names.clear()
     names.update({"Reads": "reads.py"})
     root = project("off", entries(plain), mode="none")
@@ -275,12 +301,18 @@ def recorded_cases(check: local_checks.Check, scratch: str) -> None:
     local_checks.write_in(tree, "page.md", "a page\n")
     places = reusing.Places(tree, own)
 
-    def seen(*facts: tuple[object, ...]) -> str | None:
+    def by_time(processes: dict[str, list[tuple[object, ...]]], prefixes: tuple[str, ...] = (),
+                libraries: tuple[str, ...] = (), at: reusing.Places = places,
+                words: tuple[str, ...] = ()) -> reusing.Seen:
         with tempfile.TemporaryDirectory(dir=scratch) as folder:
-            with open(os.path.join(folder, "7-a"), "w", encoding="ascii") as out:
-                out.write(ascii((reads.START, "1")) + "\n")
-                out.writelines(ascii(fact) + "\n" for fact in facts)
-            return reusing.Seen(folder, places, 7, []).doubt
+            for name, facts in processes.items():
+                with open(os.path.join(folder, f"{name}-a"), "w", encoding="ascii") as out:
+                    out.writelines(ascii(fact) + "\n" for fact in facts)
+            return reusing.Seen(folder, at, 7, [*prefixes], [*libraries], [*words])
+
+    def seen(*facts: tuple[object, ...]) -> str | None:
+        return by_time({"7": [(1, reads.START, "1"),
+                              *((2 + place, *fact) for place, fact in enumerate(facts))]}).doubt
 
     def ran(at: str, *words: str) -> tuple[object, ...]:
         return (reads.RUN, words[0], [*words], at, [])
@@ -305,12 +337,77 @@ def recorded_cases(check: local_checks.Check, scratch: str) -> None:
         ("the repository's own state", (reads.READ, os.path.join(own, "HEAD"))),
         ("a Python that recorded nothing", (reads.PYTHON, "python3")),
         ("another machine", (reads.DOUBT, "it reached another machine")),
-        ("a line cut short", ("",))]
+        ("a line cut short", ("",)),
+        ("a value git reads from a file of settings",
+         ran(tree, "git", "config", "--get", "remote.origin.url")),
+        ("git sent to the repository by an option",
+         ran(away, "git", f"--git-dir={own}", "show", "HEAD:page.md")),
+        ("and by a setting", ran(away, "git", "-c", f"core.worktree={tree}", "status"))]
     for name, fact in doubted:
         check(f"{name} makes the run not recorded whole", seen(fact) is not None)
     state = os.path.join(own, "mjolnir/log")
     check("a state file read before the run wrote it is one the run depends on",
           seen((reads.READ, state), (reads.WROTE, state)) is not None)
+    child: list[tuple[object, ...]] = [(2, reads.START, "7"), (3, reads.READ, state)]
+    own_facts: list[tuple[object, ...]] = [(1, reads.START, "1"), (1, reads.PYTHON, "python3")]
+    check("and so is one that a Python it started read before that, whichever is listed first",
+          by_time({"7": [*own_facts, (4, reads.WROTE, state)], "8": child}).doubt is not None
+          and by_time({"7": [*own_facts, (2, reads.WROTE, state)], "8": child}).doubt is None)
+
+    asked: tuple[str, ...] = ("python3", "-S", "check.py")
+    check("a Python it started does not stand for its own, where that one recorded nothing",
+          by_time({"8": [(1, reads.START, "7", ["python3", "child.py"])]}, words=asked).doubt
+          == reusing.UNREAD
+          and by_time({"8": [(1, reads.START, "7", [*asked])]}, words=asked).doubt is None)
+
+    prefix = os.path.join(scratch, "prefix")
+    library = os.path.join(prefix, "lib")
+    within = os.path.join(prefix, "src")
+    installed = os.path.join(library, "site-packages/own.py")
+    opened: list[tuple[object, ...]] = [
+        (1, reads.START, "1"), (2, reads.READ, os.path.join(library, "json.py")),
+        (3, reads.READ, installed), (4, reads.READ, os.path.join(within, "check.py"))]
+    apart = reusing.Places(within, os.path.join(within, ".git"))
+    found = by_time({"7": opened}, (prefix,), (library,), apart)
+    check("a package in the Python and a repository under its prefix are inputs, and the standard "
+          "library is not", found.doubt is None
+          and found.read == {installed, os.path.join(within, "check.py")}, found.read)
+    found = by_time({"7": [*opened, (5, reads.READ, os.path.join(within, ".git/HEAD"))]},
+                    (prefix,), (library,), apart)
+    check("and the state of a repository under that prefix is still a doubt",
+          found.doubt is not None)
+
+    def watched(*events: tuple[str, tuple[object, ...]]) -> reusing.Seen:
+        with tempfile.TemporaryDirectory(dir=scratch) as folder:
+            watch = reads.Watch(folder)
+            for event, given in events:
+                watch.hook(event, given)
+            return reusing.Seen(folder, places, os.getpid(), [])
+
+    append = ("open", (state, "a", os.O_WRONLY | os.O_APPEND | os.O_CREAT))
+    read_back = ("open", (state, "r", os.O_RDONLY))
+    check("a file opened to append is not one the run made",
+          watched(append).doubt is None and watched(append, read_back).doubt is not None)
+    check("one it emptied first is", watched(
+        ("open", (state, "w", os.O_WRONLY | os.O_TRUNC | os.O_CREAT)), read_back).doubt is None)
+    module, linked = os.path.join(tree, "fast.so"), os.path.join(tree, "linked.so")
+    check("a compiled module and a library it loads are inputs", {module, linked} <= watched(
+        ("import", ("fast", module, None, None, None)), ("ctypes.dlopen", (linked,)),
+        ("ctypes.dlopen", ("libc.dylib",))).read)
+    for event in ("socket.connect", "socket.sendto", "socket.sendmsg"):
+        check(f"`{event}` to another machine makes it not recorded whole, and to this one not",
+              watched((event, (None, ("elsewhere", 53)))).doubt is not None
+              and watched((event, (None, ("127." + "0.0.1", 53)))).doubt is None)
+    with tempfile.TemporaryDirectory(dir=scratch) as folder:
+        watch = reads.Watch(folder)
+        os.environ["PLANTED_PAGE"] = page
+        try:
+            watch.hook("subprocess.Popen", ("/bin/sh", ["sh", "-c", "cat"], away, None))
+        finally:
+            del os.environ["PLANTED_PAGE"]
+        said = reusing.Seen(folder, places, os.getpid(), []).doubt
+    check("a path the check put into its own environment counts as handed over",
+          "was handed a path" in str(said), said)
 
 
 def base_cases(check: local_checks.Check, scratch: str) -> None:
@@ -332,19 +429,23 @@ def base_cases(check: local_checks.Check, scratch: str) -> None:
     steps: dict[str, dict[str, str]] = {}
     calls: list[list[str]] = []
 
-    def a_run(ident: int, workflow: str, commit: str, concluded: str | None) -> reader.Block:
-        return {"databaseId": ident, "workflowName": workflow, "headSha": commit,
+    def a_run(ident: int, workflow: str, commit: str, concluded: str | None,
+              attempt: int = 1) -> reader.Block:
+        return {"databaseId": ident, "workflowName": workflow, "headSha": commit, "attempt": attempt,
                 "status": "completed" if concluded else "in_progress", "conclusion": concluded}
 
     def host(args: list[str], _bound: int) -> tuple[int, str]:
         calls.append(args)
         if args[:2] == ["run", "list"]:
-            return 0, json.dumps(listed if "--branch" in args else at_head)
+            whole = listed if "--branch" in args else at_head
+            return 0, json.dumps(whole[:int(args[args.index("--limit") + 1])])
+        if args[:2] == ["run", "view"] and args[2] not in steps:
+            return 1, "no answer"
         if args[:2] == ["run", "view"]:
             ended: list[reader.Value] = [
                 {"name": name, "status": "completed", "conclusion": concluded}
                 for name, concluded in steps[args[2]].items()]
-            jobs: reader.Block = {"jobs": [{"steps": ended}]}
+            jobs: reader.Block = {"jobs": [{"steps": ended}], "conclusion": "failure"}
             return 0, json.dumps(jobs)
         return 1, "refused"
 
@@ -438,6 +539,97 @@ def base_cases(check: local_checks.Check, scratch: str) -> None:
     except base_runs.Unread as error:
         unread = str(error)
     check("a host that does not answer is named as not read", "were not read" in unread, unread)
+
+    def names_red() -> list[object]:
+        return [one["check"] for one in reader.as_blocks(
+            base_runs.reading(resolved, root, "main", host)["red"])]
+
+    steps["8"] = {"Tool": "failure", "Leaf": "success"}
+    listed[:] = [a_run(8, "Shared", red, None, 2), a_run(7, "User", red, "success"),
+                 a_run(6, "Shared", sound, "success")]
+    check("a red run being made again still holds, by the attempt before it",
+          names_red() == ["Tool"] and len(held(apart)) == 1, held(apart))
+    listed[:] = [a_run(9, "Shared", fix, "failure"), a_run(8, "Shared", red, "failure"),
+                 a_run(7, "User", red, "success")]
+    steps["9"] = {"Tool": "failure", "Leaf": "skipped"}
+    steps["8"] = {"Tool": "success", "Leaf": "failure"}
+    check("a check the newest red run did not reach is read at the run before it",
+          names_red() == ["Tool", "Leaf"], names_red())
+    steps["9"] = {"Tool": "failure", "Leaf": "success"}
+    check("and one that run settled is not", names_red() == ["Tool"], names_red())
+    del steps["9"]
+    try:
+        names_red()
+        unread = ""
+    except base_runs.Unread as error:
+        unread = str(error)
+    check("a red run whose jobs were not read is a stop, and names no check",
+          "run 9 was not read" in unread, unread)
+
+    busy: list[reader.Value] = [a_run(1000 + n, "Another", sound, "success") for n in range(120)]
+    steps["8"] = {"Tool": "success", "Leaf": "failure"}
+    listed[:] = [*busy, a_run(8, "Shared", red, "failure"), a_run(7, "User", red, "success")]
+    calls.clear()
+    check("a workflow whose runs the newest listing does not hold is looked for further back, in "
+          "one more listing", names_red() == ["Leaf"]
+          and sum(one[:2] == ["run", "list"] for one in calls) == 2, calls)
+    with open(breaks, "a", encoding="utf-8") as out:
+        out.write('{"check": "Us')
+    listed[:] = [a_run(5, "User", sound, "failure"), a_run(4, "Shared", sound, "success")]
+    check("a line cut short in the record of breaks stops nothing",
+          names_red() == ["User"], names_red())
+    with open(breaks, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    check("and the next break starts a line of its own", '"User"' in lines[-1]
+          and lines[-1].startswith("{") and "Us" in lines[-2], lines[-2:])
+
+    filtered = _project(os.path.join(scratch, "base-paths"), checks=[_entry("Tool"), local_checks.a_check(
+        "Docs", "echo docs", triggers=["pull_request -> *", "push -> main"], paths=["docs/**"])])
+    listed[:] = [a_run(3, "Docs", sound, "failure"), a_run(2, "Tool", sound, "success")]
+    said_red = base_runs.reading(reader.load(filtered), filtered, "main", host)["red"]
+    check("a workflow whose push is filtered by path is read too",
+          [one["check"] for one in reader.as_blocks(said_red)] == ["Docs"], said_red)
+
+    listed[:] = [a_run(8, "Shared", red, "failure"), a_run(7, "User", red, "success")]
+    steps["8"] = {"Tool": "failure", "Leaf": "success"}
+    config = os.path.join(root, ".claude/mjolnir.yaml")
+    with open(config, encoding="utf-8") as handle:
+        text = handle.read()
+    widened = reader.load_text(text.replace('"tool.py"', '"tool.py", "leaf.py"'), root)
+    check("a fix whose files do not start the check starts it once it adds them to its lists",
+          "Tool" not in host_checks.selected(resolved, "Shared", "pull_request", "main", ["leaf.py"])
+          and "Tool" in host_checks.selected(widened, "Shared", "pull_request", "main",
+                                             ["leaf.py"])
+          and "adds them to its lists" in held(apart)[0], held(apart))
+
+    local_checks.in_repository(root, "checkout", "-q", "main")
+
+    def client(argv: Sequence[str], timeout: int) -> tuple[int, str]:
+        args = list(argv)
+        if args[0] == "gh":
+            return host(args[1:], timeout)
+        ran = subprocess.run(args, capture_output=True, text=True)
+        return ran.returncode, ran.stdout.strip()
+
+    def locally(branch: str) -> str:
+        _args, landing = land.read(["--local", branch, "--root", root, "--no-item"])
+        return land.base_refusal(landing, root, client)
+
+    check("a local merge onto the base is held as the host's is",
+          "`Tool` is red on `main`" in locally("feature/2-apart"), locally("feature/2-apart"))
+    calls.clear()
+    _args, landing = land.read(["--change", "ANOTHER/REPO#1", "--method", "squash", "--subject",
+                                "a change (#1)", "--no-item"])
+    check("a change of a repository the project does not state is not read",
+          land.base_refusal(landing, root, client) == "" and calls == [], calls)
+    with open(os.path.join(EXAMPLES, "trello.yaml"), encoding="utf-8") as handle:
+        several = handle.read()
+    line = '        repo: "SITE_OWNER/SITE_REPO"\n'
+    whole = reader.load_text(several.replace(line, line + "        selection: {mode: none}\n"),
+                             scratch)
+    view = base_runs.for_change(whole, "SITE_OWNER/SITE_REPO")
+    check("where a project states several code roots, the change's own is the one read",
+          line in several and view is not None and not base_runs.applies(view))
 
     off = _project(os.path.join(scratch, "base-off"), mode="none")
     calls.clear()

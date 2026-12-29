@@ -1801,10 +1801,11 @@ def base_held(resolved: reader.Config, root: str, change: str, head: str,
               host: Callable[[list[str], int], tuple[int, str]] | None = None) -> list[str]:
     import base_runs  # noqa: PLC0415
 
-    if not base_runs.applies(resolved):
+    view = base_runs.for_change(resolved, change.rpartition("#")[0])
+    if view is None or not base_runs.applies(view):
         return []
     try:
-        return base_runs.held(resolved, root, _base_of(change, host), head, host)
+        return base_runs.held(view, root, _base_of(change, host), head, host)
     except base_runs.Unread as error:
         raise Unreadable(f"{error} The ask is neither put nor withdrawn until the host answers"
                          ) from error

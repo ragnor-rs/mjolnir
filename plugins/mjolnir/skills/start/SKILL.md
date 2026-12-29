@@ -103,7 +103,7 @@ Whether a check is red on the base is read before an item is taken, by
 [`§ 2`](../../config/schema/05-s2-code-host.md#a-check-red-on-the-base-and-the-merges-it-holds):
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/base_runs.py" read --root <skills-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/base_runs.py" read --skills-root <skills-root>
 ```
 
 Exit 3 ⇒ the reply says nothing of it. Otherwise each line under `reply`, or that the host was not

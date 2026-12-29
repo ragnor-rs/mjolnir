@@ -14,6 +14,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+INSTALLED = ("site-packages", "dist-packages")
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -31,7 +32,7 @@ UNREAD = ("the Python that ran it does not record what it opens (`_reads.py --in
 NAMES_ONLY = {"--show-toplevel", "--git-dir", "--git-common-dir", "--is-inside-work-tree",
               "--show-prefix", "--absolute-git-dir", "--show-cdup", "--path-format=absolute"}
 LISTING = {"-z", "-c", "--cached", "--others", "--exclude-standard", "--full-name", "--"}
-READS_NO_FILE = {"ps", "uname", "sleep", "true", "false", "id", "kill", "hostname", "sw_vers"}
+ASKS_THE_MACHINE = {"ps", "uname", "sleep", "true", "false", "id", "kill", "hostname", "sw_vers"}
 
 
 def _within(path: str, tree: str) -> str | None:
@@ -68,6 +69,7 @@ class Places:
 
     def _git(self, words: list[str], at: str) -> str | None:
         rest = words[1:]
+        whole, began = rest, at
         while rest:
             if rest[0] == "-C" and len(rest) > 1:
                 at, rest = os.path.realpath(os.path.join(at, rest[1])), rest[2:]
@@ -80,14 +82,16 @@ class Places:
         if not rest or rest[0] in ("--version", "version"):
             return None
         verb, given = rest[0], rest[1:]
-        if (not self.inside(at) or verb in ("init", "clone")) and not self.named(given, at):
+        before = whole[:len(whole) - len(rest) + verb.startswith("-")]
+        named = self.named(given, at) or self.named(before, began)
+        if not self.inside(at) and not named:
+            return None
+        if verb in ("init", "clone") and not self.named(given, at):
             return None
         if verb == "rev-parse" and given and set(given) <= NAMES_ONLY:
             return None
         if verb == "ls-files" and _within(at, self.tree) is not None and {
                 one for one in given if one.startswith("-")} <= LISTING:
-            return None
-        if verb == "config" and given[:1] == ["--get"]:
             return None
         return f"`git {verb}` read the tree"
 
@@ -97,7 +101,7 @@ class Places:
             return f"`{name}` was handed a path of the tree"
         if name == "git":
             return self._git(words, at)
-        if name in READS_NO_FILE and not self.named(words[1:], at):
+        if name in ASKS_THE_MACHINE and not self.named(words[1:], at):
             return None
         if self.inside(at) or self.named(words, at):
             return f"`{name}` ran in the tree, and what it read is not recorded"
@@ -114,8 +118,19 @@ def _python_word(command: str) -> str | None:
     return words[0] if words and reads.is_python(words[0]) else None
 
 
+def _standard(path: str, libraries: list[str]) -> bool:
+    beneath = next((one for one in (_within(path, library) for library in libraries)
+                    if one is not None), None)
+    return beneath is not None and not set(INSTALLED) & set(beneath.split(os.sep))
+
+
+def _clock(fact: tuple[int, str, list[reader.Value]]) -> int:
+    return fact[0]
+
+
 class Seen:
-    def __init__(self, folder: str, places: Places, launched: int, prefixes: list[str]) -> None:
+    def __init__(self, folder: str, places: Places, launched: int, prefixes: list[str],
+                 libraries: list[str] | None = None, words: list[str] | None = None) -> None:
         self.read: set[str] = set()
         self.made: set[str] = set()
         self.doubt: str | None = None
@@ -123,46 +138,58 @@ class Seen:
         children: dict[str, int] = {}
         root = False
         found: set[str] = set()
-        for name in sorted(os.listdir(folder)):
-            pid = name.partition("-")[0]
-            with open(os.path.join(folder, name), encoding="ascii") as handle:
-                for line in handle:
-                    told = _fact(line)
-                    if len(told) < 2:
-                        self._doubt("what it recorded could not be read")
-                        continue
-                    kind, said = reader.as_text(told[0]), reader.as_text(told[1])
-                    if kind == reads.START:
-                        children[said] = children.get(said, 0) + 1
-                        root = root or str(launched) in (pid, said)
-                    elif kind == reads.READ:
-                        self.read.add(_source_of(said))
-                        if said not in self.made:
-                            found.add(said)
-                    elif kind == reads.WROTE:
-                        self.made.add(said)
-                    elif kind == reads.PYTHON:
-                        started[pid] = started.get(pid, 0) + 1
-                    elif kind == reads.DOUBT:
-                        self._doubt(said)
-                    elif kind == reads.RUN:
-                        self._doubt(places.doubt(
-                            said, reader.as_texts(told[2]), reader.as_text(told[3]),
-                            reader.as_texts(told[4])))
+        for _at, pid, told in self._facts(folder):
+            kind, said = reader.as_text(told[0]), reader.as_text(told[1])
+            if kind == reads.START:
+                children[said] = children.get(said, 0) + 1
+                began = reader.as_texts(told[2]) if len(told) > 2 else []
+                root = root or pid == str(launched) or (
+                    said == str(launched) and began[1:] == (words or [""])[1:])
+            elif kind == reads.READ:
+                self.read.add(_source_of(said))
+                if said not in self.made:
+                    found.add(said)
+            elif kind == reads.WROTE:
+                self.made.add(said)
+            elif kind == reads.PYTHON:
+                started[pid] = started.get(pid, 0) + 1
+            elif kind == reads.DOUBT:
+                self._doubt(said)
+            elif kind == reads.RUN:
+                self._doubt(places.doubt(said, reader.as_texts(told[2]), reader.as_text(told[3]),
+                                         reader.as_texts(told[4])))
         if not root:
             self._doubt(UNREAD)
         for pid, count in started.items():
             if children.get(pid, 0) < count:
                 self._doubt("a Python it started recorded nothing")
         self.made -= found
-        self.read = {path for path in self.read
-                     if all(_within(path, one) is None for one in prefixes)}
+        self.read = {path for path in self.read if _within(path, places.tree) is not None
+                     or not _standard(path, libraries or [])}
+        spared = [one for one in prefixes if _within(places.own, one) is None]
         for path in sorted(self.read):
             beneath = _within(path, places.tree)
-            if (beneath is not None and beneath.startswith(f".git{os.sep}")
-                    or _within(path, places.own) is not None and path not in self.made):
+            state = (beneath is not None and beneath.startswith(f".git{os.sep}")
+                     or _within(path, places.own) is not None)
+            if (state and path not in self.made
+                    and all(_within(path, one) is None for one in spared)):
                 self._doubt("it read the repository's own state, "
                             f"`{os.path.relpath(path, places.own)}`")
+
+    def _facts(self, folder: str) -> list[tuple[int, str, list[reader.Value]]]:
+        held: list[tuple[int, str, list[reader.Value]]] = []
+        for name in os.listdir(folder):
+            pid, apart, _token = name.partition("-")
+            if not apart:
+                continue
+            with open(os.path.join(folder, name), encoding="ascii") as handle:
+                for line in handle:
+                    told = _fact(line)
+                    if len(told) < 3 or not isinstance(told[0], int):
+                        self._doubt("what it recorded could not be read")
+                        continue
+                    held.append((told[0], pid, told[1:]))
+        return sorted(held, key=_clock)
 
     def _doubt(self, why: str | None) -> None:
         self.doubt = self.doubt or why
@@ -190,6 +217,16 @@ def _digest(value: reader.Value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def _kept_at(directory: str, check: reader.Block) -> str:
+    named = hashlib.sha256(reader.as_text(check["key"]).encode("utf-8")).hexdigest()[:12]
+    return os.path.join(directory, f"reuse-{named}.json")
+
+
+def give_up(directory: str, check: reader.Block) -> None:
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(_kept_at(directory, check))
+
+
 class Reuse:
     def __init__(self, resolved: reader.Config, tree: str, root: str, directory: str, head: str,
                  told: dict[str, str]) -> None:
@@ -203,7 +240,7 @@ class Reuse:
         self.lists = {reader.as_text(record["check"]): reader.as_block(record[reader.WATCHES])
                       for record in resolved.mirrors() if record[reader.WATCHES] is not None}
         self.digests: dict[str, str | None] = {}
-        self.pythons: dict[str, tuple[str, list[str]] | None] = {}
+        self.pythons: dict[str, tuple[str, list[str], list[str]] | None] = {}
         self.folders = tempfile.TemporaryDirectory()
 
     def close(self) -> None:
@@ -212,7 +249,7 @@ class Reuse:
     def folder(self) -> str:
         return tempfile.mkdtemp(dir=self.folders.name)
 
-    def _python(self, command: str) -> tuple[str, list[str]] | None:
+    def _python(self, command: str) -> tuple[str, list[str], list[str]] | None:
         word = _python_word(command)
         if word is None:
             return None
@@ -220,7 +257,7 @@ class Reuse:
             self.pythons[word] = self._identity(word)
         return self.pythons[word]
 
-    def _identity(self, word: str) -> tuple[str, list[str]] | None:
+    def _identity(self, word: str) -> tuple[str, list[str], list[str]] | None:
         asks = f"import {reads.MODULE} as one; print(one.identity())"
         try:
             ran = subprocess.run([word, "-c", asks], cwd=self.tree, env=self.told, text=True,
@@ -231,11 +268,11 @@ class Reuse:
             return None
         if not said:
             return None
-        return ran.stdout, [os.path.realpath(str(one)) for one in said[2:4]]
+        places = [os.path.realpath(str(one)) for one in said[2:6]]
+        return ran.stdout, places[:2], places[2:]
 
     def _path(self, check: reader.Block) -> str:
-        named = hashlib.sha256(reader.as_text(check["key"]).encode("utf-8")).hexdigest()[:12]
-        return os.path.join(self.directory, f"reuse-{named}.json")
+        return _kept_at(self.directory, check)
 
     def _entries(self, check: reader.Block) -> list[reader.Block]:
         try:
@@ -284,7 +321,7 @@ class Reuse:
         python = self._python(command)
         if python is None:
             return UNREAD if _python_word(command) else "it is no single Python command"
-        seen = Seen(folder, self.places, launched, python[1])
+        seen = Seen(folder, self.places, launched, python[1], python[2], shlex.split(command))
         if seen.doubt is not None:
             return seen.doubt
         files: reader.Block = {}
@@ -295,7 +332,7 @@ class Reuse:
                 files[name] = self._state(name)
             elif path not in seen.made:
                 digest = self._state(name)
-                if digest is not None or not _passing(path):
+                if digest is not None or beneath is not None or not _passing(path):
                     files[name] = digest
         entry: reader.Block = {
             "under": self._under(check, at), "files": files,
@@ -308,7 +345,3 @@ class Reuse:
         with os.fdopen(number, "w", encoding="utf-8") as out:
             json.dump(entries, out)
         os.replace(scratch, self._path(check))
-
-    def drop(self, check: reader.Block) -> None:
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(self._path(check))

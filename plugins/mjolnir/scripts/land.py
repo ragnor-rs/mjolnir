@@ -343,8 +343,16 @@ def _project(root: str) -> Optional[str]:
                  if (one / config.CONFIG_PATH).is_file()), None)
 
 
+def _local_head(landing: Landing, root: str, run: Runner) -> tuple[str, str, Optional[str]]:
+    code, head = run(["git", "-C", root, "rev-parse", "--verify", f"{landing['local']}^{{commit}}"],
+                     READ_TIMEOUT)
+    back, base = run(["git", "-C", root, "symbolic-ref", "--short", "HEAD"], READ_TIMEOUT)
+    unread = None if code == 0 and back == 0 else "git did not name the commit or the branch"
+    return head.strip(), base.strip(), unread
+
+
 def base_refusal(landing: Landing, root: str, run: Runner) -> str:
-    top = _project(root) if landing["slug"] else None
+    top = _project(root)
     if top is None:
         return ""
     import _host_reads as host_reads  # noqa: PLC0415
@@ -354,14 +362,19 @@ def base_refusal(landing: Landing, root: str, run: Runner) -> str:
         return run(["gh", *args], timeout)
 
     try:
-        resolved = config.load(top)
-        if not base_runs.applies(resolved):
+        whole = config.load(top)
+        slug = str(landing["slug"] or "")
+        resolved = base_runs.for_change(whole, slug) if slug else whole.standing_in(root)
+        if resolved is None or not base_runs.applies(resolved):
             return ""
-        head, base, unread = host_reads.change_head(str(landing["slug"]), str(landing["number"]),
-                                                    host)
+        if slug:
+            root = resolved.code_root
+            head, base, unread = host_reads.change_head(slug, str(landing["number"]), host)
+        else:
+            head, base, unread = _local_head(landing, root, run)
         if unread:
             return f"whether a check is red on the base could not be read: {unread}"
-        return "; ".join(base_runs.held(resolved, top, base, head, host))
+        return "; ".join(base_runs.held(resolved, root, base, head, host))
     except (config.ConfigError, base_runs.Unread) as error:
         return f"whether a check is red on the base could not be read: {error}"
 

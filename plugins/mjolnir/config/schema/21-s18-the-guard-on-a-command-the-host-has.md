@@ -228,18 +228,20 @@ which files a check opened, and keeps the result with them. At a later commit th
 where each of these is the same:
 
 - the command, the folder it runs in, and the platform;
-- the Python that ran it, with its packages;
+- the Python that ran it, with its packages. A file of a package it opened counts as below; only
+  the standard library does not, since the Python's own version stands for it;
 - the content of every file it opened, in the repository and outside it, and of every file its own
   lists name;
-- which files the repository tracks. A file added or removed runs every check again, since a check
-  can look for a file without opening it.
+- the absence of each file of the repository it tried to open and did not find;
+- which files the repository tracks. A tracked file added or removed runs every check again, since a
+  check can look for a file without opening it.
 
 **What stands is reported as passed at the commit it ran at, and as not run again.** The change's
 table shows that commit too. `--check` runs the check whatever stands.
 
-⛔ **These are never reused:** a failed result, and one kept before the check failed; an end-to-end
-result; a result a release rests on; and any check that a push to the branch starts by itself, which
-is the full run on the base.
+⛔ **These are never reused:** a failed result, and one kept before the check failed, over an edit
+not committed too; an end-to-end result; a result a release rests on; and any check that a push to
+the branch starts by itself, which is the full run on the base.
 
 ⛔ **A run that could not be recorded whole is never reused**, and the record of the pass says why
 under `unwatched`. These are such runs:
@@ -247,8 +249,10 @@ under `unwatched`. These are such runs:
 - the check is not one Python command, or its Python does not carry the recorder;
 - it starts a Python without the recorder or without the setting that turns it on;
 - it starts a program that is no Python in the repository, or hands it a path there. A few `git`
-  commands that name files and read none are excepted;
-- it reads the repository's own state, such as its branch, a commit or a record kept in the clone;
+  commands that name files and read none are excepted, and so are `ps`, `uname`, `sleep`, `true`,
+  `false`, `id`, `kill`, `hostname` and `sw_vers`, which read no file they are not handed;
+- it reads the repository's own state, such as its branch, a commit, a setting of git or a record
+  kept in the clone, unless it wrote that record itself first;
 - it reaches another machine.
 
 **The recorder is put into the Python that `host.local_environment` prepares**, by that Python:
@@ -259,10 +263,17 @@ under `unwatched`. These are such runs:
 
 Without it every check runs at every commit, as without the selection.
 
-⚠️ What it does not see: an environment variable a check reads, the date, the size or the time of a
-file it never opens, whether a file outside the repository is there where the check only asks and
-never opens it, and what a program outside the repository reads by itself. The host still runs the
-checks of the change and decides the merge.
+⚠️ What it does not see:
+
+- an environment variable a check reads, and the date;
+- the size or the time of a file it never opens;
+- whether a file the repository does not track is there, inside it or outside, where the check only
+  asks and never opens it;
+- the state of the machine: its processes, its name, its version, and what a service on it answers,
+  such as a database or a container engine;
+- what a program outside the repository reads by itself.
+
+The host still runs the checks of the change and decides the merge.
 
 ### What may be guarded, and the two ways a refusal stands down
 

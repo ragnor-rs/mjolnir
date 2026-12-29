@@ -575,7 +575,8 @@ def ended_by_a_signal() -> Iterator[None]:
 class Sweep:
     def __init__(self, resolved: reader.Config, tree: str, told: dict[str, str], timeout: float,
                  keep: Callable[[str, reader.Block | None], None], places: Places,
-                 unmoved: Callable[[], None]) -> None:
+                 unmoved: Callable[[], None], directory: str) -> None:
+        self.directory = directory
         self.resolved = resolved
         self.tree = tree
         self.told = told
@@ -636,10 +637,10 @@ class Sweep:
         return done
 
     def _for_later(self, one: Launched, result: reader.Block) -> reader.Block:
-        if self.reuse is None or one.seen is None:
-            return result
         if result["state"] != PASSED:
-            self.reuse.drop(one.check)
+            reusing.give_up(self.directory, one.check)
+            return result
+        if self.reuse is None or one.seen is None:
             return result
         why = self.reuse.keep(one.check, one.at, one.seen, one.process.pid, result)
         return {**result, "unwatched": why} if why is not None else result
@@ -834,7 +835,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                         "command": check["command"]})
                 todo = []
             sweep = Sweep(resolved, tree, told, timeout or _minutes(resolved) * 60, keep,
-                          Places(resolved, root), unmoved)
+                          Places(resolved, root), unmoved, os.path.dirname(path))
             if reading is not None and todo:
                 sweep.reuse = stack.enter_context(contextlib.closing(reusing.Reuse(
                     resolved, tree, root, os.path.dirname(path), reader.as_text(binding["head"]),
@@ -1054,7 +1055,7 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
         if unprepared is not None:
             raise Unreadable(unprepared)
         sweep = Sweep(resolved, at, told, _minutes(resolved) * 60, lambda _key_of, _result: None,
-                      Places(resolved, root), lambda: None)
+                      Places(resolved, root), lambda: None, _store(resolved, root))
         try:
             _beside, there = sweep.take([check], 1)[reader.as_text(check["key"])]
         finally:

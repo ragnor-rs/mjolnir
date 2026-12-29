@@ -242,6 +242,16 @@ def self_test() -> int:
         again = local_checks.run(two.resolved(), two.root, [])
         check("while a pass whose count is kept is not run again",
               reader.as_block(again.get("pass")).get("ran") == 0, again.get("pass"))
+        stands: object = json.loads(Path(kept).read_text(encoding="utf-8"))
+        record = reader.as_block(reader.as_value(stands))
+        for entry in reader.as_block(record["checks"]).values():
+            reader.as_block(entry)["reused"] = "e" * 40
+        Path(kept).write_text(json.dumps(record), encoding="utf-8")
+        check("a result that stands from an earlier commit holds, and its row shows that commit",
+              not two.proven().refusals
+              and {row.commit for row in two.proven().units} == {"e" * 40}
+              and "not run again, since nothing it read has changed" in two.section()
+              and "e" * 12 in two.section(), two.section())
         two.write("affected.sh", "exit 1\n")
         two.commit()
         two.pushed_checks()

@@ -6,7 +6,8 @@ holds`, which states it and the argument behind it. Neither is restated here.
 
 Usage:
     base_runs.py read [--root R] [--skills-root S]
-                      each check that is red on the base now, with the commit it is red at
+                      each check that is red on the base now, with the commit it is red at;
+                      without --root, in every code root the project states
 
 Exit status: 0 no check is red there, 1 one is, 2 the configuration, the tree or the host could not
 be read, 3 the project's changes run every check, so nothing is read.
@@ -60,49 +61,114 @@ def _slug(resolved: reader.Config) -> str:
     return str(resolved.get("host.repo") or "")
 
 
+def for_change(whole: reader.Config, slug: str) -> reader.Config | None:
+    return next((view for view in whole.views.values() if _slug(view).lower() == slug.lower()), None)
+
+
 def _workflows(resolved: reader.Config, base: str) -> list[str]:
     return sorted({reader.as_text(run["workflow"]) for run in resolved.defined_runs()
                    if host_checks.reaches(host_checks._as_a_record(run),  # noqa: SLF001
                                           host_checks.PUSH_EVENT, base, (None,), [])["answer"]
-                   == host_checks.REACHED})
+                   != host_checks.OUT_OF_SCOPE})
 
 
-def _broken(resolved: reader.Config, root: str, workflow: str, ident: str,
-            host: Host | None) -> list[str]:
+def _ended(slug: str, root: str, run_: reader.Block, named: bool,
+           host: Host | None) -> tuple[str, list[reader.Block]] | None:
+    ident = str(run_.get("databaseId"))
+    concluded = run_.get("conclusion")
+    if run_.get("status") == "completed" and concluded in (GREEN, *RED):
+        jobs, unread = ([], None) if concluded == GREEN or not named else host_reads.jobs_of_run(
+            slug, ident, root, _in(host), READ_SECONDS)
+        if unread is not None:
+            raise Unread(f"what failed in run {ident} was not read: {unread} ({CITATION}).")
+        return str(concluded), jobs
+    attempt = run_.get("attempt")
+    for earlier in range((attempt if isinstance(attempt, int) else 1) - 1, 0, -1):
+        view, unread = host_reads.attempt_of_run(slug, ident, earlier, root, _in(host), READ_SECONDS)
+        if unread is not None:
+            raise Unread(f"what attempt {earlier} of run {ident} showed was not read: {unread} "
+                         f"({CITATION}).")
+        if view.get("conclusion") in (GREEN, *RED):
+            return str(view.get("conclusion")), reader.as_blocks(view.get("jobs"))
+    return None
+
+
+def _newest(resolved: reader.Config, root: str, workflow: str, runs: list[reader.Block],
+            host: Host | None) -> tuple[list[reader.Value], list[str]]:
     names = host_checks.checks_in(resolved, workflow)
-    if not names:
-        return [workflow]
-    jobs, unread = host_reads.jobs_of_run(_slug(resolved), ident, root, _in(host), READ_SECONDS)
-    if unread is not None:
-        return [workflow]
-    steps = host_reads.steps_of(jobs)
-    return [name for name in names if host_reads.step_reading(name, names, steps)["reading"]
-            == host_checks.FAILED] or [workflow]
+    unsettled = [*names] or [workflow]
+    red: list[reader.Value] = []
+    ended_before = False
+    for run_ in runs:
+        ended = _ended(_slug(resolved), root, run_, bool(names), host)
+        if ended is None:
+            continue
+        concluded, jobs = ended
+        if concluded == GREEN:
+            return red, []
+        said: reader.Block = {"workflow": workflow, "commit": run_.get("headSha"),
+                              "run": str(run_.get("databaseId"))}
+        steps = host_reads.steps_of(jobs)
+        readings = {name: host_reads.step_reading(name, names, steps)["reading"] for name in names}
+        if host_checks.FAILED not in readings.values() and not ended_before:
+            return [{"check": workflow, **said}], []
+        ended_before = True
+        red.extend({"check": name, **said} for name in unsettled
+                   if readings[name] == host_checks.FAILED)
+        unsettled = [name for name in unsettled
+                     if readings[name] not in (host_checks.FAILED, host_checks.GREEN)]
+        if not unsettled:
+            break
+    return red, unsettled if ended_before else [workflow]
 
 
 def reading(resolved: reader.Config, root: str, base: str, host: Host | None = None) -> reader.Block:
-    listed, unread = host_reads.runs_on_branch(_slug(resolved), base, root, _in(host), READ_SECONDS)
-    if unread is not None:
-        raise Unread(f"the runs on `{base}` were not read: {unread} ({CITATION}).")
+    def listed(limit: int) -> list[reader.Block]:
+        runs, unread = host_reads.runs_on_branch(_slug(resolved), base, root, _in(host),
+                                                 READ_SECONDS, limit)
+        if unread is not None:
+            raise Unread(f"the runs on `{base}` were not read: {unread} ({CITATION}).")
+        return runs
+
+    page = listed(host_reads.RUNS_PAGE)
     red: list[reader.Value] = []
     unfinished: list[reader.Value] = []
     unknown: list[reader.Value] = []
-    for workflow in _workflows(resolved, base):
-        mine = [one for one in listed if one.get("workflowName") == workflow]
+    todo = _workflows(resolved, base)
+    for workflow in todo:
+        mine = [one for one in page if one.get("workflowName") == workflow]
         if mine and mine[0].get("status") != "completed":
             unfinished.append({"workflow": workflow, "commit": mine[0].get("headSha")})
-        ended = next((one for one in mine if one.get("status") == "completed"
-                      and one.get("conclusion") in (GREEN, *RED)), None)
-        if ended is None:
-            if not mine or mine[0].get("status") == "completed":
-                unknown.append(workflow)
-        elif ended.get("conclusion") != GREEN:
-            ident = str(ended.get("databaseId"))
-            red.extend({"check": name, "workflow": workflow, "commit": ended.get("headSha"),
-                        "run": ident} for name in _broken(resolved, root, workflow, ident, host))
+    deep = page
+    for workflow in todo:
+        mine = [one for one in deep if one.get("workflowName") == workflow]
+        broken, unsettled = _newest(resolved, root, workflow, mine, host)
+        if unsettled and deep is page and len(page) >= host_reads.RUNS_PAGE:
+            deep = listed(host_reads.RUNS_DEEP)
+            broken, unsettled = _newest(resolved, root, workflow, [
+                one for one in deep if one.get("workflowName") == workflow], host)
+        red.extend(broken)
+        unknown.extend(unsettled)
     found: reader.Block = {"base": base, "red": red, "unfinished": unfinished, "unknown": unknown}
     _remember(resolved, root, reader.as_blocks(red))
     return found
+
+
+def _kept(path: str) -> tuple[set[tuple[str, str]], bool]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+    except FileNotFoundError:
+        return set(), False
+    held: set[tuple[str, str]] = set()
+    for line in text.splitlines():
+        try:
+            loaded: reader.Value = json.loads(line)
+        except ValueError:
+            continue
+        one = reader.as_block(loaded)
+        held.add((reader.as_text(one.get("check")), reader.as_text(one.get("commit"))))
+    return held, bool(text) and not text.endswith("\n")
 
 
 def _remember(resolved: reader.Config, root: str, red: list[reader.Block]) -> None:
@@ -111,14 +177,9 @@ def _remember(resolved: reader.Config, root: str, red: list[reader.Block]) -> No
     directory = local_checks._store(resolved, root)  # noqa: SLF001 -- § 18's one place for checks
     path = os.path.join(directory, BREAKS)
     with local_checks._locked(directory):  # noqa: SLF001
-        held: set[tuple[str, str]] = set()
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as handle:
-                for line in handle:
-                    loaded: reader.Value = json.loads(line)
-                    one = reader.as_block(loaded)
-                    held.add((reader.as_text(one.get("check")), reader.as_text(one.get("commit"))))
+        held, cut = _kept(path)
         with open(path, "a", encoding="utf-8") as out:
+            out.write("\n" if cut else "")
             for one in red:
                 if (reader.as_text(one["check"]), reader.as_text(one["commit"])) not in held:
                     kept: reader.Block = {
@@ -181,7 +242,8 @@ def held(resolved: reader.Config, root: str, base: str, head: str,
         why = ("this change contains that commit, and the check has not passed at its head"
                if contained else "this change does not contain that commit")
         out.append(f"{said}, and {why}. A merge waits until the check is green there, but for a "
-                   f"change that contains that commit and passes the check ({CITATION})")
+                   f"change that contains that commit and passes the check. Where the fix's own "
+                   f"files do not start the check, the fix adds them to its lists ({CITATION})")
     return out
 
 
@@ -194,7 +256,7 @@ def report(found: reader.Block) -> list[str]:
     if waiting:
         lines.append(f"Not finished on `{base}`, and holding nothing: {', '.join(waiting)}.")
     if found["unknown"]:
-        lines.append(f"No finished run on `{base}` is among the newest {host_reads.RUNS_PAGE}: "
+        lines.append(f"No result on `{base}` was found, and holding nothing: "
                      f"{', '.join(reader.as_texts(found['unknown']))}.")
     return lines
 
@@ -208,22 +270,26 @@ def main(argv: list[str], host: Host | None = None) -> int:
     args = parser.parse_args(argv)
     given: str | None = args.root
     skills_root: str = args.skills_root
+    found: list[reader.Block] = []
     try:
-        resolved = reader.load(skills_root).standing_in(given)
-        if not applies(resolved):
-            return 3
-        root = record_store.top(os.path.abspath(given or resolved.code_root))
-        base = git_refs.integration_branch(root, REMOTE)
-        if not applies(resolved, base):
-            return 3
-        found = reading(resolved, root, base, host)
+        whole = reader.load(skills_root)
+        views = [*whole.views.values()] if given is None else [whole.standing_in(given)]
+        for resolved in views:
+            if not applies(resolved):
+                continue
+            root = record_store.top(os.path.abspath(given or resolved.code_root))
+            base = git_refs.integration_branch(root, REMOTE)
+            if applies(resolved, base):
+                found.append({"repository": _slug(resolved), **reading(resolved, root, base, host)})
     except (reader.ConfigError, git_refs.ClaimError, record_store.Unreadable, Unread, OSError,
             ValueError, subprocess.SubprocessError) as error:
         print(str(error), file=sys.stderr)
         return 2
-    said: reader.Block = {**found, "reply": [*report(found)]}
+    if not found:
+        return 3
+    said: reader.Block = {"read": [*found], "reply": [line for one in found for line in report(one)]}
     print(json.dumps(said, indent=2, ensure_ascii=False))
-    return 1 if found["red"] else 0
+    return 1 if any(one["red"] for one in found) else 0
 
 
 if __name__ == "__main__":
