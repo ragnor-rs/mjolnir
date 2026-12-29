@@ -25,6 +25,7 @@ if str(HERE) not in sys.path:
 
 import _exclusive as exclusive  # noqa: E402
 import _leases as lease_files  # noqa: E402
+import _merge_ahead_suite  # noqa: E402
 import _merge_offer_suite  # noqa: E402
 import _offer as offers  # noqa: E402
 import _open_change_suite  # noqa: E402
@@ -7604,6 +7605,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("The merge offer and its recorder (merge_offer.py):")
     if _merge_offer_suite.self_test() != 0:
         failures.append("merge_offer.py's own self-test")
+    print()
+    print("The approval given in advance and its record (merge_ahead.py):")
+    if _merge_ahead_suite.self_test() != 0:
+        failures.append("merge_ahead.py's own self-test")
     print()
     if failures:
         print(f"FAILED: {len(failures)} — " + "; ".join(failures))

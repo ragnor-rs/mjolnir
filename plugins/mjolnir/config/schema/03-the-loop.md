@@ -274,9 +274,11 @@ act before the irreversible one:
 
 - **Whether the merge happens now**, asked by the finishing role once everything that would have
   stopped the merge is established and before the merge itself. Later is an answer, not a failure:
-  the change stays open, the item stays where it is, and the reply says which. A project's merge
-  setting, [below](#the-merge-ask-is-the-default), is the one thing that may put a recorded policy
-  in this ask's place. The ask names the change by its address on the host, by
+  the change stays open, the item stays where it is, and the reply says which. Two things may stand
+  in this ask's place, each under a record the guard holds: a project's merge setting,
+  [below](#the-merge-ask-is-the-default), and
+  [an approval the person gives in advance](#an-approval-the-person-gives-in-advance).
+  The ask names the change by its address on the host, by
   [the rule below](#the-ask-names-the-change-by-its-address-on-the-host). Where the project has the
   person check the change before it merges, this one ask carries that check too, by
   [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
@@ -353,6 +355,33 @@ the head, under a record the guard holds. The reason forbids the key only where 
 exists for the act, which is why [§ 35](38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
 go on a live write keeps none: nothing read at a head stands to a write on a live store as
 *implemented* stands to a merge.
+
+#### An approval the person gives in advance
+
+**A person may approve a session's merges once, in their own words, before the changes exist, and
+the session then merges without asking.** No setting turns it on. With no such words every merge is
+asked, by the subsection above. `merge_ahead.py` reads the words, and at each merge writes the
+record [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) states.
+
+| | |
+|---|---|
+| What the words say | That merging is approved, and that it is approved in advance or without being asked: *i approve merge. don't ask me*. *Yes*, *merge it* and *i approve merge* say only the first, and answer for one change. So does an option picked in a merge question |
+| Whose words they are | The person's, typed in this session, read from the harness's own record of it. ⛔ Never a summary, a pasted or quoted text, a message from another session, or the session's own account. A record that cannot be read is no approval, and the merge is asked |
+| What they cover | Every change this session merges, several for one item and ones not opened yet included. Words that name a change or an item cover that one. They cover merges alone: a release, a deploy, a publication, a spend, and every other act that is the person's are still asked |
+| What each merge needs | Every check the host reports at the commit being merged has finished and none has failed, whether or not the words say so. Whatever withdraws the merge ask holds the merge too. Until then the session fixes and waits, and asks nothing |
+| What is still asked, with the reason | A change with a criterion of its item read as failing. One that misses a performance target, leaves one unread or loosens one. One that the project has a person check before it merges: *don't ask me* does not say that anybody made that check |
+| What ends them | The session's end. The person saying that they want to be asked, that nothing merges, or that the work stops. An answer that picks one change where the wider choice stood beside it. ⛔ Shortening the conversation does not end them, and a conversation resumed is the same session |
+
+- **Wording that leaves it open is never guessed.** The next merge is asked as ever, with one more
+  option: merge this one, and do not ask again in this session. Picking it is the same approval. A
+  condition other than green checks is such wording.
+- **The approval is answered where it is typed.** Whichever role is running, its next reply says in
+  one or two lines what the words cover, what they need and when they end, as `merge_ahead.py read`
+  prints it. After each merge the reply says that it rests on them, and carries the facts the
+  question would have carried, the design decisions among them.
+- **A project's `auto_when_proven` is tried first.** What it does not admit, this approval may, and
+  the reply names what was not proven. Under
+  [`person_on_host`](#a-merge-a-person-makes-on-the-host) no session merges, whatever was approved.
 
 #### A merge a person makes on the host
 
