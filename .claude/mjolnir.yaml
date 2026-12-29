@@ -977,9 +977,11 @@ levels:
     - agent: critic
       model: opus
       effort: medium
+      fixed: true
     - agent: planner
       model: opus
       effort: high
+      fixed: true
     - agent: researcher
       model: sonnet
       effort: medium
@@ -1009,6 +1011,7 @@ levels:
       - "plugins/mjolnir/scripts/_planted_hosts.py"
       - "plugins/mjolnir/scripts/_qa_dormant.py"
       - "plugins/mjolnir/scripts/_test_results.py"
+      - "plugins/mjolnir/scripts/base_runs.py"
       - "plugins/mjolnir/scripts/choices.py"
       - "plugins/mjolnir/scripts/critic.py"
       - "plugins/mjolnir/scripts/enforce.py"

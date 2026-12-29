@@ -27,6 +27,22 @@ repositories it plants a change of each radius, one with a signal that was not r
 list, a base with no full run, and the setting off, where every check runs and the reply is as
 without it.
 
+**Which files a check read is recorded by the Python that ran it**, so that
+[a passed result stands at a later commit](../../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#a-passed-result-that-stands-at-a-later-commit).
+`_reads.py` is loaded as that Python starts, and writes down each file it opens and each program it
+starts. `_reuse.py` alone decides from it whether the run was recorded whole, and whether a kept
+result stands at a later commit; `local_checks.py` asks it and derives nothing. The same suite runs
+planted checks in a Python built for it. A changed script, imported module, document, configuration
+file, command or package runs a check again, and a commit that touches none of them does not. A
+check that starts a program the recorder cannot follow, one that fails, and one with the setting off
+are run each time.
+
+**What is red on the base is read once, by `base_runs.py`**, for the start, the merge ask and
+`land.py`, by
+[schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#a-check-red-on-the-base-and-the-merges-it-holds).
+The suite plants a red run there: the merge call is never made for a change that lacks the red
+commit, it is for the one that contains it and passes the check, and a later green ends the hold.
+
 **One reader, two callers, asserted.** The push guard in `enforce.py` asks this module what the
 record says and derives nothing itself, and the suite of that guard asserts that nothing
 admitting a merge on the host's answer names the module. `proof.py` reads the record for the opening,
@@ -47,8 +63,8 @@ recorded in the tree and in a clean tree alike.
 own `host.local_environment`: it reads the interpreter's version out of `.python-version` and the
 packages out of the workflows' own install lines, so a version stays stated where the host reads
 it, and keeps one built environment per set of them. It asserts, over planted repositories, that
-two builders install once, that a half-built environment is built again, and that a changed pin
-gives another one.
+two builders install once, that a half-built environment is built again, and that a changed pin or
+a changed `_reads.py`, which it puts into that environment, gives another one.
 
 `tools/affected_tests.py --self-test` runs in the `Affected tests` workflow. It is this
 repository's own `affected.command`. The self-tests it chooses from are the ones `host.checks`

@@ -63,7 +63,8 @@ pass.
 keeps off the change is not expected.** Its lists and the change's paths say so, and never the
 missing run. The record of the merge names it as not expected. One the lists select and the host
 did not run still holds the merge, and so does every one of them where no full run covers the
-change's base.
+change's base. ⛔ [A check red on the base](05-s2-code-host.md#a-check-red-on-the-base-and-the-merges-it-holds)
+holds a merge the policy admitted too.
 
 ⛔ **A finished job that a later run of the same event ran again at the same commit is not counted;
 the later one is.** The events of a change itself, its own, its review's and a review comment's, are

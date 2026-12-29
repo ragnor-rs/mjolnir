@@ -2207,6 +2207,19 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
     check("and so where the host cannot be read, the result here needing none",
           ALREADY_GREEN_HERE in reason(asked(root, "grep -q sound app/core.txt",
                                             lambda _args, _root, _timeout: (1, ""))))
+    kept_at = Path(as_text(pass_.run(reader.load(root), root, [])["record"]))
+    kept_text = kept_at.read_text(encoding="utf-8")
+    loaded_record: object = json.loads(kept_text)
+    earlier = as_block(as_value(loaded_record))
+    for one in as_block(earlier["checks"]).values():
+        as_block(one)["reused"] = "e" * 40
+    kept_at.write_text(json.dumps(earlier), encoding="utf-8")
+    said = reason(asked(root, "grep -q sound app/core.txt"))
+    check("one that stands from an earlier commit is refused too, naming that commit",
+          ALREADY_GREEN_HERE in said and "e" * 12 in said
+          and "nothing it read has changed since" in said, said)
+    check("and the push rests on it", not denied(asked(root, push)), reason(asked(root, push)))
+    kept_at.write_text(kept_text, encoding="utf-8")
     published = str(Path(root).parent / "published.git")
     check("a push that names the remote by its address is answered by the same pass",
           not denied(asked(root, f"git push {published} feature/1-a-change")),

@@ -1797,6 +1797,20 @@ def _base_of(change: str, host: Callable[[list[str], int], tuple[int, str]] | No
     return base
 
 
+def base_held(resolved: reader.Config, root: str, change: str, head: str,
+              host: Callable[[list[str], int], tuple[int, str]] | None = None) -> list[str]:
+    import base_runs  # noqa: PLC0415
+
+    view = base_runs.for_change(resolved, change.rpartition("#")[0])
+    if view is None or not base_runs.applies(view):
+        return []
+    try:
+        return base_runs.held(view, root, _base_of(change, host), head, host)
+    except base_runs.Unread as error:
+        raise Unreadable(f"{error} The ask is neither put nor withdrawn until the host answers"
+                         ) from error
+
+
 def asked(resolved: reader.Config, items: list[str], root: str, body: str, change: str, head: str,
           host: Callable[[list[str], int], tuple[int, str]] | None = None,
           no_item: bool = False, facts: str | None = None,
@@ -1807,6 +1821,7 @@ def asked(resolved: reader.Config, items: list[str], root: str, body: str, chang
     carried = [plan.item for plan in proven.plans if plan.item]
     if carried:
         held = [*held, *documents_held(resolved, root, carried, head, _base_of(change, host))]
+    held = [*held, *base_held(resolved, root, change, head, host)]
     return ask(answers, proven, body, head, ledger.head(root), clean, held, offer, facts,
                reader.as_text(resolved.get("merge.mode")) or None, question)
 

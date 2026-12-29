@@ -55,5 +55,13 @@ another option at this head goes back to the implementing role with that option,
 question again. One no question is put for is put on its own, and its answer kept by
 `research.py answer-choice`. Then this step is run again.
 
+A reason naming a check that is red on the base holds every change but its fix, by
+[`§ 2`](../../../config/schema/05-s2-code-host.md#a-check-red-on-the-base-and-the-merges-it-holds).
+Where this change is that fix, the base is merged in, the check has to pass at the new head, and
+this step is run again. Where the change's own files do not start the check, it adds them to the
+check's lists in the configuration, so that the check runs there. Where this change is not the fix,
+it stays open, and the reply names the check, the commit and the run. ⛔ It is never merged on a
+person's go in place of the green run.
+
 Exit 2 is a body, ledger or bundle that could not be read, or a change the host did not answer for,
 which is a stop and never a pass.

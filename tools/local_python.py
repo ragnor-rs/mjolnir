@@ -4,7 +4,8 @@
 The interpreter is the version `.python-version` states, and the packages are the ones the
 workflows install, read out of `.github/workflows`: each version stays stated there alone. The
 environment is kept under `MJOLNIR_LOCAL_STORE`, or under the clone's own git directory where that
-is unset, and built again only when the version or a pin changes.
+is unset, and built again only when the version, a pin or `_reads.py` changes, the module that
+records what a check opens.
 
 Usage:
     local_python.py              build it where it is not built, and print the directory
@@ -29,11 +30,12 @@ from typing import Callable, Dict, List
 HERE = os.path.dirname(os.path.abspath(__file__))
 STORE = "MJOLNIR_LOCAL_STORE"
 MARKER = "installed"
+OBSERVER = os.path.join("plugins", "mjolnir", "scripts", "_reads.py")
 INSTALLS = re.compile(r"-m pip install\s+(?P<rest>.+)$", re.MULTILINE)
 PIN = re.compile(r"[\"']?(?P<name>[A-Za-z0-9._-]+)==(?P<version>[A-Za-z0-9.+!_-]+)[\"']?")
 VERSION = re.compile(r"^3\.\d+$")
 
-Install = Callable[[str, str, List[str]], None]
+Install = Callable[[str, str, List[str], str], None]
 
 
 class CannotBuild(Exception):
@@ -91,11 +93,12 @@ def _ran(*words: str) -> None:
         raise CannotBuild(f"`{' '.join(words[:4])}` exited {ran.returncode}: {said[-400:]}")
 
 
-def install(python: str, at: str, pins: List[str]) -> None:
+def install(python: str, at: str, pins: List[str], observer: str) -> None:
     _ran(python, "-m", "venv", at)
     if pins:
         _ran(os.path.join(at, "bin", "python3"), "-m", "pip", "install", "--quiet",
              "--disable-pip-version-check", *pins)
+    _ran(os.path.join(at, "bin", "python3"), observer, "--install")
 
 
 def store_of(root: str) -> str:
@@ -112,7 +115,14 @@ def store_of(root: str) -> str:
 def build(root: str, store: str, installs: Install = install) -> str:
     version, pins = stated_version(root), stated_pins(root)
     python = interpreter(version)
-    key = hashlib.sha256("\n".join([os.path.realpath(python), version, *pins]).encode("utf-8"))
+    observer = os.path.join(root, OBSERVER)
+    try:
+        with open(observer, "rb") as handle:
+            recorded = hashlib.sha256(handle.read()).hexdigest()
+    except OSError as error:
+        raise CannotBuild(f"{OBSERVER} could not be read: {error}") from error
+    key = hashlib.sha256("\n".join(
+        [os.path.realpath(python), version, *pins, recorded]).encode("utf-8"))
     at = os.path.join(store, "python", f"{version}-{key.hexdigest()[:16]}")
     marker = os.path.join(at, MARKER)
     if not os.path.exists(marker):
@@ -121,7 +131,7 @@ def build(root: str, store: str, installs: Install = install) -> str:
             fcntl.flock(held.fileno(), fcntl.LOCK_EX)
             if not os.path.exists(marker):
                 shutil.rmtree(at, ignore_errors=True)
-                installs(python, at, pins)
+                installs(python, at, pins, observer)
                 with open(marker, "w", encoding="utf-8") as out:
                     out.write("\n".join(pins) + "\n")
     return os.path.join(at, "bin")
@@ -146,7 +156,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as scratch:
         log = os.path.join(scratch, "installs")
 
-        def planted(_python: str, at: str, pins: List[str]) -> None:
+        def planted(_python: str, at: str, pins: List[str], _observer: str) -> None:
             if os.path.exists(at):
                 raise CannotBuild("a leftover directory was built over")
             os.makedirs(os.path.join(at, "bin"))
@@ -163,6 +173,9 @@ def self_test() -> int:
             os.makedirs(os.path.join(root, ".github", "workflows"))
             with open(os.path.join(root, ".python-version"), "w", encoding="utf-8") as out:
                 out.write(version + "\n")
+            os.makedirs(os.path.dirname(os.path.join(root, OBSERVER)))
+            with open(os.path.join(root, OBSERVER), "w", encoding="utf-8") as out:
+                out.write("OBSERVER = 1\n")
             for number, pin in enumerate(pins):
                 path = os.path.join(root, ".github", "workflows", f"{number}.yml")
                 with open(path, "w", encoding="utf-8") as out:
@@ -183,6 +196,11 @@ def self_test() -> int:
         moved = a_repository("moved", here, "a-checker==1.1", "a-parser==2.0")
         check("a changed pin gives another environment",
               build(moved, store, planted) != bin_directory)
+
+        with open(os.path.join(root, OBSERVER), "a", encoding="utf-8") as out:
+            out.write("OBSERVER = 2\n")
+        check("a changed observer gives another environment",
+              build(root, store, planted) != bin_directory)
 
         both = os.path.join(scratch, "both")
         before = len(installed())

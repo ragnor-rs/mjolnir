@@ -25,7 +25,8 @@ a call that dies after the host merged exits non-zero for a merge that is in. Th
 document naming what landed and the finishing role's steps that follow it.
 
 Exit status: 0 the merge is read back as landed; 4 it is read back as not landed, the call's own
-output named; 2 whether it landed could not be read back; 1 the command line was refused.
+output named; 2 whether it landed could not be read back; 1 the command line or the merge
+was refused, and nothing was merged.
 """
 
 from __future__ import annotations
@@ -327,8 +328,7 @@ def choice_refusal(landing: Landing, root: str) -> str:
         return ""
     import choices  # noqa: PLC0415
 
-    top = next((str(one) for one in (Path(root).resolve(), *Path(root).resolve().parents)
-                if (one / config.CONFIG_PATH).is_file()), None)
+    top = _project(root)
     if top is None:
         return ""
     try:
@@ -336,6 +336,47 @@ def choice_refusal(landing: Landing, root: str) -> str:
     except (choices.Unreadable, config.ConfigError) as error:
         return f"the choices a role took for this item could not be read: {error}"
     return "; ".join(why for why in map(choices.undecided, held) if why)
+
+
+def _project(root: str) -> Optional[str]:
+    return next((str(one) for one in (Path(root).resolve(), *Path(root).resolve().parents)
+                 if (one / config.CONFIG_PATH).is_file()), None)
+
+
+def _local_head(landing: Landing, root: str, run: Runner) -> tuple[str, str, Optional[str]]:
+    code, head = run(["git", "-C", root, "rev-parse", "--verify", f"{landing['local']}^{{commit}}"],
+                     READ_TIMEOUT)
+    back, base = run(["git", "-C", root, "symbolic-ref", "--short", "HEAD"], READ_TIMEOUT)
+    unread = None if code == 0 and back == 0 else "git did not name the commit or the branch"
+    return head.strip(), base.strip(), unread
+
+
+def base_refusal(landing: Landing, root: str, run: Runner) -> str:
+    top = _project(root)
+    if top is None:
+        return ""
+    import _host_reads as host_reads  # noqa: PLC0415
+    import base_runs  # noqa: PLC0415
+
+    def host(args: list[str], timeout: int) -> tuple[int, str]:
+        return run(["gh", *args], timeout)
+
+    try:
+        whole = config.load(top)
+        slug = str(landing["slug"] or "")
+        resolved = base_runs.for_change(whole, slug) if slug else whole.standing_in(root)
+        if resolved is None or not base_runs.applies(resolved):
+            return ""
+        if slug:
+            root = resolved.code_root
+            head, base, unread = host_reads.change_head(slug, str(landing["number"]), host)
+        else:
+            head, base, unread = _local_head(landing, root, run)
+        if unread:
+            return f"whether a check is red on the base could not be read: {unread}"
+        return "; ".join(base_runs.held(resolved, root, base, head, host))
+    except (config.ConfigError, base_runs.Unread) as error:
+        return f"whether a check is red on the base could not be read: {error}"
 
 
 def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
@@ -349,6 +390,11 @@ def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
         return {"landed": False, "exit": REFUSED, "refused": undecided, "item": landing["item"],
                 "next": ["nothing was asked of the host: the choice is answered or the work done "
                          "again first, by the finishing role's step 8"]}
+    red = base_refusal(landing, str(landing["root"] or os.getcwd()), run)
+    if red:
+        return {"landed": False, "exit": REFUSED, "refused": red, "item": landing["item"],
+                "next": ["nothing was merged: the check is green on the base first, or the change "
+                         "contains the red commit and passes the check"]}
     report = host_merge(args, landing, run) if landing["slug"] else local_merge(args, landing, run)
     report["item"] = landing["item"]
     item = landing["item"]
