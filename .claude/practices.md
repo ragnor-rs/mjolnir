@@ -548,6 +548,15 @@ issue 893: try_it.py check reads `<the contact>` in a step command as a value le
 
 Looked up at: https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html
 
+## A record that may not hold a sensitive text carries it removed, masked or hashed, never as it is
+
+Applies to: a record or comment written where some content is barred
+
+issue 991: each part of the answer comment that carries a kind the project bars is replaced by its
+digest, and the comment says where the whole texts are
+
+Looked up at: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+
 ## A text carrying a value it may not publish is refused for its author to fix, never rewritten
 
 issue 893: try_it.py check refuses a run comment that carries a withheld value, naming the step and
