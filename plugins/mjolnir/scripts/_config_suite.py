@@ -9,7 +9,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
-from typing import Callable, Iterable, Protocol, Sequence, TYPE_CHECKING, TypedDict
+from typing import Callable, Iterable, Iterator, Protocol, Sequence, TYPE_CHECKING, TypedDict
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -17,7 +17,7 @@ if str(HERE) not in sys.path:
 
 from _key_inventory import (  # noqa: E402
     GROUPING_KEY as GROUPING_KEY, ONE_GROUPING as ONE_GROUPING, _get as _get,
-    _groupings as _groupings,
+    _SHAPES, _groupings as _groupings, _loaded, declared_shapes,
 )
 from _values import (  # noqa: E402
     Block as Block, ConfigError as ConfigError, Facts as Facts, Value as Value, _at, _block_at,
@@ -5995,6 +5995,7 @@ def self_test() -> int:
     _not_implemented_suite(check, surface)
 
     _undeclared_suite(check)
+    _parser_suite(check)
     _unread_suite(check)
     _suggested_suite(check)
     _rules_files_suite(check)
@@ -13703,6 +13704,285 @@ def _suggested_suite(check: _Check) -> None:
         else:
             check(f"{label} is refused on the surface, with the key named", False,
                   "read as a surface")
+
+
+_C_ONLY = (
+    ("a tab after a value", "a:\n  - one\nb: value\t# a note\n"),
+    ("a tab between a key's colon and its value", "host:\tgithub\n"),
+    ("`[x?y]`", "a: [x?y]\n"),
+)
+_PYTHON_ONLY = "a: [a:]\n"
+_TAB_FIRST = "a: |\n  \tone\n  two\n"
+_LONE_SURROGATE = "a: \udc80\n"
+_SLIP = "host:\n  kind: github\n   repo: x\n"
+_YAML_1_1 = (
+    "a: [yes, no, on, off, Yes, NO, true, False, ~, null, '', y, n]\n",
+    "a: [010, 0o10, 0x1F, 0b101, 1_000, 190:20:30, 1.5, 1e3, 1.0e+3, .inf, -.INF, 685.230_15]\n",
+    "a: 2026-12-29\nb: 2026-12-29T01:02:03Z\nc: 2026-12-29 01:02:03.5 +02:00\nd: '2026-12-29'\n",
+    "base: &b {one: 1, two: 2}\nover:\n  <<: *b\n  two: 3\n",
+    "a: 1\nb: 2\na: 3\n",
+    "a: >\n  one\n  two\n\n  three\n    four\nb: >-\n  one\n  two\n\nc: >+\n  one\n\n\nd: 1\n",
+    "a: |\n  one\n\n  two\nb: |-\n  one\n\nc: |+\n  one\n\n\nd: |2\n    one\n",
+    'a: "\\t\\n\\x41\\u00e9\\U0001F600\\\\ \\"q\\" one\\\n  two"\nb: "one\n  two\n\n  three"\n',
+    "a: 'it''s'\nb: one\n  two\n\n  three\nc: {d: e, f: [g, h]}\n? k\n: v\n",
+    "a: \u00e9\u4e2d\U0001F600 \u2028 b\n# only a comment\n",
+    "",
+)
+
+
+def _same_value(one: object, other: object) -> bool:
+    return one == other and repr(one) == repr(other)
+
+
+def _parser_suite(check: _Check) -> None:
+    import yaml  # noqa: PLC0415 -- present, which every configuration read above established
+
+    print("\nThe parser a configuration is read with:")
+
+    @contextlib.contextmanager
+    def c_loader(loader: type[object] | None) -> Iterator[None]:
+        held: object = getattr(yaml, "CSafeLoader", None)
+        if held is not None:
+            delattr(yaml, "CSafeLoader")
+        if loader is not None:
+            setattr(yaml, "CSafeLoader", loader)
+        try:
+            yield
+        finally:
+            if hasattr(yaml, "CSafeLoader"):
+                delattr(yaml, "CSafeLoader")
+            if held is not None:
+                setattr(yaml, "CSafeLoader", held)
+
+    handed: list[str] = []
+
+    class Recording(yaml.SafeLoader):
+        def __init__(self, stream: str) -> None:
+            handed.append(stream)
+            super().__init__(stream)
+
+    class Refusing(yaml.SafeLoader):
+        def __init__(self, stream: str) -> None:
+            raise yaml.YAMLError("the stand-in refuses everything")
+
+    def by_the_hooks(text: str) -> Value:
+        return _load_yaml(text, CONFIG_PATH)
+
+    def answered(read: Callable[[str], Value], text: str) -> tuple[str, str]:
+        try:
+            return "read", repr(read(text))
+        except (ConfigError, yaml.YAMLError, ValueError) as error:
+            return "refused", f"{type(error).__name__}: {' '.join(str(error).split())}"
+
+    readings: tuple[tuple[str, Callable[[str], Value]], ...] = (
+        ("the hooks' reading", by_the_hooks), ("setup's reading", _loaded),
+    )
+    valid = "host:\n  kind: github\n"
+    for label, read in readings:
+        handed.clear()
+        with c_loader(Recording):
+            value = read(valid)
+        check(f"{label} hands the text to the C parser",
+              handed == [valid] and value == {"host": {"kind": "github"}},
+              f"handed {handed!r}, read {value!r}")
+        with c_loader(Refusing):
+            kept = answered(read, valid)
+            refused = answered(read, _SLIP)
+        with c_loader(None):
+            alone = answered(read, _SLIP)
+        check(f"{label} reads what the C parser refuses with the Python one",
+              kept == ("read", repr({"host": {"kind": "github"}})), f"answered {kept!r}")
+        check(f"{label} refuses with the Python parser's own message",
+              refused == alone and refused[0] == "refused" and "line 3, column 8" in refused[1],
+              f"answered {refused!r}, against {alone!r}")
+
+    files = [*_examples()]
+    own = os.path.join(REPO_ROOT, CONFIG_PATH)
+    if os.path.exists(own):
+        files.append(own)
+    texts = {path: Path(path).read_text(encoding="utf-8") for path in files}
+    for path, text in texts.items():
+        with c_loader(None):
+            without: object = by_the_hooks(text)
+        plain: object = yaml.safe_load(text)
+        check(f"{os.path.relpath(path, REPO_ROOT)} loads the same with no C parser",
+              _same_value(without, plain))
+
+    present = hasattr(yaml, "CSafeLoader")
+    check("PyYAML here has the C parser the comparisons need", present,
+          "it does not, so no comparison of the two parsers ran: reinstall PyYAML from a wheel "
+          "(`python3 -m pip install --force-reinstall --only-binary :all: pyyaml`)")
+    if not present:
+        return
+
+    for path, text in texts.items():
+        by_c: object = yaml.load(text, Loader=yaml.CSafeLoader)
+        plain = yaml.safe_load(text)
+        check(f"{os.path.relpath(path, REPO_ROOT)} gives the same values with both parsers",
+              _same_value(by_c, plain))
+    for text in _YAML_1_1:
+        by_c = yaml.load(text, Loader=yaml.CSafeLoader)
+        plain = yaml.safe_load(text)
+        check(f"{text[:40]!r} gives the same values with both parsers", _same_value(by_c, plain),
+              f"C {by_c!r}, Python {plain!r}")
+
+    with open_surface(SURFACE) as handle:
+        surface = handle.read()
+
+    def off_the_surface() -> str:
+        config._FACTS.clear()
+        _SHAPES.clear()
+        heads, tails = declared_shapes(surface)
+        return repr((surface_facts(surface), sorted(heads), sorted(tails)))
+
+    with_c = off_the_surface()
+    with c_loader(None):
+        without_c = off_the_surface()
+    config._FACTS.clear()
+    _SHAPES.clear()
+    check("the surface states the same with both parsers", with_c == without_c)
+
+    def takes(loader: Callable[[str], object], text: str) -> bool:
+        try:
+            loader(text)
+        except yaml.YAMLError:
+            return False
+        return True
+
+    def in_c(text: str) -> object:
+        read: object = yaml.load(text, Loader=yaml.CSafeLoader)
+        return read
+
+    for label, text, by_c_alone in (
+        *((label, text, True) for label, text in _C_ONLY),
+        ("`[a:]`", _PYTHON_ONLY, False),
+        ("a text block opening on a tab", _TAB_FIRST, False),
+    ):
+        check(f"{label} is read by one parser alone",
+              (takes(in_c, text), takes(yaml.safe_load, text)) == (by_c_alone, not by_c_alone))
+        if not by_c_alone:
+            check(f"{label} still loads, as the Python parser reads it",
+                  answered(by_the_hooks, text) == ("read", repr(yaml.safe_load(text))),
+                  f"answered {answered(by_the_hooks, text)!r}")
+    for label, text in _C_ONLY:
+        for where, loader, wanted in (("loads with the C parser", yaml.CSafeLoader, "read"),
+                                      ("is refused without it", None, "refused")):
+            with c_loader(loader):
+                outcomes = [answered(read, text)[0] for _label, read in readings]
+            check(f"{label} {where}, for setup and the hooks", outcomes == [wanted] * 2,
+                  f"answered {outcomes!r}")
+    for label, read in readings:
+        with_c_parser = answered(read, _LONE_SURROGATE)
+        with c_loader(None):
+            without_it = answered(read, _LONE_SURROGATE)
+        check(f"{label} refuses a lone surrogate as it does without the C parser",
+              with_c_parser == without_it and with_c_parser[0] == "refused",
+              f"answered {with_c_parser!r}, against {without_it!r}")
+    for label, text in (*_C_ONLY, ("`[a:]`", _PYTHON_ONLY), ("an indentation slip", _SLIP)):
+        for where, loader in (("with the C parser", yaml.CSafeLoader), ("without it", None)):
+            with c_loader(loader):
+                hooks, setup = (answered(read, text) for _label, read in readings)
+            check(f"{label} gets one answer from setup and the hooks, {where}",
+                  hooks[0] == setup[0] and (hooks[0] == "refused" or hooks == setup),
+                  f"hooks {hooks!r}, setup {setup!r}")
+
+    _parser_process_suite(check)
+
+
+_THROUGH_ONE_PARSER = """
+import os, runpy, sys
+side, planted, script = sys.argv[1:4]
+sys.argv = sys.argv[3:]
+sys.path[0] = os.path.dirname(script)
+if side == "python":
+    sys.modules["yaml._yaml"] = None
+import yaml
+if side == "python" and hasattr(yaml, "CSafeLoader"):
+    sys.exit("the C parser is still there")
+if side == "c":
+    with open(planted, encoding="utf-8") as handle:
+        text = handle.read()
+    built = yaml.SafeLoader.__init__
+    def refusing(self, stream):
+        if stream == text:
+            raise RuntimeError("the planted configuration reached the Python parser")
+        built(self, stream)
+    yaml.SafeLoader.__init__ = refusing
+runpy.run_path(script, run_name="__main__")
+"""
+
+
+def _parser_process_suite(check: _Check) -> None:
+    import subprocess  # noqa: PLC0415 -- the arms run the commands themselves
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415 -- the same arms
+
+    scripts = os.path.dirname(os.path.abspath(config.__file__))
+    with tempfile.TemporaryDirectory() as scratch:
+        root = os.path.join(scratch, "project")
+        slipped = os.path.join(scratch, "slipped")
+        machines = os.path.join(scratch, "machines")
+        Path(machines).write_text("a-test-machine\n", encoding="utf-8")
+        document = _must_block(_example_at(os.path.join(EXAMPLES, "github-issues.yaml")))
+        document["spend_guard"] = {
+            "deny": [{"command": "a-paid-runner", "reason": "it spends"}], "approval": "denied"}
+        document["live_guard"] = {
+            "session_tools": [{"command": "a-session-tool", "valued_flags": []}],
+            "allowlist": machines, "local_names": []}
+        _must_block(document["context_guard"])["unbounded"] = [
+            {"command": "a-log-printer", "instead": "a-log-printer | tail",
+             "reason": "it prints everything"}]
+        for place, text in ((root, _dump_yaml(document, sort_keys=False)), (slipped, _SLIP)):
+            os.makedirs(os.path.join(place, os.path.dirname(CONFIG_PATH)))
+            Path(place, CONFIG_PATH).write_text(text, encoding="utf-8")
+
+        def ran(side: str, place: str, script: str, words: Sequence[str],
+                handed: str) -> tuple[int, str, str]:
+            with tempfile.TemporaryDirectory(dir=scratch) as data:
+                done = subprocess.run(
+                    [sys.executable, "-c", _THROUGH_ONE_PARSER, side,
+                     os.path.join(place, CONFIG_PATH), os.path.join(scripts, script), *words],
+                    cwd=place, input=handed, capture_output=True, text=True, check=False,
+                    env={**os.environ, "CLAUDE_PLUGIN_DATA": data, "CLAUDE_PROJECT_DIR": place,
+                         "MJOLNIR_SUITE": "1"})
+            return done.returncode, done.stdout, done.stderr
+
+        harmless = "git status"
+        stopped = ("a-paid-runner && a-session-tool a-live-machine && a-log-printer "
+                   "&& gh pr create --title x")
+
+        def guarded(asking: tuple[str, str, str]) -> tuple[int, str, str]:
+            script, command, side = asking
+            payload: Block = {
+                "session_id": "a-planted-session", "cwd": root, "permission_mode": "auto",
+                "transcript_path": os.path.join(scratch, "none.jsonl"),
+                "hook_event_name": "PreToolUse", "tool_name": "Bash",
+                "tool_input": {"command": command}, "tool_use_id": "a-planted-call"}
+            return ran(side, root, script, ["guard"], json.dumps(payload))
+
+        def slip(side: str) -> tuple[int, str, str]:
+            return ran(side, slipped, "config.py", ["--skills-root", slipped], "")
+
+        hooks = ("spend.py", "live.py", "enforce.py", "context.py")
+        asked = [(script, command, side) for script in hooks for command in (harmless, stopped)
+                 for side in ("c", "python")]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            answers = dict(zip(asked, pool.map(guarded, asked)))
+            slips = list(pool.map(slip, ("c-unplanted", "python")))
+        for script in hooks:
+            for label, command, denies in (("a harmless command", harmless, False),
+                                           ("a command it stops", stopped, True)):
+                by_c, by_python = (answers[script, command, side] for side in ("c", "python"))
+                check(f"{script} reads its configuration through the C parser and answers {label} "
+                      "as it does without it",
+                      by_c == by_python and by_c[0] == 0
+                      and ('"deny"' in by_c[1]) is denies
+                      and (denies or "permissionDecision" not in by_c[1]),
+                      f"C {by_c!r}, Python {by_python!r}")
+        for where, (code, _out, said) in zip(("with the C parser", "without it"), slips):
+            check(f"an indentation slip is refused by name and place, {where}",
+                  code != 0 and CONFIG_PATH in said and "line 3, column 8" in said
+                  and "Traceback" not in said, f"exit {code}: {said!r}")
+        check("and in the same words", slips[0] == slips[1], f"{slips!r}")
 
 
 def _undeclared_suite(check: _Check) -> None:

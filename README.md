@@ -18,8 +18,11 @@ a project not yet moved over keeps working on its own copy meanwhile.
 ```
 
 Then run `/mjolnir:setup`: it reads your remote and tracker, asks what it cannot read, and writes
-`.claude/mjolnir.yaml`. **Requirements:** Claude Code, Python 3.14 as `python3`, and PyYAML. An
-install takes the default branch; tagged versions are in [`CHANGELOG.md`](CHANGELOG.md). The optional
+`.claude/mjolnir.yaml`. **Requirements:** Claude Code, Python 3.14 as `python3`, and PyYAML, best
+installed from a wheel, which includes its C parser: without that parser
+[a few spellings are refused](plugins/mjolnir/config/schema/02-the-file-itself.md#the-file-itself),
+and the guards that read a refused file hold only merges. An install takes the default branch;
+tagged versions are in [`CHANGELOG.md`](CHANGELOG.md). The optional
 `mjolnir-orchestration@mjolnir` plugin runs an item's steps as one pipeline ([§ 50](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)).
 
 <!-- mjolnir:whats-new 0.2.1 -->
@@ -171,7 +174,8 @@ claude plugin install mjolnir-orchestration@mjolnir --scope user   # optional
 
 What those commands write, and which copy a session uses, is in
 [`docs/working-on-the-toolkit.md`](docs/working-on-the-toolkit.md). Every change here goes through
-the loop above, on [`.claude/mjolnir.yaml`](.claude/mjolnir.yaml).
+the loop above, on [`.claude/mjolnir.yaml`](.claude/mjolnir.yaml). Two self-tests,
+of the configuration reader and of the project-names check, fail where PyYAML has no C parser.
 
 ## Help and contributing
 
