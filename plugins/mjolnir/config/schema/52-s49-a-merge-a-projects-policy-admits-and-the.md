@@ -38,11 +38,11 @@ named:
 | reading | admits where | read from |
 |---|---|---|
 | `tier`, read only where tiers are stated | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
-| `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it holds at the tree's state now ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) with no criterion standing on a reason in place of a run and no finding its QA pass carries to the merge ask or keeps answered by a decision given after the first edit, every test result the change owes has passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and the tree stands at the change's head on the host | the change's closing references, `qa.py`'s reading and `proof.py`'s |
+| `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it and the bundle of every other item the change carries hold at the tree's state now ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) with no criterion standing on a reason in place of a run and no finding its QA pass carries to the merge ask or keeps answered by a decision given after the first edit, every test result the change owes has passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and the tree stands at the change's head on the host | the change's closing references, `qa.py`'s reading and `proof.py`'s |
 | `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at the pass's head, answering in its `qa` use with what the pass records | the record below |
 | `end_to_end`, read only where the project has an end-to-end suite | each criterion of the item has its scenarios passed at the change's head on the host, or a written reason for having none, by [the subsection below](#the-end-to-end-reading-and-when-a-reading-does-not-apply) | the scenarios' [record](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened), read through [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) |
-| `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, a `performance` check the host answers, or a `type_check` whose every checker a workflow runs ([§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) and each such workflow ended in success, the change loosens no performance target ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask)), `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed. A workflow that reads the change's description is judged by its newest run alone ([§ 7](10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks)) | the host's checks at the head, and that workflow's runs there |
-| `settings` | the change moves none of the settings the policy judges by: `merge`, `contract.scope`, `done`, `host.checks`, `type_check`, `e2e_register.carrier` and `test_tiers.tiers`, those of each code root included | the project's configuration at the change's merge base, at its head and in the working tree, which has to state what the head does |
+| `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, a `performance` check the host answers, or a `type_check` whose every checker a workflow runs ([§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) and each of them ended in success by the rule below, the change loosens no performance target ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask)), `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed. A workflow that reads the change's description has to have a newest run that is green and read the description as it stands ([§ 7](10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks)) | the host's checks at the head, and the runs behind them |
+| `settings` | the change states each setting the policy judges by as its base states it now: `merge`, `contract.scope`, `qa_passes`, `done`, `host.kind`, `host.repo`, `host.checks`, `type_check`, `e2e_register`, `test_tiers`, `levels.radius` and `product_documents`, those of each code root included | the project's configuration at the change's head, at its merge base, at the base branch as the clone last fetched it, and in the working tree, which has to state what the head does. A configuration kept in another repository is held to the branch it lands on there |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
 
 ⛔ **The host's checks are read whatever `done` states.** The setting admits only what the gate has
@@ -51,9 +51,22 @@ gate's verdict unnecessary. ⚠️ A workflow whose path filter keeps it off a c
 a run the host did not report is unread, and the policy falls back rather than read its absence as a
 pass.
 
+⛔ **A finished job that a later run of the same event ran again at the same commit is not counted;
+the later one is.** A job that was skipped replaces nothing, since it looked at no code, so a red
+one before it still counts. A run a push started and one a change started never replace each other,
+and where the host does not say what started a run, both are counted.
+
+⛔ **A type check has to have ended in success, and a skipped one has not.** Where `host.checks`
+names the job that runs it (§ 2) and the host reports a job of that name, that job is read.
+Otherwise every job of the workflow is, and one skipped beside it puts the change to the person:
+which of them held the check is unknown. Where two workflows run it, the one a change starts is
+read.
+
 ⛔ **A change that moves how a merge is decided is always asked about**, the one that turns this
 setting on included. Judged by the settings it brings, a change could switch off the reading that
-would have held it. What is compared is each setting's value, so a comment moves nothing.
+would have held it. What is compared is each setting's value, so a comment moves nothing. A
+branch cut before the base changed one of them is not judged by the older value: the base is merged
+in first.
 
 ⛔ **A reading that could not be taken admits nothing**: a host that did not answer, a change that is
 not open or is a draft, a host the carrier does not read. Each falls back to the ask, which is

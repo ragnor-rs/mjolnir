@@ -172,12 +172,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     documents: Callable[[str], list[str]] | None = None,
                     declined: tuple[str, ...] = (), notes: tuple[str, ...] = (),
                     type_check: reader.Block | None = None,
-                    settings_moved: Callable[[str], str] = lambda _base: "") -> reader.Block:
+                    settings_moved: Callable[[str], str] = lambda _base: "",
+                    others: tuple[reader.Block, ...] = ()) -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
                 tied, ties_unread, no_ledger, unproven, items, section, documents,
-                declined, notes),
+                declined, notes, others),
                 host or _a_host(), performance_why, type_check, settings_moved)
 
         def why(decision: reader.Block, reading: str) -> str:
@@ -508,16 +509,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                        got.get("admits") is False and wanted in why(got, "critic"),
                        why(got, "critic"))
 
-        def a_check(workflow: str, conclusion: str = "SUCCESS", status: str = "COMPLETED"
-                    ) -> reader.Block:
+        def a_check(workflow: str, conclusion: str = "SUCCESS", status: str = "COMPLETED",
+                    **over: reader.Value) -> reader.Block:
             return {"__typename": "CheckRun", "name": f"the {workflow} job",
-                    "workflowName": workflow, "status": status, "conclusion": conclusion}
+                    "workflowName": workflow, "status": status, "conclusion": conclusion, **over}
 
-        def a_checker(workflow: str | None = "Typing", baseline: list[reader.Value] | None = None
-                      ) -> reader.Block:
+        def a_checker(workflow: str | None = "Typing", baseline: list[reader.Value] | None = None,
+                      **over: reader.Value) -> reader.Block:
             return {"runs": True, "entries": [{
                 "language": "python", "command": "mypy --strict src", "paths": ["src"],
-                "answered_by": "host" if workflow else "local", "workflow": workflow}],
+                "answered_by": "host" if workflow else "local", "workflow": workflow, **over}],
                 "baseline": baseline or []}
 
         typed_done = _a_config(
@@ -533,6 +534,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         proven = typed_at(a_check("Typing"))
         check_that("a type check whose workflow is green at the head is admitted",
                    proven.get("admits") is True, str(proven.get("fell_back")))
+        named_job = typed_at(a_check("Typing", name="types (3.14)"),
+                             a_check("Typing", "SKIPPED", name="deploy"),
+                             answered=a_checker(job="types"))
+        check_that("a type check whose own job is green is admitted beside a skipped one",
+                   named_job.get("admits") is True, str(named_job.get("fell_back")))
         for name, held_back, wanted in (
             ("red", typed_at(a_check("Typing", "FAILURE")), "`Typing` ended FAILURE"),
             ("not reported", typed_at(), "`Typing` is not reported at the head"),
@@ -542,6 +548,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("neutral", typed_at(a_check("Typing", "NEUTRAL")), "`Typing` ended NEUTRAL"),
             ("green in one job and skipped in another",
              typed_at(a_check("Typing"), a_check("Typing", "SKIPPED")), "`Typing` ended SKIPPED"),
+            ("green beside a skipped job, with no job named for the check",
+             typed_at(a_check("Typing"), a_check("Typing", "SKIPPED", name="deploy")),
+             "in its job `deploy`, and `host.checks` names no job"),
+            ("green, and the job named for the check skipped",
+             typed_at(a_check("Typing"), a_check("Typing", "SKIPPED", name="types"),
+                      answered=a_checker(job="types")), "`Typing` ended SKIPPED"),
         ):
             check_that(f"⛔ a type check whose workflow is {name} falls back, naming its state",
                        held_back.get("admits") is False and wanted in why(held_back, "done"),
@@ -581,23 +593,42 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                        and (admits or "mypy --strict .claude/hooks" in str(got.get("why"))),
                        str(got))
 
+        twice = reader.load_text(workflow_run.replace(
+            '    - workflow: "Typing"\n', '    - workflow: "Nightly"\n'
+            '      mirrors: "mypy --strict .claude/hooks ops/checks"\n'
+            '      triggers: "push -> main"\n    - workflow: "Typing"\n', 1), scratch)
+        by_change = done_reading(twice, {"statusCheckRollup": [a_check("CI"), a_check("Typing")]},
+                                 None, type_check.decide(twice))
+        check_that("of two workflows running the type check, the one a change starts answers",
+                   by_change.get("admits") is True, str(by_change))
+
         described = _a_config(host__repo="an-owner/a-repo", host__checks=[
             {"workflow": "Suite"},
             {"workflow": "Body gate", "triggers": "pull_request(opened, edited) -> *"}])
 
-        def a_gate_run(ident: int, conclusion: str, minute: int) -> reader.Block:
+        def a_gate_run(ident: int, conclusion: str, minute: int, event: str = "pull_request"
+                       ) -> reader.Block:
             at = f"2026-12-01T00:{minute:02d}:00Z"
-            return {"databaseId": ident, "event": "pull_request", "createdAt": at,
+            return {"databaseId": ident, "event": event, "createdAt": at,
                     "startedAt": at, "conclusion": conclusion,
                     "status": "completed" if conclusion else "in_progress",
                     "url": f"https://example.invalid/{ident}"}
 
-        def gated(*runs: reader.Block, edited: str | None = None, fails: str = ""
-                  ) -> reader.Block:
+        def reported(workflow: str, run: reader.Block, **over: reader.Value) -> reader.Block:
+            return a_check(workflow, reader.as_text(run["conclusion"]).upper(),
+                           reader.as_text(run["status"]).upper(), startedAt=run["startedAt"],
+                           detailsUrl=f"https://example.invalid/actions/runs/{run['databaseId']}"
+                                      "/job/9", **over)
+
+        def gated(*runs: reader.Block, edited: str | None = None, fails: str = "",
+                  beside: tuple[reader.Block, ...] = (), typed: bool = False) -> reader.Block:
             shown: list[reader.Value] = [a_check("Suite")]
-            shown += [a_check("Body gate", reader.as_text(run["conclusion"]).upper(),
-                              reader.as_text(run["status"]).upper()) for run in runs]
-            return decided(config=described, host=_a_host(
+            shown += [reported("Body gate", run) for run in runs]
+            shown += beside
+            return decided(config=_a_config(
+                done=typed_done.get("done"), host__repo="an-owner/a-repo",
+                host__checks=described.get("host.checks")) if typed else described,
+                type_check=a_checker("Body gate", job="types") if typed else None, host=_a_host(
                 state={"statusCheckRollup": shown}, runs=[*runs], edited=edited, fails=fails))
 
         red_run, green_run = a_gate_run(1, "failure", 1), a_gate_run(2, "success", 5)
@@ -617,6 +648,34 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check_that(f"⛔ a workflow reading the description, {name}, falls back, naming it",
                        not_shown.get("admits") is False and "Body gate" in why(not_shown, "done")
                        and wanted in why(not_shown, "done"), why(not_shown, "done"))
+        pushed = gated(green_run, a_gate_run(3, "failure", 7, "push"))
+        check_that("⛔ a red run a push started is not replaced by a change's own green one",
+                   pushed.get("admits") is False and "failed" in why(pushed, "done"),
+                   why(pushed, "done"))
+        ran_types = reported("Body gate", red_run, name="types")
+        types_skipped = {**reported("Body gate", green_run, name="types"), "conclusion": "SKIPPED"}
+        lost = gated(red_run, green_run, beside=(ran_types, types_skipped))
+        check_that("⛔ a red job a later run skipped still counts", lost.get("admits") is False
+                   and "first types" in why(lost, "done"), why(lost, "done"))
+        never = gated(green_run, beside=(types_skipped,), typed=True)
+        check_that("⛔ a type check skipped in a green run of a workflow reading the description "
+                   "falls back", never.get("admits") is False
+                   and "ended SKIPPED" in why(never, "done"), why(never, "done"))
+        looked = {**ran_types, "conclusion": "SUCCESS"}
+        kept_green = gated(a_gate_run(1, "success", 1), green_run, beside=(looked, types_skipped),
+                           typed=True)
+        check_that("and one that passed at the head and was skipped later is admitted",
+                   kept_green.get("admits") is True, str(kept_green.get("fell_back")))
+        ordinary = _a_host(state={"statusCheckRollup": [
+            reported("Suite", red_run), reported("Suite", green_run)]}, runs=[red_run, green_run])
+        reopened = decided(host=ordinary)
+        check_that("a replaced red run of any other workflow is not counted either",
+                   reopened.get("admits") is True, str(reopened.get("fell_back")))
+        unlisted = decided(host=_a_host(state={"statusCheckRollup": [
+            reported("Suite", red_run), reported("Suite", green_run)]}, fails="list"))
+        check_that("⛔ and it counts where the host does not say what started the runs",
+                   unlisted.get("admits") is False and "failed" in why(unlisted, "done"),
+                   why(unlisted, "done"))
         absent_gate = decided(config=described)
         check_that("and one the head does not report falls back as any other",
                    absent_gate.get("admits") is False
@@ -651,6 +710,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    both.get("admits") is False and "criterion c1" in why(both, "bundle")
                    and "criteria c2 open" in why(both, "bundle"), why(both, "bundle"))
 
+        of_eight: reader.Block = {**alone, "item": "8"}
+        unheld: reader.Block = {"item": "8", "holds": False, "open": ["c2"], "criteria": []}
+        unkept: reader.Block = {"item": "8", "holds": False, "why": "item 8 keeps none"}
+        for name, other, wanted in (
+            ("whose criterion no run showed", of_eight, "criterion c1 of item 8"),
+            ("whose bundle does not hold", unheld, "item 8's bundle does not hold: criteria c2"),
+            ("that keeps no ledger", unkept, "item 8 keeps none"),
+        ):
+            of_two = decided(others=(other,))
+            check_that(f"⛔ a second item the change carries, {name}, is put to the person",
+                       of_two.get("admits") is False and wanted in why(of_two, "bundle"),
+                       why(of_two, "bundle"))
+        proven_two = decided(others=({"item": "8", "holds": True, "criteria": []},))
+        check_that("and one whose evidence holds is admitted with the first",
+                   proven_two.get("admits") is True, str(proven_two.get("fell_back")))
+
         uncompared = decide(_a_config(), "an-owner/a-repo#7", ItemState(
             _held_answer(), _a_bundle(), HEAD, store, "repo-key"), _a_host())
         check_that("a change whose merge settings nothing compared falls back",
@@ -666,7 +741,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         settings_file: reader.Block = {
             "merge": {"mode": ASK}, "contract": {"scope": "none", "form": "x"},
             "done": [{"check": GATE_GREEN}, {"check": MERGED}],
-            "host": {"kind": GITHUB, "checks": [{"workflow": "Suite"}]},
+            "host": {"kind": GITHUB, "repo": "an-owner/a-repo",
+                     "checks": [{"workflow": "Suite"}]},
+            "levels": {"radius": {"mode": "read", "uncounted": []}, "stated": "x"},
+            "product_documents": {"files": ["README.md"]},
             "type_check": {"carrier": "none", "absent_reason": "planted"},
             "e2e_register": {"carrier": "file"}, "test_tiers": {"tiers": [{"tier": "unit"}]},
             "roots": {"code": {"one": {"path": ".", "host": {"checks": [{"workflow": "A"}]}}}},
@@ -698,14 +776,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("merge.mode", AUTO), ("merge.tiers", [{"name": "t", "paths": ["**"]}]),
             ("contract.scope", "item"), ("done", [{"check": MERGED}]), ("host.checks", []),
             ("type_check.carrier", "checker"), ("e2e_register.carrier", "none"),
-            ("test_tiers.tiers", []),
+            ("test_tiers.tiers", []), ("host.repo", "an-owner/another"), ("host.kind", "gitlab"),
+            ("levels.radius.uncounted", ["**"]), ("product_documents.files", "none"),
+            ("qa_passes", 1),
             ("roots.code.one.host.checks", []),
         )
         for path, value in moves:
             commit(with_value(path, value))
             said_moved = _moved_settings(settled_config, settled, "a-base")
-            top = "merge" if path.startswith("merge.") else (
-                "type_check" if path.startswith("type_check.") else path)
+            top = next((one for one in ("merge", "type_check", "e2e_register", "test_tiers",
+                                        "levels.radius", "product_documents")
+                        if path.startswith(f"{one}.")), path)
             check_that(f"⛔ a change that moves `{path}` is put to the person, the setting named",
                        f"the change moves `{top}`," in said_moved, said_moved)
             rewind()
@@ -731,6 +812,23 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             untouched = _moved_settings(settled_config, settled, "a-base")
             check_that(f"a change of {name} is not held back", untouched == "", untouched)
             rewind()
+        def base_at(mode: str) -> None:
+            commit(with_value("merge.mode", mode))
+            plants._git(settled, "update-ref", "refs/remotes/origin/a-base",  # noqa: SLF001
+                        "HEAD")
+
+        base_at(AUTO)
+        plants._git(settled, "tag", "cut-here")  # noqa: SLF001
+        base_at(ASK)
+        plants._git(settled, "reset", "-q", "--hard", "cut-here")  # noqa: SLF001
+        withdrawn = _moved_settings(settled_config, settled, "a-base")
+        check_that("⛔ a branch cut before the base took the setting back is not admitted by it",
+                   "the base now states another `merge`" in withdrawn, withdrawn)
+        commit(with_value("merge.mode", ASK))
+        caught_up = _moved_settings(settled_config, settled, "a-base")
+        check_that("and one that states what the base states now moves nothing",
+                   caught_up == "", caught_up)
+        rewind()
         for name, at, base in (("a base that is not there", settled, "no-such-base"),
                                ("a tree in no repository", scratch, "a-base")):
             unread_settings = _moved_settings(settled_config, at, base)
@@ -758,6 +856,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a configuration in another repository is held to its own last commit",
                    elsewhere_clean == "" and "another `done`" in elsewhere_edited,
                    elsewhere_clean + elsewhere_edited)
+        plants._git(skills_repo, "checkout", "-q", "--", ".")  # noqa: SLF001
+        plants._git(skills_repo, "update-ref", "refs/remotes/origin/HEAD", "HEAD")  # noqa: SLF001
+        plants._write(skills_repo, reader.CONFIG_PATH, with_value("merge.mode", AUTO))  # noqa: SLF001
+        plants._git(skills_repo, "commit", "-qam", "three")  # noqa: SLF001
+        elsewhere_ahead = _moved_settings(apart_config, settled, "a-base")
+        check_that("⛔ and to what has landed there, where it has a remote",
+                   "has not landed moves `merge`" in elsewhere_ahead, elsewhere_ahead)
+        plants._git(skills_repo, "update-ref", "-d", "refs/remotes/origin/HEAD")  # noqa: SLF001
+        plants._git(skills_repo, "update-ref", "refs/remotes/origin/topic", "HEAD")  # noqa: SLF001
+        elsewhere_unknown = _moved_settings(apart_config, settled, "a-base")
+        check_that("⛔ and one whose remote names no landing branch is unread",
+                   "unread" in elsewhere_unknown, elsewhere_unknown)
 
         # The other two readings.
         red = decided(host=_a_host(state={"statusCheckRollup": [

@@ -42,7 +42,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from typing import Callable, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Callable, NamedTuple, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -53,6 +53,9 @@ import critic  # noqa: E402 -- the agent id's shape and the findings digest, nev
 from globs import glob as glob  # noqa: E402, PLC0414
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 import _merge_record as merge_record  # noqa: E402
+
+if TYPE_CHECKING:
+    import proof
 
 # The class this hook carrier declares beside itself (§ Whether a project can adopt
 # → Which carriers are classified). `critic-ran` refuses nothing: it records what
@@ -86,13 +89,15 @@ FINISHED = "COMPLETED"
 NOT_FAILING = ("SUCCESS", "NEUTRAL", "SKIPPED")
 PASSED = "SUCCESS"
 HOSTED = "host"
-PULL_REQUEST_EVENT = "pull_request"
 QA_USE = "qa"
 CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
 
 READINGS = ("tier", "bundle", "critic", END_TO_END, "done", "settings", "threads")
-MERGE_SETTINGS = ("merge", SCOPE_KEY, "done", "host.checks", reader.TYPE_CHECK_KEY, REGISTER_KEY,
-                  SUITES_KEY)
+MERGE_SETTINGS = ("merge", SCOPE_KEY, "qa_passes", "done", "host.kind", "host.repo", "host.checks",
+                  reader.TYPE_CHECK_KEY, "e2e_register", "test_tiers", reader.RADIUS_KEY,
+                  reader.PRODUCT_DOCUMENTS_KEY)
+RUN_OF = re.compile(r"/actions/runs/(\d+)(?:/|$)")
+SKIPPED = "SKIPPED"
 
 # ⛔ Names and a pointer, never a second statement of § 49's table: what each
 # reading admits on is the surface's, and `decide` prints each one's answer.
@@ -139,6 +144,7 @@ class ItemState(NamedTuple):
     documents: Callable[[str], list[str]] | None = None
     declined: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+    others: tuple[reader.Block, ...] = ()
 
 
 class Readable(Protocol):
@@ -306,12 +312,11 @@ def _expected(resolved: Reads) -> list[str]:
     keeps it off this change is still expected: a run the host did not report is
     unread, so the policy falls back rather than reading its absence as a pass.
     """
-    expected: list[str] = []
-    for entry in reader.as_blocks(resolved.get("host.checks")):
-        triggers = reader.as_texts(entry.get("triggers"))
-        if not triggers or any(text.strip().startswith(PULL_REQUEST_EVENT) for text in triggers):
-            expected.append(reader.as_text(entry.get("workflow")))
-    return sorted(set(expected))
+    import type_check  # noqa: PLC0415
+
+    return sorted({reader.as_text(entry.get("workflow"))
+                   for entry in reader.as_blocks(resolved.get("host.checks"))
+                   if type_check.on_a_change(entry.get("triggers"))})
 
 
 def _workflow_of(entry: reader.Block) -> str:
@@ -319,16 +324,62 @@ def _workflow_of(entry: reader.Block) -> str:
             or reader.as_text(entry.get("context")))
 
 
-def _not_passed(workflow: str, rollup: list[reader.Block]) -> str:
+def _run_of(entry: reader.Block) -> str:
+    found = RUN_OF.search(reader.as_text(entry.get("detailsUrl")))
+    return found.group(1) if found else ""
+
+
+def _replaced(entry: reader.Block, by: reader.Block) -> bool:
+    if _run_of(entry) == _run_of(by) or by.get("status") != FINISHED:
+        return False
+    if SKIPPED in (entry.get("conclusion"), by.get("conclusion")):
+        return entry.get("conclusion") == SKIPPED != by.get("conclusion")
+    before, after = (reader.as_text(one.get("startedAt")) for one in (entry, by))
+    return bool(before) and before < after
+
+
+def current_checks(rollup: list[reader.Block],
+                   events_of: Callable[[str], dict[str, str]]) -> list[reader.Block]:
+    """The checks at the head, without each finished job a later run of the same event replaced.
+
+    ⛔ A job that was skipped replaces nothing: it looked at no code. A run whose event the host
+    did not state replaces nothing and is replaced by nothing.
+    """
+    jobs: dict[tuple[str, str], list[reader.Block]] = {}
+    for entry in rollup:
+        if "context" not in entry:
+            jobs.setdefault((_workflow_of(entry), reader.as_text(entry.get("name"))),
+                            []).append(entry)
+    events: dict[str, dict[str, str]] = {}
+    gone: list[reader.Block] = []
+    for (workflow, _), entries in jobs.items():
+        if len({_run_of(entry) for entry in entries}) < 2:
+            continue
+        if workflow not in events:
+            events[workflow] = events_of(workflow)
+        event = events[workflow]
+        gone += [entry for entry in entries if entry.get("status") == FINISHED and any(
+            event.get(_run_of(entry), "") == event.get(_run_of(other)) and _replaced(entry, other)
+            for other in entries)]
+    return [entry for entry in rollup if not any(entry is one for one in gone)]
+
+
+def _not_passed(workflow: str, rollup: list[reader.Block], job: str = "") -> str:
     entries = [entry for entry in rollup if _workflow_of(entry) == workflow]
     if not entries:
         return f"`{workflow}` is not reported at the head"
+    named = [entry for entry in entries if job and (
+        entry.get("name") == job or reader.as_text(entry.get("name")).startswith(f"{job} ("))]
+    entries = named or entries
     for entry in entries:
         ended = reader.as_text(entry.get("state" if "context" in entry else "conclusion"))
         if "context" not in entry and entry.get("status") != FINISHED:
             return f"`{workflow}` has not finished"
         if ended != PASSED:
-            return f"`{workflow}` ended {ended or 'with no conclusion'}"
+            beside = "" if named or len(entries) < 2 else (
+                f" in its job `{reader.as_text(entry.get('name'))}`, and `host.checks` names no "
+                "job of it that the host reports as the check's")
+            return f"`{workflow}` ended {ended or 'with no conclusion'}{beside}"
     return ""
 
 
@@ -347,7 +398,8 @@ def _unhosted(answer: reader.Block) -> str:
 def done_reading(resolved: Reads, change: reader.Block,
                  performance_why: Callable[[], str] | None = None,
                  type_check: reader.Block | None = None, body_readers: tuple[str, ...] = (),
-                 newest_why: Callable[[], str] | None = None) -> Reading:
+                 newest_why: Callable[[], str] | None = None,
+                 events_of: Callable[[str], dict[str, str]] = lambda _workflow: {}) -> Reading:
     """Whether the host answers every `done:` check before `merged`, and the gate is green there.
 
     ⛔ The host's checks are read whatever `done` states: the policy admits only
@@ -390,9 +442,8 @@ def done_reading(resolved: Reads, change: reader.Block,
                        f"head, first {missing[0]}, so their verdict is unread"}
     pending: list[str] = []
     failing: list[str] = []
-    for entry in rollup:
-        if _workflow_of(entry) in body_readers:
-            continue
+    counted = current_checks(rollup, events_of)
+    for entry in counted:
         label = reader.as_text(entry.get("name")) or reader.as_text(entry.get("context"))
         if "context" in entry:
             state = reader.as_text(entry.get("state"))
@@ -405,11 +456,11 @@ def done_reading(resolved: Reads, change: reader.Block,
     reasons = [f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
                f"{len(failing)} check(s) failed, first {failing[0]}" if failing else ""]
     if checked is not None:
-        workflows = {reader.as_text(entry.get("workflow"))
+        answering = {(reader.as_text(entry.get("workflow")), reader.as_text(entry.get("job")))
                      for entry in reader.as_blocks(checked.get("entries"))}
         reasons += [f"`{reader.TYPE_CHECK_DONE}` did not pass: {why}"
-                    for name in sorted(workflows - {*body_readers})
-                    if (why := _not_passed(name, rollup))]
+                    for name, job in sorted(answering)
+                    if (why := _not_passed(name, counted, job))]
     if body_readers:
         reasons.append(newest_why() if newest_why is not None else
                        f"the newest run of {', '.join(body_readers)} is unread")
@@ -444,6 +495,25 @@ def closed_by(change: reader.Block, slug: str) -> list[str]:
     return closes
 
 
+def _unrun(answer: reader.Block, of: str = "") -> list[str]:
+    return [f"criterion {reader.as_text(entry.get('id'))}{of} was shown by no run, only by a "
+            f"reason: {reader.as_text(entry.get('reason'))}"
+            for entry in reader.as_blocks(answer.get("criteria"))
+            if entry.get("reading") == UNCOVERED]
+
+
+def _others_wrong(others: tuple[reader.Block, ...]) -> list[str]:
+    said: list[str] = []
+    for answer in others:
+        item = reader.as_text(answer.get("item"))
+        said += _unrun(answer, f" of item {item}")
+        if answer.get("holds") is not True:
+            still = ", ".join(str(one) for one in reader.as_list(answer.get("open")))
+            said.append(reader.as_text(answer.get("why")) or f"item {item}'s bundle does not hold"
+                        + (f": criteria {still} open or stale" if still else ""))
+    return said
+
+
 def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
                    tree_head: str, closes: list[str]) -> Reading:
     """Whether the bundle is the closed item's and holds, at a tree standing at the change's head."""
@@ -456,10 +526,7 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
         return {"admits": False,
                 "why": f"the tree stands at {tree_head[:12]} and the change's head on the host is "
                        f"{host_head[:12]}, so the bundle is read about another commit"}
-    unrun = [f"criterion {reader.as_text(entry.get('id'))} was shown by no run, only by a reason: "
-             f"{reader.as_text(entry.get('reason'))}"
-             for entry in reader.as_blocks(answer.get("criteria"))
-             if entry.get("reading") == UNCOVERED]
+    unrun = _unrun(answer)
     if answer.get("holds") is not True or unrun:
         open_ids = reader.as_list(answer.get("open"))
         qa_pass = reader.as_block(answer.get("critic"))
@@ -655,6 +722,14 @@ def _newest(resolved: Reads, slug: str, number: str, head: str, host: HostRun) -
     return unread or "; ".join(held)
 
 
+def _events_of(slug: str, head: str, host: HostRun, workflow: str) -> dict[str, str]:
+    import _done_checks  # noqa: PLC0415
+
+    runs, _unread = _done_checks._gate_runs(slug, head, workflow, lambda args, _: host(args),
+                                            HOST_TIMEOUT)
+    return {str(run.get("databaseId")): reader.as_text(run.get("event")) for run in runs}
+
+
 def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
            performance_why: Callable[[str], str] | None = None,
            type_check: reader.Block | None = None,
@@ -688,8 +763,11 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
                                              closed_by(state, slug))
             apart = _not_shown(held, closed_by(state, slug), reader.as_text(state.get("body")),
                                reader.as_text(state.get("baseRefName")))
-            if apart and taken["bundle"].get("admits") is True:
-                taken["bundle"] = {"admits": False, "why": apart}
+            beside = "; ".join([*_others_wrong(held.others), *([apart] if apart else [])])
+            if beside:
+                admitted = taken["bundle"].get("admits") is True
+                taken["bundle"] = {"admits": False, "why": beside if admitted else
+                                   f"{reader.as_text(taken['bundle'].get('why'))}; {beside}"}
             taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
             taken[END_TO_END] = ({"admits": False, "why": held.ties_unread} if held.ties_unread
                                  else end_to_end_reading(held.tied, head))
@@ -704,7 +782,8 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
             resolved, state,
             None if performance_why is None else functools.partial(performance_why, base),
             type_check, tuple(_done_checks._body_readers(resolved, slug)),
-            functools.partial(_newest, resolved, slug, number, head, host))
+            functools.partial(_newest, resolved, slug, number, head, host),
+            functools.partial(_events_of, slug, head, host))
         taken["settings"] = settings_reading(
             held.tree_head, head,
             None if settings_moved is None else functools.partial(settings_moved, base))
@@ -959,6 +1038,17 @@ def _documents_wrong(resolved: reader.Config, root: str, items: list[str], head:
         return [str(error)]
 
 
+def _reading_of(resolved: reader.Config, root: str, item: str,
+                proven: proof.Proof) -> reader.Block:
+    import qa  # noqa: PLC0415
+
+    kept = qa.ledgers(resolved, root, [item], proven)
+    return kept[0] if kept else {
+        "item": item, "holds": False,
+        "why": f"item {item} keeps no criteria ledger, and the evidence is read per criterion of "
+               "one"}
+
+
 def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
     """The bundle and its reading, the ties, and where the tree stands and its records are kept."""
     import ledger  # noqa: PLC0415 -- the carriers § 48 reads through
@@ -985,7 +1075,9 @@ def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
                           unproven=proven.refusals, declined=proven.declined(),
                           notes=proven.notes, items=tuple(carried),
                           documents=functools.partial(_documents_wrong, resolved, root, carried,
-                                                      tree_head))
+                                                      tree_head),
+                          others=tuple(_reading_of(resolved, root, one, proven)
+                                       for one in carried if one != item))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
     if not has_suite(resolved):
@@ -1021,6 +1113,21 @@ def _settings_of(data: reader.Block) -> dict[str, reader.Value]:
     return stated
 
 
+def _landed(skills_root: str, base: str) -> str:
+    import performance  # noqa: PLC0415
+
+    listed = performance._git(skills_root, "for-each-ref", "--format=%(refname)",
+                              "refs/remotes/origin").split()
+    for name in ("HEAD", base):
+        if f"refs/remotes/origin/{name}" in listed:
+            return f"refs/remotes/origin/{name}"
+    if performance._git(skills_root, "remote").strip() or listed:
+        raise performance.PerformanceError(
+            f"the configuration is kept in {skills_root}, which names no branch of its remote that "
+            "it lands on")
+    return "HEAD"
+
+
 def _moved_settings(resolved: reader.Config, root: str, base: str) -> str:
     import performance  # noqa: PLC0415
 
@@ -1029,8 +1136,14 @@ def _moved_settings(resolved: reader.Config, root: str, base: str) -> str:
         performance.one_tree(resolved.skills_root, change)
         before = performance.configuration_at(resolved, change.root, change.base)
         after = performance.configuration_at(resolved, change.root, change.head)
+        landed = performance.configuration_at(resolved, change.root, f"origin/{base}")
+        mover = "the change"
         if after is resolved.data:
-            before = after = performance.configuration_at(resolved, resolved.skills_root, "HEAD")
+            mover = "a commit of the configuration that has not landed"
+            after = performance.configuration_at(resolved, resolved.skills_root, "HEAD")
+            if after is not resolved.data:
+                before = landed = performance.configuration_at(
+                    resolved, resolved.skills_root, _landed(resolved.skills_root, base))
         if after is resolved.data:
             return ("the configuration is in no repository, so what moved its merge settings is "
                     "unread")
@@ -1039,12 +1152,16 @@ def _moved_settings(resolved: reader.Config, root: str, base: str) -> str:
             loaded = reader.as_block(reader._load_yaml(handle.read(), reader.CONFIG_PATH))
     except (performance.PerformanceError, reader.ConfigError, OSError, UnicodeError) as error:
         return f"the merge settings are unread: {error}"
-    was, now, here = (_settings_of(one) for one in (before, after, loaded))
-    moved = [key for key in {**was, **now} if was.get(key) != now.get(key)]
+    was, now, here, there = (_settings_of(one) for one in (before, after, loaded, landed))
+    apart = [key for key in {**now, **there} if now.get(key) != there.get(key)]
+    moved = [key for key in apart if was.get(key) != now.get(key)]
+    behind = [key for key in apart if key not in moved]
     uncommitted = [key for key in {**now, **here} if now.get(key) != here.get(key)]
     return "; ".join(part for part in (
-        f"the change moves {', '.join(f'`{key}`' for key in moved)}, which decides how a merge is "
+        f"{mover} moves {', '.join(f'`{key}`' for key in moved)}, which decides how a merge is "
         "made, so the merge is asked" if moved else "",
+        f"the base now states another {', '.join(f'`{key}`' for key in behind)} than the change, "
+        "so the base is merged in before the policy reads it" if behind else "",
         f"the working tree states another {', '.join(f'`{key}`' for key in uncommitted)} than the "
         "commit" if uncommitted else "") if part)
 

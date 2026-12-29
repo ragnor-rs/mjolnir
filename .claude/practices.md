@@ -438,7 +438,8 @@ https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-f
 
 Applies to: status checks; a run replaced at the same commit
 
-issue 993: the merge policy judges a workflow that reads the description by its newest run
+issue 993: the merge policy does not count a finished job that a later run of the same event
+replaced; a skipped job replaces nothing
 
 Looked up at:
 https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks

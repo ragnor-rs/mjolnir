@@ -45,6 +45,7 @@ FILES_VARIABLE = "MJOLNIR_CHANGED_FILES"
 AFFECTS_NO_TEST = "affects no test"
 SUITE = " --self-test"
 CASE = re.compile(r" {0,2}(?:ok|FAIL|holds|red on|green on|refused)\b")
+SKIPPED = re.compile(r"skipped\s+\d+(?:\s|$)")
 IMPORTS_BY_NAME = ("import_module", "spec_from_file_location", "__import__")
 
 Commands = Dict[str, List[str]]
@@ -312,6 +313,7 @@ def one(script: str, root: str, read: Callable[[str], Project],
     print(f"{'green' if status == 0 else 'RED  '}  {command}")
     print("".join(f"  | {line}\n" for line in lines), end="")
     print(f"executed {cases}")
+    print("".join(f"{line.strip()}\n" for line in lines if SKIPPED.match(line.strip())), end="")
     return 0 if status == 0 and cases else 1
 
 
@@ -518,6 +520,9 @@ def self_test() -> int:
         got, shown = judged("direct", cases + "print('executed 9')\n")
         check("one that prints a count of its own still gives one count, this runner's",
               got == (0, True, 4), shown)
+        got, shown = judged("direct", cases + "print('skipped 3')\n")
+        check("one that skipped cases and gives no reason reads as failing",
+              got == (0, False, 4), shown)
         write(f"{SCRIPTS}/direct.py", PLANTED[f"{SCRIPTS}/direct.py"])
         for name in (f"{SCRIPTS}/through.py", "README.md"):
             printed_no, warned_no = io.StringIO(), io.StringIO()
