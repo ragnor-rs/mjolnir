@@ -43,3 +43,9 @@ rule is [`schema.md §
   [`schema.md § 51 → What the milestone carrier holds`](../../plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md#what-the-milestone-carrier-holds-and-what-it-never-decides).
   The criteria's wording is the person's and the contract critic's, and an item's done is its own
   pipeline's. So `milestone.py` writes none of either.
+
+### What this does not establish
+
+How a grouping's run behaves against a real tracker, whether the harness starts the workflow
+`mjolnir-orchestration:milestone`, and how a contract reads to a person are not established. The
+link's script is held under node with a planted agent only.

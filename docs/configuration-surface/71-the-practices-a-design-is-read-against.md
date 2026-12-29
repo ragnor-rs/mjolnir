@@ -67,3 +67,7 @@ there reaches no later item unless it is kept. The facet is [`schema.md §
   them is that the person reads the wording there and in the diff.
 - **The planner's own definition says the record is never opened as a file.** Told only to list it,
   an agent can open the whole file first, which charges the item for every entry.
+- **What is not established** is a reading of a document a project names under `sources`, and
+  whether a session that runs no role keeps a preference it is told, by [`schema.md § 59 → The
+  practices
+  carrier`](../../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-practices-carrier-and-what-it-holds).

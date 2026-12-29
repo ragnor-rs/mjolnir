@@ -1,8 +1,8 @@
 ## The tests a change affects, run on a session's own machine
 
-**The guard on a mirrored command refuses a local run of a whole suite, and a refusal of every local
-run would close the few tests a change touches with it.** A change would then be opened with none of
-its tests run. So a suite states a smaller command of its own. The rule is [`schema.md §
+**A guard that refused every local run of a mirrored suite would close the few tests a change
+touches with it**, and a change would be opened with none of its tests run. So a suite states a
+smaller command of its own. The rule is [`schema.md §
 31`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
 
 - **The command is told the change in its environment, not by arguments.** The command is the

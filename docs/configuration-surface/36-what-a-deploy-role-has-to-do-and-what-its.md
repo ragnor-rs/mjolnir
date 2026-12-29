@@ -124,11 +124,12 @@ settles which subset of a grouping a target advances.
 
 ### Which repository an act is in, and why it is not the list's own axis
 
-The list is the project's and the repository is the entry's, at
-[`§ 33 → Which repository a target's act happens in`](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-repository-a-targets-act-happens-in)
-against
-[`§ 1`](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s
-code roots. Two readings answer it.
+The list is the project's and the repository is the entry's, at [`§ 33 → Which repository a target's
+act happens
+in`](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-repository-a-targets-act-happens-in)
+against [`§
+1`](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s
+code roots. Those two sections answer it.
 
 What rules out nesting is the axis. Nothing requires a deploy to resolve against a directory
 ([*Where a deploy lives*](../build-surface/07-where-a-deploy-lives.md#where-a-deploy-lives)). A list keyed on the directory

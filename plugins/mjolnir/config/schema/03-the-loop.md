@@ -96,7 +96,7 @@ absent-reviewing-role bullet below).
 **The surface's axes are independent:** the work-item tracker (§3), the code host (§2), the code
 root (§1), each role's carrier (§7), language/register/audience per artifact (§8), and the branch
 model (§10). The list is the statement; it carries no count, because a count restated elsewhere
-drifts the moment an axis is added. The measurements that forced each to be independent are in
+drifts the moment an axis is added. The reasons each is independent are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface/03-the-axes-and-why-each-is-independent.md#the-axes-and-why-each-is-independent).
 
 ### What carries the item forward, and where it stops to ask
@@ -926,6 +926,8 @@ content itself.
 § 6 makes for commit history and [§ 8](11-s8-language-register-audience--per-artifact.md#prose-line-width) makes for prose that predates a width: a
 document comes under this rule where somebody is editing it anyway. Nothing here licenses a sweep
 that rewrites every document, which is why a gate holding this reads the lines a change **adds**.
+A project may hold a set of its documents to the rule whole, old lines included, and its gate then
+reads every line of them.
 
 [§ 3](06-s3-tracker-port.md#a-duplicate-is-folded-into-the-item-never-a-second-item-filed)'s default applies this to a
 work item's body: `rewrite` keeps nothing of what the body stated earlier. Its `append` mode is not

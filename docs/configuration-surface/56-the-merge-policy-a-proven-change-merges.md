@@ -39,8 +39,9 @@ outside it (Cycles, *When coding agents press merge*). The rule is [`schema.md ¬
   enough: a diff critic's id, or findings the session wrote under a real critic's id, would pass
   such a reading. So the record also carries the use and a digest of the findings the critic ended
   on, and the QA pass has to match both. ‚ö†Ô∏è That the payload carries the id and the type rests on
-  the harness's documentation. Which of the payload's last answer and the agent's transcript carries
-  the answer is not established, so each is read.
+  the harness's documentation. Which of the transcript's text, a tool call's input and the payload's
+  last message carries the answer is not established, so all three are read, the payload's only
+  where the transcript holds no answering entry.
 - **Unmeasured is not zero, and unreported is not green**, at the same section. The host lists a
   binary file, and a rename whose content changed, as no line changed, so a line bound read off the
   listing alone would admit either at any size, and nothing in the listing tells a pure rename from
@@ -63,8 +64,10 @@ outside it (Cycles, *When coding agents press merge*). The rule is [`schema.md ¬
 
 ### What this does not establish
 
+The carrier's suite plants its host and its store, and takes the end-to-end reading over runs it
+makes itself, so it does not establish how the policy reads a real change or a project's own runs.
 The record is matched on the agent id the harness gives the dispatching role and the hook, and that
-the two are the same rests on the harness. The diff critic's and the test critics' passes are not
+the two are the same is not established. The diff critic's and the test critics' passes are not
 read; only the QA pass over the bundle is held to having been a critic's. A `done:` check a person
 answers, or a gate whose verdict is local, means the policy admits nothing, by design rather than by
 omission.

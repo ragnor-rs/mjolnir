@@ -35,7 +35,8 @@ records the damage rather than the state before it.
 ### A step that takes no backup
 
 ⚠️ **A target's writes can take no backup**, a staging one among them, and a `backup` that is only a
-pair of commands is one no such step can state.
+pair of commands is one no such step can state. This is a reading of the surface and is not
+established by a run.
 
 ⛔ **So the absence is stated, never omitted**: `backup` stays required and may carry a reason in
 place of its two commands, on any target, live or not. The absence is not limited to a target that
@@ -94,7 +95,8 @@ knowledge of that project's code, the boundary's middle column.
 ### Two shapes a single block cannot state
 
 A single block holds one `apply` and one `order` moving the whole step — dump, rehearsal and write —
-to one side of the image. Two shapes it cannot state:
+to one side of the image. Two shapes it cannot state, which is a reading of the block and is not
+established by a run:
 
 | the step | what one block does with it |
 |---|---|

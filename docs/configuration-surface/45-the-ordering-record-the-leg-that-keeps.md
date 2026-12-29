@@ -69,12 +69,14 @@ the only way round that would be to guess the harness's layout, which is the def
 
 ### The private layer's absence is not a load-time refusal
 
-[`§ 28`](../../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)
+[`§
+28`](../../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)
 states that a `source` which does not open is refused, which might read as a clone without the
 untracked file being unable to read its configuration at all. It is not: with the private file
-absent, the reader loads and prints, and every mirrored check returns the verdict it returns with
-the file in place. The layer is held at load time for its *shape* — the pointer, the list, the
-marks, the collision with a tracked value — and the values are resolved where they are read.
+absent, the reader loads and prints, and every mirrored check of this repository returns the verdict
+it returns with the file in place. The layer is held at load time for its *shape* — the pointer, the
+list, the marks, the collision with a tracked value — and the values are resolved where they are
+read.
 
 The refusal moves to the role: a closing-out pass run on a machine with no private layer is refused
 with the key named, the one place the absence can be reported to somebody who can fix it. A project

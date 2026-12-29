@@ -16,7 +16,7 @@ context:
 The window a role runs in is **finite, and it degrades before it fills** — recall of what the role
 needs falls as unrelated tokens pile up beside it, so a longer window is a worse one. That makes the
 session's context a resource the loop spends, like a tree or an exclusive resource (§ 10), and
-spending it is the loop's business, not the harness's. The measurements are in
+spending it is the loop's business, not the harness's. The reasons are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-window-is-a-resource-the-loop-spends),
 and the threshold a project states is read while the window fills, below.
 

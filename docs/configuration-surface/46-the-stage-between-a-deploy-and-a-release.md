@@ -4,7 +4,8 @@
 41`](../../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)
 is the facet for this stage, and [`schema.md § 41 → Its own
 role`](../../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#its-own-role-and-the-two-grounds-that-rule-it-apart-from-the-reviewing-one)
-is the ruling that separates it from the reviewing one.
+is the ruling that separates it from the reviewing one. Its basis is weaker than its siblings': its
+keys rest on reasoning and on no project's own carrier for the stage.
 
 Kept as a runbook outside every tree, the stage is a document nothing loads and no gate reads, free
 to disagree with whatever the loop actually does. And a run against a deployed target can have a

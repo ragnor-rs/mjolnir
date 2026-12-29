@@ -38,8 +38,8 @@
   the other's half.** Neither half moves: the hours breakdown reads no rate, and billing reads no
   commit. What makes it one role's is that billing reads the breakdown's lines as data rather than
   calling it, and that the second invoice type is general rather than a project's own.
-- **(71), (72) and (73) stand against three stricter statements, each by keeping its reason.** One
-  return per head, a loop that ends on the session's own reading, and an ask that is no
+- **(71), (72) and (73) stand against three other statements, each by keeping its reason.** One
+  return per head, *implemented* as the session's own answer about its work, and an ask that is no
   configuration each argue from a property: no fresh cap, nothing merged on a self-reading, no loop
   that merges unasked. Each property is held, by where the count lives, by which reading a merge may
   act on, and by the default. The cost is that a configuration can reach the merge.
@@ -57,7 +57,8 @@
   trigger's clause against the change's own event type and reports *no answer* where that type is
   not established. What decides it is the drift check: comparing the facet to the workflow files
   with a dimension the facet cannot express, it could only report drift on a correct entry, green on
-  an incomplete one, or the dimension undeterminable.
+  an incomplete one, or the dimension undeterminable. ⚠️ The ruling rests on one entry: every other
+  workflow in this repository states no `types:` key.
 - **(10) stands against the reading that almost nothing about a deploy is shareable.** That holds
   for the content and not the shape: no host, service, secret, build step or tier selection is
   shareable, while the third invocation shape, the inversion of liveness, the tracker write and the

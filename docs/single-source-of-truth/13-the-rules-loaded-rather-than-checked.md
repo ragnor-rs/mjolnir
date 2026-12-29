@@ -106,7 +106,8 @@ with exit 0: exit 2 on `UserPromptSubmit` rejects what the person typed.
 
 The text stands before the reply in each case: beside a typed message, between a background task's
 notification and the reply it starts, and after a compaction inside a turn, where the session goes
-on with no prompt.
+on with no prompt. That is shown for headless sessions; for an interactive one it is not
+established.
 
 It costs one process for each prompt and each compaction, and none for a tool call. On
 `UserPromptSubmit` it runs in parallel with the run log's hook. It parses no configuration and loads
@@ -130,8 +131,8 @@ failure of it blocks.
 - **The reminder judges no reply.** Whether a message was a side question is the session's to say.
   How often replies open with the header is read by `session_figures.py openings`, over a range.
 - **A session keeps the hooks it started with**, so an edit to them reaches the sessions started
-  after it. One opened over a checkout whose loader has no `--remind` has its prompts rejected, that
-  loader ending with exit 2 on an argument it does not know.
+  after it. One whose hooks pass `--remind`, over a checkout moved to a loader that does not know
+  it, has its prompts rejected, that loader ending with exit 2 on an argument it does not know.
 - **Nothing is handed over when a session *leaves* a tree.** After an exit the live sentence names
   a tree the session has left, so the rule reads as live where it no longer is. That is the safe
   direction: the cost is one plain command per call where a chain was possible, against a refused

@@ -1579,9 +1579,9 @@ def check_no_host_run_call_in_the_strict_set(tree: Tree) -> list[str]:
 
     ⛔ Scoped to the strict set, and the scope is the rule's own rather than
     forbearance: the implementation **behind** the port is where the client's
-    vocabulary belongs, and `docs/` quotes measurements that have to keep naming
-    the call they were taken from. A sweep that reddened on either would forbid
-    the one place the shape is allowed to live and the evidence for why.
+    vocabulary belongs, and `docs/` explains the port by naming the client's
+    own calls. A sweep that reddened on either would forbid the one place the
+    shape is allowed to live and the reasons for it.
 
     ⚠️ What stays green is every other invocation of the client. It opens a pull
     request, reads one and merges it, and none of that is a run.

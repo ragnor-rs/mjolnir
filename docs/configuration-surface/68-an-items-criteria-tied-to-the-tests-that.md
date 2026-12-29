@@ -36,3 +36,5 @@ could ship with every unit test green and no scenario exercising it. The rule is
   [`schema.md § 55 → What the person is shown`](../../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown). A tie to a test not run or failing withdraws
   nothing by that section: the person deciding the merge reads it there. Where the test is one the
   change owes, its result withdraws the ask by [`schema.md § 7`](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
+- **How the ties behave on a real item is not established.** The carrier's suite holds them in a
+  repository and with suites it builds.

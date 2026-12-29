@@ -928,8 +928,8 @@ context:
     # item in work is asked for none; stating the figure is also what has a landed one asked for its
     # landing save. A session that dies before it stops is not read at all.
     max_age_minutes: 60
-  # The person's figure (2026-12-22, #860), "Lower to 200,000", asked against the window sizes
-  # measured in docs/configuration-surface.md → The threshold the window is read against.
+  # The person's figure (2026-12-22, #860), "Lower to 200,000", read by the rule in
+  # docs/configuration-surface.md → The threshold the window is read against.
   window:
     save_at: 200000
 

@@ -4,9 +4,9 @@ A need stated as a word establishes nothing. `needs: [deploy, credential, money]
 read each leaves the reviewing leg reporting it as unestablished and launching nothing, so an
 `end_to_end` tier could never be launched and would be run by hand outside the loop. A precondition
 kept as prose in a `checks_local` entry's `requires`, that the target serves the current commit, is
-§ 41's `identity` compared with the head, and prose connects the two facets to nothing. And a
-preflight inside the suite itself runs only after the paid run has started. The rule is [`schema.md
-§ 31 → How a need is
+§ 41's `identity` compared with the head, and prose does not connect the two facets. And a preflight
+inside the suite itself runs only after the paid run has started. The rule is [`schema.md § 31 → How
+a need is
 established`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-a-need-is-established-before-a-suite-is-launched).
 
 - **`deploy` reuses § 41's `identity`.** § 41 already defines what "the target serves this commit"
@@ -27,5 +27,6 @@ established`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-o
   the spend guard cannot see it, so the carrier asks the guard's own match before running one, and
   a match leaves the need unestablished. A paid smoke run named as a credential check would
   otherwise spend on every reading.
-- **A need with no stated way is unestablished.** The key is optional, and a project that states
-  none has no such suite launched for it.
+- **A need with no stated way is unestablished**, and a suite that carries one is not launched. The
+  key is optional. The one exception is `money`, which the person's go meets for a change's own
+  scenarios and for a release's suites.

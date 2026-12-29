@@ -191,6 +191,7 @@ the binding form is the section it cites.
 - [Which skills would work better as agents, and why none is moved](configuration-surface/59-which-skills-would-work-better-as-agents.md)
   - What this does not establish
 - [A grouping's contract and its run: criteria agreed first, items started as a set](configuration-surface/60-a-groupings-contract-and-its-run-criteria.md)
+  - What this does not establish
 - [A tier's needs, established before the suite is launched](configuration-surface/61-a-tiers-needs-established-before-the-suite.md)
 - [An item's end-to-end scenarios, run before its change is opened](configuration-surface/62-an-items-end-to-end-scenarios-run-before.md)
 - [Whether a request fits the design, judged before it is filed](configuration-surface/63-whether-a-request-fits-the-design-judged.md)

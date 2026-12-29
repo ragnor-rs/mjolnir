@@ -34,16 +34,16 @@
 
 | # | Question | Ruling | Outcome lives in |
 |---|---|---|---|
-| 100 | Whether a skill runs in the session or as an agent | **Every skill runs in the session, and three of them hand a stated part of their work to an agent.** A skill moves to an agent only where agents cost less with neither more defects nor more red checks, or where one of those counts is lower, the other no higher and the cost no higher. No skill meets that rule, and one that runs too seldom to compare is not judged. The comparison is in [configuration-surface.md → Which skills would work better as agents](../configuration-surface/59-which-skills-would-work-better-as-agents.md#which-skills-would-work-better-as-agents-and-why-none-is-moved) | [schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier) |
+| 100 | Whether a skill runs in the session or as an agent | **Every skill runs in the session, and three of them hand a stated part of their work to an agent.** A skill moves to an agent only where agents cost less over several issues taken together and on two in three of them, with neither more defects nor more red checks, or where one of those counts is lower, the other no higher and the cost no higher. No skill that can be compared meets that rule. One whose result cannot be handed back or tried is not compared, and one that runs too seldom is not judged. ⚠️ The comparison rests on a few issues for each skill, in this repository alone. The comparison is in [configuration-surface.md → Which skills would work better as agents](../configuration-surface/59-which-skills-would-work-better-as-agents.md#which-skills-would-work-better-as-agents-and-why-none-is-moved) | [schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier) |
 
 An agent holds no question tool: where a skill runs as one, it returns the question, the session
 asks it, and a fresh agent starts with the answer. The last column says what that means for each.
 
 | skill | where it runs | reason | its questions, as an agent |
 |---|---|---|---|
-| `implement` | the session; its design runs in an agent | an agent leaves more red checks | returned, asked, started again |
-| `review` | the session; its critic runs in an agent | an agent costs more | returned, asked, started again |
-| `load` | the session | an agent costs more and misses more facts | the session asks for the go |
+| `implement` | the session; its design runs in an agent | in the trials an agent costs about the same and leaves fewer defects, but more red checks, by a margin too small to generalise | returned, asked, started again |
+| `review` | the session; its critic runs in an agent | in the trials an agent leaves fewer defects and costs more | returned, asked, started again |
+| `load` | the session | in the trials an agent costs slightly more and leaves out more facts | the session asks for the go |
 | `start` | the session | its result is the session holding the claim and standing in the tree | the session asks which item |
 | `finish` | the session | its writes go to the host, which a trial cannot reach | the session asks for the merge |
 | `save` | the session | it writes what only the session knows | returned, asked, started again |

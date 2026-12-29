@@ -13,8 +13,9 @@ nowhere to state the figure. The facet is [`schema.md §
   by itself, and a hold on by default would stop changes that made nothing slower. A performance
   budget is commonly given two levels for that reason,
   [a warning and a harmful one](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Performance_budgets).
-- **The starting commit is read in the same pass, on the same machine**, at
-  [`schema.md § 60 → How a target is measured`](../../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge).
+- **The starting commit is measured in the same pass, on the same machine**, at [`schema.md § 60 →
+  How a target is
+  measured`](../../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge).
   A stored figure from another machine or another day says nothing about the change, which is [the
   practice for a noisy environment](https://bencher.dev/docs/how-to/track-benchmarks/). It is taken
   only on a miss, since a met target needs no second figure.
@@ -28,3 +29,5 @@ nowhere to state the figure. The facet is [`schema.md §
   Such a change is not refused: a limit set too low is corrected in the same way.
 - **What the carrier holds** is at [`schema.md § 60 → The performance
   carrier`](../../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#the-performance-carrier-and-what-it-holds).
+  Its suite works over commands, trees and a host it plants, so its behaviour on a real project's
+  targets is not established.

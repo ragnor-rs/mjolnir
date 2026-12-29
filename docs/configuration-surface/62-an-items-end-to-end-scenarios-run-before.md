@@ -25,3 +25,6 @@ opened`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-ne
   would run nothing more, so every scenario runs.
 - **A no to the wider run opens the change and never merges it by itself.** The person can decline a
   cost, and what they declined was not tested, so the merge stays theirs.
+- **What is not established** is a run over a project's own end-to-end suite: the carrier's suite
+  works in repositories it builds and against a planted host, and this repository has no end-to-end
+  suite.

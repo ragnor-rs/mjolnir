@@ -9,4 +9,7 @@ The reply defers
 nothing](14-the-reply-defers-nothing-held-in-the.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate)
 holds none of it.
 
-What holds file prose is the language it is written in, and nothing else.
+For its style, file prose is held by the language it is written in and by nothing else. Its line
+width and the history it may not carry are properties of form, held by [the width
+check](17-prose-line-width-held-on-the-gate-for.md) and [the check on what is true
+now](19-an-artifact-states-what-is-true-now-held.md).

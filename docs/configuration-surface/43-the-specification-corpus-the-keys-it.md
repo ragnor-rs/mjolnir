@@ -1,7 +1,7 @@
 ## The specification corpus: the keys it carries, and the two it does not need
 
-Three keys look like the shape of this facet, and two of them would be a second record of a fact the
-surface already carries:
+Three keys look like the shape of this facet, and two of them are not carried: one would be a second
+spelling of the corpus's paths, and one a second record of a fact the surface already carries:
 
 | the key | what the surface says |
 |---|---|

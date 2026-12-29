@@ -18,13 +18,17 @@ out, and so is
 any marker **shown** rather than used — an inline-code span or a quoted run — because the section of
 the surface that states this rule has to spell out every form it forbids, and so does the check.
 
-**Every document under `docs/` is read whole, on every line, whoever wrote it and whenever.** No
-history of any kind is admitted there: a date, a commit, an issue or a pull request, the version a
-test ran on, a measurement told as an event, an account of who ruled what, and a former state are
-each refused. What was tested, and what it showed, goes on the pull request. A limit or a reason
-learned from a measurement stays, stated as a present-tense fact. The target of a link inside the
-tree is not read, since an anchor carries its section's number. A tree holding no document is
-refused rather than read as clean.
+**Every document under `docs/` is read whole, old lines included, whoever wrote them.** What is set
+aside is what the reading of an added line sets aside: fenced blocks, frontmatter, code spans and
+quoted runs, except that a commit is refused inside a code span too. A paragraph is read as one
+text, so a form broken over two lines is refused like one on a single line. No history of any kind
+is admitted there: a date, a commit, an issue or a pull request, the version a test ran on, a
+measurement told as an event, an account of who ruled what, and a former state are each refused.
+What was tested, and what it showed, goes on the pull request. A limit or a reason learned from a
+measurement stays, stated as a present-tense fact, and a sentence saying what something is measured
+in or used to do passes. The target of a link inside the tree is not read, since an anchor carries
+its section's number. The target of a link outside it is, in both of markdown's forms. A tree
+holding no document is refused rather than read as clean.
 
 On a push the run takes the planted cases and the documents, and says so, a push carrying no added
 lines.

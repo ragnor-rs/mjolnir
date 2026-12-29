@@ -2,9 +2,9 @@
 
 **A `human_verification` check put to a person with nothing running and no steps to follow makes the
 person's test the first time anyone runs the change.** § 13 defines the check only as one a person
-answers. A project can carry a target that is not live and that no tier stands up, and a session
-asked for the running system can start it and run only the reads, and hand over steps that also
-cover writes and refusals. The rule is [`schema.md §
+answers. A project can carry a target that is not live and that no tier stands up. Without this
+rule, a session asked for the running system can start it, run only the reads, and still hand over
+steps that also cover writes and refusals. The rule is [`schema.md §
 53`](../../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with).
 
 - **The target is one of § 33's, named rather than described again**, at

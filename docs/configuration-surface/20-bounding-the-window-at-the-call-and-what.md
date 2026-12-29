@@ -40,7 +40,8 @@ The two channels are not interchangeable, and which one reaches the session diff
 [stated there](../single-source-of-truth/13-the-rules-loaded-rather-than-checked.md#the-rules-loaded-rather-than-checked).
 The field that adds context is documented for the event before a call, and the installed client
 states its support for it, which is what the rewriting arm rests on. The field's validity is per
-event: an event that does not take it rejects it and fails the operation outright.
+event, and at least one event rejects it and fails the operation outright. Both statements rest on
+the harness's reference and its client, and no check in this repository runs them.
 
 So the reports divide by audience rather than by severity: a call that was rewritten tells the
 **session**, because the session is about to read a result it would otherwise misread; a

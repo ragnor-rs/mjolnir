@@ -147,7 +147,7 @@ must never be read as licence to rewrite it. The only thing it asks of the past 
 
 ### The rail under the authorship rule, and the three halves it cannot reach
 
-**The rule above is held by a `commit-msg` hook and not by prose.** An agent setting is not
+**The rule above is held by a `commit-msg` hook and not by prose.** An agent setting is reported not
 honoured when the commit is made by a shell command rather than through an internal commit path —
 the common case for a procedure made of commands — and an instruction in a project's rules file
 survives neither a compaction nor a new agent arriving. A git hook runs below both, on every commit

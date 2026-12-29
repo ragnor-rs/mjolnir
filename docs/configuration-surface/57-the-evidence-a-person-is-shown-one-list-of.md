@@ -3,8 +3,9 @@
 [The evidence
 bundle](55-the-evidence-bundle-a-reading-of-the.md#the-evidence-bundle-a-reading-of-the-running-work-held-to-the-count-that-shows-it-ran)
 is kept outside every tree, where a person does not see it. A merge ask that quoted the reviewing
-role's record alone, or an accepting role that read criteria off the item's body, would show a
-second list beside the ledger's. The rule is [`schema.md § 48 → The section the change's body
+role's record alone would leave the bundle unseen, and an accepting role that read criteria off the
+item's body would read a second list beside the ledger's. The rule is [`schema.md § 48 → The section
+the change's body
 carries`](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
 with the accepting half at [`schema.md §
 41`](../../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in).

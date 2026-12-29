@@ -79,8 +79,9 @@ covers the budget **plus** what one tree is allowed to cost.
   occasion, deliberately — asking per occasion leaves landed trees to accumulate. What stands in for
   it is that nothing uncertain is ever removed, which is checks 1, 2, 3, 6 and 8 together.
 - **The trees a harness cut for its own helpers.** Checks 10, 19 and 28 hold that they are named and
-  left alone: at the managed root the configured directory sits one level below, and check 28 places
-  such a tree at another depth under that directory. Reaping them is a different question with a
+  left alone: at the managed root, where the harness cuts them, one level above the configured
+  directory's own trees, and at another depth under that directory, which check 28 constructs. That
+  a harness cuts one at such a depth is not established. Reaping them is a different question with a
   different owner, and a sweep that removed them would be removing trees whose branches it never
   read. Check 28 also records the price: a work tree holding a worktree of any kind is itself kept,
   that directory being untracked content no rebuild writes again, so the accumulation moves up one

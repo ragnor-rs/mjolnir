@@ -3,12 +3,12 @@
 `plugins/mjolnir/scripts/strip_attribution.py --self-test` runs in the `Attribution rail` workflow,
 with no credential and no network. The rule is [schema § 6 → The
 rail](../../plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach)
-and the rail is **a hook, not a setting or an instruction**. An agent setting is not honoured when
-the commit is made by a shell command rather than through an internal commit path — the common case
-for a procedure made of commands — and an instruction in a project's rules file survives neither a
-compaction nor a new agent. It is a git hook and not one of [§
-7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier)'s: a different mechanism with a
-different lifecycle, and the two are not merged.
+and the rail is **a hook, not a setting or an instruction**. An agent setting is reported, and not
+established here, to go unhonoured when the commit is made by a shell command rather than through an
+internal commit path — the common case for a procedure made of commands — and an instruction in a
+project's rules file survives neither a compaction nor a new agent. It is a git hook and not one of
+[§ 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier)'s: a different mechanism with
+a different lifecycle, and the two are not merged.
 
 **The install route.** There are three possible answers: install the rail into whatever directory
 git answers with, install it into a tracked directory selected by `core.hooksPath`, or drop the

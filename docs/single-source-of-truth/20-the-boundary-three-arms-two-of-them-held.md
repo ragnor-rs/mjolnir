@@ -65,8 +65,8 @@ So each arm is anchored: the shape must open its sentence or its block — an ad
 addresses and an announcement announcing itself. The anchor is a block or a sentence and **never a
 line start**, because this project wraps its prose at `language.prose_width`: a noun reaching column
 1 is where the wrap fell, so an arm anchored to `^` would redden on a reflow that changed no word.
-Such sentences are exemption plants, each quoted from the file it is in, and so is the same noun
-with a wrap in front of it.
+Sentences of that shape are exemption plants, written the way this repository's documents write
+them, and so is the same noun with a wrap in front of it.
 
 The two arms are anchored differently at a colon, and the asymmetry is decidable. Every word the
 address arm matches is a single noun, so every one of them is also a
@@ -108,11 +108,11 @@ anchors, that pass reddens. Its scope is in the next subsection.
 - **Prose outside the plugin, this repository's own included.** The corpus pass reads the markdown
   that ships beside the script — the surface and the skills — and nothing else. An adopter's
   documents are out of scope: a shipped check whose green depends on the repository it was copied
-  into fails for its reader rather than its author. No run reads `README.md` or a document under
-  `docs/`, so only the exemption plants quoted out of them hold their prose. A document under the
-  plugin that quotes a payload shape reddens the pass; the answer is to state the shape without
-  writing it. This document carries one such span — the announcement illustration above — outside
-  the corpus.
+  into fails for its reader rather than its author. No run of this check reads `README.md` or a
+  document under `docs/`, so only exemption plants of the shapes they use stand for their prose. A
+  document under the plugin that quotes a payload shape reddens the pass; the answer is to state the
+  shape without writing it. This document carries one such span — the announcement illustration
+  above — outside the corpus.
 - **Text hidden by colour, or by a collapsed block.** White-on-white is not decidable from the text
   alone — the background is the renderer's — and a `<details>` block is collapsed rather than
   hidden, so a person approving the item can open it. Both are excluded by name and planted on the

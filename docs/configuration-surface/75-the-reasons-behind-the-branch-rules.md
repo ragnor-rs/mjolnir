@@ -35,7 +35,7 @@ For
   outlive its use of the tree, so counting every process holding that directory keeps trees nobody
   is working in. A keep-awake process the harness starts while the session is in its tree would
   refuse that tree's cleanup after the session has left.
-- **A helper's tree.** The trees a review's verifiers are given are cut inside the checkout and
+- **A helper's tree.** The trees a review's verifiers are given can be cut inside the checkout and
   outlive the merge with nothing reaping them. With a nested tree holding the item's branch, a
   branch-to-tree resolution that counts it answers a release with it: a finished helper's tree is
   removed as though it were the item's, and a live helper's instead demands the override [§ 10]

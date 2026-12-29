@@ -40,7 +40,8 @@ rule is [`schema.md §
   an unchanged head. A missing ledger at an unchanged head is not read as evidence rendered and
   gone: with nothing left to compare against, any section would pass, typed by hand or rendered at
   another state. The ledger, the bundle, the research, the critic records and every other record a
-  merge is held to are kept together, since what empties one store empties all of them.
+  merge is held to are all kept there, none of them under the temporary directory, since a reboot
+  that takes one there takes them all.
 - **A save artifact defaults to the same clone, and a stated store still governs**, at [`schema.md §
   11 → The
   store`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).

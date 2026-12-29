@@ -23,7 +23,8 @@ third reading that makes a return, with the keys in [`§
 
 ### What this does not establish
 
-In a session on an item that keeps no ledger, the arm answers with nothing under a condition goal,
-and under a metric goal it reports on every stop on that item's branch that no ledger keeps the
-count. The record of what it holds and what it does not is
+The arm's suite holds it over planted ledgers and metrics only, which does not establish how it
+behaves in a live session. In a session on an item that keeps no ledger, the arm answers with
+nothing under a condition goal, and under a metric goal it reports on every stop on that item's
+branch that no ledger keeps the count. The record of what it holds and what it does not is
 [`docs/single-source-of-truth.md`](../single-source-of-truth/15-the-reply-defers-nothing-held-in-the.md#the-goal-arm-read-from-the-ledger-never-from-the-reply).

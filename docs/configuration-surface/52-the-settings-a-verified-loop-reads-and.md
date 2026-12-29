@@ -7,9 +7,10 @@ setup has to reach each, and a key a configuration states that the surface does 
 reported rather than read. The rule is [`schema.md §
 46`](../../plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps).
 
-- **Every default is what the loop does without the key.** The reader's suite holds it directly: a
-  configuration stating none of the keys resolves to the same facts and the same report as one
-  stating each at its default.
+- **Every default keeps the behaviour the loop has without the setting, and a setting added here
+  takes such a default**, so a project that states nothing sees no change. The reader's suite holds
+  it directly: a configuration stating none of the keys resolves to the same facts and the same
+  report as one stating each at its default.
 - **A value no role acts on resolves to the default and is reported**, through the `# unread` mark.
   Declaring only each default would leave setup asking questions with one answer and the other
   values undeclared. Accepting every value silently would let a project state a value and see

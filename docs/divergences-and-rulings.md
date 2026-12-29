@@ -9,13 +9,13 @@ the question, the answer that holds and its reason, with the answers it declines
 holds for being the longest form or the most recent one.
 
 This is not the rule. The binding statement of each ruling's outcome is
-[`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md) — or, for a role
-not yet extracted, the numbered work item that will carry it — and each ruling below names
-where its outcome lives. Where this document and that statement disagree, this document is stale.
+[`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md), and each ruling below
+names the section its outcome lives in. Where this document and that statement disagree, this
+document is stale.
 
-Those are the only two homes a ruling's outcome may have, and the `Single source of truth`
-workflow holds the table to it: a cell naming a document would make this document a second
-authority, and an unnumbered work item cannot be resolved. A ruling may add `the skill` beside a
+That is the only home a ruling's outcome may have, and the `Single source of truth` workflow holds
+the table to it: a cell naming a document would make this document a second authority, and a cell
+naming a work item would point at work rather than at a rule. A ruling may add `the skill` beside a
 section, for an outcome split between the surface and the skill that carries it, never instead
 of one.
 

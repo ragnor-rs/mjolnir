@@ -16,7 +16,7 @@ renumbers every reference below, and a run comparing numbers alone stays green.
 | 0 | `every document has a role` | Every markdown document that may cite the schema has a declared role | root `*.md`, `docs/**`, `plugins/**` | forbidding |
 | 1 | `citations resolve` | Every citation of the schema resolves — **both its path and its fragment**, the fragment against the headings of the part the path names | every document with a role | computed |
 | 2 | `no orphan section` | Every schema heading below the title is cited by at least one document | every level the schema uses, container sections excepted | computed |
-| 3 | `outcomes live in the surface or a work item` | Every ruling's outcome cell resolves, and the section it names — by number or by heading — agrees with its link | the `Outcome lives in` column of every rulings table, outside fences | computed |
+| 3 | `outcomes live in the surface` | Every ruling's outcome cell resolves, and the section it names — by number or by heading — agrees with its link | the `Outcome lives in` column of every rulings table, outside fences | computed |
 | 4 | `binding statements cite the surface` | A ⛔ statement carries a citation naming a **section** | documents that explain or record | forbidding |
 | 5 | `configurations match the surface` | Every configuration's top-level key set equals the one the schema declares | top level only | computed |
 | 6 | `no citation names a container` | No citation names a **container** — a section whose whole content is in its subsections | every citation, in every document with a role | computed |

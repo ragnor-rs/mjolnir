@@ -97,9 +97,12 @@ rests on. The source is Claude Code's documentation (`code.claude.com/docs/en`: 
   that half is applied cannot be read from inside the agent. The head alias of the order is on the
   dispatch tool's own list of models.
 - **Implement's edits stay `inherit` where a project states nothing.** A lower family costs less at
-  API rates for the same edits, and it leaves more defects for the review and more red checks. The
-  rework can take more tokens than the higher family spends on the item, so no gain for the lower
-  level is established. A project that wants the saving states `part: edits` and takes that rework.
+  API rates for the same edits. It can leave more defects for the review and more red checks, and
+  the rework can take more tokens than the higher family spends on the item. Whether it does so in
+  general is not established: the readings behind this cover too few items to separate the models on
+  any one count, their reviewer is a single reader and not the reviewing role's critic, and a check
+  that needs an open pull request is not in them. No gain for the lower level is established either.
+  A project that wants the saving states `part: edits` and takes that rework.
 - **A change's radius moves the planner, the critic and the number of critics, and is off until a
   project turns it on**, at
   [`schema.md § 57 → A level follows what the change can break`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break).

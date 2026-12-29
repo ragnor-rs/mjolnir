@@ -2,14 +2,13 @@
 """Hold the prose this change writes to the rule that an artifact states what is true now.
 
 The rule is `plugins/mjolnir/config/schema.md § The loop -> An artifact states
-what is true now`, which states it and carries the measurement behind it.
-Neither is restated here.
+what is true now`, which states it. It is not restated here.
 
-⛔ **Only the lines this change adds are read**, which is the rule's own
-carve-out rather than a convenience: existing artifacts stand as they are, and
-rewrapping the past would repaint every document in the tree. The post-image
-line numbers come from a diff against the merge base, so a refusal names the
-file and the line a reader can open.
+⛔ **Outside `docs/`, only the lines this change adds are read**, which is the
+rule's own carve-out rather than a convenience: existing artifacts there stand
+as they are, and rewrapping the past would repaint every document in the tree.
+The post-image line numbers come from a diff against the merge base, so a
+refusal names the file and the line a reader can open.
 
 What is in scope: tracked markdown, including table rows -- a row's argument
 column is exactly where the measured habit lived. What is out of scope, and why,
@@ -18,7 +17,8 @@ docs/single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-ar
 
 ⛔ **Every document under `docs/` is read whole**, on a push too, and holds no history of any
 kind: no date, no commit, no issue or pull request, no version a test ran on, no measurement
-told as an event and no account of who ruled what.
+told as an event and no account of who ruled what. Fenced blocks, frontmatter, code spans and
+quoted runs are set aside there too, except that a commit is read inside a code span.
 
 ⚠️ **The forbidden shapes are lexical, and this is a forbidding check rather
 than a computed one.** A record phrased without any of the markers below passes.
@@ -127,8 +127,10 @@ DOCUMENTS = "docs/"
 
 HISTORY: list[tuple[str, re.Pattern[str]]] = [
     ("a date", re.compile(DATE)),
-    ("a commit", re.compile(r"`(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}`")),
-    ("an issue or a pull request", re.compile(r"/(?:issues|pull)/\d+|(?<![\w/&`])#\d{1,5}\b")),
+    ("a commit", re.compile(
+        r"(?<![\w/#.=-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}(?![\w-])")),
+    ("an issue or a pull request", re.compile(
+        r"/(?:issues|pull)/\d+|(?<![\w/&`])#\d{1,5}\b|[\w.-]+/[\w.-]+#\d{1,5}(?![\w-])")),
     ("the version a test ran on", re.compile(r"\b\d+\.\d+\.\d{2,}\b")),
     ("a measurement told as an event", re.compile(
         r"\b(?:was|were|been|as|each|both) measured\b"
@@ -141,7 +143,11 @@ HISTORY: list[tuple[str, re.Pattern[str]]] = [
         r"\b(?:previously|formerly|originally|used to (?:be|say|state|read|carry|hold))\b"
         r"|\bat the time\b|\bsince then\b", re.I)),
 ]
-LINK_TARGET = re.compile(r"\]\((?!https?:)[^)]*\)|\]:\s*\S+")
+LINK_TARGET = re.compile(r"\]\((?!<?https?:)[^)]*\)|\]:\s*(?!<?https?:)\S+")
+PRESENT = re.compile(
+    r"\b(?:is|are|be|being)(?:\s+(?:not|only|also|always|never|\w+ly))?\s+(?:measured|used to)\b",
+    re.I)
+BLOCK_START = re.compile(r"^\s*(?:#{1,6}\s|\||>|[-*+]\s|\d+[.)]\s)")
 
 # What is set aside before a line is read. A marker *shown* is not a marker
 # *used*: the section of the surface that states this rule has to spell out
@@ -416,7 +422,6 @@ def read_change(root: str, patterns: tuple[str, ...] = ("*.md",)) -> Change:
 
 
 def read_documents(root: str) -> tuple[dict[str, str], list[str]]:
-    """The text of every tracked markdown document under `docs/`, and each one unread."""
     listed = _git(root, "-c", "core.quotePath=false", "ls-files", "--", DOCUMENTS)
     if listed.returncode != 0:
         raise Unreadable(f"the documents could not be listed: {listed.stderr.strip()}")
@@ -563,18 +568,43 @@ def check_no_previous_pass_clause(change: Change) -> list[str]:
     return problems
 
 
+def _blank(pattern: re.Pattern[str], text: str) -> str:
+    return pattern.sub(lambda found: "x" * len(found.group(0)), text)
+
+
+def _document_paragraphs(text: str) -> Iterator[list[tuple[int, str]]]:
+    prose = prose_lines(text)
+    run: list[tuple[int, str]] = []
+    for number, line in enumerate(split_lines(text), 1):
+        if number not in prose or not line.strip():
+            if run:
+                yield run
+            run = []
+            continue
+        if run and (BLOCK_START.match(line) or HEADING.match(run[-1][1])):
+            yield run
+            run = []
+        run.append((number, line))
+    if run:
+        yield run
+
+
 def check_no_history_in_the_documents(change: Change) -> list[str]:
     problems: list[str] = []
     for path in sorted(change.documents):
-        prose = prose_lines(change.documents[path])
-        for number, line in enumerate(split_lines(change.documents[path]), 1):
-            if number not in prose:
-                continue
-            bare = LINK_TARGET.sub("]", line)
-            shown = shown_only(bare)
+        for run in _document_paragraphs(change.documents[path]):
+            starts: list[int] = []
+            joined = ""
+            for _, line in run:
+                starts.append(len(joined))
+                joined += line.strip() + " "
+            bare = _blank(LINK_TARGET, joined)
+            shown = _blank(PRESENT, _blank(QUOTED, _blank(CODE_SPAN, bare)))
             for kind, pattern in HISTORY:
-                found = pattern.search(bare if kind == "a commit" else shown)
-                if found:
+                for found in pattern.finditer(bare if kind == "a commit" else shown):
+                    first = found.end() - len(found.group(0).lstrip(" —:;(.*"))
+                    at = max(i for i, start in enumerate(starts) if start <= first)
+                    number, line = run[at]
                     problems.append(
                         f"{path}:{number}: {kind} ({found.group(0).strip()!r}), in a document "
                         f"that states what is true now — {' '.join(line.split())[:90]}"
@@ -776,6 +806,18 @@ VIOLATIONS: list[tuple[str, str, Callable[[Change], Change]]] = [
      _document("The person ruled it before the first edit.")),
     ("no history in the documents", "a former state",
      _document("The key used to be a list.")),
+    ("no history in the documents", "a former state wrapped over two lines",
+     _document("The key used\nto be a list.")),
+    ("no history in the documents", "a ruling wrapped over two lines of a list item",
+     _document("- The order holds, and the person\n  ruled it before the first edit.")),
+    ("no history in the documents", "a pull request by a link definition",
+     _document("[the change]: https://example.com/a/b/pull/94")),
+    ("no history in the documents", "an issue by repository and number",
+     _document("The arm is owner/repo#94 and no other.")),
+    ("no history in the documents", "a commit outside a code span",
+     _document("It landed as e888170 on the main branch.")),
+    ("no history in the documents", "a commit inside a longer code span",
+     _document("Read it with `git show e888170`.")),
     ("the markdown this change touches was read", "a document the sweep cannot open",
      _plant_unreadable),
     ("no dated record of a pass", "the measured shape: a dated revalidation heading",
@@ -869,6 +911,14 @@ EXEMPTIONS += [
      _document("See [the section](other.md#94-the-section) and [here](#94-the-section).")),
     ("an exclusion: a history marker in a fenced block",
      _document("```\nMeasured on 2026-10-19 under #94.\n```")),
+    ("an exclusion: a link definition's target inside the tree",
+     _document("[the section]: other.md#94-the-section")),
+    ("an exclusion: what is measured, in the present tense",
+     _document("The ceiling on a rules file is measured in characters.")),
+    ("an exclusion: what a thing is for, in the present tense",
+     _document("The flag is only used to read a file.")),
+    ("an omission: a wrapped line that opens on the word",
+     _document("The ceiling on a rules file is\nmeasured in characters, and a tier is\nmeasured by the count its run prints.")),
     ("an omission: what is measured, stated as a rule",
      _document("A tier is measured by the count its run prints, and § 41 holds version 0.2.1.")),
 ]
@@ -974,7 +1024,9 @@ def main(argv: list[str]) -> int:
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
         documents, unread = read_documents(root)
-        if "--self-test" in argv and carries_no_change(os.environ.get("GITHUB_EVENT_NAME")):
+        documents_alone = "--self-test" in argv and carries_no_change(
+            os.environ.get("GITHUB_EVENT_NAME"))
+        if documents_alone:
             print("A push carries no change to hold, so the documents alone are read.")
             change = Change("0" * 40, {}, {}, unread, documents)
         else:
@@ -996,12 +1048,15 @@ def main(argv: list[str]) -> int:
     # printing the first alone reports a reach the run did not have.
     added = sum(len(numbers) for numbers in change.added.values())
     held = sum(1 for _ in _held(change))
-    print(
-        f"\n{held} of {added} added line(s) held, across {len(change.text)} document(s), "
-        f"against the merge base `{change.base[:12]}`. The rest are fenced, frontmatter, or "
-        f"lines the working tree no longer carries. {len(change.documents)} document(s) under "
-        f"`{DOCUMENTS}` were read whole."
-    )
+    if documents_alone:
+        print()
+    else:
+        print(
+            f"\n{held} of {added} added line(s) held, across {len(change.text)} document(s), "
+            f"against the merge base `{change.base[:12]}`. The rest are fenced, frontmatter, or "
+            "lines the working tree no longer carries."
+        )
+    print(f"{len(change.documents)} document(s) under `{DOCUMENTS}` were read whole.")
     if problems:
         print(f"\n{len(problems)} problem(s):\n")
         for problem in problems:
@@ -1012,8 +1067,8 @@ def main(argv: list[str]) -> int:
         )
         print(f"\n{LIMIT}")
         return 1
-    if not held:
-        print("This change adds no markdown prose, so the rule holds nothing here.")
+    if not held and not documents_alone:
+        print("This change adds no markdown prose, so the documents alone were held.")
     print(f"\n{LIMIT}")
     return 0
 

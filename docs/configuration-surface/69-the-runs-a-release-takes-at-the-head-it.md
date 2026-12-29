@@ -31,3 +31,5 @@ head is stale. The rule is [`schema.md §
 - **The record is the carrier's, per version**, at
   [`schema.md § 56 → The carrier`](../../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-the-release-runs-carrier-holds). Each run carries its
   head and its executed count, which is what a later reader of a release's evidence reads.
+- **How a real release goes through it is not established.** The carrier's suite holds it against a
+  repository, a host and suites it builds.

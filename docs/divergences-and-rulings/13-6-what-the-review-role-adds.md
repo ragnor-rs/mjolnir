@@ -37,10 +37,10 @@ reads. What refuses an act on the strength of that record is schema § 7's.
 **What a review of a change has to hold to**, each with what goes wrong otherwise.
 
 - **A latent defect is still a defect.** Independent scorers of a real defect that nothing hits yet
-  return a middling confidence for one reason: verified, will be hit, but the tree is green today.
-  Applied mechanically, a confidence cut then reports *no issues found* on a file full of
-  reproduced defects. So *real* and *firing* are separated and both reported, and a reproduction is
-  the score, which removes the confidence number from the decision.
+  can all return a middling confidence for one reason: verified, will be hit, but the tree is green
+  today. Applied mechanically, a confidence cut would then report *no issues found* on a file full
+  of reproduced defects. So *real* and *firing* are separated and both reported, and a reproduction
+  is the score, which removes the confidence number from the decision.
 - **A probing reviewer needs an isolated copy.** Parallel verifiers told only to probe *in memory or
   a scratch copy* can plant files into the live tree, whose branch is another session's claim, so
   the instruction names the mechanism.
@@ -55,8 +55,8 @@ reads. What refuses an act on the strength of that record is schema § 7's.
   [schema § 10](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s
   wrong-tree rule one level down.
 - **Convergence is evidence about a finding, not about its reasoning.** Several independent readers
-  can agree on one that is false; what their agreement establishes is that the surrounding prose
-  does not say what each clause refers to.
+  can agree on one that is false; what their agreement can point to instead is a fault beside it,
+  such as prose that does not say what each clause refers to.
 - **A delegated reviewing carrier inherits none of the delegating role's context**, so every
   requirement a role places on a finding travels *in* the delegation rather than beside it.
 

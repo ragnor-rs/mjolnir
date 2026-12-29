@@ -94,9 +94,9 @@ repository, another branch model, and a record that does not parse or cannot be 
 that makes a worktree on a held branch, elsewhere, or through the claim is green too. The commands
 the refusal prints are run as printed, once under git's defaults and once under settings that change
 a diff's form, and the new worktree is read for an edit, an untracked file, a binary file and an
-earlier commit. The refusal is planted away on every run, which lets the commit through. It adds no
-processor time of its own to a call with no commit in it or to a commit in a claimed worktree; only
-a commit it refuses costs more.
+earlier commit. The refusal is planted away on every run, which lets the commit through. The
+processor time it adds to a call with no commit in it, or to a commit in a claimed worktree, is too
+small to tell apart from the call without it; a commit it refuses costs about twice as much.
 
 **The base-reading arm also reaches the network, and refuses nothing.** Its rule is [schema § 7 → A
 branch that has fallen behind its
@@ -148,11 +148,11 @@ this arm's *behind* answer. The plants catch an escaping read and report it as t
 reddens an assertion instead of killing the suite.
 
 **Six exit paths, one of which never fires.** A release can be registered on tool completion, tool
-failure, permission denial, stop, session end and subagent stop. On the harness, permission denial
+failure, permission denial, stop, session end and subagent stop. On `claude-code`, permission denial
 fires no event of any kind — not for a guard's own deny decision, not for a configured deny rule,
-not for a person answering *no* at the prompt. The suite asserts that a lease whose call never
-reached a completion is given back by the end-of-turn sweep, and the carrier registers nothing for a
-denial; [schema §
+not for a person answering *no* at the prompt; another harness, or a later build of this one, can
+answer otherwise. The suite asserts that a lease whose call never reached a completion is given back
+by the end-of-turn sweep, and the carrier registers nothing for a denial; [schema §
 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
 states the path's status.
 

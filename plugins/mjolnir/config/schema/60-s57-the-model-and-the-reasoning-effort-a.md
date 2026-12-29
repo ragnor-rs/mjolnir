@@ -123,7 +123,7 @@ starts Opus at `medium` and takes a higher effort where the gain is worth the co
 judges that it is for a text every later leg pays for, and no measurement stands behind that
 judgement. The guidance calibrates effort per model, so a level read off one model's guidance says
 nothing of another's, a newer model of the same family included. A project that wants more states
-it. The readings behind the default, and their date, are
+it. The sources behind the default are in
 [the reasons](../../../../docs/configuration-surface/74-the-level-a-role-runs-at-and-what-the.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
 
 ### A level follows what the change can break
