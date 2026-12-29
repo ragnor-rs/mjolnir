@@ -1311,6 +1311,12 @@ SHARED_CHECKOUT_CITATION = "schema § 7 → A commit in the shared checkout with
 BRANCH_MODEL_KIND = "branch_model.kind"
 WORKTREE_KIND = "worktree"
 EXEMPT_DESTINATION = "loop_exempt.destination"
+TREE_DIR = "branch_model.tree_dir"
+TREE_ACT = "tree"
+TREE_BRANCH_FLAGS = ("-b", "-B")
+HAND_MADE_CITATION = ("schema § 7 → A commit in a worktree made by hand, with no claim recorded "
+                      "for it")
+HARNESS_TREES = (".claude", "worktrees")
 COMMIT_VERB = "commit"
 CUT_FLAGS = ("-b", "-B", "-c", "-C", "--create", "--force-create")
 TRACK_FLAGS = ("-t", "--track")
@@ -1359,6 +1365,16 @@ def shared_checkout_acts(command: str, cwd: str, git: GitRun | None = None) -> l
                 break
             verb, rest = args[index], args[index + 1:]
             key = os.path.normpath(here)
+            if verb == "worktree" and rest[:1] == ["add"]:
+                named = _positionals(rest[1:], {*TREE_BRANCH_FLAGS, "--reason"})
+                if named:
+                    made = os.path.normpath(os.path.join(here, os.path.expanduser(named[0])))
+                    drifts = DETACH in rest or "-d" in rest
+                    switched[made] = "" if drifts else (
+                        _flag_value(rest, *TREE_BRANCH_FLAGS)
+                        or (named[1] if len(named) > 1 else os.path.basename(made)))
+                    found.append({"act": TREE_ACT, "dir": made, "branch": switched[made] or None})
+                break
             if verb in BRANCH_SWITCHES and "--" not in rest:
                 cut = _flag_value(rest, *CUT_FLAGS)
                 if cut:
@@ -1433,9 +1449,92 @@ def _claim_published(directory: str, remote: str, branch: str, git: GitRun) -> b
     return git(directory, ["rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}"])[0] == 0
 
 
+def _a_made_tree(config: Configuration, tree: str, main: str) -> str | None:
+    import _git_refs as refs  # noqa: PLC0415 -- read only for a commit in a linked tree
+
+    tree_dir = config.get(TREE_DIR)
+    trees = refs.tree_root(tree_dir, main) if isinstance(tree_dir, str) and tree_dir else None
+    if (trees is None or not refs.a_work_tree(tree, main, trees)
+            or os.path.realpath(trees) == os.path.realpath(os.path.join(main, *HARNESS_TREES))):
+        return None
+    return trees
+
+
+def _takes_no_claim(config: Configuration, directory: str, branch: str | None,
+                    git: GitRun) -> bool:
+    return bool(branch) and (branch == str(config.get(EXEMPT_DESTINATION) or "")
+                             or _held_name(directory, str(branch), config.get(PROTECTED), git))
+
+
+def _claim_command(config: Configuration, main: str, trees: str) -> str:
+    carrier = shlex.quote(str(Path(__file__).resolve().parent / "claim.py"))
+    return (f"  python3 {carrier} take --no-item --repo-root {shlex.quote(main)} --skills-root "
+            f"{shlex.quote(os.path.abspath(str(config.skills_root)))} --branch <branch> "
+            f"--tree {shlex.quote(trees)}/<name>\n")
+
+
+ISSUE_ROUTE = "A change with an issue is taken through the starting role (`start`). "
+VERSION_BASE = ("Where the change belongs on a version's branch, add `--grouping-value \"<the "
+                "version>\"` to that command: without it the new worktree is cut from the default")
+
+
+def hand_made_tree_guard(config: Configuration, directory: str, branch: str | None,
+                         git: GitRun) -> Block:
+    found = holder.tree_claim(directory, str(config.code_root or ""))
+    if found is None or found[2] == holder.CLAIMED:
+        return {}
+    tree, main, state = found
+    trees = _a_made_tree(config, str(tree), str(main))
+    if trees is None or _takes_no_claim(config, directory, branch, git):
+        return {}
+    if state == holder.UNREAD:
+        return {"systemMessage": (
+            f"Whether a claim is recorded for the worktree {tree} could not be read, so this "
+            f"commit was not held ({HAND_MADE_CITATION}).")}
+    old, new = shlex.quote(str(tree)), f"{shlex.quote(trees)}/<name>"
+    patch = f"{shlex.quote(tempfile.gettempdir())}/<name>.patch"
+    return _deny(
+        f"This command commits in the worktree {tree}, which was made by hand: no claim is "
+        f"recorded for it, so nothing says whose it is ({HAND_MADE_CITATION}). Nothing was "
+        f"committed and the edits stay where they are. {ISSUE_ROUTE}A change with no issue is "
+        "claimed with this command, which makes a new worktree on a new branch and cannot take "
+        "over this one:\n"
+        + _claim_command(config, str(main), trees)
+        + f"{VERSION_BASE}, and the commands below would carry that branch's own commits in as "
+        "edits.\n"
+        "Then carry the edits, and any commit already made here, into the new worktree:\n"
+        f"  git -C {old} add -A\n"
+        f"  git -C {old} diff-index --cached --no-ext-diff --binary --merge-base "
+        f"--output={patch} <branch>\n"
+        f"  git -C {new} apply --index --whitespace=nowarn {patch}\n"
+        "Enter the new worktree and commit there. Remove this one once the new one is seen to "
+        "hold the edits.")
+
+
+def tree_made_here_guard(config: Configuration, directory: str, branch: str | None,
+                         made: list[str], git: GitRun) -> Block:
+    at = os.path.realpath(directory)
+    tree = next((one for one in made if at == one or at.startswith(one + os.sep)), None)
+    common = holder.common_dir(str(config.code_root or "")) if tree is not None else None
+    if tree is None or common is None or common.name != ".git":
+        return {}
+    main = str(common.parent)
+    trees = _a_made_tree(config, tree, main)
+    if trees is None or _takes_no_claim(config, main, branch, git):
+        return {}
+    return _deny(
+        f"This command makes the worktree {tree} by hand and commits in it, with no claim to say "
+        f"whose it is ({HAND_MADE_CITATION}). Nothing of it ran. {ISSUE_ROUTE}A change with no "
+        "issue is claimed with this command, which makes the worktree:\n"
+        + _claim_command(config, main, trees)
+        + f"{VERSION_BASE}. Then enter the worktree, and make the edits and the commit there.")
+
+
 def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
                           git: GitRun | None = None) -> Block:
     """Refuse a commit, a push or a cut in the shared checkout with no claim, else `{}`.
+
+    A commit in a linked tree is `hand_made_tree_guard`'s, whose answer may be a message alone.
 
     Inert unless the branch model is `worktree`. ⛔ A branch the shared checkout
     may take with no claim is a held one -- the integration branch, a protected
@@ -1460,12 +1559,26 @@ def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
         for source, updated, _plus in push["updates"]:
             if not _a_tag(push["dir"], source, runner):
                 acts.append((PUSH, push["dir"], updated, push["remote"]))
+    unheld: Block = {}
+    made: list[str] = []
     for act, directory, branch, remote in acts:
+        if act == TREE_ACT:
+            made.append(os.path.realpath(directory))
+            continue
         shared = _shared_checkout(directory, root, runner)
         if shared is False:
+            answered = (hand_made_tree_guard(config, directory, branch, runner)
+                        if act == COMMIT_VERB else {})
+            if answered.get("hookSpecificOutput"):
+                return answered
+            unheld = unheld or answered
             continue
         if shared is None:
             if act != PUSH:
+                answered = (tree_made_here_guard(config, directory, branch, made, runner)
+                            if act == COMMIT_VERB else {})
+                if answered:
+                    return answered
                 continue
             return _deny(
                 f"This command pushes `{branch}`, and whether it runs in the shared checkout could "
@@ -1486,7 +1599,7 @@ def shared_checkout_guard(config: Configuration, command: str, cwd: str, *,
             f"This command {what} `{branch}` in the shared checkout, and the branch model is "
             f"`worktree`: `{branch}` is not held, is not the exempt destination, and no claim of "
             f"that name is published on `{remote}` ({SHARED_CHECKOUT_CITATION}). {START_ROUTE}.")
-    return {}
+    return unheld
 
 
 # --- an item created by hand (§ 7) -----------------------------------------
@@ -3299,7 +3412,7 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     # ⛔ Item work outside an item's tree is held beside the direction, and
     # neither silences the other: where both refuse, both are named.
     shared = shared_checkout_guard(loaded, command, str(payload.get("cwd") or "."), git=git)
-    if shared:
+    if shared.get("hookSpecificOutput"):
         held = as_block(refused.get("hookSpecificOutput")) if refused else {}
         asked.clear()
         refused = shared if held.get("permissionDecision") != "deny" else _deny(
@@ -3360,11 +3473,9 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
         # here, and one recorded first would never reach the session at all.
         return held
     answered = _at_its_cadence(answered, standing, str(payload.get("session_id") or ""))
-    if not answered.get("systemMessage"):
-        return held
-    if not held.get("systemMessage"):
-        return answered
-    return {"systemMessage": str(answered["systemMessage"]) + " " + str(held["systemMessage"])}
+    said = [str(one["systemMessage"]) for one in (shared, answered, held)
+            if one.get("systemMessage")]
+    return {"systemMessage": " ".join(said)} if said else held
 
 
 # --- the branch against its base -------------------------------------------

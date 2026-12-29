@@ -427,8 +427,10 @@ any of those steps.
 
 **The shared checkout is the main working tree of the code root's own repository.** Git's record
 says which tree is the main one: its git directory is the common one. A call that `-C`s into it
-from an item's tree is held as well. A linked tree takes any branch, and so does the main tree of
-any other repository, such as a scratch one a session makes. Under `kind: in_place`, or with no kind
+from an item's tree is held as well. A linked tree is held by
+[the next rule](#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it) and not by this
+one. The main tree of any other repository, such as a scratch one a session makes, takes any
+branch. Under `kind: in_place`, or with no kind
 stated, the rule holds nothing. A push of a tag updates no branch and is not read as one. A commit
 made after a detach in the same call is read as a commit with no branch checked out.
 
@@ -440,6 +442,36 @@ on no held branch and carries no claim.
 ⚠️ What it does not reach: a claim is read from this clone's remote-tracking ref, so a ref deleted
 on the remote since the last fetch still reads as published. Commits made by `merge`,
 `cherry-pick`, `revert` or `am`, and commits made by a tool other than the shell, are not read.
+
+### A commit in a worktree made by hand, with no claim recorded for it
+
+**Under `branch_model.kind: worktree`, the same guard refuses a commit in a worktree of the project's
+own tree directory that no claim is recorded for**, whether the call stands in it or names it by
+path. Such a worktree was made with `git worktree add`, and nothing says whose it is. A branch pushed
+by hand is no claim, so pushing it changes nothing here. The refusal gives the command that claims a
+change with no issue
+([§ 10](13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes)), says that the claim
+makes a new worktree and cannot take over this one, names what the claim takes where the change
+belongs on a version's branch, and prints the commands that carry the edits and any earlier commit
+into it. Nothing in the hand-made worktree is changed.
+
+| the commit is in | what happens |
+|---|---|
+| a worktree one level under `branch_model.tree_dir`, with neither a holder record nor the claim's own record | refused, on a detached HEAD too |
+| a worktree there that the same call makes with `git worktree add` | refused, and the whole call with it: nothing of it runs |
+| one with either record | free: a claim by a session with no readable identity leaves no holder and still leaves the claim's own record |
+| one on a held branch, or on the destination [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop) states | free: none of these takes a claim |
+| a worktree anywhere else, such as one the harness made for a helper or an attempt's | free |
+| another repository, or a project under another `kind` | free |
+| one whose records could not be looked at | free, and the answer says that nothing was held: a commit can be undone ([below](#which-direction-a-guard-fails-in)) |
+
+A record that is there and does not parse counts as a claim.
+
+⚠️ What it does not reach: commits made by `merge`, `cherry-pick`, `revert` or `am`, one given
+`--git-dir` or `--work-tree`, and one made by a tool other than the shell. A project whose tree
+directory is `.claude/worktrees` itself gets no refusal, because the harness's own trees sit there
+and cannot be told apart. A worktree claimed by a session with no identity before the claim's own
+record existed carries neither record, so it is refused and has to be claimed again.
 
 ### An item created by hand, outside the filing role, held at the call
 

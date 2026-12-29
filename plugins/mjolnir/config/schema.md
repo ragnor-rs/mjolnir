@@ -95,6 +95,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Every route to a merge is held to the one record
   - Which way a branch's history moves, held at the call
   - A commit in the shared checkout with no claim, held at the call
+  - A commit in a worktree made by hand, with no claim recorded for it
   - An item created by hand, outside the filing role, held at the call
   - A change opened outside the finishing role's command, held at the call
   - What a change's tests have shown before it is opened
@@ -126,6 +127,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What entering a tree does to the agents a session dispatched
   - The claim on a work item
   - The session holding a claim
+  - A change with no issue, and the claim it takes
   - An item in flight in the session, and the start it stops
   - An earlier version with no branch, and the start it stops
   - A rules file over its ceiling, and the start it stops

@@ -97,7 +97,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `release_suites.py` | takes a release's suites for `release_runs.py`, which keeps the record |
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
 | `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
-| `holder.py` | keeps which session holds a claim: the state of a process, not a text |
+| `holder.py` | keeps which session holds a claim, and which item the claim is on or that it has none: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_ledger_suite.py` | keeps ledgers and asserts where every record is kept, in planted repositories |
