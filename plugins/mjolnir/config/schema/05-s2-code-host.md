@@ -202,7 +202,8 @@ the check watches. Every reader of `triggers` gets the pattern back, whichever w
 - **A check that states neither always runs.** A shared job with one such check is never filtered.
 
 **`selection` turns this on, and is off where nothing is stated.** Under `radius` a pull
-request starts the checks that watch a file it changes.
+request starts the checks that watch a file it changes, and what runs on the session's machine
+follows how much the change can break too, as the table below states.
 `watched_by_all` is then required: the files that make a change large, which every check watches.
 `read_by_none` names the tracked files no check reads. Its form is held, and nothing here compares
 it with the files of the repository.
@@ -220,6 +221,45 @@ together, under `pull_request` alone.** For a shared job it is that of all its c
 whether the host answers for one of them is read from that check's own lists.
 Where the selection does not hold, the lists state no filter, and a file that carries one does not
 agree with this facet.
+
+**Which checks run, where it holds.** The radius is
+[§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break)'s,
+the largest reading taken for the item:
+
+| Radius | On the session's machine, before a push |
+|---|---|
+| `small` | the checks with a changed file in `paths`. Where no check has that file in `paths`, those with it in `imports` |
+| `medium` | the checks with a changed file in `paths` or in `imports` |
+| `large`, or a radius that was not read | every check |
+
+A changed file in no list and not under `read_by_none` runs every check there too, since what it
+reaches is not known. A check that states no list runs at every radius. On the pull request the host
+reads the filter alone, so a small change also starts the checks that reach what it changed.
+
+⛔ **A check left out was not run, and is never shown as passed.** Each is named with the radius and
+the reason in the pass before the push
+([§ 18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it))
+and on the change ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)).
+`settle` ([§ 29](32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)) names those the
+host's filter left out, with that reason alone, since no radius decided there. A list with a pattern
+that cannot be read leaves nothing out.
+
+**A shared job asks which of its checks to run in the last step of its setup**, and each check's
+step runs where its name is in the answer. The host has no session's plugin, so the setup checks the
+toolkit out first, and `<the toolkit>` is where:
+
+```bash
+python3 "<the toolkit>/scripts/host_checks.py" selected --workflow <the workflow> \
+  --event <the host's event> --ref <the base, or the branch pushed to> --since HEAD^1 >> "$GITHUB_OUTPUT"
+```
+
+It prints `checks=` and the names. On a push, over a change it cannot read and for a base no full
+run covers, it prints every name. The job's checkout fetches two commits, so that `HEAD^1` is there.
+
+⚠️ **A host can hold a merge on a check a filter skipped.** GitHub leaves a required check pending
+when its workflow did not start. Setup says so before it speaks of `selection`, and proposes no
+filter where a check is required or where that could not be read. A trigger that names its branches
+by a pattern other than `*` is such a case.
 
 ### A workflow whose jobs mirror more than one command
 

@@ -42,6 +42,7 @@ import config as reader  # noqa: E402 -- the one reader
 import executed  # noqa: E402 -- § 16's grammar of a count
 import _record_store as record_store  # noqa: E402 -- § 44's binding and store, never a second
 import local_checks  # noqa: E402 -- § 18's pass, whose launch rules this one shares
+import _selection as selecting  # noqa: E402 -- how far the change reaches, as § 18 reads it
 import needs  # noqa: E402 -- § 31's establishment, never a second
 import _test_results as test_results  # noqa: E402 -- § 16's counts and what a passing run is
 import ties  # noqa: E402 -- § 19's one matcher, as the ties carrier reads it
@@ -52,6 +53,7 @@ SUBDIR = "tests"
 REMOTE = "origin"
 BASE_VARIABLE = "MJOLNIR_BASE"
 FILES_VARIABLE = "MJOLNIR_CHANGED_FILES"
+RADIUS_VARIABLE = "MJOLNIR_RADIUS"
 
 PASSING = "passing"
 FAILING = "failing"
@@ -275,6 +277,10 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
             with open(listed, "w", encoding="utf-8", errors="surrogateescape") as handle:
                 handle.writelines(f"{name}\n" for name in paths)
             told = {BASE_VARIABLE: f"{REMOTE}/{base}", FILES_VARIABLE: listed}
+            radius = (selecting.told(resolved, root, branch, base, f"{REMOTE}/{base}", head, paths)
+                      if before.get("worktree") == record_store.CLEAN_WORKTREE else None)
+            if radius is not None:
+                told[RADIUS_VARIABLE] = radius
         for suite in reader.as_blocks(local.get("suites")):
             suites.append(_suite(resolved, root, suite, head, told, unread, timeout,
                                  prepared))

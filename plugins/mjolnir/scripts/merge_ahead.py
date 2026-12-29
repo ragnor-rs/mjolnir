@@ -122,10 +122,13 @@ def _kept_off(resolved: reader.Config, base: str, touched: Sequence[str]) -> set
             if one.get("answer") == host_checks.OUT_OF_SCOPE}
 
 
-def _touched(slug: str, number: str, host: Callable[[list[str]], tuple[int, str]]) -> list[str]:
+def _touched(slug: str, number: str, host: Callable[[list[str]], tuple[int, str]],
+             counted: reader.Value = None) -> list[str]:
     files, unread = merge_policy.read_files(slug, number, host)
-    return [] if unread else [path for one in files for key in ("filename", "previous_filename")
-                              if (path := reader.as_text(one.get(key)))]
+    if unread or counted not in (None, len(files)):
+        return []
+    return [path for one in files for key in ("filename", "previous_filename")
+            if (path := reader.as_text(one.get(key)))]
 
 
 def checks_unready(resolved: reader.Config, slug: str, change: reader.Block,
@@ -134,8 +137,11 @@ def checks_unready(resolved: reader.Config, slug: str, change: reader.Block,
     read_again = done_checks._body_readers(resolved, slug)
     names = _reported(change)
     kept_off = _filtered(resolved, change)
+    base = reader.as_text(change.get("baseRefName"))
     if kept_off:
-        kept_off &= _kept_off(resolved, reader.as_text(change.get("baseRefName")), touched)
+        kept_off &= _kept_off(resolved, base, touched)
+    left_out = ({*host_checks.workflows_kept_off(resolved, base, [*touched])}
+                if touched else set[str]())
     unready: list[str] = []
     notes: list[str] = []
     for name in merge_policy._expected(resolved):
@@ -144,8 +150,15 @@ def checks_unready(resolved: reader.Config, slug: str, change: reader.Block,
         if name in kept_off:
             notes.append(f"`{name}` is not reported at this commit, and the `paths` its entry "
                          "states keep it off this change")
+        elif name in left_out:
+            notes.append(f"`{name}` was not run on this change, and is not counted as passed: the "
+                         "change touches no file it watches")
         else:
             unready.append(f"`{name}` is stated in `host.checks` and the host reports no run of it")
+    notes += [f"`{one['check']}` is not expected on this change, and is not counted as passed: "
+              f"{one['because']}" for one in (host_checks.kept_off(resolved, base, [*touched])
+                                              if touched else [])
+              if one["step"] is not None and one["workflow"] in names]
     for one in reported:
         label = reader.as_text(one.get("name")) or reader.as_text(one.get("context"))
         if reader.as_text(one.get("workflowName")) in read_again:
@@ -227,7 +240,9 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
         return {**said, "detail": f"the words name issue {issue}, and the host reports that "
                                   f"{change} closes {', '.join(closes)}, so its merge is "
                                   "asked"}, NOT_COVERED
-    touched = _touched(slug, number, bounded) if _filtered(resolved, read) else []
+    selecting = resolved.selection()["holds"] is True
+    touched = (_touched(slug, number, bounded, read.get("changedFiles") if selecting else None)
+               if _filtered(resolved, read) or selecting else [])
     pending, notes = checks_unready(resolved, slug, read, touched)
     if pending:
         waiting: list[reader.Value] = [*pending]

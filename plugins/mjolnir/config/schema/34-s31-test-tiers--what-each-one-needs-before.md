@@ -327,6 +327,7 @@ names, so the whole suite written here would run with the setting off.
 |---|---|
 | `MJOLNIR_BASE` | the ref the change is measured against, `<remote>/<branch>` |
 | `MJOLNIR_CHANGED_FILES` | the path of a file listing every path the change touches, one to a line, relative to the repository's top: committed, staged, edited and untracked, a deleted path, and both names of a renamed one |
+| `MJOLNIR_RADIUS` | `small`, `medium` or `large`: how much the change can break, by [§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break). Set only where [§ 2's `selection`](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them) holds and nothing is uncommitted, and `large` where every check runs. A command that is not told it chooses as it does without the setting |
 
 A project whose runner takes a flag writes it: `--base "$MJOLNIR_BASE"`. ⛔ A command that cannot
 tell what a file reaches runs everything it covers. Where the change reaches no test it exits 0 and

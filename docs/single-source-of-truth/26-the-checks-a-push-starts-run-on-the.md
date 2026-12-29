@@ -18,6 +18,15 @@ own name beside its workflow, and the report, `--check` and `excuse` speak of th
 plants two failures in one job and reads two names back, and has `excuse` read a check's own step at
 the base commit, or its own workflow where the base is from before it shared a job.
 
+**Which checks a change leaves out is one module's answer.** `_selection.py` takes the lists, the
+change's paths and its radius, and answers for each check, reading no host. The pass before a push,
+the affected-tests command and the change's own table take the answer from it. What the host leaves
+out is read from the lists by `host_checks.py`, which the merge readings and the setup of a
+shared job ask. `_selection_suite.py --self-test` runs in the `Check selection` check. Over planted
+repositories it plants a change of each radius, one with a signal that was not read, a file in no
+list, a base with no full run, and the setting off, where every check runs and the reply is as
+without it.
+
 **One reader, two callers, asserted.** The push guard in `enforce.py` asks this module what the
 record says and derives nothing itself, and the suite of that guard asserts that nothing
 admitting a merge on the host's answer names the module. `proof.py` reads the record for the opening,
@@ -58,7 +67,10 @@ and a red one, or one that printed no case, fails.
   self-test of its own, because followed further nearly every script reaches every other. It reads
   imports, so a script that starts another one, or reads its text, is not found, and a document
   counts as reaching nothing. A module name computed at the call is matched only against the strings
-  of the script making it. The pass before the push runs every self-test and finds these.
+  of the script making it. The pass before the push runs every self-test and finds these, and where
+  the change's radius leaves some out, the run after the merge does.
+- **That a check's lists are complete.** A file a test reads and its list lacks starts no check
+  here. The run after the merge finds what that lets through.
 - **That a check passing here passes on the host.** Another operating system, a base that moved, or
   a tool of another version than the workflow installs, wherever a project's `local_environment`
   does not prepare it, each end in a red the pass could not show.

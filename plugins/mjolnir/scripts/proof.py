@@ -14,11 +14,13 @@ import _branch_names as branch_names  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import holder  # noqa: E402
+import host_checks  # noqa: E402
 import ledger  # noqa: E402
 import local_checks  # noqa: E402
 import local_tests  # noqa: E402
 import _test_results as test_results  # noqa: E402
 import scenarios  # noqa: E402
+import _selection as selecting  # noqa: E402
 import test_plan  # noqa: E402
 import ties  # noqa: E402
 
@@ -78,6 +80,7 @@ class Proof:
     tree: str = ""
     notes: tuple[str, ...] = ()
     choices: tuple[dict[str, object], ...] = ()
+    left_out: tuple[Row, ...] = ()
 
     def declined(self) -> tuple[str, ...]:
         return tuple(row.test for row in self.scenarios if not row.owed)
@@ -180,7 +183,7 @@ def _check_row(subject: _Subject, check: reader.Block) -> Row:
     command = reader.as_text(check.get("command")) or ", ".join(
         reader.as_texts(check.get("workflows")))
     state, why = check.get("state"), reader.as_text(check.get("why"))
-    if state == local_checks.NOT_STARTED:
+    if state in (local_checks.NOT_STARTED, local_checks.LEFT_OUT):
         return Row(command, f"{state}: {why}", owed=False)
     if state in (local_checks.PASSED, local_checks.FAILED):
         count = _count(check.get("executed"))
@@ -208,6 +211,26 @@ def _pushed_rows(subject: _Subject, suite: reader.Block, name: str) -> list[Row]
                                   "another workflow", owed=False)]
     return _beside_a_count([_check_row(subject, check) for check in mine]) or [
         Row(name, "has no result at this commit", produce=_run_here(subject, "local_checks.py"))]
+
+
+def _left_out(subject: _Subject) -> tuple[Row, ...]:
+    resolved = subject.resolved
+    if resolved.selection()["holds"] is not True:
+        return ()
+    if resolved.run_checks_locally():
+        apart = [(", ".join(reader.as_texts(check.get("names"))), reader.as_text(check.get("why")))
+                 for check in subject.started() if check.get("state") == local_checks.LEFT_OUT]
+    else:
+        base, paths = local_checks.change_at(resolved, subject.tree, subject.commit, subject.branch,
+                                             REMOTE)
+        away = host_checks.kept_off(resolved, base, paths)
+        reading = selecting.reading_at(resolved, subject.tree, subject.branch, f"{REMOTE}/{base}",
+                                       subject.commit) if away else {}
+        apart = [(reader.as_text(one["check"]),
+                  f"the change's radius is {reading.get(selecting.RADIUS) or 'not read'}, and "
+                  f"{one['because']}") for one in away]
+    return tuple(Row(name, f"{local_checks.LEFT_OUT}: {why}", owed=False)
+                 for name, why in sorted(apart))
 
 
 def _suite_rows(subject: _Subject, suite: reader.Block, record: reader.Block, name: str) -> list[Row]:
@@ -406,6 +429,7 @@ def read(resolved: reader.Config, root: str, branch: str, commit: str, items: li
     try:
         subject = _Subject(resolved.standing_in(tree), ledger.top(tree), branch, commit)
         units, owes_no = _units(subject)
+        left_out = _left_out(subject)
         ran: dict[str, Row] = {}
         nothing: list[str] = []
         notes: list[str] = []
@@ -436,7 +460,7 @@ def read(resolved: reader.Config, root: str, branch: str, commit: str, items: li
     if not any(row.owed for row in ran.values()):
         owes_no += [f"No end-to-end scenario is owed: {why}." for why in nothing]
     return Proof(commit, tuple(units), tuple(ran.values()), tuple(plans), tuple(owes_no),
-                 tuple(refusals), tree, tuple(notes))
+                 tuple(refusals), tree, tuple(notes), left_out=left_out)
 
 
 def refused(proof: Proof) -> str:
@@ -505,6 +529,11 @@ def rendered(proof: Proof) -> list[str]:
     if proof.units:
         out += ["The unit tests the change affects:", ""]
         out += _table(["Tier"], [[row.label, *_cells((row,))] for row in proof.units])
+    if proof.left_out:
+        out += ["The checks this change does not run, none of them counted as passed:", "",
+                "| Check | Why |", "|---|---|",
+                *[f"| {test_results._code(row.test)} | {test_results._cell(row.result)} |"  # noqa: SLF001
+                  for row in proof.left_out], ""]
     if proof.notes:
         out += ["The end-to-end scenarios its radius asks for:", "",
                 *[f"- {' '.join(one.split())}" for one in proof.notes], ""]

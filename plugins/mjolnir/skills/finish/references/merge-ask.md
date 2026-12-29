@@ -74,6 +74,10 @@
   out, a missing smoke set, and each one the person declined. It does name each line
   `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than
   refused on, one fixed since the critic read, and the paths changed since.
+- ⛔ **Where the change's radius left checks out, the ask says so with the runs**: how many, the
+  radius, and that they were not run, by
+  [`§ 2`](../../../config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them).
+  They are never in the count of the passed ones. Their names are in the `Evidence` section.
 - **The ask names every criterion held on the item**, by
   [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
   as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under

@@ -90,6 +90,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 from typing import Iterable
 
@@ -658,6 +659,77 @@ def push_events(branch: str, base: str) -> list[tuple[str, str, tuple[str | None
     return events
 
 
+def selection_for(configuration: config.Config, base: str) -> config.Block:
+    held = configuration.selection()
+    if held["holds"] is not True:
+        return held
+    for run in configuration.defined_runs():
+        if not config.states_lists(run):
+            continue
+        after = reaches(_as_a_record(run), PUSH_EVENT, base, (None,), [])
+        if after["answer"] != REACHED:
+            return {**held, "holds": False, "because": (
+                f"no push to `{base}` starts the `{run['workflow']}` workflow, so no full run "
+                "after a merge would find what a selection missed (§ 2)")}
+    return held
+
+
+def _as_a_record(run: config.Block) -> config.Block:
+    return {"mirrored_by": f"the `{run['workflow']}` workflow", "workflow": run["workflow"],
+            "triggers": run["triggers"], config.STEP: None, "check": run["workflow"],
+            config.WATCHES: run[config.WATCHES], config.CHANGE_PATHS: run[config.CHANGE_PATHS],
+            "paths": {"workflow": run["paths"], "job": None}}
+
+
+def kept_off(configuration: config.Config, base: str, paths: list[str]) -> list[config.Block]:
+    if selection_for(configuration, base)["holds"] is not True:
+        return []
+    records = configuration.mirrors() + [_as_a_record(run) for run in configuration.defined_runs()
+                                         if not config.as_list(run["commands"])]
+    return [{"check": record["check"], "workflow": record["workflow"], "step": record[config.STEP],
+             "because": "the change touches no file this check watches"}
+            for record in records if record[config.WATCHES] is not None
+            and filtered_out(record[config.CHANGE_PATHS], paths)]
+
+
+def names_of(configuration: config.Config, touched: config.Block) -> list[str]:
+    keys = (("filename", "previous_filename") if configuration.selection()["holds"] is True
+            else ("filename",))
+    return [name for key in keys if (name := config.as_text(touched.get(key)))]
+
+
+def workflows_kept_off(configuration: config.Config, base: str, paths: list[str]) -> list[str]:
+    if selection_for(configuration, base)["holds"] is not True:
+        return []
+    return [config.as_text(run["workflow"]) for run in configuration.defined_runs()
+            if config.states_lists(run) and filtered_out(run[config.CHANGE_PATHS], paths)]
+
+
+def selected(configuration: config.Config, workflow: str, event: str, ref: str,
+             paths: list[str]) -> list[str]:
+    names = checks_in(configuration, workflow)
+    if not names:
+        raise ConfigError("host.checks", f"states no check that is a step of `{workflow}` (§ 2).")
+    away = {one["check"] for one in kept_off(configuration, ref, paths)
+            } if event == CHANGE_EVENT else set[config.Value]()
+    return [name for name in names if name not in away]
+
+
+def _touched_since(commit: str) -> list[str]:
+    try:
+        listed = subprocess.run(
+            ["git", "diff", "--name-only", "--no-renames", "-z", f"{commit}...HEAD"],
+            capture_output=True, text=True, errors="surrogateescape", check=False)
+        why = listed.stderr.strip() if listed.returncode != 0 else ""
+    except OSError as error:
+        why = str(error)
+    if why:
+        print(f"what changed since {commit} was not read, so every check is selected: {why}",
+              file=sys.stderr)
+        return []
+    return [path for path in listed.stdout.split("\0") if path]
+
+
 def pushed(record: config.Block, branch: str, base: str, paths: list[str]) -> dict[str, str]:
     answers = [reaches(record, event, ref, kinds, paths)
                for event, ref, kinds in push_events(branch, base)]
@@ -712,6 +784,7 @@ def reaching(
         "change": {"event": event, "ref": ref, "type": kind, "paths": [*paths]},
         "reached": [*reached],
         "not_reached": elsewhere,
+        "left_out": [*kept_off(configuration, ref, paths)] if event == CHANGE_EVENT else [],
     }
 
 
@@ -1970,6 +2043,8 @@ class _Arguments:
     steps: int
     passed: str
     superseded_by: str | None
+    workflow: str
+    since: str | None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2062,6 +2137,16 @@ def main(argv: list[str] | None = None) -> int:
              "same group did. Given, it outranks every other reading",
     )
 
+    picked = sub.add_parser(
+        "selected", help="the checks of a shared job this event runs, as `checks=<a JSON list>`")
+    picked.add_argument("--workflow", required=True)
+    picked.add_argument("--event", required=True)
+    picked.add_argument("--ref", required=True,
+                        help="the change's base branch, or the branch pushed to")
+    picked.add_argument("--since", help="the commit the change is read from, up to the one "
+                                        "checked out")
+    also_rooted(picked)
+
     where = sub.add_parser("runner", help="where this project's jobs run")
     also_rooted(where)
 
@@ -2103,6 +2188,11 @@ def main(argv: list[str] | None = None) -> int:
                 configuration, args.command, args.event, args.ref, args.kind,
                 args.path, args.command_root,
             )
+        elif args.what == "selected":
+            names = selected(configuration, args.workflow, args.event, args.ref,
+                             _touched_since(args.since) if args.since else [])
+            print(f"checks={json.dumps(names, ensure_ascii=False)}")
+            return 0
         elif args.what == "runner":
             answer = runner(configuration)
         else:

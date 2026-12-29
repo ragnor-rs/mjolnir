@@ -32,9 +32,11 @@ the file byte-identical; a configured project's own comment surviving an edit of
 the surface marks `# suggested` asked with its value, of an unconfigured project and of one
 configured earlier, a sibling's answer offered beside it, a declined one asked of nobody, the
 write refused while it is undecided, and an answer changed later taking the other key's place; a
-project beside one that merges proven changes without asking still proposed `ask`; and the head
-marker at the head alone, carrying nothing that moves, removable, and absent from a file a
-person wrote.
+project beside one that merges proven changes without asking still proposed `ask`; no path filter
+proposed where the host requires a check, by a protected branch or by a rule, or where that could
+not be read, and a sibling's own setting never carried over, with what a filter does to a required
+check said first; and the head marker at the head alone, carrying nothing that moves, removable, and
+absent from a file a person wrote.
 
 The two read-back conditions need two fixtures. A file that stops loading is the first; a file that
 **loads and does not carry the change** is the second, and the two come apart only where a

@@ -127,6 +127,12 @@ keys behind it.
   [`§ 62`](../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it).
   Put it once, with what was found as a suggestion. ⛔ Only globs the person agreed to go in the
   answers as `product_documents.files`; a no leaves the proposed `files: none`.
+- **Whether a change starts only the checks it can break is off by default**, and `report` says what
+  the host requires, by
+  [`§ 2`](../../config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them).
+  ⛔ Say its line before the setting is discussed: GitHub leaves a required check pending when a
+  filter skips its workflow, which blocks the merge. Propose no filter where a check is required, or
+  where that could not be read.
 - **The full test suite a release rests on is proposed under `report`**, with every check left out of
   it, by
   [`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-a-project-states).

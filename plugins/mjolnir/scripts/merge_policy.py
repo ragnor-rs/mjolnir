@@ -314,9 +314,10 @@ def threads_reading(slug: str, number: str, host: HostRun) -> Reading:
 def _expected(resolved: Reads) -> list[str]:
     """Every `host.checks` workflow a change's own event starts.
 
-    ⚠️ An entry stating no trigger is expected too, and one whose path filter
-    keeps it off this change is still expected: a run the host did not report is
-    unread, so the policy falls back rather than reading its absence as a pass.
+    ⚠️ An entry stating no trigger is expected too, and so is one whose `paths`
+    keep it off this change: a run the host did not report is unread, so the
+    policy falls back rather than reading its absence as a pass. The ones § 2's
+    selection keeps off are the caller's to take away.
     """
     import type_check  # noqa: PLC0415
 
@@ -400,6 +401,18 @@ def _unhosted(answer: reader.Block) -> str:
         return ""
     held = " under a baseline" if reader.as_list(answer.get("baseline")) else ""
     return f"no workflow answers {', '.join(f'`{command}`' for command in local)}{held}"
+
+
+def _kept_off(resolved: Reads, base: str,
+              paths: Callable[[], list[str]] | None) -> tuple[list[str], list[reader.Block]]:
+    if (not isinstance(resolved, reader.Config) or paths is None or not base
+            or host_checks.selection_for(resolved, base)["holds"] is not True):
+        return [], []
+    touched = paths()
+    if not touched:
+        return [], []
+    return (host_checks.workflows_kept_off(resolved, base, touched),
+            host_checks.kept_off(resolved, base, touched))
 
 
 def _shared(resolved: Reads, reported: set[str]) -> dict[str, list[str]]:
@@ -541,7 +554,12 @@ def done_reading(resolved: Reads, change: reader.Block,
     if not rollup:
         return {"admits": False, "why": "the host reports no check at the head"}
     reported = {_workflow_of(entry) for entry in rollup}
-    missing = [name for name in _expected(resolved) if name not in reported]
+    try:
+        away, left_out = _kept_off(resolved, reader.as_text(change.get("baseRefName")), paths)
+    except Unreadable as error:
+        return {"admits": False, "why": f"which checks the change's paths keep off is unread: "
+                                       f"{error}"}
+    missing = [name for name in _expected(resolved) if name not in reported and name not in away]
     if missing:
         return {"admits": False,
                 "why": f"{len(missing)} workflow(s) `host.checks` states are not reported at the "
@@ -565,15 +583,17 @@ def done_reading(resolved: Reads, change: reader.Block,
                f"{len(failing)} check(s) failed, first {failing[0]}" if failing else ""]
     reasons += _skipped(resolved, [entry for entry in counted
                                    if _workflow_of(entry) not in troubled], paths)
-    shared = {name: steps for name, steps in _shared(resolved, reported).items()
-              if name not in troubled}
+    not_owed = {(one["workflow"], one["step"]) for one in left_out}
+    shared = {name: owed for name, steps in _shared(resolved, reported).items()
+              if name not in troubled and (name in reported or name not in away)
+              and (owed := [step for step in steps if (name, step) not in not_owed])}
     if shared and not pending:
         reasons.append(_shared_why(shared, settle))
     if checked is not None:
         answering = {(reader.as_text(entry.get("workflow")), reader.as_text(entry.get("job")))
                      for entry in reader.as_blocks(checked.get("entries"))}
         reasons += [f"`{reader.TYPE_CHECK_DONE}` did not pass: {why}"
-                    for name, job in sorted(answering)
+                    for name, job in sorted(answering) if name in reported or name not in away
                     if (why := _not_passed(name, counted,
                                            _shown(resolved, name, job) if job else ()))]
     if body_readers:
@@ -583,7 +603,9 @@ def done_reading(resolved: Reads, change: reader.Block,
         reasons.append(performance_why())
     if any(reasons):
         return {"admits": False, "why": "; ".join(why for why in reasons if why)}
-    return {"admits": True, "checks": len(rollup)}
+    left_out = [one for one in left_out if one["step"] is not None or one["workflow"] not in reported]
+    return {"admits": True, "checks": len(rollup),
+            **({"left_out": [one["check"] for one in left_out]} if left_out else {})}
 
 
 # --- the bundle and its critic -----------------------------------------------
@@ -897,11 +919,14 @@ def _events_of(slug: str, head: str, host: HostRun, workflow: str) -> dict[str, 
     return {str(run.get("databaseId")): reader.as_text(run.get("event")) for run in runs}
 
 
-def _paths_of(slug: str, number: str, state: reader.Block, host: HostRun) -> list[str]:
+def _paths_of(resolved: Reads, slug: str, number: str, state: reader.Block,
+              host: HostRun) -> list[str]:
     files, unread = read_files(slug, number, host)
     if unread or state.get("changedFiles") != len(files):
         raise Unreadable(unread or "the host listed the change's files in part")
-    return [reader.as_text(entry.get("filename")) for entry in files]
+    if not isinstance(resolved, reader.Config):
+        return [reader.as_text(entry.get("filename")) for entry in files]
+    return [path for entry in files for path in host_checks.names_of(resolved, entry)]
 
 
 def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
@@ -964,7 +989,7 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
             resolved, state,
             None if performance_why is None else functools.partial(performance_why, base),
             None if settle is None else functools.partial(settle, head, number),
-            functools.partial(_paths_of, slug, number, state, host),
+            functools.partial(_paths_of, resolved, slug, number, state, host),
             type_check, tuple(_done_checks._body_readers(resolved, slug)),
             functools.partial(_newest, resolved, slug, number, head, host),
             functools.partial(_events_of, slug, head, host))
@@ -1013,7 +1038,10 @@ def record_answer(decision: reader.Block) -> str:
         reasoned = reader.as_texts(scenarios.get("uncovered"))
         if reasoned:
             ran += f", no scenario by a written reason: {', '.join(reasoned)}"
-    return (f"admitted by {MODE_KEY} {AUTO}; {tier}; bundle {bundle}; critic {agent}; {ran}")
+    left_out = reader.as_texts(reader.as_block(readings.get("done")).get("left_out"))
+    apart = (f"; not expected, the change touches no file they watch: {', '.join(left_out)}"
+             if left_out else "")
+    return (f"admitted by {MODE_KEY} {AUTO}; {tier}; bundle {bundle}; critic {agent}; {ran}{apart}")
 
 
 def write(decision: reader.Block, run: Callable[[list[str], int], tuple[int, str]] | None = None

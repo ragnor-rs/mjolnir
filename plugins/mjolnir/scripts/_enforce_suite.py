@@ -2286,6 +2286,30 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
     check("and passes once that command has run", not denied(asked(main_only, onto_main)),
           reason(asked(main_only, onto_main)))
 
+    every: list[Value] = ["push -> main"]
+    chosen = pass_.a_project(str(fresh("local-pass-chosen")), [
+        pass_.a_check(name, f"echo {name}", triggers=[
+            {"trigger": "pull_request -> *", "paths": [f"{name}/**"]}, *every])
+        for name in ("near", "far")],
+        {"selection": {"mode": "radius", "watched_by_all": ["guard.txt"]}},
+        {"levels": {"radius": {"mode": "read", "guarded": ["guard.txt"], "irreversible": [],
+                               "uncounted": [".claude/**"], "dependents": {"small": 9, "large": 99}}}},
+        {"near/a.txt": "one\n", "far/a.txt": "one\n", "guard.txt": "one\n"})
+    _in(chosen, "checkout", "-q", "-B", "feature/1-a-change")
+    pass_.commit_in(chosen, "near/a.txt", "two\n")
+    ran(chosen, "far")
+    check("a push whose selected check has not run is refused, naming it and not the one left out",
+          denied(asked(chosen, push)) and "near" in reason(asked(chosen, push))
+          and "yet: near." in reason(asked(chosen, push)), reason(asked(chosen, push)))
+    pass_.commit_in(chosen, "near/a.txt", "three\n")
+    ran(chosen)
+    head = _in(chosen, "rev-parse", "HEAD")
+    kept = [pass_._names(one) for one in pass_.in_state(
+        pass_.read_at(reader.load(chosen), chosen, str(head).strip(), "feature/1-a-change"),
+        pass_.LEFT_OUT)]
+    check("a push with a check left out by the change's radius goes through once the others passed",
+          kept == ["far"] and not denied(asked(chosen, push)), f"{kept} {reason(asked(chosen, push))}")
+
     off = pass_.a_project(str(fresh("local-pass-off")), checks,
                           host={"run_checks_locally": False})
     pass_.commit_in(off, "app/core.txt", "broken\n")

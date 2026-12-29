@@ -462,6 +462,78 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    why(watched, "done"))
         check_that("and one whose stated paths the change leaves alone was never owed",
                    by_jobs(paths=["another-tree/**"]).get("admits") is True)
+        chooses: list[reader.Value] = [
+            {"trigger": "pull_request -> *", "paths": ["src/**"]}, "push -> main"]
+        stepped: list[reader.Value] = [
+            {"job": "all", "step": name, "mirrors": f"make {name}",
+             "watches": {"paths": [read]}}
+            for name, read in (("Of documents", "docs/**"), ("Of code", "src/**"))]
+
+        def by_choice(files: list[str], at_head: list[str], base: str = "main",
+                      **more: reader.Value) -> reader.Block:
+            checks: list[reader.Value] = [
+                {"workflow": "Suite", "mirrors": "make suite",
+                 "triggers": ["pull_request -> *", "push -> main"]},
+                {"workflow": "Code", "mirrors": "make code", "triggers": chooses},
+                {"workflow": "Shared", "triggers": ["pull_request -> *", "push -> main"],
+                 "jobs": stepped}]
+            example = reader.load_text((HERE.parent / "config" / "examples" / "none.yaml").read_text(
+                encoding="utf-8"), ".").data
+            planted: reader.Block = {
+                **example,
+                "host": {**reader.as_block(example["host"]), "kind": GITHUB,
+                         "repo": "an-owner/a-repo", "checks": checks,
+                         "selection": {"mode": "radius", "watched_by_all": ["guard.txt"]}},
+                "levels": {"radius": {"mode": "read", "guarded": ["guard.txt"],
+                                      "irreversible": []}},
+                "done": [],
+                "merge": {"mode": AUTO, "tiers": [{"name": "any", "paths": ["**"],
+                                                   "max_changed_lines": 40,
+                                                   "max_deleted_lines": 10}]},
+                **more}
+            stated = reader.load_text(json.dumps(planted), ".")
+            rollup: list[reader.Value] = [
+                {"__typename": "CheckRun", "name": name, "workflowName": name,
+                 "status": "COMPLETED", "conclusion": "SUCCESS"} for name in at_head]
+            listed: list[reader.Block] = [
+                {"filename": name, "additions": 1, "deletions": 0, "status": "modified"}
+                for name in files]
+            step_left: reader.Block = {"settled": True, "runs": [
+                {"workflow": "Shared", "reading": host_checks.GREEN, "checks": [
+                    {"check": "Of documents", "reading": host_checks.GREEN},
+                    {"check": "Of code", "reading": host_checks.NEVER_STARTED,
+                     "because": "not run: its step was skipped"}]}]}
+            return reader.as_block(reader.as_block(decide(
+                stated, "an-owner/a-repo#1", ItemState(
+                    _held_answer(), _a_bundle(), HEAD, "", ""), _a_host(files=listed, state={
+                    "statusCheckRollup": rollup, "baseRefName": base}),
+                settle=lambda _head, _number: step_left)["readings"])["done"])
+
+        apart = by_choice(["docs/a.md"], ["Suite", "Shared"])
+        check_that("a workflow and a step the change's paths leave out do not hold the merge, and "
+                   "both are named", apart.get("admits") is True
+                   and apart.get("left_out") == ["Code", "Of code"], str(apart))
+        check_that("and the record of the merge names them as not expected", "not expected" in
+                   record_answer({"readings": {"done": apart}})
+                   and "Code, Of code" in record_answer({"readings": {"done": apart}}))
+        there = by_choice(["docs/a.md"], ["Suite", "Shared", "Code"])
+        check_that("a workflow left out that ran all the same is not named as left out",
+                   there.get("admits") is True and there.get("left_out") == ["Of code"], str(there))
+        for named, files, at_head, base in (
+                ("a workflow the change's paths select, with no run", ["src/a.py"],
+                 ["Suite", "Shared"], "main"),
+                ("a step the change's paths select, not run", ["src/a.py"],
+                 ["Suite", "Shared", "Code"], "main"),
+                ("one left out where no push covers the base", ["docs/a.md"],
+                 ["Suite", "Shared"], "another-branch"),
+                ("one that always runs, with no run", ["docs/a.md"], ["Shared"], "main"),
+                ("a shared job that is selected, with no run", ["docs/a.md"], ["Suite"], "main")):
+            held_back = by_choice(files, at_head, base)
+            check_that(f"{named}, holds it", held_back.get("admits") is False, str(held_back))
+        unread = by_choice(["docs/a.md"], ["Suite", "Shared"],
+                           levels={"radius": {"mode": "none"}})
+        check_that("and with no radius read, a workflow left out holds it as before",
+                   unread.get("admits") is False and "Code" in str(unread.get("why")), str(unread))
         partly = decided(host=_a_host(state={"statusCheckRollup": [
             {"name": "One job", "workflowName": "Suite", "status": "COMPLETED",
              "conclusion": "SUCCESS"},

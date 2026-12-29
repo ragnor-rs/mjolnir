@@ -20,3 +20,7 @@ A run whose job several checks share carries `checks` in `conclusion`'s answer. 
 read and named by its own name, a failed one as a red and one that did not run with its reason, by
 [`§ 29`](../../../config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does).
 Never the run's name alone.
+
+A check under `left_out` was kept off this change by its own paths, by
+[`§ 2`](../../../config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them).
+It is named as not run with its reason, waits for nothing and is no red.

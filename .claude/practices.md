@@ -498,6 +498,16 @@ issue 874: the end-to-end reading holds each recorded run's head to the change's
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
 
+## A change runs the tests of the code it touches, not the tests of code it leaves alone
+
+Applies to: which unit tests a change runs, before a push and on the pull request
+
+issue 967: unit tests test independent pieces of code. How many run follows how much the change can
+break, and a document or a configuration file a test reads is an input like code. The full set runs
+on `main` after each merge and before a release.
+
+Stated by the person on: 2026-12-27
+
 ## A review stands over a later commit that only fixes its minor remarks, and what stands is said
 
 Applies to: a review or a critic's pass followed by a commit that fixes only what it noted

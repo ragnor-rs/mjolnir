@@ -106,6 +106,7 @@ import re
 import subprocess
 import sys
 from typing import Callable, Iterator, Sequence, TypedDict
+from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -417,7 +418,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "Does a pull request start only the checks it can break? `none` is proposed, and is what holds "
         "where nothing is stated: every change runs every check. With `radius` it starts the "
         "ones that watch a file it changes, and the run after each merge still starts all of them. It "
-        "needs each check to state the files it watches, and `levels.radius.mode: read`.",
+        "needs each check to state the files it watches, and `levels.radius.mode: read`. GitHub "
+        "leaves a required check pending when a filter skips its workflow, which blocks the "
+        "merge, so keep `none` where a check is required.",
     ),
     "host.selection.watched_by_all": ask(
         "Which files change so much that every check runs when one of them does, written as globs "
@@ -1594,7 +1597,8 @@ ANSWERED_BY: dict[str, Answer] = {
     "test_tiers.tiers.affected.command": ask(
         "Which command runs only the tests a change affects, for this suite (§ 31)? A session runs "
         "it on its own machine before the change is opened. It is told the base in "
-        "`$MJOLNIR_BASE` and the changed files in the file `$MJOLNIR_CHANGED_FILES` names, and "
+        "`$MJOLNIR_BASE`, the changed files in the file `$MJOLNIR_CHANGED_FILES` names, and, where "
+        "a change runs a part of the checks, its radius in `$MJOLNIR_RADIUS`. It "
         "prints § 16's report, or `affects no test`. Leave it out and a unit suite is run whole "
         "there instead.",
     ),
@@ -4195,6 +4199,89 @@ def _merge_policy_needs(proposal: Block) -> list[str]:
             "about. `contract.scope: item` keeps one per item (§ 49)."]
 
 
+def _host_api(path: str) -> Value:
+    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, timeout=30)
+    if done.returncode:
+        raise OSError((done.stderr.strip().splitlines() or ["the read failed"])[-1])
+    return _loaded(done.stdout)
+
+
+HOST_API: Callable[[str], Value] = _host_api
+
+
+def _targets(checks: Value) -> list[str]:
+    found: list[str] = []
+    for check in config.as_blocks(checks):
+        triggers = check.get("triggers")
+        for trigger in triggers if isinstance(triggers, list) else [triggers]:
+            stated: Value = trigger.get("trigger") if isinstance(trigger, dict) else trigger
+            parsed = config.parse_trigger(stated) if isinstance(stated, str) else None
+            if parsed is not None and parsed[0] == "pull_request" and parsed[2] not in found:
+                found.append(parsed[2])
+    return found
+
+
+def required_checks(slug: str, checks: Value) -> tuple[list[str] | None, str]:
+    targets = [one for one in _targets(checks) if one != "*"]
+    patterns = [one for one in targets if "*" in one or "?" in one]
+    if patterns:
+        return None, (f"`{patterns[0]}` names branches by a pattern, and what each of them "
+                      "requires is not read")
+    try:
+        default = config.as_block(HOST_API(f"repos/{slug}")).get("default_branch")
+        if not isinstance(default, str):
+            return None, "the host named no default branch"
+        found: list[str] = []
+        branches = [default, *(one for one in targets if one != default)]
+        for branch in branches:
+            held = config.as_block(HOST_API(f"repos/{slug}/branches/{quote(branch, safe='')}"))
+            if not isinstance(held.get("protected"), bool):
+                return None, f"the host did not say whether `{branch}` is protected"
+            if held["protected"] and not isinstance(held.get("protection"), dict):
+                return None, f"the host did not say what protects `{branch}`"
+            required = config.as_block(
+                config.as_block(held.get("protection")).get("required_status_checks"))
+            found += [str(one) for one in config.as_list(required.get("contexts"))]
+            rules = HOST_API(f"repos/{slug}/rules/branches/{quote(branch, safe='')}?per_page=100")
+            if not isinstance(rules, list):
+                return None, f"the host did not list the rules of `{branch}`"
+            for rule in config.as_blocks(rules):
+                if rule.get("type") == "required_status_checks":
+                    listed = config.as_block(rule.get("parameters")).get("required_status_checks")
+                    found += [str(one.get("context")) for one in config.as_blocks(listed)]
+    except (OSError, subprocess.SubprocessError, ConfigError, ValueError) as error:
+        return None, str(error)
+    return sorted(set(found)), ", ".join(f"`{one}`" for one in branches)
+
+
+SELECTION_MODE = "host.selection.mode"
+
+
+def _selection_needs(proposal: Block, stated: Block) -> list[str]:
+    if (not config.as_list(_at(proposal, "host.checks"))
+            or _at(proposal, "host.kind") != "github"
+            or _at(stated, SELECTION_MODE) is not None):
+        return []
+    required, because = required_checks(
+        str(_at(proposal, "host.repo") or ""), _at(proposal, "host.checks"))
+    warning = (
+        "Before a change starts only the checks it can break: GitHub leaves a required check "
+        "pending when a filter skips its workflow, and a pending required check blocks the merge.")
+    if required is None:
+        reading = f"Whether a check is required here could not be read ({because})"
+    elif required:
+        reading = f"Required on {because}: " + ", ".join(f"`{one}`" for one in required)
+    else:
+        return [f"{warning} No check is required on {because}, so nothing stands against "
+                f"`{SELECTION_MODE}: radius`. It is off unless you turn it on (§ 2)."]
+    if _at(proposal, SELECTION_MODE) == "radius":
+        return [f"{warning} {reading}. ⛔ The answers turn `{SELECTION_MODE}` on: no filter is "
+                "proposed, and a change whose filter skips a required check could not merge. Take "
+                "the requirement off, or answer `none` (§ 2)."]
+    return [f"{warning} {reading}, so no filter is proposed and `{SELECTION_MODE}` stays "
+            "`none` (§ 2)."]
+
+
 def measure_always_loaded(skills_root: str) -> Block:
     """The always-loaded total the project's tree holds, with the block setup proposes.
 
@@ -4514,6 +4601,9 @@ NOT_CARRIED: dict[str, str] = {
         "the slug is read from this project's own remote (§ 2)",
     "host.checks":
         "the workflows are the ones this project's own tree defines (§ 2)",
+    "host.selection":
+        "which files the checks watch, and whether a change runs a part of them, is each project's "
+        "own decision (§ 2)",
     config.TYPE_CHECK_KEY:
         "a checker covers this project's own paths, read from its own tree (§ 54)",
     config.PERFORMANCE_KEY:
@@ -5634,6 +5724,7 @@ def propose(
 
     report.extend(_rules_files_over(skills_root, proposal))
     report.extend(_merge_policy_needs(proposal))
+    report.extend(_selection_needs(proposal, stated))
 
     every = {
         one["key"]: one

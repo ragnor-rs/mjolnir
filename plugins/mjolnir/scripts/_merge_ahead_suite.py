@@ -417,10 +417,12 @@ def _hold_the_command(check: Check, where: Path) -> None:
     subprocess.run(["git", "-C", repo, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
     resolved = reader.load(project)
 
-    def stated(mode: str = "ask", *more: reader.Block) -> None:
+    def stated(mode: str = "ask", *more: reader.Block, host: reader.Block | None = None,
+               levels: reader.Block | None = None) -> None:
         gate: reader.Block = {"workflow": "Gate", "triggers": ["pull_request"]}
         checks: list[reader.Value] = [gate, *more]
-        resolved.data["host"] = {"repo": SLUG, "checks": checks}
+        resolved.data["host"] = {"repo": SLUG, "checks": checks, **(host or {})}
+        resolved.data["levels"] = levels or {}
         resolved.data["merge"] = {"mode": mode}
 
     stated()
@@ -577,6 +579,41 @@ def _hold_the_command(check: Check, where: Path) -> None:
         code, said = ran(kept_off, [_typed(PLAIN)])
         check(f"a stated workflow with no run, whose paths the change {label}: exit {want}",
               code == want and "`Docs`" in json.dumps(said, ensure_ascii=False), str(said))
+
+    chosen: reader.Block = {"workflow": "Docs", "mirrors": "a-command", "triggers": [
+        {"trigger": "pull_request -> *", "paths": ["docs/**"]}, "push -> main"]}
+    selection: reader.Block = {"selection": {"mode": "radius", "watched_by_all": ["guard.txt"]}}
+    radius: reader.Block = {"radius": {"mode": "read", "guarded": ["guard.txt"],
+                                       "irreversible": []}}
+    stated("ask", chosen, host=selection, levels=radius)
+    for label, touched, base, want in (
+            ("does not touch", ["a.py"], "main", 0), ("touches", ["docs/a.md"], "main", 5),
+            ("is not listed as touching or not", [], "main", 5),
+            ("does not touch, for a base no push covers", ["a.py"], "another-branch", 5)):
+        apart = _Host(green)
+        apart.files = touched
+        apart.change["baseRefName"] = base
+        code, said = ran(apart, [_typed(PLAIN)])
+        check(f"a selected workflow with no run, whose files the change {label}: exit {want}",
+              code == want and "`Docs`" in json.dumps(said, ensure_ascii=False), str(said))
+
+    part = _Host(green)
+    part.files = ["a.py"]
+    part.change["changedFiles"] = 2
+    code, said = ran(part, [_typed(PLAIN)])
+    check("a change whose files are listed in part leaves no workflow out: exit 5",
+          code == 5 and "`Docs`" in json.dumps(said, ensure_ascii=False), str(said))
+    shared: reader.Block = {"workflow": "Shared", "triggers": ["pull_request -> *", "push -> main"],
+                            "jobs": [{"job": "all", "step": name, "mirrors": f"make {name}",
+                                      "watches": {"paths": [read]}}
+                                     for name, read in (("Of code", "*.py"), ("Of text", "docs/**"))]}
+    stated("ask", shared, host=selection, levels=radius)
+    stepped = _Host([*green, {**green[0], "name": "all", "workflowName": "Shared"}])
+    stepped.files = ["a.py"]
+    code, said = ran(stepped, [_typed(PLAIN)])
+    check("a step left out of a shared job is named, and one selected is not",
+          code == 0 and "`Of text` is not expected" in json.dumps(said, ensure_ascii=False)
+          and "Of code" not in str(said), str(said))
 
     stated()
 

@@ -590,6 +590,7 @@ suite that states an `affected` command is owed as a unit suite is.
 | the change `affects no test`, in the suite's own words | holds |
 | no count, from a command beside another of its suite that printed one above zero | holds: a workflow's lint job runs no test |
 | the suite is not covered, or its check is one this change does not start or starts for another workflow alone | not owed, and shown with its reason |
+| [the change's radius](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them) left the check out | not owed, and shown apart from the results as not run, with the radius and the reason: never as passed |
 | missing, failed, unfinished, `executed nothing`, or taken at another commit or under another configuration | refuses |
 | no command of the suite printed a readable count, it has no way to run here, or it was not run here for any reason | refuses, naming what to configure |
 | a scenario the commit does not contain | refuses |
@@ -674,7 +675,7 @@ or is waiting, and the command to run.
 
 | the push | what the guard does |
 |---|---|
-| carries a commit every check of which passed here, or is named as not run with its reason | lets it go |
+| carries a commit every check of which passed here, is named as not run with its reason, or is left out by the change's radius | lets it go |
 | carries a commit with a check failed, unfinished, waiting or not run | refuses it |
 | differs from the base by nothing, carries a commit the branch it updates already holds on the remote, or is of a tag | lets it go: it starts nothing new |
 | stands in one call after a git command that makes a commit or moves to one: a commit, merge, cherry-pick, revert, rebase, `am`, pull, checkout, switch, or a reset naming a commit | refuses it, asking for two calls, since which commit it would push is not settled yet |

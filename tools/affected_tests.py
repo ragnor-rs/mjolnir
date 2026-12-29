@@ -9,6 +9,12 @@ stops; one without is followed to its own importers. A document reaches no self-
 cannot place runs every self-test and is named. A script importing by a name it computes counts as
 importing every module its own text names in a string.
 
+MJOLNIR_RADIUS says how much the change can break, where the project selects its checks by it. At
+`small` a script reaches its own self-test alone, or its importers' where it has none; at `medium` it
+reaches what is said above; at `large` every self-test runs. The lists `host.checks` states then also
+place a path: a self-test whose `paths` hold it runs, a document's included. With the variable unset
+no list is read.
+
 Usage:
     affected_tests.py [PATH ...]   the self-tests these paths reach; with no path, those the file
                                    MJOLNIR_CHANGED_FILES names lists
@@ -42,6 +48,8 @@ SCRIPTS = "plugins/mjolnir/scripts"
 TOPS = ("plugins", "tools")
 BASE_VARIABLE = "MJOLNIR_BASE"
 FILES_VARIABLE = "MJOLNIR_CHANGED_FILES"
+RADIUS_VARIABLE = "MJOLNIR_RADIUS"
+SMALL, MEDIUM = "small", "medium"
 AFFECTS_NO_TEST = "affects no test"
 SUITE = " --self-test"
 CASE = re.compile(r" {0,2}(?:ok|FAIL|holds|red on|green on|refused)\b")
@@ -49,6 +57,7 @@ SKIPPED = re.compile(r"skipped\s+\d+(?:\s|$)")
 IMPORTS_BY_NAME = ("import_module", "spec_from_file_location", "__import__")
 
 Commands = Dict[str, List[str]]
+Globs = List["re.Pattern[str]"]
 
 
 class Project(NamedTuple):
@@ -58,6 +67,8 @@ class Project(NamedTuple):
     loaders: List[str]
     test_loaders: List[str]
     environment: Dict[str, str]
+    lists: Dict[str, Tuple[Globs, Globs]]
+    read_by_none: Globs
 
 
 class Selection(NamedTuple):
@@ -85,6 +96,7 @@ def wrong_version(root: str) -> Optional[str]:
 def this_repository(root: str) -> Project:
     sys.path.insert(0, os.path.join(root, SCRIPTS))
     import config
+    import globs
     import local_checks
     import _ports as port
 
@@ -92,6 +104,7 @@ def this_repository(root: str) -> Project:
     tiers = config.as_blocks(resolved.get("test_tiers.tiers"))
     units = [tier.get("workflow") for tier in tiers if tier.get("tier") == "unit"]
     commands: Commands = {}
+    lists: Dict[str, Tuple[Globs, Globs]] = {}
     for mirrored in resolved.mirrors():
         command = config.as_text(mirrored.get("command"))
         words = command.split()
@@ -99,12 +112,19 @@ def this_repository(root: str) -> Project:
             continue
         if command.endswith(SUITE) or mirrored.get("workflow") in units:
             commands[words[1]] = words[1:]
+            if mirrored[config.WATCHES] is not None:
+                watched = config.as_block(mirrored[config.WATCHES])
+                read, reached = ([globs.glob(one) for one in config.as_texts(watched[key])]
+                                 for key in (config.WATCHED_PATHS, config.WATCHED_IMPORTS))
+                lists[words[1]] = (read, reached)
     environment = {name: value for name, value in local_checks.environment().items()
-                   if name not in (BASE_VARIABLE, FILES_VARIABLE)}
+                   if name not in (BASE_VARIABLE, FILES_VARIABLE, RADIUS_VARIABLE)}
     packages = [f"{SCRIPTS}/{spec.package}" for spec in port.surface_ports().values()]
     return Project(root, commands, sorted(set(packages)),
                    [f"{SCRIPTS}/_port_suite.py", f"{SCRIPTS}/adapter_suites.py"],
-                   [f"{SCRIPTS}/adapter_suites.py"], environment)
+                   [f"{SCRIPTS}/adapter_suites.py"], environment, lists,
+                   [globs.glob(one) for one in
+                    config.as_texts(resolved.selection()[config.READ_BY_NONE])])
 
 
 def scripts_under(root: str) -> List[str]:
@@ -219,16 +239,32 @@ def reached_from(script: str, project: Project, importers: Dict[str, Set[str]]) 
     return reached
 
 
-def select(changed: Iterable[str], project: Project) -> Selection:
+def listed_for(path: str, project: Project, radius: str) -> Set[str]:
+    def held(position: int) -> Set[str]:
+        return {script for script, lists in project.lists.items()
+                if any(one.fullmatch(path) for one in lists[position])}
+
+    read = held(0)
+    return read if read and radius == SMALL else read | held(1)
+
+
+def select(changed: Iterable[str], project: Project, radius: Optional[str] = None) -> Selection:
+    if radius not in (None, SMALL, MEDIUM):
+        return Selection(sorted(project.commands), [])
     importers = importers_of(project)
     reached: Set[str] = set()
     unplaced: List[str] = []
     for path in changed:
+        listed = listed_for(path, project, radius) if radius is not None else set()
+        reached |= listed
         if path.endswith(".md") or path.startswith("docs/"):
             continue
         is_script = path.endswith(".py") and path.partition("/")[0] in TOPS
-        found = reached_from(path, project, importers) if is_script else set()
-        if not found:
+        found = self_tests_of(path, project) if is_script and radius == SMALL else set()
+        if is_script and not found:
+            found = reached_from(path, project, importers)
+        if not found and not listed and not (radius is not None and any(
+                one.fullmatch(path) for one in project.read_by_none)):
             unplaced.append(path)
         reached |= found
     return Selection(sorted(project.commands if unplaced else reached), unplaced)
@@ -351,7 +387,7 @@ def answer(argv: List[str], root: str, read: Callable[[str], Project]) -> int:
               f"{type(error).__name__}: {error}")
         return 1
     chosen = (Selection(sorted(project.commands), []) if everything
-              else select(changed, project))
+              else select(changed, project, os.environ.get(RADIUS_VARIABLE)))
     for path in chosen.unplaced:
         print(f"{path!a}: what it reaches cannot be told, so every self-test runs")
     if not chosen.scripts:
@@ -415,7 +451,12 @@ def self_test() -> int:
             commands = {f"{SCRIPTS}/{name}.py": [f"{SCRIPTS}/{name}.py", "--self-test"]
                         for name in WITH_SUITES}
             return Project(at, commands, [f"{SCRIPTS}/kinds"], [f"{SCRIPTS}/port.py"],
-                           [f"{SCRIPTS}/unrelated.py"], dict(os.environ))
+                           [f"{SCRIPTS}/unrelated.py"], dict(os.environ), {
+                               f"{SCRIPTS}/unrelated.py": ([re.compile("settings[.]yaml|docs/a[.]md")],
+                                                           []),
+                               f"{SCRIPTS}/further.py": ([re.compile("other[.]yaml")],
+                                                         [re.compile("settings[.]yaml|far[.]txt")])},
+                           [re.compile("notes[.]txt")])
 
         def stems(*changed: str) -> List[str]:
             chosen = select(changed, planted(root)).scripts
@@ -462,6 +503,37 @@ def self_test() -> int:
               and not {"after_tested", "after_parted"} & set(reached), reached)
         check("a script no self-test reaches selects every one",
               stems(f"{SCRIPTS}/lonely.py") == everything, stems(f"{SCRIPTS}/lonely.py"))
+        def at(radius: Optional[str], *changed: str) -> List[str]:
+            return [os.path.basename(script)[:-len(".py")]
+                    for script in select(changed, planted(root), radius).scripts]
+
+        check("a small change to a script runs its own self-test and no other",
+              at("small", f"{SCRIPTS}/base.py") == ["base"], at("small", f"{SCRIPTS}/base.py"))
+        check("a small change to a script with no self-test runs those of its importers",
+              at("small", f"{SCRIPTS}/through.py") == ["beyond"],
+              at("small", f"{SCRIPTS}/through.py"))
+        check("a medium change runs the self-tests a change told no radius runs",
+              at("medium", f"{SCRIPTS}/base.py") == reached, at("medium", f"{SCRIPTS}/base.py"))
+        for radius in ("large", "unheard-of"):
+            check(f"a change told `{radius}` runs every self-test",
+                  at(radius, f"{SCRIPTS}/base.py") == everything, at(radius, f"{SCRIPTS}/base.py"))
+        check("a file that is no script runs the self-tests whose list says they read it",
+              at("small", "settings.yaml") == ["unrelated"], at("small", "settings.yaml"))
+        check("and at a medium radius also those whose list says they reach it",
+              at("medium", "settings.yaml") == ["further", "unrelated"],
+              at("medium", "settings.yaml"))
+        check("a small change to a file only reached runs the self-tests that reach it",
+              at("small", "far.txt") == ["further"], at("small", "far.txt"))
+        check("a file in no list runs every self-test, whatever the radius",
+              at("small", "nowhere.txt") == at("medium", "nowhere.txt") == everything)
+        check("a file stated as read by no check runs no self-test, and every one with no radius told",
+              at("small", "notes.txt") == at("medium", "notes.txt") == []
+              and at(None, "notes.txt") == everything, at("small", "notes.txt"))
+        check("a document a list holds runs the self-test reading it, and one in no list runs none",
+              at("small", "docs/a.md") == ["unrelated"] and at("small", "docs/b.md") == [],
+              at("small", "docs/a.md"))
+        check("told no radius, no list is read",
+              at(None, "settings.yaml") == everything and at(None, "docs/a.md") == [])
         workflow = ".github/workflows/one.yml"
         status, printed, _ = said(workflow, f"{SCRIPTS}/unrelated.py")
         check("a path that cannot be placed runs every self-test, and is named",

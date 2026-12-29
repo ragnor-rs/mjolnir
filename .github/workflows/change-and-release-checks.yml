@@ -61,6 +61,11 @@ jobs:
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/check_host_checks.py --self-test
 
+      - name: Check selection
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_selection_suite.py --self-test
+
       - name: Deploy background run
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 5
