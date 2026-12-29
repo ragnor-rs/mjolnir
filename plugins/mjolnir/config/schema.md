@@ -372,6 +372,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What the ledger holds
   - The form a criterion is read in
   - Evidence, and the state of the tree it is bound to
+  - Evidence held at a later commit, and what its inputs are
   - The test a criterion is read by, and the context that writes it
   - The iteration count, kept outside every window
   - Where it is kept
@@ -405,6 +406,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 48. The QA reading, and the evidence bundle a person is handed
   [51-s48-the-qa-reading-and-the-evidence-bundle-a.md](schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md)
   - What a reading is
+  - One run for the ledger and the reading
   - Nothing is driven against a live environment
   - The QA critic's pass
   - Where the bundle is kept

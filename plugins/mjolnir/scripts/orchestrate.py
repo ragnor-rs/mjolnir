@@ -618,7 +618,8 @@ def settle(resolved: reader.Config, item: str, root: str) -> reader.Block:
             continue
         ident = reader.as_text(entry.get("id"))
         try:
-            state = reader.as_text(ledger.record(path, item, ident, root, config).get("state"))
+            state = reader.as_text(ledger.record(path, item, ident, root, config,
+                                                 resolved=resolved).get("state"))
             recorded.append({"id": ident, "state": state})
         except ledger.LedgerError as error:
             recorded.append({"id": ident, "state": "unrecorded", "why": str(error)})
