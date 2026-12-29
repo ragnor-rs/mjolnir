@@ -4847,12 +4847,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         rowless = _a_project(
             stating,
             facets={"documents": {**as_block(_A_FACET["documents"]), "graph": []}})
-        stated = documents.from_config(rowless)
+        rowless_facet = documents.from_config(rowless)
         root = documents._a_repository(os.path.join(tmp, "a-checkout"))
         copy = os.path.join(root, TOOLKIT_DIRECTORY, "documents.py")
         os.makedirs(os.path.dirname(copy))
         with open(copy, "w", encoding="utf-8") as handle:
-            handle.write(documents.render(as_block(as_value(stated))))
+            handle.write(documents.render(as_block(as_value(rowless_facet))))
         green = _isolated(copy)
         check("a copy rendered from a configuration with no row is green on linked documents",
               green.returncode == 0, green.stdout + green.stderr)

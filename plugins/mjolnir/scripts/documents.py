@@ -4504,8 +4504,8 @@ def self_test() -> int:
         check("the same tree is green with no row stated",
               not any(run(read_subject(root, no_rows)).values()),
               f"{run(read_subject(root, no_rows))}")
-        added = os.path.join(root, "docs", "added.md")
-        with open(added, "w", encoding="utf-8") as handle:
+        addition = os.path.join(root, "docs", "added.md")
+        with open(addition, "w", encoding="utf-8") as handle:
             handle.write("# Added\n")
         subprocess.run(["git", "-C", root, "add", "docs/added.md"], check=True,
                        capture_output=True)
