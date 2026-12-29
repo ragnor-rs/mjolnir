@@ -894,12 +894,17 @@ class Suite:
         transcript = self.base / "typed.jsonl"
         transcript.write_text("", encoding="utf-8")
 
-        def cut_off() -> None:
+        def cut_off(question: str = "Merge this change?") -> None:
+            put = {"questions": [{"question": question}]}
             for name in ("PreToolUse", "StopFailure"):
-                awake.note(event(name, "s", tree, tool_name="AskUserQuestion", tool_input=asked,
+                awake.note(event(name, "s", tree, tool_name="AskUserQuestion", tool_input=put,
                                  transcript_path=str(transcript)), read=read)
 
         cut_off()
+        cut_off("Which colour?")
+        code, wrote, told = answers("Which colour?")
+        self.check("a second question cut off does not take the first one's place",
+                   code == 2 and wrote == 0 and "Merge this change?" in told, (code, told))
         awake.note(event("UserPromptSubmit", "s", tree, prompt="<agent-message>x</agent-message>",
                          transcript_path=str(transcript)), read=read)
         first = approves()

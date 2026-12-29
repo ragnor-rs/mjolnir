@@ -382,8 +382,10 @@ def _answered(payload: dict[str, object]) -> list[str]:
 
 
 def _interrupt(state: work.State, questions: list[object]) -> None:
-    state["interrupted"] = questions
-    state["interrupted_question"] = " / ".join(map(work.text, questions)) or "a question"
+    kept = work.items(state.get("interrupted")) if work.still_interrupted(state) else []
+    both = [*kept, *(one for one in questions if one not in kept)]
+    state["interrupted"] = both
+    state["interrupted_question"] = " / ".join(map(work.text, both)) or "a question"
     state["interrupted_typed"] = work.typed_prompts(work.text(state.get("transcript")))
 
 
@@ -490,13 +492,13 @@ def note(payload: dict[str, object], *, pid: int | None = None,
     if claim.ended and work.text(payload.get("hook_event_name")) in RETURNS:
         holder.refresh(session, cwd)
         claim = work.claim_of(session, cwd)
-    if not claim.held or work.settings_for(path, cwd, read).off:
-        if work.interrupted_question(session, cwd):
-            work.change_state(path, lambda state: said.extend(record_event(state, payload, work.now())),
-                              afresh=True)
+    idle = not claim.held or work.settings_for(path, cwd, read).off
+    if idle and not work.interrupted_question(session, cwd):
         return said
     work.change_state(path, lambda state: said.extend(record_event(state, payload, work.now())),
                       afresh=True)
+    if idle:
+        return said
     started = start(session, cwd, pid=pid, read=read, command=command, begin=begin)
     return [*said, started] if started else said
 
