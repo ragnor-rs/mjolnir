@@ -1896,6 +1896,19 @@ host:
               - "plugins/mjolnir/scripts/holder.py"
               - "plugins/mjolnir/scripts/save.py"
         - job: "session-and-guard-checks"
+          step: "Background runs"
+          mirrors: "python3 plugins/mjolnir/scripts/_background.py --self-test"
+          watches:
+            paths:
+              - "**/SKILL.md"
+              - ".github/workflows/session-and-guard-checks.yml"
+              - "plugins/mjolnir/agents/**"
+              - "plugins/mjolnir/config/schema/**"
+              - "plugins/mjolnir/scripts/_background.py"
+              - "plugins/mjolnir/scripts/_command_words.py"
+              - "plugins/mjolnir/scripts/_values.py"
+              - "plugins/mjolnir/skills/**"
+        - job: "session-and-guard-checks"
           step: "Rules files"
           mirrors: "python3 plugins/mjolnir/scripts/rules_files.py --self-test"
           watches:
@@ -2586,6 +2599,7 @@ test_tiers:
       - workflow: "Adapter suites"
       - check: "Adoption check"
       - check: "Attribution rail"
+      - check: "Background runs"
       - check: "Batch carrier"
       - check: "Billing carrier"
       - check: "Body sections"

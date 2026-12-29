@@ -651,7 +651,8 @@ showed. A check that failed on the session's own machine consumes none, and has
 **Never sleep, and never wait in a loop of the role's own.** The wait for a run is [§
 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which
 reads the host on a fixed schedule within the request budget that section states. The wait for a
-merge a person makes on the host is its `await_merge`, on the same terms. ⚠️ No read is
+merge a person makes on the host is its `await_merge`, on the same terms. Each of them [goes in the
+background](#a-check-run-and-a-wait-for-one-go-in-the-background). ⚠️ No read is
 free: every session on a machine spends one account's limits, so the host's own watching client,
 which reads every three seconds, is not used either. A sleep worth writing is refused at the start
 of a command anyway. A role's own re-listing loop is the poll this rule refuses, and its failures
@@ -693,6 +694,30 @@ a change within the workflow's filter *and* the job's, and a pull request also w
 [watches](#what-a-check-watches-and-the-change-that-starts-only-some-of-them), so one level admitting says nothing while the
 other excludes, and what the ranking decides there is only which of the three non-covering answers
 to report.
+
+### A check run and a wait for one go in the background
+
+⛔ **Every run of a check on the session's machine, and every wait for a run or for a merge, is
+started with the harness's background option, however short it is and whichever role starts it.**
+The role goes on with what does not depend on it, and takes it up again when the harness says it
+has ended. While such a call holds the turn nothing reaches the session: neither the person, nor
+the news that its branch cannot be merged any more, so the run finishes on a commit that is
+already out of date.
+
+| What is held | The commands |
+|---|---|
+| a check run | `local_checks.py run`, `local_tests.py run`, `scenarios.py run`, `release_runs.py run`, `performance.py measure`, and a command an entry of `host.checks` mirrors, made in the root the entry states, one of its parts included |
+| a wait | the runs port's `settle` and `conclusion` where they are asked to wait, its `await_merge`, and `enforce.py wait` for a place |
+
+A command that only reads what is kept, such as `report`, `read` and `plan`, and `settle` or
+`conclusion` not asked to wait, answers at once and is made as any other call.
+
+The guard on a shell command refuses one of these made without the option, before it takes any
+place, and names the option. An `&` in the command is not the option: the harness is told of no
+end, and the session is not brought back. ⚠️ A call an agent makes is let through: the harness
+brings a session back when its background command ends, and it does not bring back an agent that
+has ended its turn. So an agent makes the call in the foreground, and the session that dispatched
+it is the one that stays free.
 
 ### How a pull request lands
 

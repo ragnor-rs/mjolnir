@@ -20,6 +20,7 @@ on:
       - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
       - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
       - "plugins/mjolnir/hooks/hooks.json"
+      - "plugins/mjolnir/scripts/_background.py"
       - "plugins/mjolnir/scripts/_branch_names.py"
       - "plugins/mjolnir/scripts/_command_words.py"
       - "plugins/mjolnir/scripts/_done_checks.py"
@@ -110,6 +111,7 @@ on:
       - "plugins/mjolnir/scripts/throttle.py"
       - "plugins/mjolnir/scripts/type_check.py"
       - "plugins/mjolnir/scripts/window.py"
+      - "plugins/mjolnir/skills/**"
       - "plugins/mjolnir/skills/adoption/scripts/adoption.py"
       - "tools/check_no_project_names.py"
       - "tools/local_python.py"
@@ -173,6 +175,11 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Save owed') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/save_owed.py --self-test
+
+      - name: Background runs
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Background runs') }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_background.py --self-test
 
       - name: Rules files
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Rules files') }}

@@ -2161,8 +2161,8 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
         return 0, "[]"
 
     def asked(root: str, command: str, runs: HostRunIn = no_host) -> Block:
-        return guard_answer(_call(command, cwd=root), now=1000.0, store=fresh("local-pass"),
-                            runs=runs, host=_a_host())
+        return guard_answer(_call(command, cwd=root, background=True), now=1000.0,
+                            store=fresh("local-pass"), runs=runs, host=_a_host())
 
     def ran(root: str, *names: str) -> None:
         pass_.run(reader.load(root), root, list(names))
@@ -7179,6 +7179,58 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               not live_leases(where, 1000.0),
               f"{len(live_leases(where, 1000.0))} lease(s) left behind")
 
+        out.append("")
+        out.append("A check run and a wait made in the foreground are refused before any place:")
+
+        def made(command: str, *, behind: bool, agent: str = "",
+                 where: Path | None = None) -> Block:
+            return guard_answer(
+                {**_call(command, background=behind), "agent_id": agent}, config=claiming,
+                now=1000.0, store=where if where is not None else fresh("background-arm"),
+                host=_a_host(comments=[]), runs=_a_host_making(runs=[]),
+                code=_a_tree(), change=A_CHANGE_NOTHING_WATCHES)
+
+        scripts = "python3 plugins/mjolnir/scripts"
+        as_block(claiming.data["branch_model"])["exclusive_resources"] = [
+            _a_resource(cap=1, claimed_by=[f"{scripts}/local_checks.py run", "a-mirrored-command"])]
+        for command in (
+            "a-mirrored-command",
+            f"{scripts}/local_checks.py run --root .",
+            f"{scripts}/local_tests.py run",
+            f"{scripts}/scenarios.py run --item 1",
+            f"{scripts}/release_runs.py run --version 1.0.0",
+            f"{scripts}/performance.py measure",
+            f"{scripts}/enforce.py wait --resource 1",
+            f"{scripts}/port.py --port host.runs.kind --invoke settle --argument a-commit "
+            "--argument 7 --argument wait",
+            f"{scripts}/port.py --port host.runs.kind --invoke conclusion --argument 7 "
+            "--argument yes",
+            f"{scripts}/port.py --port host.runs.kind --invoke await_merge --argument 7",
+        ):
+            where = fresh("background-arm-refused")
+            answered = made(command, behind=False, where=where)
+            check(f"in the foreground, refused: {command}",
+                  denied(answered) and "run_in_background" in reason(answered),
+                  repr(answered)[:200])
+            check(f"and it left no place behind: {command}", not live_leases(where, 1000.0))
+            answered = made(command, behind=True)
+            check(f"in the background, let through: {command}", not denied(answered),
+                  repr(answered)[:200])
+            answered = made(command, behind=False, agent="an-agent")
+            check(f"an agent's own call, let through: {command}", not denied(answered),
+                  repr(answered)[:200])
+        for command in (
+            f"{scripts}/local_checks.py report",
+            f"{scripts}/scenarios.py read --item 1",
+            f"{scripts}/port.py --port host.runs.kind --invoke settle --argument a-commit "
+            "--argument 7 --argument no",
+            "a-printing-command a-mirrored-command",
+        ):
+            for behind in (False, True):
+                answered = made(command, behind=behind)
+                check(f"a call that reads is let through: {command} ({behind})",
+                      not denied(answered), repr(answered)[:200])
+
         # ⛔ § 18's cadence on the route a session's call actually takes: the
         # guard is told the session by the event, so an arm handing none over
         # would answer every call and pass every check on the arm alone.
@@ -7187,7 +7239,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def at_the_event(session: str) -> Block:
             return guard_answer(
-                _call("a-mirrored-command", session=session), config=_a_project(A_MIRRORED_RUN),
+                _call("a-mirrored-command", session=session, background=True),
+                config=_a_project(A_MIRRORED_RUN),
                 now=1000.0, store=fresh("already-run-cadence"), host=_a_host(comments=[]),
                 runs=_a_host_making(runs=[_a_run()]), code=_a_tree(dirty=True),
                 change=A_CHANGE_NOTHING_WATCHES,
@@ -7210,7 +7263,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def contending(session: str, at: float) -> Block:
             return guard_answer(
-                _call("a-mirrored-command", session=session), config=contended, now=at,
+                _call("a-mirrored-command", session=session, background=True), config=contended,
+                now=at,
                 store=places, host=_a_host(comments=[]), runs=_a_host_making(runs=[]),
                 code=_a_tree(dirty=True), change=A_CHANGE_NOTHING_WATCHES,
             )

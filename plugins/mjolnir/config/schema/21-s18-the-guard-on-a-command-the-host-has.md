@@ -122,7 +122,8 @@ push, then wait for the host's runs.** A check that fails on the host is one mor
 person who could do nothing about it, and most of what fails there would have failed here first.
 The host's runs are still waited for and still decide the merge: a local pass admits none, and
 [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s
-reading of it can only withhold the ask or the automatic merge.
+reading of it can only withhold the ask or the automatic merge. The pass is
+started in the background:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --skills-root <the skills root>
@@ -219,8 +220,9 @@ together. It lists each check first seen red on the base too, where the selectio
 without the selection has no radius of its own, so it is worked out from its commit and today's
 files. Records are kept for 30 days.
 
-A pass outlasts what one call may take, so it is started in the background and the role goes on when
-it ends. `report` prints the lines the reply and the change's own plan carry. What refuses a push
+The pass is started in the background and the role goes on when it ends, by [§ 2 → A check run and a
+wait for one go in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-go-in-the-background).
+`report` prints the lines the reply and the change's own plan carry. What refuses a push
 whose checks have no answer is
 [§ 7's](10-s7-carrier.md#a-push-whose-checks-have-not-passed-here-held-at-the-call).
 
