@@ -377,7 +377,9 @@ def _answer_for(
     # inherited and neither an override — so one level admitting says nothing
     # while the other excludes. What is ranked is only which of the three
     # non-admitting standings to report.
-    filtered = config.as_block(record["paths"])
+    filtered = {**config.as_block(record["paths"])}
+    if event == CHANGE_EVENT and record.get(config.CHANGE_PATHS) is not None:
+        filtered["change"] = record[config.CHANGE_PATHS]
     levels = {
         level: _within(filters, paths)
         for level, filters in filtered.items()
@@ -933,7 +935,8 @@ def _surface_text() -> str:
 
 
 def _a_configuration(
-    checks: config.Value, command_roots: config.Value = None, *, one_root: bool = False
+    checks: config.Value, command_roots: config.Value = None, *, one_root: bool = False,
+    selection: config.Value = None,
 ) -> config.Config:
     """A loadable configuration whose `host.checks` is the stated list.
 
@@ -960,6 +963,9 @@ def _a_configuration(
     host = data.setdefault("host", {})
     if isinstance(host, dict):
         host["checks"] = checks
+        if selection is not None:
+            host["selection"] = selection
+            config.as_block(config.as_block(data["levels"])["radius"])["mode"] = config.RADIUS_READ
     if command_roots is not None:
         data[config.COMMAND_ROOTS] = command_roots
     if one_root:
@@ -1384,6 +1390,35 @@ def self_test() -> int:
         "so a project that said nothing about its host reads as one that "
         "decided this command is not run there",
     )
+
+    print("\na check whose change trigger states what it watches")
+    watching: config.Value = [{"workflow": "A workflow", "mirrors": "a-mirrored-command",
+                               "triggers": [{"trigger": "pull_request -> *", "paths": ["a.py"],
+                                             "imports": ["near.py"]},
+                                            "push -> main", "push -> release/*"]}]
+    for mode, far in (("radius", OUT_OF_SCOPE), ("none", REACHED)):
+        selecting = _a_configuration(watching, selection={"mode": mode, "watched_by_all": ["all"]})
+        answered = {path: covers(selecting, "a-mirrored-command", CHANGE_EVENT, "main", "opened",
+                                 [path])["verdict"] for path in ("a.py", "near.py", "all", "far.py")}
+        check(f"a change is held to it under `{mode}`", answered == {
+            "a.py": REACHED, "near.py": REACHED, "all": REACHED, "far.py": far}, repr(answered))
+        for ref in ("main", "release/1.0"):
+            verdict = covers(selecting, "a-mirrored-command", PUSH_EVENT, ref, None, ["far.py"])
+            check(f"a push to `{ref}` starts it whatever changed, under `{mode}`",
+                  verdict["verdict"] == REACHED, repr(verdict))
+    steps: config.Value = [{"workflow": "A group", "triggers": ["pull_request -> *", "push -> main"],
+                            "jobs": [{"job": "a", "step": name, "mirrors": f"the-{name}-command",
+                                      "watches": {"paths": [f"{name}.py"]}}
+                                     for name in ("first", "second")]}]
+    selecting = _a_configuration(steps, selection={"mode": "radius", "watched_by_all": ["all"]})
+    answered = {name: covers(selecting, f"the-{name}-command", CHANGE_EVENT, "main", "opened",
+                             ["second.py"])["verdict"] for name in ("first", "second")}
+    check("a check of a shared job answers for its own files and not for another check's",
+          answered == {"first": OUT_OF_SCOPE, "second": REACHED}, repr(answered))
+    check("the setting is read with whether it holds",
+          _a_configuration(watching, selection={"mode": "radius", "watched_by_all": ["all"]}
+                           ).selection()["holds"] is True
+          and _a_configuration(watching).selection()["holds"] is False)
 
     print("\nan entry stating no triggers")
     # ⛔ The arm no configuration in this tree is in -- every example states a

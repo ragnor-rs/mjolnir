@@ -17,6 +17,10 @@ host:
                                    # where it is
   run_checks_locally: true     # whether the checks a push starts run here first; default: true
   local_environment: "<command>"   # prepares what the local checks run with; omitted where nothing
+  selection:                   # which checks a change runs; omitted where every change runs all
+    mode: none                 # none | radius; default: none
+    watched_by_all: ["…"]      # the files that make a change large; stated with `radius`
+    read_by_none: ["…"]        # the tracked files no check reads; omitted where there is none
 ```
 
 Independent of the tracker. A project may keep its cards in one system and its code in another.
@@ -159,6 +163,64 @@ a ref.
 A consumer that cannot parse a trigger has no answer about the run, which the absence rule above
 already covers.
 
+### What a check watches, and the change that starts only some of them
+
+```yaml
+host:
+  checks:
+    - workflow: "…"
+      triggers:
+        - trigger: "pull_request -> <ref pattern>"   # the pattern, as above
+          paths: ["…"]         # the script of the check, its test, and the files that test reads
+          imports: ["…"]       # the code it reaches as a direct dependent; omitted where none
+        - "push -> <ref pattern>"
+    - workflow: "…"
+      jobs:
+        - step: "<the check's name>"
+          watches:             # the same two lists, for one check of a shared job
+            paths: ["…"]
+            imports: ["…"]
+```
+
+**A trigger can state its own paths, so a pull request starts some checks and a push starts all.**
+A `triggers` member is then a mapping: `trigger` is the pattern, and `paths` and `imports` are what
+the check watches. Every reader of `triggers` gets the pattern back, whichever way it was written.
+
+- **`paths` is required, and `imports` is stated where the check reaches code through another
+  file.** The first is what the check reads by itself, and the second what it only reaches. A pull
+  request that changes a file of either starts the check. A document or a configuration file the
+  test reads is in `paths`, like code.
+- **The lists stand on a `pull_request` trigger and on no other.** On a push they are refused: the
+  full run after a merge is what finds a break the selection missed.
+- **`paths` on the entry or on one of its jobs is refused beside them**, and beside a `watches`. It
+  filters every event, the push included.
+- **Two `pull_request` triggers of one entry state the same lists**, because the host has one filter
+  for one event.
+- **A check that is a step of a shared job states `watches` on its own member**, and its workflow
+  states none. The host cannot filter a step, so its workflow starts where one of its checks is
+  needed.
+- **A check that states neither always runs.** A shared job with one such check is never filtered.
+
+**`selection` turns this on, and is off where nothing is stated.** Under `radius` a pull
+request starts the checks that watch a file it changes.
+`watched_by_all` is then required: the files that make a change large, which every check watches.
+`read_by_none` names the tracked files no check reads. Its form is held, and nothing here compares
+it with the files of the repository.
+
+**The selection holds only where all of these are true, and everything runs where one is not:**
+
+- `mode` is `radius`;
+- `levels.radius.mode` is `read`;
+- each workflow with a check that states what it watches also has a `push` trigger for the branch
+  its `pull_request` trigger names. Where that one is a pattern, a `push` trigger states the same
+  pattern, `*`, or a branch by its full name.
+
+**Where it holds, the filter of the workflow file is `paths`, `imports` and `watched_by_all`
+together, under `pull_request` alone.** For a shared job it is that of all its checks together, and
+whether the host answers for one of them is read from that check's own lists.
+Where the selection does not hold, the lists state no filter, and a file that carries one does not
+agree with this facet.
+
 ### A workflow whose jobs mirror more than one command
 
 ```yaml
@@ -174,6 +236,7 @@ host:
           command_root: "<name>"   # § 1's root this job's command runs in
           parts: ["<local command>"]  # this job's command's own parts, as above
           paths: ["…"]         # this job's own filter, in either sense; omitted where it carries none
+          watches: {paths: ["…"], imports: ["…"]}   # what this check watches, beside a `step`
           not_locally: "<why>" # why this job's command is not run on a session's machine
 ```
 
@@ -241,7 +304,8 @@ while the job pays for one machine. Every reader names the check, and never the 
   included. A member without one would be named by the workflow, whose result is red for another
   check's failure.
 - **`paths` beside `step` is refused.** The host filters a workflow or a job and never a step, so a
-  filter written there would state a run that does not happen.
+  filter written there would state a run that does not happen. What one such check watches is its
+  [`watches`](#what-a-check-watches-and-the-change-that-starts-only-some-of-them).
 - **A tier of [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) names no workflow that holds steps**: its count is read
   from the whole log, where the other checks print theirs.
 
@@ -252,6 +316,9 @@ holds each stated step to it:
   `if: ${{ !cancelled() && steps.ready.outcome == 'success' }}`, `ready` being the `id` of the last
   setup step. An earlier check's failure then stops no later one, and after a failed setup no check
   runs;
+- where the check states `watches` and the selection holds, the condition may also name it among the
+  checks that setup step selected, and in no other form:
+  `if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), '<the check>') }}`;
 - it states no `continue-on-error`, under which the host reports a failure as a success;
 - its name is on one step of the whole workflow, and each step that runs a command after the first
   stated one of its job is itself stated.
@@ -536,8 +603,9 @@ host's to say. **Both cases take the same ranking**; a consumer applying it to o
 other answers two ways about one configuration — measured as exactly that, two triggers reading
 `reached` split across two entries and `unreadable` written as one entry's list.
 
-**The path filters rank the other way**, the two levels being a conjunction: a command's run covers
-a change within the workflow's filter *and* the job's, so one level admitting says nothing while the
+**The path filters rank the other way**, the levels being a conjunction: a command's run covers
+a change within the workflow's filter *and* the job's, and a pull request also within what the check
+[watches](#what-a-check-watches-and-the-change-that-starts-only-some-of-them), so one level admitting says nothing while the
 other excludes, and what the ranking decides there is only which of the three non-covering answers
 to report.
 
@@ -751,7 +819,7 @@ changed trigger invalidates an entry without touching it: the guard that refuses
 strength of a host run then ships unchecked code, and the role that waits for a run waits for one
 that will never exist.
 
-**Five dimensions**, and the first three are compared **in both directions** — a renamed workflow
+**Six dimensions**, and the first four are compared **in both directions** — a renamed workflow
 is at once an entry naming a run the host does not make and a run no entry names, so a comparison
 run one way reports half of it.
 
@@ -760,10 +828,11 @@ run one way reports half of it.
 | name | `workflow`, the only key anything is read by | the definition's own name, read from the file and never from a job | both |
 | triggers | one pattern per `(event, types, ref)` | the event block: its events, each one's types, each one's refs | both |
 | paths | `paths`, in either of [its two senses](#the-two-senses-a-path-filter-states-and-why-they-are-one-key) and omitted where the run covers every change | the filter on that event block, in whichever sense the block's own key states | both |
+| change filter | what the checks watch, where [the selection holds](#what-a-check-watches-and-the-change-that-starts-only-some-of-them) | the filter under `pull_request`, and that no other event has one | both |
 | jobs | each member's `job`, where the entry states that form | the ids of the `jobs:` block, read inside it and never from the document | one |
 | runner | `host.runner`, where the project states it at all | each job's own runner label and budget, and the workflow's supersession group | one |
 
-**The runner dimension is the one that is not an entry's**: the first four are read per entry
+**The runner dimension is the one that is not an entry's**: the first five are read per entry
 while this one is read per project, `host.runner` stating one answer for every job the host runs,
 so a definition is compared against it whether or not an entry names that workflow. It is the one
 dimension a project may have nothing on either side of — the block omitted and the default
@@ -828,8 +897,9 @@ executes.
   `paths` for the whole event block. A manual run's event — `workflow_dispatch` on `github`,
   named by the host kind's own facts — is not a second filter: the host starts it on no change and
   it carries no path filter at all, so written bare beside a filtered event it leaves the
-  comparison to that event's filter. Any other event written bare beside a filtered one still
-  leaves the dimension unestablished.
+  comparison to that event's filter. A workflow whose checks state what they watch has its filters
+  compared as the change filter. In any other workflow a bare event of another kind beside a
+  filtered one leaves the dimension unestablished.
 - **A supersession group the file states on a job rather than on the workflow.** The host carries
   the key at both levels and this facet states one group for the whole workflow. Read at the
   workflow alone such a file comes back as stating *no* group, which reports a correct project

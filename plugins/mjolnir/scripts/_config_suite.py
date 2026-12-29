@@ -81,9 +81,10 @@ from config import (  # noqa: E402
     _workflows_anywhere, artifact_store, classification_for, command_roots, common_directory,
     configured, declined_by, defined_runs, derived_by_the_harness, facets_named, facts_for,
     history_direction, hook_root, host_local_environment, host_run_checks_locally, host_runner,
-    load, load_text, main, mirrored_runs, offered_directory, open_surface, python_commands,
+    host_selection, load, load_text, main, mirrored_runs, offered_directory, open_surface, python_commands,
     read_surface, retired_keys, role_declaration, role_text, run_record_store,
-    runs_nothing_at_the_code_root, said_anew, said_once, said_while, save_store, surface_facts,
+    runs_nothing_at_the_code_root, said_anew, said_once, said_while, save_store, selection_stop,
+    surface_facts,
     surface_for, surface_keys, surface_parts, unscoped_reader_openings, vocabulary, why_refused,
 )
 
@@ -1684,6 +1685,7 @@ def self_test() -> int:
           [record[NOT_LOCALLY] for record in left_out]
           == ["it reads the open change", "it needs a service", None],
           f"read {[record[NOT_LOCALLY] for record in left_out]!r}")
+    _what_a_check_watches(check)
     grouped = mirrored_runs({"host": {"checks": [
         {"workflow": "A run", "mirrors": "one"},
         {"workflow": "A group", "jobs": [
@@ -13141,6 +13143,126 @@ def _one_entry_stated_twice(data: Block) -> Block:
                     "triggers": "pull_request -> *"}
     _block_under(data, "host")["checks"] = [entry, dict(entry)]
     return data
+
+
+CHANGE, MERGED = "pull_request -> *", "push -> main"
+
+
+def _watching(entry: Block, mode: Value = "radius", radius: Value = "read", **selection: Value
+              ) -> Block:
+    return {"levels": {"radius": {"mode": radius}},
+            "host": {"selection": {"mode": mode, "watched_by_all": ["all.py"], **selection},
+                     "checks": [entry]}}
+
+
+def _what_a_check_watches(check: _Check) -> None:
+    lists: Block = {"paths": ["a.py", "a.md"], "imports": ["b.py"]}
+    own: Block = {"trigger": CHANGE, **lists}
+    entry: Block = {"workflow": "A run", "mirrors": "one", "triggers": [own, MERGED]}
+    read = mirrored_runs(_watching(entry))[0]
+    plain = mirrored_runs({"host": {"checks": [{**entry, "triggers": [CHANGE, MERGED]}]}})[0]
+    check("a trigger that states its own paths reads back as the pattern it states",
+          read["triggers"] == plain["triggers"] == [CHANGE, MERGED], repr(read["triggers"]))
+    check("and a trigger stated alone reads back as one pattern",
+          defined_runs(_watching({**entry, "triggers": own}))[0]["triggers"] == CHANGE)
+    check("what a check watches is on its record, and nothing is where none is stated",
+          read["watches"] == lists and plain["watches"] is None, repr(read["watches"]))
+    check("the filter of a change is what the check watches with what every check watches",
+          read["change_paths"] == {"excluding": False, "globs": ["a.md", "a.py", "all.py", "b.py"]},
+          repr(read["change_paths"]))
+    check("a missing imports list is an empty one",
+          mirrored_runs(_watching({**entry, "triggers": [
+              {"trigger": CHANGE, "paths": ["a.py"]}, MERGED]}))[0]["watches"]
+          == {"paths": ["a.py"], "imports": []})
+    steps: Block = {"workflow": "A group", "triggers": [CHANGE, MERGED], "jobs": [
+        {"job": "a", STEP: "First", "mirrors": "two", "watches": {"paths": ["one.py"]}},
+        {"job": "a", STEP: "Second", "mirrors": "three", "watches": {"paths": ["two.py"]}}]}
+    shared = mirrored_runs(_watching(steps))
+    check("each check of a shared job watches its own files, and the workflow all of them",
+          [record["watches"] for record in shared]
+          == [{"paths": ["one.py"], "imports": []}, {"paths": ["two.py"], "imports": []}]
+          and [_must_block(record["change_paths"])["globs"] for record in shared]
+          == [["all.py", "one.py"], ["all.py", "two.py"]]
+          and _must_block(defined_runs(_watching(steps))[0]["change_paths"])["globs"]
+          == ["all.py", "one.py", "two.py"], repr(shared))
+    partly: Block = {**steps, "jobs": [as_blocks(steps["jobs"])[0],
+                                       {"job": "a", STEP: "Second", "mirrors": "three"}]}
+    halves = [record["change_paths"] for record in mirrored_runs(_watching(partly))]
+    check("a shared job with a check that states no list has no filter, and each check its own",
+          defined_runs(_watching(partly))[0]["change_paths"] is None
+          and _must_block(halves[0])["globs"] == ["all.py", "one.py"] and halves[1] is None,
+          repr(halves))
+    for on_change, on_push, held in (
+            ("main", "main", True), ("release/1", "release/*", True), ("*", "main", True),
+            ("*", "*", True), ("*", "release/*", False), ("main", "release/*", False)):
+        reached: Block = {**entry, "triggers": [
+            {"trigger": f"pull_request -> {on_change}", **lists}, f"push -> {on_push}"]}
+        check(f"a change to `{on_change}` with a run after a push to `{on_push}` "
+              + ("is filtered" if held else "is not filtered"),
+              (mirrored_runs(_watching(reached))[0]["change_paths"] is not None) == held)
+    unset: Block = {**_watching(entry), "host": {"checks": [entry]}}
+    unfiltered: tuple[tuple[str, Block], ...] = (
+        ("with the setting off", _watching(entry, mode="none")),
+        ("with no setting stated", unset),
+        ("with no radius read", _watching(entry, radius="none")),
+        ("with no run after a merge", _watching({**entry, "triggers": [own]})),
+        ("with no run after a merge for a job one of whose checks states no list",
+         _watching({**partly, "triggers": [CHANGE]})))
+    for name, data in unfiltered:
+        check(f"{name} no change is filtered",
+              mirrored_runs(data)[0]["change_paths"] is None)
+    check("a check that states no list needs no run after a merge",
+          selection_stop(_watching(entry), host_selection(_watching(entry)), defined_runs(
+              {"host": {"checks": [entry, {"workflow": "Body", "triggers": CHANGE}]}})) is None)
+
+    def refused_at(data: Block) -> str:
+        try:
+            host_selection(data)
+            defined_runs(data)
+        except ConfigError as refused:
+            return refused.key
+        return "nothing"
+
+    at = "host.checks[0].triggers"
+    unmarked: Block = {"host": {"selection": {"mode": "radius"}, "checks": []}}
+    refusals: tuple[tuple[str, Block, str], ...] = (
+        ("lists on a push", _watching({**entry, "triggers": [
+            CHANGE, {"trigger": MERGED, "paths": ["a.py"]}]}), f"{at}[1]"),
+        ("an unknown field beside the lists",
+         _watching({**entry, "triggers": [{**own, "files": ["a"]}, MERGED]}), f"{at}[0]"),
+        ("a trigger block with no trigger",
+         _watching({**entry, "triggers": [{"paths": ["a.py"]}, MERGED]}), at),
+        ("a trigger block with no paths",
+         _watching({**entry, "triggers": [{"trigger": CHANGE, "imports": ["a.py"]}, MERGED]}),
+         f"{at}[0].paths"),
+        ("a glob written as a string",
+         _watching({**entry, "triggers": [{"trigger": CHANGE, "paths": "a.py"}, MERGED]}),
+         f"{at}[0].paths"),
+        ("a filter on the entry beside its lists",
+         _watching({**entry, "paths": ["a.py"]}), "host.checks[0].paths"),
+        ("a filter on the entry beside what its steps watch",
+         _watching({**steps, "paths": ["a.py"]}), "host.checks[0].paths"),
+        ("a filter on a job beside the lists of its workflow", _watching({
+            "workflow": "By jobs", "triggers": [own, MERGED],
+            "jobs": [{"job": "a", "mirrors": "two", "paths": ["a"]}]}),
+         "host.checks[0].jobs[0].paths"),
+        ("two triggers of a change that watch different files", _watching({
+            **entry, "triggers": [own, "pull_request(edited) -> *", MERGED]}), at),
+        ("the lists of a workflow whose checks are steps",
+         _watching({**steps, "triggers": [own, MERGED]}), at),
+        ("what a job with no step watches", _watching({
+            "workflow": "By jobs", "triggers": [CHANGE, MERGED],
+            "jobs": [{"job": "a", "mirrors": "two", "watches": {"paths": ["a"]}}]}),
+         "host.checks[0].jobs[0].watches"),
+        ("an unknown mode", _watching(entry, mode="all"), "host.selection"),
+        ("an unknown key of the setting", _watching(entry, watched=["a"]), "host.selection"),
+        ("an empty list of the setting", _watching(entry, read_by_none=[]),
+         "host.selection.read_by_none"),
+        ("a selection with no files every check watches",
+         unmarked, "host.selection.watched_by_all"))
+    for name, data, key in refusals:
+        found = refused_at(data)
+        check(f"{name} is refused", found == key, f"refused at {found!r}")
 
 
 def _an_entry_whose_workflow_is(name: Value) -> Mutation:

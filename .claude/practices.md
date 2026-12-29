@@ -224,6 +224,41 @@ SafeLoader otherwise
 
 Looked up at: https://pyyaml.org/wiki/PyYAMLDocumentation
 
+## While the main branch is red, only a fix for the breakage or its revert merges
+
+Applies to: merging while a run on the main branch is failing
+
+A red check on the base branch holds every merge but the one that turns it green
+
+Looked up at: https://chromium.googlesource.com/chromium/src/+/main/docs/gardener.md
+
+## The files a Python run opens are recorded by an audit hook set in each interpreter it starts
+
+Applies to: finding which files a Python test read, its child processes included
+
+Reusing a passed check while everything it opened is unchanged, and holding each check's list of
+files to what its test reads
+
+Looked up at: https://docs.python.org/3/library/sys.html#sys.addaudithook
+
+## A GitHub workflow a path filter can skip is never made a required check: it would stay pending
+
+Applies to: path filters on GitHub workflows and required status checks
+
+Setup says so before it proposes a filter, and proposes none where a check is required
+
+Looked up at:
+https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
+
+## A passed test is reused only for the same program and flags, with every file it opened unchanged
+
+Applies to: the key under which a test result is reused
+
+What has to be the same for a check's result to stand at a later commit; an environment variable a
+test reads is not seen
+
+Looked up at: https://pkg.go.dev/cmd/go#hdr-Test_packages
+
 ## The path taken without an optional module is tested by blocking its import in its own process
 
 Applies to: testing the path taken where an optional module is missing

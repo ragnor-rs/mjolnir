@@ -23,6 +23,14 @@ the file does not have, a step that runs something after the first check and no 
 two steps carry, a check without the one condition that keeps an earlier failure from stopping it,
 and one with `continue-on-error`, which would show its failure as a success. Each is planted.
 
+Where a project selects its checks by what a change can break, the **change filter** is compared too
+([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)).
+The file's filter under `pull_request` has to list what the entry's checks watch, with no file more
+and none fewer, and a filter under any other event is red, since the run after a merge starts every
+check. A filter left in a file whose lists filter nothing is red too. A step of a shared job may
+then carry a second form of its condition, which names that check and no other. With the setting off
+no filter is asked for, and the second form is refused.
+
 Another dimension is not an entry's: each job's own `runs-on` and `timeout-minutes` and each
 workflow's concurrency group, held to `host.runner`
 ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run)). On this repository it
@@ -50,7 +58,11 @@ Each of the three answers is planted, and so is the fourth reading:
   ref the file does not state, a path filter on each side alone, two spellings of one filter, an
   excluding filter on each side alone, one filter written in the two senses, two excluding filters
   spelled differently, a job no file defines, a top-level key named as a job, and other paths than
-  the file's beside a bare `workflow_dispatch`. And on the runner dimension, each on a planted
+  the file's beside a bare `workflow_dispatch`. Where the checks are selected: a watched file the
+  filter lacks, a filter on a file no check watches, a stated list the file does not filter on, a
+  filter under a push, a filter left with the setting off or beside a check that states no list, a
+  step whose condition names another check, and a step that waits to be
+  selected with the setting off. And on the runner dimension, each on a planted
   statement the files were first put in agreement with: a job on another label, a job naming none,
   a job on another budget, a job with nothing bounding it, a workflow in another group, a group
   that cancels nothing in progress and so retires nothing, and a workflow with no group at all;
@@ -73,7 +85,9 @@ Each of the three answers is planted, and so is the fourth reading:
 - **Exemptions that must stay green**, among them a trigger list and a type clause in an order no
   file is in, since both sides state sets; a definition's own job that no member names; two
   members naming one job; a runner stated with every job meeting it; a filtered `pull_request`
-  beside a bare `workflow_dispatch`; a group per pull request stated with every workflow in it, and
+  beside a bare `workflow_dispatch`; a `pull_request` filtered on what its checks watch beside an
+  unfiltered push; a shared job that selects its checks, and one that runs each check it could
+  select; a group per pull request stated with every workflow in it, and
   that group with its expressions spaced otherwise; and **no runner stated while
   the files say whatever they like**, which is the arm this repository is in and the one a guessed
   default would redden

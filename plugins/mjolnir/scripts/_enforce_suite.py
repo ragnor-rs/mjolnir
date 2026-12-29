@@ -5020,6 +5020,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               "run to re-run",
               denied(answered) and "--invoke rerun" in reason(answered)
               and "--argument 21" in reason(answered), reason(answered)[:300])
+        listing = gate_listing("opened, edited, synchronize")
+        gate_check = as_blocks(as_block(listing.data["host"])["checks"])[0]
+        gate_check["triggers"] = [{"trigger": one, "paths": ["a.py"]}
+                                  for one in as_texts(gate_check["triggers"])]
+        check("⛔ and so does a workflow whose trigger states what it watches",
+              denied(gate_merge(listing, "red")))
         requeued = [a_gate_run(23, "queued", "", "2026-01-01T00:06:00Z"),
                     a_gate_run(24, "completed", "success", "2026-01-01T00:05:00Z")]
         shapes["requeued"] = list(requeued)

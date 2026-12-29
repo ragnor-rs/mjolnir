@@ -27,7 +27,7 @@ from _merge_record import (  # noqa: E402
 )
 from _offer import waiver_unproved  # noqa: E402
 from _values import Block, ConfigError, as_block, as_blocks, as_texts, as_value  # noqa: E402
-from config import Config, parse_trigger  # noqa: E402
+from config import Config, as_patterns, parse_trigger  # noqa: E402
 
 if TYPE_CHECKING:
     from _leases import HostRun
@@ -434,7 +434,7 @@ def _body_readers(config: Reading, slug: str) -> list[str]:
             continue
         for entry in entries:
             name = str(entry.get("workflow") or "")
-            stated = as_value(entry.get("triggers"))
+            stated = as_patterns(as_value(entry.get("triggers")))
             for pattern in [stated] if isinstance(stated, str) else as_texts(stated):
                 parsed = parse_trigger(pattern)
                 if (parsed is not None and parsed[0] in CHANGE_EVENTS

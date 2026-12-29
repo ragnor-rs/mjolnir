@@ -97,7 +97,7 @@ CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)
 KEPT = "kept_bundle"
 READINGS = ("tier", "bundle", "critic", END_TO_END, "done", "settings", "threads")
 MERGE_SETTINGS = ("merge", SCOPE_KEY, "qa_passes", "done", "host.kind", "host.repo", "host.checks",
-                  reader.TYPE_CHECK_KEY, "e2e_register", "test_tiers", reader.RADIUS_KEY,
+                  reader.SELECTION_KEY, reader.TYPE_CHECK_KEY, "e2e_register", "test_tiers", reader.RADIUS_KEY,
                   reader.PRODUCT_DOCUMENTS_KEY)
 CHANGE_EVENTS = ("pull_request", "pull_request_review", "pull_request_review_comment")
 GUARDED_KEY = f"{reader.RADIUS_KEY}.guarded"
@@ -322,7 +322,7 @@ def _expected(resolved: Reads) -> list[str]:
 
     return sorted({reader.as_text(entry.get("workflow"))
                    for entry in reader.as_blocks(resolved.get("host.checks"))
-                   if type_check.on_a_change(entry.get("triggers"))})
+                   if type_check.on_a_change(reader.as_patterns(entry.get("triggers")))})
 
 
 def _workflow_of(entry: reader.Block) -> str:
