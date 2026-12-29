@@ -56,12 +56,12 @@ covers the budget **plus** what one tree is allowed to cost.
 
 - **The host's own record of a merge, and with it the whole merge-commit shape.** The landed
   reading's second test needs a credential and the suite's remote is a bare repository on disk, so
-  what carries every verdict here is the **content** arm. A branch that landed as a **merge
-  commit** is an ancestor of the integration branch and carries no commits of its own, so the
-  content arm does not fire and the host's record is the only test that recognises it. Ancestry
-  would separate the two shapes and § 10 forbids it by name — a claim taken a minute ago is an
-  ancestor too. Without a credential a merge-commit landing reads as an orphaned candidate and the
-  tree is **kept**, so the accumulation § 10 measures is a disk cost rather than a data one.
+  what carries every verdict here is the **content** arm. A branch that landed as a **merge commit**
+  is an ancestor of the integration branch and carries no commits of its own, so the content arm
+  does not fire and the host's record is the only test that recognises it. Ancestry would separate
+  the two shapes and § 10 forbids it by name — a claim taken a minute ago is an ancestor too.
+  Without a credential a merge-commit landing reads as an orphaned candidate and the tree is
+  **kept**, so what accumulates is a disk cost rather than a data one.
 - **The occupancy reading itself.** Every sweep arm in this suite injects it, because a machine
   where the open-file table cannot be read is not a fixture that can be built either way. What is
   held here is that each of its three answers reaches the right verdict; what holds the reading is
@@ -76,16 +76,15 @@ covers the budget **plus** what one tree is allowed to cost.
   tree removed with a file in it, which is why the surface states the empty list as the safe form
   and why the entry's shape is refused by the reader rather than tolerated.
 - **That a removal was what somebody wanted.** A merged branch is removed without asking per
-  occasion, deliberately — asking per occasion is what produced the accumulation § 10 measures.
-  What stands in for it is that nothing uncertain is ever removed, which is checks 1, 2, 3, 6 and 8
-  together.
-- **The trees a harness cut for its own helpers.** Checks 10, 19 and 28 hold that they are named
-  and left alone: at the managed root the configured directory sits one level below, which is where
-  such a tree was measured, and at any other depth under that directory, which check 28 places
-  rather than measures. Reaping them is a different question with a different owner, and a sweep
-  that removed them would be removing trees whose branches it never read. Check 28 also records
-  the price: a work tree holding a worktree of any kind is itself kept, that directory being
-  untracked content no rebuild writes again, so the accumulation moves up one level.
+  occasion, deliberately — asking per occasion leaves landed trees to accumulate. What stands in for
+  it is that nothing uncertain is ever removed, which is checks 1, 2, 3, 6 and 8 together.
+- **The trees a harness cut for its own helpers.** Checks 10, 19 and 28 hold that they are named and
+  left alone: at the managed root the configured directory sits one level below, and check 28 places
+  such a tree at another depth under that directory. Reaping them is a different question with a
+  different owner, and a sweep that removed them would be removing trees whose branches it never
+  read. Check 28 also records the price: a work tree holding a worktree of any kind is itself kept,
+  that directory being untracked content no rebuild writes again, so the accumulation moves up one
+  level.
 - **Ignored files inside a submodule.** The superproject's status says nothing about them — a
   submodule holding only ignored content is clean — while the removal takes the submodule with the
   tree. No check here holds it: the fixture would need a submodule, a shape this project does not

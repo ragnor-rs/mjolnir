@@ -1,19 +1,19 @@
 ## The install half: what the toolkit writes into a project
 
 `plugins/mjolnir/scripts/install.py --self-test` runs in the `Installer` workflow, with no
-credential and no network. The rule is
-[schema § What the toolkit installs](../../plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)
+credential and no network. The rule is [schema § What the toolkit
+installs](../../plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)
 and the step is **separate from the step that asks**. The interrogation that writes a project's
-configuration takes its question set from the surface's own section list, so it is built after every
+configuration takes its question set from the surface's own section list, so it depends on every
 facet it asks about. The artifacts need none of those answers, so the install step is its own half,
 with no dependency on any facet.
 
-**The artifacts are each their own work item, and the registry states which are built.** What each
+**The artifacts are each their own work item, and the registry states which there are.** What each
 file says and which configured value it reads belongs on the item that builds it, not on a
-placeholder in the registry. A registry holding nothing is reported as an answer, by
-[§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)'s rule that absence of signal is not one,
-and never as a complete install. The arm is an equivalence, not *the report is non-empty*, so it
-holds in whichever direction the registry stands.
+placeholder in the registry. A registry holding nothing is reported as an answer, by [§
+2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)'s rule that absence of signal
+is not one, and never as a complete install. The arm is an equivalence, not *the report is
+non-empty*, so it holds in whichever direction the registry stands.
 
 An entry is composed from the project's own facts, and the title gate's is composed from the very
 facet that decides whether the gate is wanted — so a project that stops stating that facet leaves
@@ -62,8 +62,7 @@ both, and that a root which cannot be looked at leaves the other its answer and 
 
 The configuration is edited textually and never re-rendered, a round trip through a parser taking
 out every comment a project wrote about its own facts with nothing reporting the loss. Two fixture
-shapes are needed and neither substitutes for the other, as breaking the walk one way at a time
-shows:
+shapes are needed and neither substitutes for the other, as each way of breaking the walk shows:
 | the break | which fixture holds it | why that one |
 |---|---|---|
 | the member indent computed as *the key plus two* rather than read off the list | the **dumped** configuration, alone | its members sit at the key's own column, so a derived indent writes a member the file cannot parse |
@@ -75,14 +74,15 @@ a hand-written one has the opposite of all three, and each shape is the only one
 one of the two walk defects. The one hand-written configuration in reach of a test is this
 project's own file.
 
-**The step asks nothing**
-([schema § What the toolkit installs](../../plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out))
-— asserted, since a step that asked one question would be waiting on the interrogation it was
-separated from. It is read as a parse tree, for the reason the directory arm above is: a lexical
-form has to write down the spellings it forbids and then finds its own list.
+**The step asks nothing** ([schema § What the toolkit
+installs](../../plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out))
+— asserted, since a step that asked one question would be waiting on the interrogation it is
+separate from. It is read as a parse tree, for the reason the directory arm above is: a lexical form
+has to write down the spellings it forbids and then finds its own list.
 
 Every plant reddens when the mechanism it names is broken; the list of breaks is the suite's own
-output. The classes of break that would redden nothing, each of which an arm now covers:
+output. The classes of break that would redden nothing without an arm of their own, each of which
+has one:
 
 - **An arm matched against the thing it forbids finds its own text** — a regex carrying the
   workflow directory, a search for the sibling module's name, a list of the spellings that read from
@@ -153,14 +153,12 @@ reachable by no configuration the ignored-file arm builds.
   gate's entry mirrors no command, which this suite asserts through the shared reader — no mirrored
   record names it. The guard itself is not run here: it needs a host to answer about a change, and
   what it does with the records it is given is its own suite's.
-- **The artifacts the split was made for, beyond the one that is registered.** Every property above
-  is held against fixtures of each kind; the title gate is additionally held as itself — written,
-  parsed as the host has to parse it, its expression equal to the one derivation beside the step,
-  its entry mirroring no local command, its own script **run** against titles that must pass and
-  titles that must be refused, and both halves of it taken back out when the facet is withdrawn.
-  For every artifact the registry does not yet hold, the suite proves the step and that artifact's
-  own item proves the artifact; neither is to be
-  inferred from a green run.
+- **What each artifact is for.** Every property above is held against fixtures of each kind; the
+  title gate is additionally held as itself — written, parsed as the host has to parse it, its
+  expression equal to the one derivation beside the step, its entry mirroring no local command, its
+  own script **run** against titles that must pass and titles that must be refused, and both halves
+  of it taken back out when the facet is withdrawn. For an artifact this suite does not hold as
+  itself, a green run proves the step and not the artifact.
 - **A question the step *delegates*.** The arm asserting it asks nothing reads this module's own
   parse tree for a call or an attribute by name, so a question put through another module, or a
   read of the standard input by a route that does not name it, is invisible to it. The direct forms

@@ -12,12 +12,13 @@ answering neither — because a copy agreeing on green alone would agree with an
 never refuses.
 
 **The file is split at a sentinel.** Everything above the sentinel line is the rule and is what the
-install step vendors; everything below is the renderer and the suite. The acceptance this carries
-is [§ 20](../../plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry)'s —
-a generated file carries no heading the configuration did not state — and it is held **on the
+install step vendors; everything below is the renderer and the suite. The acceptance this carries is
+[§
+20](../../plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry)'s
+— a generated file carries no heading the configuration did not state — and it is held **on the
 parse tree**: every string literal of a rendered copy is either one the vendored half already
 carried or one the fixture configuration stated, and anything else is named. A whole-file render
-carried the suite's own fixture headings into the artifact.
+would carry the suite's own fixture headings into the artifact.
 
 **What a body is read from, in order.** An explicit file, then the environment variable the
 generated workflow sets off the event, then the host's own CLI for the pull request on this branch.

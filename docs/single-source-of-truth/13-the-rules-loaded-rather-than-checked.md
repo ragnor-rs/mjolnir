@@ -126,8 +126,7 @@ failure of it blocks.
   property in § 8's tables, and nothing reads a command before it runs for anything in § 10's — the
   refusal that holds the latter is the harness's own and is not this project's to configure.
 - **It cannot tell which role is running**, so every session of a project that states a
-  configuration is handed every rule — the safe direction, per
-  [#87](https://github.com/ragnor-rs/mjolnir/issues/87)'s ruling.
+  configuration is handed every rule — the safe direction.
 - **The reminder judges no reply.** Whether a message was a side question is the session's to say.
   How often replies open with the header is read by `session_figures.py openings`, over a range.
 - **A session keeps the hooks it started with**, so an edit to them reaches the sessions started

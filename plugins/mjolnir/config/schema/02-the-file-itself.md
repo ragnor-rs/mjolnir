@@ -85,7 +85,7 @@ name wherever a configuration puts it.
 **The reader reads the clause and never that prose**: a grammar over English reads what English
 says rather than what it means — measured against this file, where such a grammar read a live
 required key out of a sentence *denying* that it was retired
-([the measurement](../../../../docs/configuration-surface/21-the-revision-key-never-moved-and-the.md#the-revision-key-never-moved-and-the-markers-took-its-job)).
+([the reasons](../../../../docs/configuration-surface/21-the-surface-carries-no-revision-key-and.md#the-surface-carries-no-revision-key-and-the-markers-do-its-job)).
 
 ```yaml
 # retired: version
@@ -97,7 +97,7 @@ of an older file could tell a facet absent by decision from one that did not exi
 was written. The markers above answer that where the key is declared: requiredness is marked, a
 legitimately unset key carries no marker, and every facet with a real absent case carries a
 `carrier` whose `absent_reason` **is** the decision written down. Nothing read the revision
-([the measurement](../../../../docs/configuration-surface/21-the-revision-key-never-moved-and-the.md#the-revision-key-never-moved-and-the-markers-took-its-job)).
+([the reasons](../../../../docs/configuration-surface/21-the-surface-carries-no-revision-key-and.md#the-surface-carries-no-revision-key-and-the-markers-do-its-job)).
 
 Retiring it gives up a diagnostic, not a behaviour: a refusal on a file written before a key
 existed reads like one on a file that left the key out, and names the key either way. The remedy

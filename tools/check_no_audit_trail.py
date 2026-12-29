@@ -16,6 +16,10 @@ column is exactly where the measured habit lived. What is out of scope, and why,
 is stated once in
 docs/single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds.
 
+⛔ **Every document under `docs/` is read whole**, on a push too, and holds no history of any
+kind: no date, no commit, no issue or pull request, no version a test ran on, no measurement
+told as an event and no account of who ruled what.
+
 ⚠️ **The forbidden shapes are lexical, and this is a forbidding check rather
 than a computed one.** A record phrased without any of the markers below passes.
 The run says so in its own output rather than implying completeness, because a
@@ -118,6 +122,26 @@ PREVIOUS_PASS = re.compile(
     r"|\bcorrected (?:in|on|during) (?:this|the last|a previous)\b",
     re.I,
 )
+
+DOCUMENTS = "docs/"
+
+HISTORY: list[tuple[str, re.Pattern[str]]] = [
+    ("a date", re.compile(DATE)),
+    ("a commit", re.compile(r"`(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}`")),
+    ("an issue or a pull request", re.compile(r"/(?:issues|pull)/\d+|(?<![\w/&`])#\d{1,5}\b")),
+    ("the version a test ran on", re.compile(r"\b\d+\.\d+\.\d{2,}\b")),
+    ("a measurement told as an event", re.compile(
+        r"\b(?:was|were|been|as|each|both) measured\b"
+        r"|\bmeasured (?:on|at|as|before|over|here|in|the same way)\b"
+        r"|(?:^|[—:;(.])\s*\**measured\b", re.I)),
+    ("an account of who ruled what", re.compile(
+        r"\bthe person(?:'s)? (?:ruled|ruling (?:of|on|in))\b|\bruled (?:it|both|this) (?:on|when|before)\b",
+        re.I)),
+    ("a former state", re.compile(
+        r"\b(?:previously|formerly|originally|used to (?:be|say|state|read|carry|hold))\b"
+        r"|\bat the time\b|\bsince then\b", re.I)),
+]
+LINK_TARGET = re.compile(r"\]\((?!https?:)[^)]*\)|\]:\s*\S+")
 
 # What is set aside before a line is read. A marker *shown* is not a marker
 # *used*: the section of the surface that states this rule has to spell out
@@ -222,7 +246,9 @@ class Change:
     """
 
     def __init__(self, base: str, text: dict[str, str],
-                 added: dict[str, set[int]], unread: list[str] | None = None):
+                 added: dict[str, set[int]], unread: list[str] | None = None,
+                 documents: dict[str, str] | None = None):
+        self.documents = dict(documents or {})
         self.base = base
         self.text = text
         self.added = added
@@ -234,6 +260,7 @@ class Change:
             dict(self.text),
             {path: set(numbers) for path, numbers in self.added.items()},
             list(self.unread),
+            dict(self.documents),
         )
 
     def plant(self, line: str, path: str | None = None) -> "Change":
@@ -388,6 +415,26 @@ def read_change(root: str, patterns: tuple[str, ...] = ("*.md",)) -> Change:
     return Change(base, text, added, unread)
 
 
+def read_documents(root: str) -> tuple[dict[str, str], list[str]]:
+    """The text of every tracked markdown document under `docs/`, and each one unread."""
+    listed = _git(root, "-c", "core.quotePath=false", "ls-files", "--", DOCUMENTS)
+    if listed.returncode != 0:
+        raise Unreadable(f"the documents could not be listed: {listed.stderr.strip()}")
+    text: dict[str, str] = {}
+    unread: list[str] = []
+    for path in listed.stdout.splitlines():
+        if not path.endswith(".md"):
+            continue
+        try:
+            with open(os.path.join(root, path), encoding="utf-8") as handle:
+                text[path] = handle.read()
+        except (OSError, UnicodeDecodeError) as exc:
+            unread.append(f"{path} ({exc})")
+    if not text:
+        raise Unreadable(f"no document under `{DOCUMENTS}` was found, so nothing would be held")
+    return text, unread
+
+
 # --- the checks ------------------------------------------------------------
 #
 # Each returns a list of problems, and each has at least one planted violation
@@ -516,11 +563,31 @@ def check_no_previous_pass_clause(change: Change) -> list[str]:
     return problems
 
 
+def check_no_history_in_the_documents(change: Change) -> list[str]:
+    problems: list[str] = []
+    for path in sorted(change.documents):
+        prose = prose_lines(change.documents[path])
+        for number, line in enumerate(split_lines(change.documents[path]), 1):
+            if number not in prose:
+                continue
+            bare = LINK_TARGET.sub("]", line)
+            shown = shown_only(bare)
+            for kind, pattern in HISTORY:
+                found = pattern.search(bare if kind == "a commit" else shown)
+                if found:
+                    problems.append(
+                        f"{path}:{number}: {kind} ({found.group(0).strip()!r}), in a document "
+                        f"that states what is true now — {' '.join(line.split())[:90]}"
+                    )
+    return problems
+
+
 CHECKS: list[tuple[str, Callable[[Change], list[str]]]] = [
     ("the markdown this change touches was read", check_the_change_was_read),
     ("no dated record of a pass", check_no_dated_pass_record),
     ("no figure beside its former value", check_no_former_value),
     ("no clause whose subject is a previous pass", check_no_previous_pass_clause),
+    ("no history in the documents", check_no_history_in_the_documents),
 ]
 
 
@@ -681,7 +748,34 @@ THE_MEASURED_SHAPE = (
     "### Revalidation 2026-10-19 — the figures re-derived rather than recalled"
 )
 
+def _document(line: str) -> Callable[[Change], Change]:
+    def apply(change: Change) -> Change:
+        change.documents["docs/planted.md"] = f"# A planted document\n\n{line}\n"
+        return change
+
+    return apply
+
+
 VIOLATIONS: list[tuple[str, str, Callable[[Change], Change]]] = [
+    ("no history in the documents", "a dated measurement",
+     _document("Over every store, as of 2026-10-19, 358 stops were read.")),
+    ("no history in the documents", "a date in a heading",
+     _document("### What the record says, October 19, 2026")),
+    ("no history in the documents", "a commit", _document("It landed as `e888170`.")),
+    ("no history in the documents", "an issue by number",
+     _document("The arm is (#94)'s and no other.")),
+    ("no history in the documents", "a pull request by address",
+     _document("See [the change](https://example.com/a/b/pull/94).")),
+    ("no history in the documents", "the version a test ran on",
+     _document("The harness answers so on 2.1.355.")),
+    ("no history in the documents", "a measurement told as an event",
+     _document("The ceiling was measured before it was held.")),
+    ("no history in the documents", "a sentence opening on a measurement",
+     _document("Measured: a run reports itself completed.")),
+    ("no history in the documents", "who ruled what",
+     _document("The person ruled it before the first edit.")),
+    ("no history in the documents", "a former state",
+     _document("The key used to be a list.")),
     ("the markdown this change touches was read", "a document the sweep cannot open",
      _plant_unreadable),
     ("no dated record of a pass", "the measured shape: a dated revalidation heading",
@@ -765,6 +859,18 @@ EXEMPTIONS: list[tuple[str, Callable[[Change], Change]]] = [
      _plant("## v1.2.0 — March 3, 2026")),
     ("an omission: a role's own instruction about the pass before it",
      _plant("For each issue the report lists as filed since the last pass, run the test.")),
+]
+
+
+EXEMPTIONS += [
+    ("an exclusion: a history marker shown in a code span",
+     _document("The forms are `2026-10-19`, `#94` and `was measured`.")),
+    ("an exclusion: a section number in a link's own target",
+     _document("See [the section](other.md#94-the-section) and [here](#94-the-section).")),
+    ("an exclusion: a history marker in a fenced block",
+     _document("```\nMeasured on 2026-10-19 under #94.\n```")),
+    ("an omission: what is measured, stated as a rule",
+     _document("A tier is measured by the count its run prints, and § 41 holds version 0.2.1.")),
 ]
 
 
@@ -865,13 +971,16 @@ def main(argv: list[str]) -> int:
         if self_test(WHOLE):
             return 1
         print()
-        if carries_no_change(os.environ.get("GITHUB_EVENT_NAME")):
-            print("A push carries no change to hold, so the planted cases are this run.")
-            return 0
-
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
-        change = read_change(root)
+        documents, unread = read_documents(root)
+        if "--self-test" in argv and carries_no_change(os.environ.get("GITHUB_EVENT_NAME")):
+            print("A push carries no change to hold, so the documents alone are read.")
+            change = Change("0" * 40, {}, {}, unread, documents)
+        else:
+            change = read_change(root)
+            change.documents = documents
+            change.unread += [entry for entry in unread if entry not in change.unread]
     except Unreadable as exc:
         print(f"  FAIL  the markdown this change touches was read\n\n  - {exc}")
         return 1
@@ -890,7 +999,8 @@ def main(argv: list[str]) -> int:
     print(
         f"\n{held} of {added} added line(s) held, across {len(change.text)} document(s), "
         f"against the merge base `{change.base[:12]}`. The rest are fenced, frontmatter, or "
-        f"lines the working tree no longer carries."
+        f"lines the working tree no longer carries. {len(change.documents)} document(s) under "
+        f"`{DOCUMENTS}` were read whole."
     )
     if problems:
         print(f"\n{len(problems)} problem(s):\n")

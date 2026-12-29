@@ -1,13 +1,13 @@
-## The specification corpus: a block of three keys, one of which was already carried
+## The specification corpus: the keys it carries, and the two it does not need
 
-The item asking for this wrote the shape it wanted, and one of its three keys is a second record of
-a fact the surface already carries:
+Three keys look like the shape of this facet, and two of them would be a second record of a fact the
+surface already carries:
 
-| what the item asked for | what the surface already says |
+| the key | what the surface says |
 |---|---|
-| `root`, a path the corpus hangs under | **no root.** § 38 states its governed set as glob lists against repository-relative paths and carries none, so a `root` beside globs would make every glob relative to a second thing — and the two spellings of one path would be free to disagree. The item notices the absence and still asks for the key |
-| `load_bearing`, the part read whole | **carried as asked**, with `[]` legitimate and the corpus's own list refused empty — § 38's division between a marker's question and a shape rule's |
-| `ref_for_version`, how a version names a ref | **already there.** [`schema.md § 4.8`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix` is a ref named after a grouping's own value, and [`schema.md § 5`](../../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s `grouping_ref_exists` already composes it. A key here would be two records of one branch-naming scheme |
+| `root`, a path the corpus hangs under | **no root.** § 38 states its governed set as glob lists against repository-relative paths and carries none, so a `root` beside globs would make every glob relative to a second thing — and the two spellings of one path would be free to disagree |
+| `load_bearing`, the part read whole | **carried**, with `[]` legitimate and the corpus's own list refused empty — § 38's division between a marker's question and a shape rule's |
+| `ref_for_version`, how a version names a ref | **carried elsewhere.** [`schema.md § 4.8`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix` is a ref named after a grouping's own value, and [`schema.md § 5`](../../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s `grouping_ref_exists` composes it. A key here would be two records of one branch-naming scheme |
 
 So the facet carries a carrier, two glob lists and one key naming which of § 4.8's groupings the
 corpus hangs off —
@@ -25,10 +25,10 @@ example, which names its releases with the tracker's milestones and cuts a branc
 What not reading `kind` gives up: a `ref_prefix` on a time box gets the corpus read at
 an iteration's branch and nothing refuses it.
 
-### Three outcomes, and the third was found by building the read
+### Three outcomes, and why the third is kept apart from the fallback
 
-The item names two — the version's own ref, and the fallback where that branch does not exist yet.
-The third is a branch on the remote and not in this clone, so there is no object to read;
+Two are plain: the version's own ref, and the fallback where that branch does not exist yet. The
+third is a branch on the remote and not in this clone, so there is no object to read;
 [`schema.md § 39 → The fallback`](../../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-fallback-is-correct-and-it-is-the-one-thing-here-that-must-be-said-out-loud)
 keeps it apart from the fallback.
 
@@ -42,7 +42,7 @@ The read reaches the remote for one question and opens objects only out of the c
 nobody has fetched is reported unread with the one command that would fetch it — fetching is the
 role's call, not the carrier's.
 
-### The negative is asserted, and one arm's first form reported the right colour
+### The negative is asserted, on a dirty tree and on a clean one
 
 "Nothing is checked out" is asserted: the branch, the head, the porcelain status and a corpus
 file's own uncommitted text are digested before and after a read taken from a third branch with a
@@ -52,11 +52,11 @@ what
 is for.
 
 On a dirty tree git refuses a plain `git checkout` that would overwrite the local change, so a
-planted plain checkout stays green there and only a forcing one is caught; a plant nobody forced
-certified nothing. So the negative is asserted on the dirty tree and on a clean one, where a plain
-checkout succeeds, and the suite asserts that the clean tree really was clean.
+planted plain checkout stays green there and only a forcing one is caught; a plant that does not
+force certifies nothing there. So the negative is asserted on the dirty tree and on a clean one,
+where a plain checkout succeeds, and the suite asserts that the clean tree really was clean.
 
-### A bare-revision candidate was two of the defects the facet exists against
+### A bare-revision candidate is two of the defects the facet exists against
 
 The reading resolves two candidates and no third: the remote-tracking ref and the local branch —
 what
@@ -64,7 +64,7 @@ what
 means by a ref composed from a prefix. The composed name as a bare revision would be a third
 candidate, and two defects:
 
-| what the third candidate admitted | what it would have reported |
+| what the third candidate would admit | what it would report |
 |---|---|
 | a **tag** of the composed name | *at the version* — while the arm that decides the unread outcome reads the remote's **heads** only, so the same name is simultaneously *there* and *not advertised*. The two answers § 39 keeps apart, reached through a candidate nothing on the surface asks for |
 | a `ref_prefix` leaving the composed name a revision expression | the working tree's own commit, read as the version's copy — the one thing the facet is for |
@@ -74,7 +74,7 @@ branch of that name, which reddens if the candidate is put back. A branch is wha
 composes throughout, as § 4.8's `ref_prefix` means — `grouping_ref_exists` looks for it among the
 remote's heads.
 
-### The claim about contradictions covers every outcome, not the arms that mentioned it
+### The claim about contradictions covers every outcome, not the arms that mention it
 
 No outcome carries a verdict about whether the request contradicts the corpus, that reading being
 the filing role's by
@@ -82,9 +82,9 @@ the filing role's by
 The suite collects every answer it takes and makes the claim once over the set, with the reached
 set asserted beside it, since a collector nothing fed would make the claim vacuously true.
 
-The grouping rule asks its question of the resolved set, not the raw `work_item.grouping` block:
-a grouping whose carrier is `none` is still written there, § 4.8's rules drop it, and asking the
-raw block refused a project planning in no grouping for stating no `ref_prefix` — the right colour
+The grouping rule asks its question of the resolved set, not the raw `work_item.grouping` block: a
+grouping whose carrier is `none` is still written there, § 4.8's rules drop it, and asking the raw
+block would refuse a project planning in no grouping for stating no `ref_prefix` — the right colour
 under the wrong key, and a plant certifying the wrong arm. The rule sits beside § 5's, in the one
 function that produces the resolved set, rather than with the facet's own glob arms.
 
@@ -95,14 +95,14 @@ answer is a list of roles and not a second read: `while_working.roles` names whi
 and implementing roles run the same command, at the same ref, for the item they hold —
 [`schema.md § 39 → The roles that read it while the work is done`](../../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read).
 
-| what was weighed | what the surface says, and why |
+| the alternative | what the surface says, and why |
 |---|---|
-| reading at every leg wherever a corpus is carried | **opted into instead.** Every project carrying a corpus today would start paying for it in the window on every item, and a corpus written for filing decisions is not necessarily one the work is held to. A project that states nothing reads at filing alone |
+| reading at every leg wherever a corpus is carried | **opted into instead.** Every project carrying a corpus would otherwise pay for it in the window on every item, and a corpus written for filing decisions is not necessarily one the work is held to. A project that states nothing reads at filing alone |
 | the filing role as a value of the list | **refused.** It reads wherever a corpus is carried, so the entry would be a key that changes nothing |
 | a size cap on what is loaded | **refused, in favour of a glob list.** A truncated specification is the wrong copy one step further on, which is the carrier's own reason for capping nothing; `while_working.files` lets the project say what is loaded |
 | a narrowing list read as a corpus of its own | **an intersection instead.** A document is loaded only where both lists match it, so a glob reaching outside `files` cannot widen the read |
 | an item carrying no version falling back | **a stop.** The fallback is for a version with no branch; an item naming no version has no governing copy to decide, and reading the integration branch for it would read as the version's own |
 
-The two roles add a statement the filing role never needed: *this project does not have this role
+The two roles add a statement the filing role does not need: *this project does not have this role
 read its corpus*. It is neither the absent subject nor a verdict, and the carrier prints it in its
 own words so that a role asked to read nothing cannot report that nothing contradicts the item.

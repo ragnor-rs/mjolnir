@@ -1,22 +1,21 @@
 ## The merge policy: a proven change merges unasked, under a record
 
-Before this, every merge waited on the person's ask, and the one setting the surface admitted in its
-place, `merge.mode: auto_when_proven`, resolved to the ask and was reported. The person's ruling of
-2026-11-30 was that auto-merge be available as a setting, with the old behaviour as the default. The
-surveyed implementations all ship it off by default (agent-CI-Infra/bot#1175,
-serhii-lyzun/ai-code-review#20, CodyTVWeber/Public-AI#3). Low-risk lanes are classified by fixed
-rules, and an agent never approves its own change (the First AI Movers enterprise guide). A host
-counts a bot's review as a review, so the separation has to be held outside it (Cycles, *When coding
-agents press merge*). The rule is
-[`schema.md § 49`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
+Every merge waits on the person's ask unless a project states `merge.mode: auto_when_proven`. The
+setting is off by default. The surveyed implementations all ship it off by default
+(agent-CI-Infra/bot, serhii-lyzun/ai-code-review, CodyTVWeber/Public-AI). Low-risk lanes are
+classified by fixed rules, and an agent never approves its own change (the First AI Movers
+enterprise guide). A host counts a bot's review as a review, so the separation has to be held
+outside it (Cycles, *When coding agents press merge*). The rule is [`schema.md §
+49`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
 
-- **The end-to-end runs are the ones already kept per criterion**, at
-  [`schema.md § 49 → The end-to-end reading`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply).
-  The tie between a criterion and its scenarios already keeps each run with its commit, exit status
-  and executed count, so a second record would have been a second answer. Every criterion is held,
-  and not only those of a change touching a judged tree: nobody is asked, so a criterion no scenario
-  reaches has to say so. The record gained the place a run was made, which is printed and not
-  judged, since which places are acceptable is a separate decision.
+- **The end-to-end runs are the ones already kept per criterion**, at [`schema.md § 49 → The
+  end-to-end
+  reading`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply).
+  The tie between a criterion and its scenarios keeps each run with its commit, exit status and
+  executed count, so a second record would be a second answer. Every criterion is held, and not only
+  those of a change touching a judged tree: nobody is asked, so a criterion no scenario reaches has
+  to say so. The record also holds the place a run was made, which is printed and not judged, since
+  which places are acceptable is a separate decision.
 - **A reading that does not apply is said, not passed**, at the same section. A project with no
   end-to-end suite, or no tier, would otherwise get a record that reads as if the check had run.
 - **Tiers are a limit a project may add, as deterministic rules over what the host lists**, at
@@ -30,45 +29,42 @@ agents press merge*). The rule is
   [`schema.md § 49 → What the policy reads`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#what-the-policy-reads).
   A policy that stopped at the first reading that did not admit would ask the person with one reason
   where there were three, which is the gate's rule of running whole arriving at the merge.
-- **The critic's separation is read off the harness, not off the findings**, at
-  [`schema.md § 49 → The critic is not the implementing session`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-critic-is-not-the-implementing-session).
+- **The critic's separation is read off the harness, not off the findings**, at [`schema.md § 49 →
+  The critic is not the implementing
+  session`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-critic-is-not-the-implementing-session).
   The findings file is written by the dispatching role, which is often the implementing session, so
   nothing in it can say a critic wrote it. The harness reports each subagent's end to a
   `SubagentStop` hook with the agent's id and type. That record is written by the harness's event,
-  not by the session, which is the only independence a guard here can read. An id alone was not
-  enough: the review of this change reproduced that a diff critic's id, or findings the session
-  wrote under a real critic's id, passed the reading. So the record also carries the use and a
-  digest of the findings the critic ended on, and the QA pass has to match both. ⚠️ That the
-  payload carries the id and the type is the harness's documentation, which of the payload's last
-  answer and the agent's transcript carries the answer is unmeasured, and no live run here has shown
-  either.
+  not by the session, which is the only independence a guard here can read. An id alone is not
+  enough: a diff critic's id, or findings the session wrote under a real critic's id, would pass
+  such a reading. So the record also carries the use and a digest of the findings the critic ended
+  on, and the QA pass has to match both. ⚠️ That the payload carries the id and the type rests on
+  the harness's documentation. Which of the payload's last answer and the agent's transcript carries
+  the answer is not established, so each is read.
 - **Unmeasured is not zero, and unreported is not green**, at the same section. The host lists a
-  binary file, and a rename whose content changed, as no line changed, so a line bound would have
-  admitted either at any size, and nothing in the listing tells a pure rename from them; and a
-  workflow `host.checks` states that the head does not report was a subset of the gate passing for
-  the whole of it. Both fall back to the ask, at the cost of asking about a path-filtered workflow
-  that legitimately did not run.
+  binary file, and a rename whose content changed, as no line changed, so a line bound read off the
+  listing alone would admit either at any size, and nothing in the listing tells a pure rename from
+  them. A workflow `host.checks` states that the head does not report leaves a subset of the gate
+  passing for the whole of it. Both fall back to the ask, at the cost of asking about a
+  path-filtered workflow that legitimately did not run.
 - **The record names the policy and is held more narrowly than a person's**, at
   [`schema.md § 49 → The record the policy writes`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-record-the-policy-writes)
   and
   [`schema.md § 7 → What a hook refuses`](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads).
-  The guard reads one merge-ask record either way, which is what keeps #300's closing of every
-  unguarded route intact. A policy record is allowed only where the project states the setting,
-  only naming a bundle digest, and only at its exact head, and the record command refuses the
-  policy's name so a session cannot type one.
+  The guard reads one merge-ask record either way, which is what keeps every unguarded route closed.
+  A policy record is allowed only where the project states the setting, only naming a bundle digest,
+  and only at its exact head, and the record command refuses the policy's name so a session cannot
+  type one.
 - **The carrier writes nothing it did not read, and decides nothing about the tiers**, at
   [`schema.md § 49 → What the policy's carrier holds`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#what-the-policys-carrier-holds-and-what-it-never-decides).
   `decide` and `admit` are two subcommands rather than one so that a person can see what the policy
   would do before a setting is stated, with nothing written. The hook that records a critic's ending
-  never stops a subagent, since a hook failing there would stop work over a record no role has asked
-  for yet.
+  never stops a subagent, since a hook failing there would stop work over a record.
 
 ### What this does not establish
 
-No reading has been taken against a real change, and no `SubagentStop` record has been written by a
-live critic's dispatch: the carrier's suite plants a host and a store. The end-to-end reading was
-taken over runs the suite made itself in a scratch repository, never a project's own. Whether
-the harness hands the dispatching role the same agent id it reports to the hook is the first live
-dispatch's to show. The diff critic's and the test critics' passes are not read; only the QA pass
-over the bundle is held to having been a critic's. A `done:` check a person answers, or a gate
-whose verdict is local, means the policy admits nothing, by design rather than by omission.
+The record is matched on the agent id the harness gives the dispatching role and the hook, and that
+the two are the same rests on the harness. The diff critic's and the test critics' passes are not
+read; only the QA pass over the bundle is held to having been a critic's. A `done:` check a person
+answers, or a gate whose verdict is local, means the policy admits nothing, by design rather than by
+omission.

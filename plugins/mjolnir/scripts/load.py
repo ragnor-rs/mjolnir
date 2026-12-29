@@ -49,11 +49,11 @@ name is derived by querying it, which writes nothing and is avoidable by naming
 the base on the invocation. The rule is § 24's; what is local to this module is
 that the asking is reported rather than hidden.
 
-⚠️ **What a compaction leaves behind is measured rather than assumed**, because
-the replay answer below rests on it: a compaction **appends** two records to the
+⚠️ **What a compaction leaves behind is what the replay answer below rests
+on**: a compaction **appends** two records to the
 same transcript file -- a `system` record carrying `compactMetadata` and a `user`
 record flagged `isCompactSummary` -- and every record before the boundary stays in
-the file. The figures behind that are in
+the file. The reasons are in
 `docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md`.
 
 Usage:
@@ -1419,9 +1419,9 @@ def replay(missing: str | Path, transcript_path: str | Path) -> Replay:
 #
 # The field names are the harness's own, read in one direction: a payload
 # carrying them is reported, and a payload carrying none of them is reported as
-# that. ⚠️ **Measured absent on the harness this was written against**, which is
-# why the arm is shaped around their absence rather than around their arrival:
-# the figures are in `docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md`.
+# that. ⚠️ **The harness may hand none of them**, which is why the arm is shaped
+# around their absence rather than around their arrival: the reasons are in
+# `docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md`.
 
 PRICE_EVENT = "SessionStart"
 TOKENS = "context_tokens"

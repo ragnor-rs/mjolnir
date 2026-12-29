@@ -42,9 +42,9 @@ the guards do where such a file is refused, is
 no completion event, so a place it took is a place nothing releases: one denied build leaves its
 lease behind, and enough of them pin the cap with nothing running. The suite asserts the ordering: a
 merge call that also matches a `claimed_by` is refused and leaves no lease behind. The already-run
-refusal (#33) is an arm here and not a sibling script on the same event, for the same reason, and
-its ordering is asserted the same way, on a call that is at once a guarded command and a
-`claimed_by` match.
+refusal is an arm here and not a sibling script on the same event, for the same reason, and its
+ordering is asserted the same way, on a call that is at once a guarded command and a `claimed_by`
+match.
 
 The arm cannot see a command a script runs. It sits on the event that precedes a shell call, so it
 matches a mirrored command written *as* that call and nothing else: a script that walks
@@ -52,18 +52,21 @@ matches a mirrored command written *as* that call and nothing else: a script tha
 toolkit ships is `local_checks.py`, which holds itself to the same record: it repeats no check
 already green on exactly this content, and runs nothing where the setting is off ([schema § 18](../../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)).
 
-Nor can it order a sibling guard in another script — [the spend guard](29-the-spend-half-a-call-put-to-somebody-and.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand), or the guard #37 asks
-for: a place taken here can be left behind by one of those denying the call. The same session's next
+Nor can it order a sibling guard in another script — [the spend
+guard](29-the-spend-half-a-call-put-to-somebody-and.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand),
+or [the guard on a live
+machine](30-the-live-half-a-session-put-to-somebody.md#the-live-half-a-session-put-to-somebody-and-the-names-that-clear-one):
+a place taken here can be left behind by one of those denying the call. The same session's next
 claiming call gives it back where the transcript already answers the denied one, the end-of-turn
 sweep does otherwise, and the lease's `ttl` bounds what neither reaches, which is why a short
 lifetime is the safe direction.
 
-**The already-run arm reads the network.** Its rule is
-[schema § 18](../../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
+**The already-run arm reads the network.** Its rule is [schema §
+18](../../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
 and the facet it reads is § 2's, through the same reader every consumer loads it with; it carries no
 workflow name, no trigger and no path filter of its own. One read lists the commit's runs, one more
 reads a run's jobs per entry mirroring the command, and one more asks whether the change is
-conflicted where nothing has run — each bounded at five seconds inside the carrier's own thirty.
+conflicted where nothing has run — each bounded at five seconds inside the carrier's own timeout.
 None is made until the call has matched a mirrored command in command position, a comparison over
 the parsed words. The client's exit status is read as the answer nowhere: the client exits non-zero
 while runs are pending and also when one has failed.
@@ -77,11 +80,11 @@ planted as not established.
 
 An ordinary `Bash` call pays for the interpreter's start and the configuration read, which the arm
 does not add to, the facet already being walked by that read. A call that matches a mirrored command
-costs 0.8 to 1.0 seconds on this repository, nearly all of it the host round trip, and only the
-calls this guard exists for pay it.
+also costs the host round trip, and only the calls this guard exists for pay it.
 
-**A commit in a hand-made worktree is held on two files.** The rule is
-[schema § 7 → A commit in a worktree made by hand](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it).
+**A commit in a hand-made worktree is held on two files.** The rule is [schema § 7 → A commit in a
+worktree made by
+hand](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it).
 Its plants are real worktrees of a real clone. On the red side: a commit from inside the worktree,
 by its path, after a `cd` into it, on a detached HEAD, in the very call that makes the worktree, and
 each of the first three again once the branch is pushed, with the edits read before and after. On
@@ -91,30 +94,28 @@ repository, another branch model, and a record that does not parse or cannot be 
 that makes a worktree on a held branch, elsewhere, or through the claim is green too. The commands
 the refusal prints are run as printed, once under git's defaults and once under settings that change
 a diff's form, and the new worktree is read for an edit, an untracked file, a binary file and an
-earlier commit. The refusal is planted away on every run, which lets the commit through. Its own
-processor time was measured on this repository's configuration, 55 rounds of each side in turn: a
-call with no commit in it is 0.05ms before and after, a commit in a claimed worktree 23ms before and
-after, and a commit it refuses 50ms against 23ms.
+earlier commit. The refusal is planted away on every run, which lets the commit through. It adds no
+processor time of its own to a call with no commit in it or to a commit in a claimed worktree; only
+a commit it refuses costs more.
 
-**The base-reading arm also reaches the network, and refuses nothing.** Its rule is
-[schema § 7 → A branch that has fallen behind its base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
+**The base-reading arm also reaches the network, and refuses nothing.** Its rule is [schema § 7 → A
+branch that has fallen behind its
+base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
 and it derives nothing of its own: which branch this project integrates into, and what the remote
-says that branch's head is, are the claim carrier's derivation, imported — a
-second one here would be free to disagree with the one every start and every landing already takes.
-The arm adds the comparison, by patch and never by ancestry or by a count of commits, both of which
-call a branch whose base was rewritten behind by as many commits as were rewritten — the reading
-`divergences-and-rulings.md` § 2 records as five finished trees read as carrying 9–20 unpushed
-commits.
+says that branch's head is, are the claim carrier's derivation, imported — a second one here would
+be free to disagree with the one every start and every landing already takes. The arm adds the
+comparison, by patch and never by ancestry or by a count of commits, both of which call a branch
+whose base was rewritten behind by as many commits as were rewritten, so a finished tree would read
+as carrying unpushed commits.
 
-It runs at
-[schema § 7's](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at)
+It runs at [schema §
+7's](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at)
 two points, one of them the end of every turn, and its cost is the largest of any arm in this
-carrier. A turn ending in a tree with a remote pays for one remote read, about 645ms at the median
-of five runs on this repository. A turn ending in a directory that is no work tree does not, and
-neither does a session ending or an ordinary call finishing in the same tree, neither being one of
-the two points. The dominant term is somebody else's network. This tree's own tracking ref would
-cost nothing, but it reports *level* immediately after a merge has moved the base, which is the
-point the second of the two exists for.
+carrier. A turn ending in a tree with a remote pays for one remote read. A turn ending in a
+directory that is no work tree does not, and neither does a session ending or an ordinary call
+finishing in the same tree, neither being one of the two points. The dominant term is somebody
+else's network. This tree's own tracking ref would cost nothing, but it reports *level* immediately
+after a merge has moved the base, which is the point the second of the two exists for.
 
 The arm cannot see a base that moves between the read and whatever its reader does next, which
 nothing bounds from inside a hook; the answer is about the moment it was taken. A branch whose own
@@ -146,13 +147,13 @@ caller's to interpret, since `cat-file` exiting non-zero is the object being abs
 this arm's *behind* answer. The plants catch an escaping read and report it as the failure, so it
 reddens an assertion instead of killing the suite.
 
-**Six exit paths, one of which never fires.** A release can be registered on
-tool completion, tool failure, permission denial, stop, session end and subagent stop. On the
-installed harness, permission denial fires no event of any kind — not for a guard's own deny
-decision, not for a configured deny rule, not for a person answering *no* at the prompt. The suite
-asserts that a lease whose call never reached a completion is given back by the end-of-turn sweep,
-and the carrier registers nothing for a denial;
-[schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
+**Six exit paths, one of which never fires.** A release can be registered on tool completion, tool
+failure, permission denial, stop, session end and subagent stop. On the harness, permission denial
+fires no event of any kind — not for a guard's own deny decision, not for a configured deny rule,
+not for a person answering *no* at the prompt. The suite asserts that a lease whose call never
+reached a completion is given back by the end-of-turn sweep, and the carrier registers nothing for a
+denial; [schema §
+7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
 states the path's status.
 
 A backgrounded call is the path no event can close. The suite asserts the full sequence: the place
@@ -163,7 +164,7 @@ putting the command there leaves every such place to its `ttl`, reported.
 
 **The arithmetic is a sum.** With a cap of two, a probe reporting one, and one lease too young for
 that probe to see, the sum is two and the next call is refused, while the maximum of the two is one
-— the reading measured letting a third build through. The assertion computes both.
+— a reading that would let a third build through. The assertion computes both.
 
 **Room is a second answer and never a second count.** For a resource stating `room` the suite
 asserts that `no room` refuses within the cap and that `room` admits nobody over it. Two calls told
@@ -214,10 +215,10 @@ command-position match reduced to a substring, the workflow-name keying reduced 
 commit, the blank escape read as an escape, the conflict folded into the absence, the job read as
 its workflow, a green conclusion made a precondition, the arm ordered after the lease rather than
 before it, the run's steps left unread, a run still in flight read as having answered nothing, one
-record read where the command is mirrored twice, and an answer name taken off the surface.
-Ordering the arm after the lease reddens only the ordering assertion while the refusal itself
-stayed green. An in-flight run is answered one level up before a job is ever read, so the
-in-flight break is caught only by the job-level plant beside it.
+record read where the command is mirrored twice, and an answer name taken off the surface. Ordering
+the arm after the lease reddens only the ordering assertion while the refusal itself stays green. An
+in-flight run is answered one level up before a job is ever read, so the in-flight break is caught
+only by the job-level plant beside it.
 
 On this repository, where nothing is exclusive, the arm answers an ordinary `Bash` call slower than
 the boundary hook beside it, the difference being the configuration read, which parses the surface.

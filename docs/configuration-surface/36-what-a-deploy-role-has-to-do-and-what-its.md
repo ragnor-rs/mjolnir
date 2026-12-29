@@ -91,12 +91,12 @@ rule at
 and the limit beside it: nothing here checks the command, which is
 [`§ 12`](../../plugins/mjolnir/config/schema/15-s12-ordering.md#12-ordering)'s position for its own.
 
-### What the reading settles about the trigger that was left out
+### The trigger that is left out, and why
 
 [`§ 32`](../../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)
 leaves out a deploy that fails after the advance was already written. The state is unreachable by
 construction where the advance is written after the deploy it advances on has been verified. A
-project whose advance runs first would add it. That test is the one `claim_released` entered the set
+project whose advance runs first would add it. That test is the one `claim_released` is in the set
 on, the advance in its case being the procedure's own at the claim.
 
 ### What a deploy verifies
@@ -126,8 +126,9 @@ settles which subset of a grouping a target advances.
 
 The list is the project's and the repository is the entry's, at
 [`§ 33 → Which repository a target's act happens in`](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-repository-a-targets-act-happens-in)
-against [`§ 1`](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s
-code roots. The two readings already here answer it.
+against
+[`§ 1`](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s
+code roots. Two readings answer it.
 
 What rules out nesting is the axis. Nothing requires a deploy to resolve against a directory
 ([*Where a deploy lives*](../build-surface/07-where-a-deploy-lives.md#where-a-deploy-lives)). A list keyed on the directory
@@ -149,24 +150,22 @@ hand: [ruling (26)](../divergences-and-rulings/04-4-the-rulings.md#4-the-rulings
 
 The key makes four references resolve per repository, each held in the table at
 [`§ 33 → Which repository a target's act happens in`](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#which-repository-a-targets-act-happens-in).
-Reproduced on the shipped two-root example, which carries three targets:
+Resolved over the project as a whole instead, each would answer wrongly:
 
-| what was read | what it answered before | the probe |
+| what is read | what a project-level reading answers | what that lets through |
 |---|---|---|
-| `workflow` | every root's check names at once | its first target names a workflow out of the first repository's checks and its second out of the second's, and each loaded against the union |
-| `command_root` | every root's declarations at once | its third target names a command root the **first** repository declares; moved to the second, which declares none, it still loaded |
-| `code_root_runs_nothing` | nothing | that first repository states it, and a command target with no root named loaded anyway |
-| the repository a dispatch is made against | nothing | — |
+| `workflow` | every root's check names at once | a target naming a workflow out of another repository's checks loads against the union |
+| `command_root` | every root's declarations at once | a target in a repository that declares none loads on a command root **another** repository declares |
+| `code_root_runs_nothing` | nothing | a command target with no root named loads although the repository states it |
+| the repository a dispatch is made against | nothing | a dispatch with no repository to make it in |
 
-Without the last row the deploying role could not run on such a project: its preflight resolves the
-entry's command through the reader, and
-[`§ 1`](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root) states a
-command root relative to one repository, so with two carrying the block the reader refuses a
-project-level read rather than answering with the first. The value that resolves the call was in no
-file this repository ships.
+Without the repository on the entry the deploying role could not run on such a project: its
+preflight resolves the entry's command through the reader, and
+[`§ 1`](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root) states
+a command root relative to one repository, so with two carrying the block the reader refuses a
+project-level read rather than answering with the first.
 
-Two shipped examples each stated a
+A
 [`§ 31`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
-tier refused on a target name their own `deploy` did not carry. A tier refused on a word nothing
-deploys to reads as refused somewhere and runs against every target, so that facet's entries are
-resolved against § 33's own names.
+tier refused on a word nothing deploys to reads as refused somewhere and runs against every target,
+so that facet's entries are resolved against § 33's own names.

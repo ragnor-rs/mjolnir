@@ -1,15 +1,15 @@
 ## The three kinds, and why one of them is absent
 
 The classification is [`schema.md § 38 → The three
-kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-three-kinds-of-check-and-the-one-that-is-admitted-with-a-warning)'s,
-read out of two independent implementations that reached the same conclusion: **computed** checks
-derive the property and cannot be fooled by a reword; **forbidding** checks assert a name or
-pattern must not appear, and are sound when the thing forbidden is stable; **quoting** a sentence
-back at the file it came from fails in both directions. Every check below is one of the first two.
+kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-three-kinds-of-check-and-the-one-that-is-admitted-with-a-warning)'s:
+**computed** checks derive the property and cannot be fooled by a reword; **forbidding** checks
+assert a name or pattern must not appear, and are sound when the thing forbidden is stable;
+**quoting** a sentence back at the file it came from fails in both directions. Every check below is
+one of the first two.
 
 The `Name` column is the script's own name for the check, matched against the run's list: a row
 keyed on its number alone does not say *which* check it is: a check inserted rather than appended
-renumbered every reference below, and the run stayed green.
+renumbers every reference below, and a run comparing numbers alone stays green.
 
 | # | Name | Check | Scope | Kind |
 |---|---|---|---|---|
@@ -44,13 +44,15 @@ The one exemption is a **container**, and it is what checks 2 and 6 share. A `##
 whole content lives in its subsections states nothing of its own — § 4 is the live instance — so
 check 2 reads it through its subsections, each held in its own right. Check 6 is the other face of
 the same fact: a citation of such a section resolves to a heading and a list. The exemption is
-planted on the **green** side and was verified by disabling it.
+planted on the **green** side, and disabling it reddens that plant.
 
 Check 4 is scoped to documents that explain or record, not to a skill. That is the schema's own
-[boundary rule](../../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls),
-under which a skill states procedure for its own role legitimately; the hazard there is a
-*value* — [#19](https://github.com/ragnor-rs/mjolnir/issues/19)'s sweep. A skill's citations
-are still held by check 1.
+[boundary
+rule](../../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls),
+under which a skill states procedure for its own role legitimately; the hazard there is a *value*,
+which is [the names
+sweep](06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project)'s
+subject. A skill's citations are still held by check 1.
 
 A skill's reference — a file directly under its `references/` directory — is classified as the
 skill's procedure by check 0's own rule for it, so check 1 holds its citations like the skill's,
@@ -77,11 +79,9 @@ disagrees.
 Check 12 holds the rulings table's ordinals, which check 3 reads only to name a row in a refusal.
 The rows cite each other by number in prose, so a duplicate makes every such reference name two
 rulings and a skipped ordinal makes a reference to it name none — and neither shows in review,
-because each row reads correctly on its own. ⚠️ **It was measured before it was held**: two sibling
-branches computed the same next ordinal twice while one item was in review
-([#45](https://github.com/ragnor-rs/mjolnir/issues/45)), and what caught both times was git, only
-because the rows were appended at the same offset. Rows landing at different offsets merge clean.
-The expected sequence is derived from the table on every run — one to the largest ordinal it
-states — so no count of rulings is written here or in the script. A duplicate's refusal names the
-ordinal and the line that stated it first, which is the form
-[#194](https://github.com/ragnor-rs/mjolnir/issues/194) settled for a key stated twice.
+because each row reads correctly on its own. ⚠️ Two sibling branches can compute the same next
+ordinal while both are open, and git catches it only where the rows are appended at the same offset.
+Rows landing at different offsets merge clean. The expected sequence is derived from the table on
+every run — one to the largest ordinal it states — so no count of rulings is written here or in the
+script. A duplicate's refusal names the ordinal and the line that stated it first, which is the form
+the refusal of a key stated twice takes.

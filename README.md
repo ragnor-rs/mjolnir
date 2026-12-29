@@ -135,12 +135,12 @@ Projects share the skills and differ only in their file; outside systems sit beh
 ```
 plugins/mjolnir/{skills,config,scripts,hooks}/   commands, schema.md, readers and ports, guards
 plugins/mjolnir-orchestration/                   the optional pipeline workflows
-docs/  design notes and measurements             tools/  this repository's own gates
+docs/  the checks and the reasons behind rules   tools/  this repository's own gates
 ```
 
 What each script and gate covers, and what it leaves alone, is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md). Design notes: [configuration](docs/configuration-surface.md),
-[builds](docs/build-surface.md), [rulings](docs/divergences-and-rulings.md), [test-first](docs/test-first-for-a-model-writer.md), [bootstrap](docs/building-itself.md).
+[builds](docs/build-surface.md), [rulings](docs/divergences-and-rulings.md), [test-first](docs/test-first-for-a-model-writer.md), [absent facets](docs/building-itself.md).
 What each role writes, and who reads it: [artifacts](docs/artifacts.md).
 
 ## Guarantees
@@ -149,11 +149,12 @@ Every rule is stated once, in [`schema.md`](plugins/mjolnir/config/schema.md); e
 
 - **No other project is named here** — [the sweep](docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project). Exceptions: placeholders in `config/examples/`,
   this repository's own slug in the install command, `.claude/mjolnir.yaml` and the documents, and cited
-  public artifacts ([measurements](docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-window-is-a-resource-the-loop-spends)). No skill or hook carries a value.
+  public artifacts ([the window's reasons](docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-window-is-a-resource-the-loop-spends)). No skill or hook carries a value.
 - **Two sessions never take the same item** — [the claim](plugins/mjolnir/config/schema/13-s10-branch-model.md#the-claim-on-a-work-item).
 - **Nothing is deferred** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred), [the gate](docs/single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred).
 - **Files keep a fixed prose width** — [the rule](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width).
-- **A file says what is true now, not how it got there** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now).
+- **A file says what is true now, not how it got there** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now),
+  and `docs/` holds no history at all — [the check](docs/single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds).
 - **A code comment is added only where somebody asked for it or a tool reads it** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it).
 - **A change corrects the documents it makes wrong** — [the rule](plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them).
 - **You are the only commit author** — [the rule](plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#authorship-is-procedure-not-configuration).

@@ -5,14 +5,16 @@
 `Adapter suites` workflow runs each one's suite with no gate entry of its own, the runner asking
 the surface which ports there are and sweeping each one's package.
 
-**It exists so that no role invokes a host client for a run.** [The one consumer](27-the-hosts-own-runs-read-by-one-consumer.md#the-hosts-own-runs-read-by-one-consumer) made the *facet* a
-single reading and the *conclusion* a single function; this port does the same for the calls. The
-tree held one call written twice — `gh pr checks <number> --watch`, in the finishing role and in
-the reviewing role — and the deploying role reaches the dispatch, the log and the conclusion
-through this port with no client of its own. The shapes are the ones
-[§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions) refuses one
-key over: a dispatch with inputs, a listing keyed on a commit, a log retrieval and a gate on a
-run are each a host kind's shape rather than a universal.
+**It exists so that no role invokes a host client for a run.** [The one
+consumer](27-the-hosts-own-runs-read-by-one-consumer.md#the-hosts-own-runs-read-by-one-consumer)
+made the *facet* a single reading and the *conclusion* a single function; this port does the same
+for the calls. Without it each role would write a host call of its own, and one call would stand in
+several roles. The finishing, reviewing and deploying roles hold no client of their own for a run,
+and the deploying role reaches the dispatch, the log and the conclusion through this port. The
+shapes are the ones [§
+2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)
+refuses one key over: a dispatch with inputs, a listing keyed on a commit, a log retrieval and a
+gate on a run are each a host kind's shape rather than a universal.
 
 **The kind is a second key inside the host block.** A port's kind set carries the word for
 *addresses nothing*, and `host.kind: none` would be a project with no code host — which `repo`,
@@ -73,8 +75,8 @@ run, in four shapes (the client's own run subcommand, a dispatch, a pull request
 endpoint behind all three) and in both spellings (a command line, and a list of quoted words as an
 interpreted carrier writes one). The client itself stays permitted, being how a pull request is
 opened, read and merged, and the green side of that narrowing is asserted: three plants that must
-stay green, verified by widening the grammar to the client alone, and one for a script a carrier
-calls, verified by widening the scope instead.
+stay green and that redden where the grammar is widened to the client alone, and one for a script a
+carrier calls, which reddens where the scope is widened instead.
 
 What it deliberately does not check:
 
@@ -87,22 +89,22 @@ What it deliberately does not check:
   step out of reach: a grammar chasing either would be reading the shell rather than the call, the
   false-positive direction this sweep may not err in.
 - **A role naming the forbidden call in order to forbid it.** That reddens, the one false positive
-  this check has, so both edited roles describe the call rather than quoting it. An exemption keyed
-  on a marker in the same line would be a hole in the shape most likely to be written by somebody
-  arguing for the call.
+  this check has, so the roles describe the call rather than quoting it. An exemption keyed on a
+  marker in the same line would be a hole in the shape most likely to be written by somebody arguing
+  for the call.
 - **Which dispatches reach a live target.** Every dispatch carries an approval here, the strict
-  reading. Narrowing it to a live target alone needs the statement of which targets are live —
-  configured and never inferred from a name — which is #13's and no facet's yet.
+  reading, and nothing here narrows it to a live target alone. Which targets are live is configured
+  and never inferred from a name.
 - **A go replayed against a byte-identical dispatch.** The workflow, the ref and the inputs are the
   whole of what either side can name, so two dispatches identical in all three are one dispatch to
   this rail, a limit § 29 states.
 - **A supersession group keyed on anything but the workflow and the commit.** The concurrency
   expression lives in the workflow file and the host publishes no *retired by* field. A supersession
   this misses reads as never-started rather than as green — the wrong remedy, and not coverage.
-- **Which of the host's two records a reader is looking at.** Measured: a run reported `completed`
-  with its conclusion set while the job behind it was still `in_progress` with none, and the pull
-  request's own check view — which reads that second record — showed the check pending for the same
-  commit at the same moment. The operation answers about the **run**, § 2's preconditions being
-  about one, and it reconciles nothing: whether a change may merge is the host's own merge state,
-  which the finishing role reads separately, so a consumer told green here and refused by the host
-  is meeting that lag rather than a disagreement.
+- **Which of the host's two records a reader is looking at.** The host can report a run `completed`
+  with its conclusion set while the job behind it is still `in_progress` with none, and the pull
+  request's own check view, which reads that second record, then shows the check pending for the
+  same commit. The operation answers about the **run**, § 2's preconditions being about one, and it
+  reconciles nothing: whether a change may merge is the host's own merge state, which the finishing
+  role reads separately, so a consumer told green here and refused by the host is meeting that lag
+  rather than a disagreement.

@@ -74,18 +74,18 @@ on a project that is correctly configured.
   the sprint and the fix version are spelled in the gate and no second project can adopt that gate
   without renaming its own fields. That is the indirection
   [`§ 4.2`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)
-  was built to keep out of the procedure, one layer up — and
+  keeps out of the procedure, one layer up — and
   [`§ 5`](../../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)
   refuses that exact pair with the field named.
 
   The absent case is not the exceptional one. A flat backlog ordered by its blockers and a tier
   plans nothing into anything, and the shipped examples carry `none` with a reason wherever the
-  tracker has nowhere to put one. This repository is itself such a project —
-  [`building-itself.md`](../building-itself.md#the-absent-facets-this-repository-depends-on)'s subject.
-  Every key answers a question above rather than a shape that seemed likely, and a ref as the
-  carrier is left off the surface.
+  tracker has nowhere to put one. Which absent cases this repository's own configuration carries is
+  [`building-itself.md`](../building-itself.md#the-absent-facets-this-repository-depends-on)'s
+  subject. Every key answers a question above rather than a shape that seemed likely, and a ref as
+  the carrier is left off the surface.
 
-**What priority needed that the other facets did not: a statement of how two items compare.** The
+**What priority needs that the other facets do not: a statement of how two items compare.** The
 others answer a question about one item — what type it is, what it is worth, which template it used.
 This one is read by a check that asks whether work ranking above an item is ahead of it, and axes
 answer that in different ways: one ranks by a list of values, and another by a single label whose
@@ -96,7 +96,7 @@ hence the refusal there rather than a check reporting itself unanswered forever 
 configured it with no axis to read.
 
 **And what it does not carry.** A gate can turn the tier into a due date through a table, which is
-the derivation [the date facet's own paragraph](01-gating-is-a-role-of-its-own.md#gating-is-a-role-of-its-own) declines to generalise.
-This repository's own axis is the other half of why the facet is a carrier rather than a rule — its
-two labels sat on the host while what they meant lived in a person's head and in one project-local
-script.
+the derivation [the date facet's own
+paragraph](01-gating-is-a-role-of-its-own.md#gating-is-a-role-of-its-own) declines to generalise.
+The other half of why the facet is a carrier rather than a rule is that an axis's labels can sit on
+the host while what they mean lives in a person's head or in one project-local script.

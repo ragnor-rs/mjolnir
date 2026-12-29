@@ -1,17 +1,15 @@
 ## The level a role runs at, and what the harness lets a plugin set
 
-**No role stated the model or the reasoning effort it ran at, so an item's body or a specification
-was composed at whatever the session happened to be on** (#622). Claude Code's default effort is
-`medium` on each of its current model families, read on 2026-12-22, one level under the `high` the
-model maker gives work where verification matters, and nothing downstream can tell what a body was
-composed at. The rule is
-[`schema.md § 57`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
+**A role that states no level composes an item's body or a specification at whatever the session
+happens to be on.** Claude Code's default effort is `medium` on each of its current model families,
+one level under the `high` the model maker gives work where verification matters, and nothing
+downstream can tell what a body was composed at. The rule is [`schema.md §
+57`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
 
-**What the harness offers, per carrier**, which is what
-[`schema.md § 57 → What applies a level`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-applies-a-level-place-by-place)
-rests on. Read on 2026-12-14 from Claude Code's documentation
-(`code.claude.com/docs/en`: `skills`, `sub-agents`, `model-config`, `hooks`, `workflows`), and
-measured the same day on Claude Code 2.1.326 where the row says so.
+**What the harness offers, per carrier**, is what [`schema.md § 57 → What applies a
+level`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-applies-a-level-place-by-place)
+rests on. The source is Claude Code's documentation (`code.claude.com/docs/en`: `skills`,
+`sub-agents`, `model-config`, `hooks`, `workflows`).
 
 | Carrier | Model | Effort | What it cannot do |
 |---|---|---|---|
@@ -24,31 +22,27 @@ measured the same day on Claude Code 2.1.326 where the row says so.
 - **Nothing sets the level of a role running in the session's own window from a project's
   configuration.** Front matter is the plugin's and not the project's, and its model half is not
   applied where one role enters the next, which is how every leg after the first is entered. So a
-  role short of its level composes in a dispatched agent, which can be given a level, and the
-  person is never asked to switch the session. The person ruled that on 2026-12-15 (#655), after
-  an ask to raise the session put the toolkit's configuration in front of the work. It is at
-  [`schema.md § 57 → What a role does`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level).
+  role short of its level composes in a dispatched agent, which can be given a level. The person is
+  never asked to switch the session, since that ask would put the toolkit's configuration in front
+  of the work. It is at [`schema.md § 57 → What a role
+  does`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level).
   The agent loses the conversation the body is composed from, so its brief carries what the
   conversation settled. A fork keeps the conversation and cannot be given a level.
-- **A dispatch on a family above the session's asks first** (#662). The drafting pass measured
-  below dispatched on the order's head with nothing asked, and the pricing and usage-credits
-  readings under *The default* below are why that dispatch can cost more and draw on another
-  budget. The person ruled on 2026-12-15 that a dispatch naming a family above the session's needs
-  their go, and that an effort raise on the session's own family does not. The question is the
-  carrier's, carries no figure and links the pricing page, at
-  [`schema.md § 57 → What a role does`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level).
-- **Reading the level back.** Measured: the shell a role's command runs in holds `CLAUDE_EFFORT`,
-  which read `medium` in a session at the default, and holds no variable for the model. The
-  documentation states the variable for hooks; that it follows a change of effort made during a
-  session was not measured. Measured: each assistant record of a session's transcript carries
-  `message.model` and an `effort` beside the message. That is not a documented format, so the
-  carrier reads a transcript carrying neither as unread. The model is otherwise the one the
-  harness tells the session it runs on, which the role hands over.
-- **The default is `opus` at `high`**, at
-  [`schema.md § 57 → The keys`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#the-keys-a-level-is-stated-with).
-  The person ruled it on 2026-12-15 (#663). It rests on these readings of 2026-12-22, each of a page
-  that covers Opus 5.6 and Sonnet 5.6, the models the `opus` and `sonnet` aliases give on the
-  Anthropic API:
+- **A dispatch on a family above the session's asks first.** The pricing and usage-credits readings
+  under *The default* below are why that dispatch can cost more and draw on another budget. An
+  effort raise on the session's own family asks nothing. The question is the carrier's, carries no
+  figure and links the pricing page, at [`schema.md § 57 → What a role
+  does`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level).
+- **Reading the level back.** The shell a role's command runs in holds `CLAUDE_EFFORT`, and holds no
+  variable for the model. The documentation states the variable for hooks; that it follows a change
+  of effort made during a session is not established. Each assistant record of a session's
+  transcript carries `message.model` and an `effort` beside the message. That is not a documented
+  format, so the carrier reads a transcript carrying neither as unread. The model is otherwise the
+  one the harness tells the session it runs on, which the role hands over.
+- **The default is `opus` at `high`**, at [`schema.md § 57 → The
+  keys`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#the-keys-a-level-is-stated-with).
+  It rests on these pages, each of which covers Opus 5.6 and Sonnet 5.6, the models the `opus` and
+  `sonnet` aliases give on the Anthropic API:
   - [Choosing a model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model):
     "Most workloads start with Claude Opus 5.6." Move to the top family only "If your evals at
     `xhigh` or `max` effort still fall short on demanding reasoning or long-horizon agentic work".
@@ -71,12 +65,11 @@ measured the same day on Claude Code 2.1.326 where the row says so.
 
   An item body is work where verification matters and edge cases are likely, and is not an agent
   session that runs for hours. Every later leg reads it, so the default judges `high` worth its cost
-  over the family's `medium` start. That is a judgement and not a measured gain. `opus` is a family
-  alias and names no version: the harness moves it as newer models of the family ship. A dispatch
-  from a session already on that family runs on the session's own version instead
-  ([Subagents](https://code.claude.com/docs/en/sub-agents), 2026-12-22).
-- **Each agent row rests on the same pages, read on 2026-12-22.** #794 set the rows of the critic,
-  the researcher, the test writer and the web reader, and #795 the planner's.
+  over the family's `medium` start. That is a judgement and not an established gain. `opus` is a
+  family alias and names no version: the harness moves it as newer models of the family ship. A
+  dispatch from a session already on that family runs on the session's own version instead
+  ([Subagents](https://code.claude.com/docs/en/sub-agents)).
+- **Each agent row rests on the same pages.**
 
   | agent | level | what the pages say |
   |---|---|---|
@@ -94,56 +87,21 @@ measured the same day on Claude Code 2.1.326 where the row says so.
 - **`strongest` is a family order and not an alias**, at
   [`schema.md § 57 → A model is named by its family`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-model-is-named-by-its-family-and-what-strongest-reads).
   The harness's `best` alias is no such order: it is documented as using "the same model as `opus`".
-  The person ruled on 2026-12-14 for an order of families, strongest first, held in the carrier:
-  `fable`, `opus`, `sonnet`, `haiku`. A project may state `strongest`, which reads the order's head.
-  A model of a family the order does not hold is unranked and never moved away from, under
-  `strongest` and under a family alias such as the default. That is what lets a newer family be used
-  with no edit. Making a newer family the head is one edit of that order.
-- **A drafting pass dispatched at the top family, measured.** On 2026-12-15, under the earlier
-  default of `strongest` at `xhigh`, the filing role ran in a session on Opus at `medium` and
-  drafted one item body in an agent dispatched on `fable` at `xhigh`. That agent used about 134k
-  tokens, 44 tool calls and 8 minutes. The draft was good. Nothing compared it with an Opus draft.
-- **A dispatch's model argument is applied to a plugin's agent.** Measured on 2026-12-14: the
-  shipped critic, dispatched with the model alias of another family than the session's and asked
-  what its own context names, named a model of that family. The dispatch took an effort argument
-  with it, and the agent's context states no effort, so whether that half was applied could not
-  be read from inside the agent. The head alias of the order is on the dispatch tool's own list
-  of models in that build.
-- **Implement's edits coded on Sonnet against Opus, measured** (#796), on 2026-12-21, Claude Code
-  2.1.326. Each of #771, #772 and #794 was coded twice in a detached tree at the parent of its
-  landing commit, from the implementation plan kept for it in the research store and its body: once
-  by `claude -p --model sonnet --effort medium`, once by `--model opus --effort medium`. That build
-  is older than the 2.1.354 Model configuration asks for with Opus 5.6 and Sonnet 5.6, so the arms
-  ran the models the two aliases gave before those. Each arm ran the 75 commands `host.checks`
-  mirrors in its tree. A check red there and green at the base was a CI red, and its output went
-  back to the same session. Then one headless reviewer on Opus at `medium`, the same for both arms
-  and holding only `Read`, `Grep` and `Glob`, listed findings with a probe each. A finding counted
-  only where its probe reproduced it (§ 45), and the counted findings went back to the session. That
-  loop ran until a review counted none, at most three passes. Tokens are the coding session's,
-  summed from the harness's usage report: total with cache reads, output alone, and the price the
-  report computes at API rates.
-
-  | item | model, effort | findings reproduced | CI reds | review passes | tokens total / output | at API rates |
-  |---|---|---|---|---|---|---|
-  | #771 | sonnet, medium | 2 | 1 | 2, clean | 8.94M / 60k | $2.55 |
-  | #771 | opus, medium | 1 | 1 | 2, clean | 12.56M / 93k | $7.19 |
-  | #772 | sonnet, medium | 4 | 3 | 3, **never clean** | 23.03M / 186k | $6.91 |
-  | #772 | opus, medium | 0 | 1 | 1, clean | 8.62M / 75k | $4.97 |
-  | #794 | sonnet, medium | 2 | 1 | 3, clean | 7.21M / 68k | $2.43 |
-  | #794 | opus, medium | 2 | 1 | 3, clean | 16.46M / 119k | $8.88 |
-  | total | sonnet | 8 | 5 | 8 | 39.18M / 314k | $11.89 |
-  | total | opus | 3 | 3 | 6 | 37.65M / 287k | $21.04 |
-
-  Sonnet cost 57% of Opus at API rates. It left 8 reproduced findings against 3, and 5 CI reds
-  against 3. One of its three items never reached a clean review. On #772 it spent more tokens
-  than Opus did, and the extra went on rework. **No gain for the lower level was measured, so no
-  default changes**: implement's edits stay `inherit` where a project states nothing, and a project
-  that wants the saving states `part: edits` and takes the rework this table shows. Not
-  established: four of the 75 checks need an open pull request and read red at every base, so a
-  red in those was invisible; the reviewer was one headless reader rather than the reviewing
-  role's dispatched critic; and three items are too few to separate the models on any one count.
+  The order is of families, strongest first, held in the carrier: `fable`, `opus`, `sonnet`,
+  `haiku`. A project may state `strongest`, which reads the order's head. A model of a family the
+  order does not hold is unranked and never moved away from, under `strongest` and under a family
+  alias such as the default. That is what lets a newer family be used with no edit. Making a newer
+  family the head is one edit of that order.
+- **A dispatch's model argument is applied to a plugin's agent**, over the session's own family. The
+  dispatch takes an effort argument with it, and the agent's context states no effort, so whether
+  that half is applied cannot be read from inside the agent. The head alias of the order is on the
+  dispatch tool's own list of models.
+- **Implement's edits stay `inherit` where a project states nothing.** A lower family costs less at
+  API rates for the same edits, and it leaves more defects for the review and more red checks. The
+  rework can take more tokens than the higher family spends on the item, so no gain for the lower
+  level is established. A project that wants the saving states `part: edits` and takes that rework.
 - **A change's radius moves the planner, the critic and the number of critics, and is off until a
-  project turns it on** (#913), at
+  project turns it on**, at
   [`schema.md § 57 → A level follows what the change can break`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break).
   - The touched areas and what names a file are read, and the lines changed are not:
     [GitLab's review guidelines](https://docs.gitlab.com/development/code_review/) choose reviewers
@@ -151,23 +109,17 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   - A signal that could not be read takes at least the medium reading, as
     [test impact analysis in Azure Pipelines](https://learn.microsoft.com/en-us/azure/devops/pipelines/test/test-impact-analysis?view=azure-devops)
     runs every test where it cannot reason about a file.
-  - The planner alone moves down. It spent 80% of what subagents sent over 2026-12-21 to 2026-12-24
-    in this repository, and the critic 12%. A critic lowered on a small change would save little and
-    take from the one read the change gets.
+  - The planner alone moves down, because it spends most of what the subagents do. A critic lowered
+    on a small change would save little and take from the one read the change gets.
   - Dependents are counted by name in the tracked files, so a file reached another way, through a
     registry or a generated import, reads smaller than it is. `guarded` is what covers it.
-  - This repository states higher thresholds than the defaults. Read on 2026-12-25 over its last 30
-    landed changes, the defaults made 27 of the 30 diffs large, since most changes touch a script
-    many other files name, and nearly every change would have been charged a second critic. The
-    values it states made 14 large, 15 medium and 1 small. Read over the text of the issues those
-    changes closed, which is what sets the planner's effort, 8 were large, 11 medium and 7 small,
-    with 4 changes naming no issue that could be read.
-  - Whether it costs less with no more rework is not measured yet. The before figures are on the
-    item.
-- **Not measured:** a dispatch's effort as the agent ran it; several effort levels against each
-  other on Opus 5.6 or Sonnet 5.6 for any of the six defaults, which the effort page asks each user
-  to test; a body drafted at `opus` and `high` against one drafted on the top family; the question
-  before a dispatch on a higher family put in a live session, and an answer handed back across its
-  later dispatches; and anything on claude.ai or Cowork. The carrier's suite holds each case against
-  planted configurations and transcripts, at
-  [`schema.md § 57 → The carrier`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-the-levels-carrier-holds).
+  - This repository states higher thresholds than the defaults. Most of its changes touch a script
+    many other files name, so the defaults would read nearly every change as large and charge it a
+    second critic.
+  - Whether it costs less with no more rework is not established.
+- **The defaults are judgements read from that guidance, and no comparison stands behind them**: not
+  of one effort level with another on Opus 5.6 or Sonnet 5.6, which the effort page asks each user
+  to test, and not of a body drafted at `opus` and `high` with one drafted on the top family. How a
+  level behaves on claude.ai or Cowork is not established. The carrier's suite holds each case
+  against planted configurations and transcripts, at [`schema.md § 57 → The
+  carrier`](../../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-the-levels-carrier-holds).

@@ -11,7 +11,8 @@ name: No audit trail
 on:
   # ⚠️ The rule's own carve-out is that existing artifacts stand as they are, so the check reads
   # the lines a change **adds**, against the merge base. A push carries none, so there the run
-  # takes the planted cases alone: they are this check's suite, and a release rests on them (§ 56).
+  # takes the planted cases, which a release rests on (§ 56), and the documents under docs/, which
+  # are read whole on both events.
   pull_request:
   push:
     branches: [main, "release/*"]
@@ -48,5 +49,5 @@ jobs:
       # and § 2 rules that it must be: the mapping from a run to the command it mirrors is
       # configured and never inferred. The workflow *name* above is held mechanically, by the
       # `Host checks drift` run.
-      - name: Assert the check can fail and can pass, then hold the lines this change adds
+      - name: Assert the check can fail and can pass, then hold the lines this change adds and the documents
         run: python3 tools/check_no_audit_trail.py --self-test

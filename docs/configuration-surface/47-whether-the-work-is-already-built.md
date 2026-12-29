@@ -1,10 +1,9 @@
-## Whether the work is already built, a step three roles skipped
+## Whether the work is already built
 
-The filing role searched the tracker and never the code, and the starting and implementing roles
-took an item's statement as still true. Two cases follow: an item whose work landed under another
-item is started and built again, and a closed duplicate whose work was never built receives every
-new request for that work, so the work drops out of every list. The gap was found by reading the
-role texts, and nothing there was run.
+A search of the tracker says nothing about the code, and an item's statement can have stopped being
+true. Two cases follow where no role reads the code: an item whose work landed under another item is
+started and built again, and a closed duplicate whose work was never built receives every new
+request for that work, so the work drops out of every list.
 
 - **Where the step runs is the project's choice, and running nowhere is the default**, at
   [`schema.md § 42 → The three points`](../../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#the-three-points-and-what-each-one-reads).

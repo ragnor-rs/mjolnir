@@ -1,12 +1,13 @@
 ## An item's end-to-end scenarios, run before its change is opened
 
-**A scenario first ran in the review, on a change that was already open** (#870), so a broken
-feature reached a pull request before anyone exercised it. The rule is
-[`schema.md § 31 → The end-to-end scenarios a change runs before it is opened`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened).
+**A scenario that first runs in the review runs on a change that is already open**, so a broken
+feature reaches a pull request before anyone has exercised it. The rule is [`schema.md § 31 → The
+end-to-end scenarios a change runs before it is
+opened`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened).
 
-- **`test_tiers.remote_end_to_end` is one setting, `false` where unset.** The person ruled it on
-  2026-12-22: the scenarios run locally and block the pull request where one fails, and may run
-  remotely only where a project turns that on.
+- **`test_tiers.remote_end_to_end` is one setting, `false` where unset.** The scenarios run locally
+  and block the pull request where one fails, and may run remotely only where a project turns that
+  on.
 - **`starts_copy` is a second key, on the suite.** `try_it.target` already names what starts a copy
   from a tree. A suite whose own command starts the system has no such target, and without a key
   saying so it reads the same as a suite nobody can run.
@@ -24,6 +25,3 @@ feature reached a pull request before anyone exercised it. The rule is
   would run nothing more, so every scenario runs.
 - **A no to the wider run opens the change and never merges it by itself.** The person can decline a
   cost, and what they declined was not tested, so the merge stays theirs.
-
-**Measured** on the carrier's own suite only, in repositories it builds and against a planted host.
-This repository has no end-to-end suite, so no live run was taken.

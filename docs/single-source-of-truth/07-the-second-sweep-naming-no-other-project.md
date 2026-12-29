@@ -52,18 +52,18 @@
   inherit it — they read `code()` regions too, so an absolute path in a sentence is not read.
 - **A *relative* directory name written into a role.** The three arms above reach a directory
   reaching a command by a change of directory, by a flag, or absolutely; what none of them reaches
-  is a package root written bare, as a positional argument or in prose —
-  [schema § 1](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root) makes that
-  directory a configured fact, so a role naming one has copied a project's own. This is a shape
+  is a package root written bare, as a positional argument or in prose — [schema §
+  1](../../plugins/mjolnir/config/schema/04-s1-roots.md#a-command-root-is-not-a-code-root) makes
+  that directory a configured fact, so a role naming one has copied a project's own. This is a shape
   collision: a role legitimately cites `.claude/mjolnir.yaml` and a skill's own path, and a
   configured path and a foreign package root are one shape. Flagging every path-shaped token in a
-  code region that this repository does not track found **eighteen** instances in the live
-  carriers and not one of them a directory: surface citations written as code spans
-  (`config/schema.md § 1`), slash-command names, two of the code host's own API path segments,
-  and two prose fractions. So what is held is the half with a stable form: a command root's
-  *name* is a value of the project's own, so check 8 reddens on one written into a carrier, with a
-  plant that states the root in the configuration and names it in a role. A directory nobody
-  configured, written straight into a role, is a reviewer's catch.
+  code region that this repository does not track finds no directory in the shipped carriers and
+  flags what is legitimate there: surface citations written as code spans (`config/schema.md § 1`),
+  slash-command names, the code host's own API path segments, and prose fractions. So what is held
+  is the half with a stable form: a command root's *name* is a value of the project's own, so check
+  8 reddens on one written into a carrier, with a plant that states the root in the configuration
+  and names it in a role. A directory nobody configured, written straight into a role, is a
+  reviewer's catch.
 - **This project's own slug, anywhere at all.** The second exception derives it and, unlike the
   third, scopes it to nothing. So a carrier may name this repository's host, backlog and item
   numbers while the sweep stays green, which the README's own convention does not permit: it
@@ -71,25 +71,24 @@
 - **A bare all-caps value inside an example configuration**, per [the first exception](06-the-second-sweep-naming-no-other-project.md#the-exceptions-encoded-rather-than-assumed) — an
   example whose status words are upper-case. The alternative drops `OWNER/REPO` and `KEY` out of
   the placeholder set.
-- **A project value spelled like something the surface publishes.** The subtraction is by the
-  value and not by the key it sits under, so a project that names a status `merged`, or a label
-  `field`, may have a role say it. The narrower reading — subtract a published value only under
-  the key that publishes it — is not available: the surface shows several keys in fences that
-  open at an indent, so `statuses[].writer` and a bare `writer:` are one statement read at two
-  paths, and keying the subtraction to the path reddens `procedure` three times across two
-  shipped carriers.
+- **A project value spelled like something the surface publishes.** The subtraction is by the value
+  and not by the key it sits under, so a project that names a status `merged`, or a label `field`,
+  may have a role say it. The narrower reading — subtract a published value only under the key that
+  publishes it — is not available: the surface shows several keys in fences that open at an indent,
+  so `statuses[].writer` and a bare `writer:` are one statement read at two paths, and keying the
+  subtraction to the path reddens `procedure` in shipped carriers.
 - **A list a project states that the surface happens to illustrate with the same members.** A
   type vocabulary is forbidden by the subset test the moment it carries one word the surface
   does not — `[bug, feature, chore]` is caught by `chore` — so what passes is a project whose
   list is exactly the surface's illustration, `[bug, feature, task]` and nothing else. The
   alternative forbids `sessions` and `commits` in the day-log skill, which name the stream
   vocabulary § 9 publishes and must.
-- **A value written as a key of a JSON carrier.** In JSON a key is quoted by construction, so
-  rule 2's whole-quoted-string reading takes in every key of a hook carrier: `"hooks"` is the
-  harness's own schema word three times over in this repository's own hook file, and this project
-  happens to classify work with a label of that spelling. The exemption is scoped to `.json` by
-  extension — a quoted key in a script is a dict literal's, where the value beside it is the
-  thing worth sweeping — and a configured value as a JSON *value* is a planted violation.
+- **A value written as a key of a JSON carrier.** In JSON a key is quoted by construction, so rule
+  2's whole-quoted-string reading takes in every key of a hook carrier: `"hooks"` is the harness's
+  own schema word in this repository's own hook file, and this project happens to classify work with
+  a label of that spelling. The exemption is scoped to `.json` by extension — a quoted key in a
+  script is a dict literal's, where the value beside it is the thing worth sweeping — and a
+  configured value as a JSON *value* is a planted violation.
 - **A configured value a carrier's prose merely contains.** Rule 2 is unchanged by the derivation
   reaching further: a label named in a sentence rather than in a span is not read — `decision` is
   one of this project's own labels and an ordinary English word the shipped roles use often, and
@@ -99,13 +98,11 @@
   dropping it makes the role it classifies read as a role that does not exist. The
   key is exempt, not the file and not the value beside it, and the exemption is asserted to stay
   green while disabling it reddens.
-- **Most carrier roots are empty, and the run still exits 0.** The shapes that match a file are
-  the skills root and the hooks root; the hooks that enforce the *loop* are
-  [#16](https://github.com/ragnor-rs/mjolnir/issues/16), and the command carrier belongs to
-  whichever project migrates with one. The run prints how many shapes swept nothing and **does
-  not** fail on them, because a shape for a carrier kind this repository has not adopted is not a
-  defect. Check 4 fails if the strict set empties altogether, and check 5 fails on a carrier
-  sitting outside every shape.
+- **Most carrier roots are empty, and the run still exits 0.** The shapes that match a file are the
+  plugin's skills, hooks and agents roots, and the command carrier belongs to whichever project
+  migrates with one. The run prints how many shapes swept nothing and **does not** fail on them,
+  because a shape for a carrier kind this repository has not adopted is not a defect. Check 4 fails
+  if the strict set empties altogether, and check 5 fails on a carrier sitting outside every shape.
 - **A dependency described in words, and one tracker's link type spelled as an ordinary noun.**
   Check 13's list is closed like check 7's and errs the same way: it holds the spellings whose
   *shape* is decidable, plus a wording held only where it is the whole of a code span, which is

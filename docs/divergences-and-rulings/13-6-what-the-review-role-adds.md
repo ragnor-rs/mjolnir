@@ -22,7 +22,7 @@ unconditional ask that reads no record and that no review can silence. The rulin
 shows that enforcement reading nothing leaves the asking to procedure. The reviewing role records
 how deeply it read whether or not a hook is installed, and says which of the two situations it was
 in; the one question a person answers is the merge ask, which the finishing role puts and the guard
-reads, and what refuses an act on the strength of that record is #16's.
+reads. What refuses an act on the strength of that record is schema § 7's.
 
 **What a review is easily missing:**
 
@@ -30,36 +30,33 @@ reads, and what refuses an act on the strength of that record is #16's.
 |---|---|
 | **The hand-over** — instructions somebody can follow, each item an act and an observation, with what is already known and which checkout a service is bound to | A summary of what would have been checked, handed to someone starting cold |
 | **A document the change contradicts and does not update** is a finding against that change | A change landing against a stated behaviour nothing records any more |
-| **The inspection is disclosed rather than assumed** — what the reviewing pass read, and did not, is recorded and carried into the one ask that licenses the merge | Merging unasked, and holding a change nobody intends to look at — the same failure in two directions. Asking *is anyone going to look* is retired: the disclosure is what the person is owed, and the merge ask is where they answer |
+| **The inspection is disclosed rather than assumed** — what the reviewing pass read, and did not, is recorded and carried into the one ask that licenses the merge | Merging unasked, and holding a change nobody intends to look at — the same failure in two directions. The question *is anyone going to look* is not asked: the disclosure is what the person is owed, and the merge ask is where they answer |
 | **An empty check list has causes worth telling apart** | Absence of signal read as green. [schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host) bars the *conclusion* and enumerates different causes, so a workflow configured to skip an uninspected change is in neither it nor the role |
-| **A local run of a command the host already ran adds nothing**, and its complement: a check no workflow mirrors is the one that *must* run locally. The first is also enforced in a hook, which only lets the second through. One exception, decided 2026-12-22: the tests a change affects run locally, because they have to be green before a change exists for the host to run ([`schema.md § 31`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)). Since 2026-12-25 a run before the push is not that repetition: the host has run nothing yet, and what fails here never reaches the person as a failed run ([ruling 101](10-4-the-rulings-part-7.md#101-whether-the-checks-a-push-starts-run-on-the-sessions-machine-first)) | Either a shared machine spent twice for one answer, or a tier nothing ever runs |
+| **A local run of a command the host already ran adds nothing**, and its complement: a check no workflow mirrors is the one that *must* run locally. The first is also enforced in a hook, which only lets the second through. One exception: the tests a change affects run locally, because they have to be green before a change exists for the host to run ([`schema.md § 31`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)). A run before the push is not that repetition: the host has run nothing yet, and what fails here never reaches the person as a failed run ([ruling 101](10-4-the-rulings-part-7.md#101-whether-the-checks-a-push-starts-run-on-the-sessions-machine-first)) | Either a shared machine spent twice for one answer, or a tier nothing ever runs |
 
-**Measurements this repository contributed**, each from reviewing its own changes. A force push is
-forbidden; what these add is why an amend is refused and why the second commit costs nothing.
+**What a review of a change has to hold to**, each with what goes wrong otherwise.
 
-- **A latent defect scores as a non-defect.** Reviewing a change that *was* a gate, every
-  independent scorer reproduced a real defect and every one returned the same middling confidence,
-  for the same stated reason: verified, will be hit, but the tree is green today. Applied
-  mechanically, the confidence cut would have reported *no issues found* on a new file carrying
-  fourteen reproduced defects. So *real* and *firing* are separated and both reported, and a
-  reproduction is the score, which removes the confidence number from the decision. The scorer
-  count rests on a session record and is not written here; the fourteen is on the change itself.
-- **A probing reviewer needs an isolated copy.** Parallel verifiers told to probe in memory planted
-  files into the live tree, whose branch is another session's claim. Naming the mechanism is what
-  worked; *in memory or a scratch copy* was not enough.
-- **A reviewer reads the head the host reports**, never the sha the session remembers: readers given
-  a branch's first commit reported an already-retracted claim as live text.
-- **A fix after the push is a second commit.** An amend and a force push is refused as destructive,
-  and the second commit is the better record anyway.
-- **A local check reads the working tree, which is not what a commit takes.** Edits a merge had
-  staged, verified green by every local check and then edited again, were left out of the commit —
-  so the gates had answered about a tree that never landed, and the pushed change carried a
-  duplicate key its own reader resolves in silence. It is
-  [schema § 10](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s wrong-tree
-  rule one level down, and the measurement is this role's own reconciliation.
-- **Convergence is evidence about a finding, not about its reasoning.** Three of five independent
-  readers agreed on one that was false; what their agreement established was that the surrounding
-  prose did not say what each clause referred to.
+- **A latent defect is still a defect.** Independent scorers of a real defect that nothing hits yet
+  return a middling confidence for one reason: verified, will be hit, but the tree is green today.
+  Applied mechanically, a confidence cut then reports *no issues found* on a file full of
+  reproduced defects. So *real* and *firing* are separated and both reported, and a reproduction is
+  the score, which removes the confidence number from the decision.
+- **A probing reviewer needs an isolated copy.** Parallel verifiers told only to probe *in memory or
+  a scratch copy* can plant files into the live tree, whose branch is another session's claim, so
+  the instruction names the mechanism.
+- **A reviewer reads the head the host reports**, never the sha the session remembers: a reader
+  given a branch's first commit reports a retracted claim as live text.
+- **A fix after the push is a second commit.** An amend needs a force push, which is refused as
+  destructive, and the second commit is the better record anyway.
+- **A local check reads the working tree, which is not what a commit takes.** Edits a merge staged,
+  verified green by every local check and then edited again, are left out of the commit — so the
+  gates answer about a tree that never lands, and the pushed change can carry a defect its own
+  reader resolves in silence. It is
+  [schema § 10](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s
+  wrong-tree rule one level down.
+- **Convergence is evidence about a finding, not about its reasoning.** Several independent readers
+  can agree on one that is false; what their agreement establishes is that the surrounding prose
+  does not say what each clause refers to.
 - **A delegated reviewing carrier inherits none of the delegating role's context**, so every
   requirement a role places on a finding travels *in* the delegation rather than beside it.
 

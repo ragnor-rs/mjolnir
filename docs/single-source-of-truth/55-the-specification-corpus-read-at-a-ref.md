@@ -7,9 +7,9 @@ reads a ref: which copy of a project's specification governs an item is the copy
 `plugins/mjolnir/scripts/spec_corpus.py` is the one implementation, and the globs, the part read
 whole and the grouping the ref is named after are a project's configuration.
 
-One run, not two: `spec_corpus` is `none` on this repository, so there is no corpus here for a
-second run to read. What `Spec corpus` holds is each outcome against repositories the suite builds —
-a branch per version, a dirty tree on a third branch, and a single-branch clone:
+One run, not two: no run reads this repository's own corpus, which `spec_corpus` in
+`.claude/mjolnir.yaml` states. What `Spec corpus` holds is each outcome against repositories the
+suite builds — a branch per version, a dirty tree on a third branch, and a single-branch clone:
 | Name | Check | Kind |
 |---|---|---|
 | the copy read is the version's own | the ref composed from the grouping's prefix, and the text read at it | computed |
@@ -49,6 +49,7 @@ case`](../../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-w
 - **A version nobody has fetched.** The read opens objects out of the clone, so the third outcome
   is reported with the one command that would fetch it rather than fetched — a fetch being the
   role's call and not the carrier's.
-- **Whether this repository's own corpus is read.** There is none: the facet here is `none`, so
-  every arm above runs against a fixture and none of them has ever run over a real project's
-  specification — a gap [the documents pair](53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks) does not have.
+- **Whether this repository's own corpus is read.** Every arm above runs against a fixture and none
+  of them over a real project's specification — a gap [the documents
+  pair](53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks)
+  does not have.

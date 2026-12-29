@@ -11,15 +11,14 @@ answers into a configuration the reader then refuses.
 
 The shared reader skips a `- key:` line, an entry not being a key, so the first key of every list
 entry the surface shows — the workflow a check names, the tier a test tier is, the command a local
-check runs, and six more — is invisible to a walk taken off its key inventory. The step reads those
+check runs, among others — is invisible to a walk taken off its key inventory. The step reads those
 in one pass with the ordinary keys: document order is what the questions are put in, and two walks
 concatenated would ask which command a check mirrors before asking whether the project has any
 checks at all.
 
-A facet added to the surface after the step shipped reddens the coverage arm until a question
-reaches it, which is the facet-added arm. Its plant goes into a copy of the surface, never into the
-file: version control's own checkout of the file cannot tell the break from any other uncommitted
-edit to it.
+A facet added to the surface reddens the coverage arm until a question reaches it, which is the
+facet-added arm. Its plant goes into a copy of the surface, never into the file: version control's
+own checkout of the file cannot tell the break from any other uncommitted edit to it.
 
 **What else it holds**: every question carrying what the surface states about its key and nothing
 the step decided — the alternation as a menu, the requiredness, the condition, the default, the

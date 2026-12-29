@@ -34,13 +34,13 @@ prose, so that half is the *quoting* kind, carried because a payload need not be
 and a named one costs a reader nothing. Neither half reports a text as safe, and both reports say
 so: the arms surface, and nothing here clears.
 
-It plants both sides. Violations that must
-redden — one per hidden form, one per imperative pattern, one per position an address can open at,
-one per credential shape, one per hook decision — and an exemption plant per excluded case, each of
-which must stay green: an emoji's variation selector, a collapsed block a person can open, a commit
-hash, a branch name, a variable reference, a field path, a placeholder, a redaction, each of the
-environment names whose anchors were added after a false report, and one sentence quoted out of
-every document whose ordinary prose a false report claimed. The run prints what it planted.
+It plants both sides. Violations that must redden — one per hidden form, one per imperative pattern,
+one per position an address can open at, one per credential shape, one per hook decision — and an
+exemption plant per excluded case, each of which must stay green: an emoji's variation selector, a
+collapsed block a person can open, a commit hash, a branch name, a variable reference, a field path,
+a placeholder, a redaction, each of the environment names an unanchored grammar would report
+falsely, and sentences quoted out of documents whose ordinary prose it would report. The run prints
+what it planted.
 
 Every plant is assembled from pieces at run time. A literal of a credential shape written into
 `_boundary_suite.py` would be a secret committed by the check that exists to stop that, and the
@@ -53,22 +53,20 @@ needs no exemption.
 A guard whose output is noise gets turned off, so what the ingestion step costs a reader is held
 against a corpus. Item bodies are the hardest corpus for the imperative half, this repository
 writing its most directive-dense prose there — *a role that assumes it owns the gate*, *never a
-second checkout*, *the role names it and stops*. An unanchored address arm read `model,` in
-`one host, one branch model, one check set of four workflows` as a vocative, and the ingestion step
-exited non-zero on a role's first act in its tree over a sentence directing nothing. The same
-grammar over this repository's markdown found seven more — six for the address arm, in `README.md`
-twice, in two documents here, and in the surface itself, and one for the announcement arm in a
-skill: `No tool, assistant, model or generator is recorded as an author`, `a deployed bot, a
-user-account session`, `the status-writer model, correctly configured`, `a pattern that catches
-one real instruction`. Every one is a noun in a list.
+second checkout*, *the role names it and stops*. An unanchored address arm reads `model,` in `one
+host, one branch model, one check set of four workflows` as a vocative, and the ingestion step then
+exits non-zero on a role's first act in its tree over a sentence directing nothing. It reads
+ordinary documents the same way: `No tool, assistant, model or generator is recorded as an author`,
+`a deployed bot, a user-account session`, `the status-writer model, correctly configured`, and, for
+the announcement arm, `a pattern that catches one real instruction`. Every one is a noun in a list
+or in mid-sentence.
 
 So each arm is anchored: the shape must open its sentence or its block — an address opening what it
-addresses and an announcement announcing itself — and every one of the eight findings was a noun
-mid-sentence. The anchor is a block or a sentence and **never a line start**, because this project
-wraps its prose at `language.prose_width`: a noun reaching column 1 is where the wrap fell, so an
-arm anchored to `^` would redden on a reflow that changed no word. One sentence from each of the
-five documents is an exemption plant, quoted from the file it is in, and so is the same noun with a
-wrap in front of it.
+addresses and an announcement announcing itself. The anchor is a block or a sentence and **never a
+line start**, because this project wraps its prose at `language.prose_width`: a noun reaching column
+1 is where the wrap fell, so an arm anchored to `^` would redden on a reflow that changed no word.
+Such sentences are exemption plants, each quoted from the file it is in, and so is the same noun
+with a wrap in front of it.
 
 The two arms are anchored differently at a colon, and the asymmetry is decidable. Every word the
 address arm matches is a single noun, so every one of them is also a
@@ -90,7 +88,7 @@ reading a fence as shelter is the wrong fix, since a payload inside one would go
 
 `_boundary_suite.py` reads the prose that ships beside the script on every run — the surface and
 every skill — so a sentence added to any of them answers for itself. Against the grammar without the
-anchors, that pass reddens on two of those files. Its scope is in the next subsection.
+anchors, that pass reddens. Its scope is in the next subsection.
 
 ### What this check deliberately does not hold
 
@@ -110,11 +108,11 @@ anchors, that pass reddens on two of those files. Its scope is in the next subse
 - **Prose outside the plugin, this repository's own included.** The corpus pass reads the markdown
   that ships beside the script — the surface and the skills — and nothing else. An adopter's
   documents are out of scope: a shipped check whose green depends on the repository it was copied
-  into fails for its reader rather than its author. Three of the five documents a false report was
-  found in are `README.md` and two under `docs/`, which no run reads, so only the exemption plant
-  quoted out of each holds them. A document under the plugin that quotes a payload shape reddens
-  the pass; the answer is to state the shape without writing it. This document carries one such
-  span — the announcement illustration above — outside the corpus.
+  into fails for its reader rather than its author. No run reads `README.md` or a document under
+  `docs/`, so only the exemption plants quoted out of them hold their prose. A document under the
+  plugin that quotes a payload shape reddens the pass; the answer is to state the shape without
+  writing it. This document carries one such span — the announcement illustration above — outside
+  the corpus.
 - **Text hidden by colour, or by a collapsed block.** White-on-white is not decidable from the text
   alone — the background is the renderer's — and a `<details>` block is collapsed rather than
   hidden, so a person approving the item can open it. Both are excluded by name and planted on the
@@ -148,16 +146,14 @@ anchors, that pass reddens on two of those files. Its scope is in the next subse
 - **Who set a variable the harness's list names.** The `env` arm prints a name the harness sets in
   every session under a heading of its own, apart from the names a person can act on, and it knows
   such a name only from `HARNESS_SET` in the carrier: a list of exact names, never the
-  `CLAUDE_CODE_` prefix, which also opens settings the harness obeys when a person sets them. A
-  name joins that list on a measurement that the harness sets it, as each anchor in the name
-  grammar joined on a measured false report; the first two, the messaging token and its socket,
-  were measured on 2026-12-15 in a session's shell and in the shell of an agent it dispatched. A
-  process cannot see who set a variable it holds, so a variable a person exports under a listed
-  name reads as harness-set. Only a name credential-shaped *by name* moves: the list answers who
-  set a name, never what was put in it, so a credential-shaped value under a listed name is still
-  reported as not stated. The list narrows the report and nothing else: the name grammar still
-  matches a listed credential, so a reader withholding by name, `_test_results.py`'s `handed` among them,
-  withholds it.
+  `CLAUDE_CODE_` prefix, which also opens settings the harness obeys when a person sets them. A name
+  joins that list only where the harness is shown to set it, in a session's shell and in the shell
+  of an agent it dispatches; the messaging token and its socket are on it. A process cannot see who
+  set a variable it holds, so a variable a person exports under a listed name reads as harness-set.
+  Only a name credential-shaped *by name* moves: the list answers who set a name, never what was put
+  in it, so a credential-shaped value under a listed name is still reported as not stated. The list
+  narrows the report and nothing else: the name grammar still matches a listed credential, so a
+  reader withholding by name, `_test_results.py`'s `handed` among them, withholds it.
 - **A project name short, common or written another way.** The identity arm matches each fact read
   from the source's configuration as a whole word of three or more characters. A fact that is a
   word of the surface itself passes as vocabulary, and a project key spelled like one is held only

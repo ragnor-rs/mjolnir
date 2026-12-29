@@ -1,13 +1,13 @@
-## The sources, and what each one measured on
+## The sources, and the work each one studied
 
 Every row names which writer it was taken on and what kind of work. Rows are grouped by writer and
 ordered oldest first within each group.
 
 ### Human writers
 
-| Source | Work it measured on | What it claims |
+| Source | Work it studied | What it claims |
 |---|---|---|
-| Beck, *Test-Driven Development: By Example* (2002) | No measurement — a human practitioner's argument about human practitioners | The test is the first client of the interface, so writing it first exposes a bad one. This is the design claim the proposal rests on |
+| Beck, *Test-Driven Development: By Example* (2002) | No measurement — a human practitioner's argument about human practitioners | The test is the first client of the interface, so writing it first exposes a bad one. This is the design claim a test-first rule rests on |
 | Erdogmus, Morisio & Torchiano, *On the Effectiveness of the Test-First Approach to Programming*, IEEE TSE 31(3):226–237 (2005) | Undergraduate students, a small greenfield task | Test-first students wrote more tests, and writing more tests correlated with productivity. Quality showed no significant difference between the groups; minimum quality rose with test count **independently of the strategy** |
 | Nagappan, Maximilien, Bhat & Williams, *Realizing quality improvement through test driven development*, Empirical Software Engineering 13(3):289–302 (2008) | Professional teams on shipping products — three at one vendor, one at another | Defect density dropped 40% for one team and 60–90% for the others against comparable non-adopting teams, with a subjectively reported 15–35% increase in initial development time. Teams chose adoption themselves and were compared post hoc, so self-selection is uncontrolled |
 | Rafique & Mišić, *The Effects of Test-Driven Development on External Quality and Productivity: A Meta-Analysis*, IEEE TSE 39(6):835–856 (2013) | Human writers across 27 pooled studies, academic and industrial. The work differs by study and is not one task: the meta-analysis treats task **size** as a moderator and reports a positive correlation between it and the quality gain | A small positive effect on quality and little to no discernible effect on productivity. The standardized effect is Hedges' *g* rather than a correlation, and it is small: about 0.11 for quality, with a confidence interval spanning zero. Both the quality gain and the productivity loss were larger in industrial studies, and the productivity drop was larger where the two groups' test effort differed most |
@@ -16,7 +16,7 @@ ordered oldest first within each group.
 
 ### Model writers
 
-| Source | Work it measured on | What it claims |
+| Source | Work it studied | What it claims |
 |---|---|---|
 | Lahiri *et al.*, *Interactive Code Generation via Test-Driven User-Intent Formalization*, arXiv:2208.05950; and Fakhoury, Naik, Sakkas, Chakraborty & Lahiri, *LLM-Based Test-Driven Interactive Code Generation: User Study and Empirical Evaluation*, IEEE TSE 50(9):2254–2268 (2024), preprint arXiv:2404.10100 | A model proposing tests, the proposal accepted or rejected, and code then generated against what survived; function-level benchmarks, several model families. **At scale the accepting is a high-fidelity *simulated* user**, derived from a reference solution by the papers' own statement, because a human in the loop does not scale to the benchmark. The only arm with real people is a 15-programmer study | Under the simulated user, one validation query took pass@1 from 48.39% to 70.49% on one benchmark and five took it to 85.48%, and a test consistent with the simulated intent was reached within an average of **1.69 queries** for 90.40% of examples. With real people, participants reached 84% correctness against 40% for the control assistant (p = 0.001) |
 | Alshahwan *et al.*, *Automated Unit Test Improvement using Large Language Models at Meta*, arXiv:2402.09171, FSE Companion (2024) | Model-written tests added to an existing industrial codebase, mechanically filtered, then human-reviewed | Of generated cases, 75% built, 57% passed reliably and 25% raised coverage; **73% of what survived the filters was accepted by engineers for production**, which is the deployment's own headline across its three events. The filters exist because most generated cases clear none of the bars |

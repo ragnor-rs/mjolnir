@@ -7,17 +7,17 @@ more than one document, as
 [`schema.md § 36`](../../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 requires of any such count.
 
-### The admission question, which had to be answered before any of it was built
+### The admission question, and why the answer is a facet
 
-The closed list at [`schema.md § The loop`](../../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) admits
+The closed list at
+[`schema.md § The loop`](../../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) admits
 **roles** and says nothing about a facet, as
 [`schema.md § 36`](../../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
-states. Five sections already carry per-project facts whose only consumer is a check or a hook, and
+states. Other sections already carry per-project facts whose only consumer is a check or a hook, and
 none is on that list, so
 [`schema.md § 38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)
-is carried on § 34's reason: the per-project values arrive already written as data. The item's
-framing as a role is refused rather than honoured: nothing is added to the loop, no `carriers` key
-answers for this, and no role enters it.
+is carried on § 34's reason: the per-project values arrive already written as data. It is not a
+role: nothing is added to the loop, no `carriers` key answers for this, and no role enters it.
 
 ### One root is false for a set whose members are addressed by name
 
@@ -29,36 +29,35 @@ states a list of entry points. No count is written for it, since it is the lengt
 directory and changes with the loop. A project that states every document an entry point has turned
 the check off and can read that off its own configuration.
 
-### The first real run reported a correct document as broken
+### A correct document a naive check reports as broken
 
-The check's first pass over this repository's documents produced one failure, and the assertion was
-what was wrong — the reading
+A failure can come from the assertion and not from the document — the reading
 [`schema.md § 38 → What a red says`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#what-a-red-says-and-what-stays-in-a-projects-own-script)
-exists to force. A cell carrying `` `high \| medium \| low` `` was reported as a row with two cells
-too many: the pipes are escaped, the document renders as written, and the count was of the raw
-character. A pipe after a literal doubled backslash *is* a delimiter, which a look-back
-implementation gets wrong and a consuming one gets right.
+exists to force. A cell carrying `` `high \| medium \| low` `` reads as a row with two cells too
+many to a check that counts the raw character: the pipes are escaped, and the document renders as
+written. A pipe after a literal doubled backslash *is* a delimiter, which a look-back implementation
+gets wrong and a consuming one gets right.
 
-### Three plants that certified nothing, each found by disabling the mechanism
+### Plants that certify nothing, and how disabling the mechanism shows them
 
-Every arm was verified by breaking the thing it names and watching the suite redden —
+An arm is verified by breaking the thing it names and watching the suite redden —
 [`schema.md § 38 → Every check carries a violation`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#every-check-carries-a-violation-it-reddens-on)
-states. Three plants did not survive it:
+states. Three forms of plant do not survive that:
 
-| the plant | why it certified nothing |
+| the plant | why it certifies nothing |
 |---|---|
-| a fence delimiter shown inside another fence | the block held only the two delimiters, so with the matching rule disabled the outer fence closed early, the inner one opened and closed, and nothing was left for any check to see. It now carries a ragged table, which is what the matching rule decides |
+| a fence delimiter shown inside another fence | where the block holds only the two delimiters, the outer fence closes early with the matching rule disabled, the inner one opens and closes, and nothing is left for any check to see. The plant carries a ragged table instead, which is what the matching rule decides |
 | a tilde fence that closes | the same shape: inert prose inside it stays green whether the delimiter is recognised or not |
-| a path that is not a governed document | written as a bare path in backticks, it was reachable only by the loop over documents already known, so no mutation of the edge reader could have reddened it. It is a **link** now, which is resolved and then tested against the governed set |
+| a path that is not a governed document | written as a bare path in backticks, it is reachable only by the loop over documents already known, so no mutation of the edge reader can redden it. The plant is a **link** instead, which is resolved and then tested against the governed set |
 
 One plant is kept with its limit written down. The smallest legitimate table — one row and its
 delimiter — is decided by the delimiter counts agreeing and not by the run-length guard beside it,
-measured by widening that guard and watching the plant stay green. The guard's own
-subject is a *lone* line of pipes, whose red belongs to the block check and is planted there.
+so widening that guard leaves the plant green. The guard's own subject is a *lone* line of pipes,
+whose red belongs to the block check and is planted there.
 
-The reader had five plants sharing one refusal: absence, a container and a blank value had been one
-branch, so the suite asserted one arm three times and reported two it had never exercised. The
-branches are split, and every one of the facet's thirty-eight planted violations names its own.
+Plants that share one refusal have the same fault. With absence, a container and a blank value in
+one branch, the suite would assert one arm three times and report two it never exercises. So the
+branches are split, and every planted violation of the facet names its own.
 
 ### A ban fails the document that states it
 
@@ -86,7 +85,7 @@ stated where the stage that owns it holds it — and
 leaves every one in that project's own script. A key pointing at a command that answers such a
 question would satisfy the boundary's letter and leave the project writing the whole procedure.
 
-### Two keys the edges needed
+### Two keys the edges need
 
 Two keys of
 [`schema.md § 38 → The two edges`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)
@@ -95,7 +94,7 @@ answer rules a project's own documents can follow:
 | the rule | the key |
 |---|---|
 | a document is named by a **slug** and never by its filename, so its declared edges read as dropped | `named_as`, a row's own spelling, with the path as the default and a link resolving either way |
-| a project declares **no reference graph at all**, and under two states its only options are to list every edge its text happens to carry — turning on a graph it never asked for — or to be red for ever | a third state, `may_name: null`. Warned about rather than refused: a project in that position is a legitimate configuration, so the run names the rows it does not enforce and says which checks hold nothing, which is the shape the quoting kind already had |
+| a project declares **no reference graph at all**, and under two states its only options are to list every edge its text happens to carry — turning on a graph it never asked for — or to be red for ever | a third state, `may_name: null`. Warned about rather than refused: a project in that position is a legitimate configuration, so the run names the rows it does not enforce and says which checks hold nothing, which is the shape the quoting kind has |
 
 Two things look like a defect in the project and are the facet's shape:
 

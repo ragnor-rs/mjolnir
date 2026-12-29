@@ -29,13 +29,13 @@ with no remote claims locally and says so.
 | 8 | A process **below** a tree's root reads as occupying it | a real process two directories down | computed |
 | 9 | A squash-merged claim reads **landed** rather than live, and releases with no override | a real squash merge, after asserting the same ref read live before it | computed |
 | 10 | A claim that is neither landed nor held in a tree here is refused by `release`, fresh ones included | two clones | computed |
-| 11 | The branch name is **derived**, and a second interpreter derives the same one from each of the three titles two sessions divided on — planted by removing the **bound**, which overruns it on every one of those titles as all six published names did | the derivation, in two processes | computed |
+| 11 | The branch name is **derived**, and a second interpreter derives the same one from each of three long titles — planted by removing the **bound**, which each of those titles overruns | the derivation, in two processes | computed |
 | 12 | The bound is spent on **whole words**, planted both ways — a character cut at the same bound ends on half a word, and the function words kept spend the bound on them — and punctuation, case, digits, a repeated word, a word longer than the bound, a non-Latin script, a decomposed title and a title with no major word in it each slug as stated, and every entry of the word list is lowercase letters so none of them is silently dead | the derivation | computed |
 | 13 | Two sessions under **two names for one item** produce one claim, with each arm of the item guard attributed separately | two clones | computed |
 | 14 | A **landed** ref still matches the item's name and the item still reads free, and a start on it is not refused | two clones, after a real squash merge | computed |
-| 15 | A merged pull request that **predates the ref** does not land it, and either instant unreadable makes the arm decline | the comparison, with the measured timestamps | computed |
+| 15 | A merged pull request that **predates the ref** does not land it, and either instant unreadable makes the arm decline | the comparison, with every timestamp stated | computed |
 | 16 | A ref **gone between the listing and the read** holds the item against nobody, and the report says it is gone rather than printing `free` under a `taken` verdict | one reading, constructed | computed |
-| 17 | The **window in front of the orphaned reading**, held on both sides of its bound and on the half it declines on — planted by setting the bound to zero, which is the carrier as the defect was measured on it | two clones, with both instants stated | computed |
+| 17 | The **window in front of the orphaned reading**, held on both sides of its bound and on the half it declines on — planted by setting the bound to zero, which is the carrier with no window | two clones, with both instants stated | computed |
 | 18 | A **resource check** that names something, fails, does not finish in time or is left no time keeps the tree and the claim whole, `--force` included; one naming nothing lets the removal through; it is asked after a teardown and read by the release itself | two clones, the check answered each way | computed |
 | 19 | A session **holding an unfinished item** starts no second one, by name, by branch or with nothing named, and nothing of the second is left — planted by taking the reading away, which lets one session claim two; a released or landed item, another session's, and the same grouping run's do not stop it, and an unread identity or record is said as unread | one clone of a bare repository, the command run as each session | computed |
 | 20 | What a **stopped stack left** is removed only where this tree's listing alone prints it; one the project or the person keeps, one another tree or the main checkout prints, one whose owner went unread and one with no removal stated each stay, named with that reason; a listing that ignores the tree removes nothing; an unanswered listing, a removal still printed after it and a run out of time keep the tree and the claim whole, `--force` included; a project stating no listing is told what it always was — [schema § 10 → What a stopped stack leaves](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves) | real trees, with a directory standing for the machine and one file for each thing left | computed |
@@ -56,57 +56,53 @@ residue, which is § 8's translation case and anything named by hand. Each arm i
 separately, as in check 0: with both the guard's arms removed, two sessions claim one item and the
 suite says so.
 
-Check 11's plant removes the **bound**: the bound-free derivation answers the longer name a sibling
-session published, for two of the three items. An assertion that two hardcoded branch names differ
-reads only the table of measured names and stays green with the derivation replaced by a constant
-— a planted violation that does not reach the mechanism.
+Check 11's plant removes the **bound**, so the derivation answers the longer name. An assertion that
+two hardcoded branch names differ would read only a table of names and stay green with the
+derivation replaced by a constant — a planted violation that does not reach the mechanism.
 
 Check 19 does not hold two takes one session issues at the same moment, which both read nothing in
 flight, nor a live run of a grouping's set: three takes carrying one run's value are what it reads.
 
-Check 15 is held without a host. The failure is a ref reading *landed* on a pull request that
-merged before the ref existed, against a deleted ref of the same name — a comparison never made —
-so the comparison is what the suite holds. The wiring was proved by hand against the live host:
-the same ref read `landed … releasing it needs no override` on the carrier before the change and
-`orphaned-candidate` after it.
+Check 15 is held without a host. The failure is a ref reading *landed* on a pull request that merged
+before the ref existed, against a deleted ref of the same name — a comparison never made — so the
+comparison is what the suite holds.
 
-Check 17 exists because every arm above the orphaned row declines for timing rather than for
-state. Measured across three sibling starts inside seven minutes: a refusal read
-`orphaned-candidate: no arm of the liveness test answered yes` against a ref published 36 seconds
-earlier by a live session, and the same ref, untouched, read `live` five minutes later. The reading
-is decidable by waiting, which makes *read it again* an answer and asking a person the wrong one.
+Check 17 exists because every arm above the orphaned row declines for timing rather than for state.
+With no window, a refusal reads `orphaned-candidate: no arm of the liveness test answered yes`
+against a ref a live session has only just published, and the same ref, untouched, reads `live`
+minutes later. The reading is decidable by waiting, which makes *read it again* an answer and asking
+a person the wrong one.
 
-The plant is the bound set to zero. The bound is the one
-[schema § 10 → The claim on a work item](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#the-claim-on-a-work-item)
-states. With the bound at zero the same reading comes back orphaned, the carrier as the defect was
-measured on it; with it in place the reading is provisional. Both instants are **stated** rather
-than taken from the clock, so the two sides of the bound are reached without sleeping through it.
+The plant is the bound set to zero. The bound is the one [schema § 10 → The claim on a work
+item](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#the-claim-on-a-work-item) states.
+With the bound at zero the same reading comes back orphaned; with it in place the reading is
+provisional. Both instants are **stated** rather than taken from the clock, so the two sides of the
+bound are reached without sleeping through it.
 
-They are stated as absolute offsets — the interval the defect was measured at, and an hour — not
-relative to the bound: written as `the bound ± 1`, the block follows the constant wherever it is
-moved, so planting the bound to a negative takes both offsets with it and most of the block stays
-green on a broken mechanism. The mutation count is the tell, which is why the table below is run:
+They are stated as absolute offsets — one inside the window, and an hour — not relative to the
+bound: written as `the bound ± 1`, the block follows the constant wherever it is moved, so planting
+the bound to a negative takes both offsets with it and most of the block stays green on a broken
+mechanism.
 
-| what was disabled | what the suite did | restored |
-|---|---|---|
-| the window arm never fires, its bound planted to a negative | 4 lines red | 0 |
-| the arm fires and sets no provisional flag | 3 lines red | 0 |
-| the age dropped from the reason, the bound left in it | 1 line red | 0 |
-| the report renders a provisional reading through the orphaned wording | 1 line red | 0 |
-| an unreadable creation becomes provisional rather than declining | 3 lines red | 0 |
-| the incomparable-instants decline removed | **crash**, no line red at all | 0 |
+Each of these breaks reddens the block:
 
-The last row is the reason the decline is there. Removing it does not redden the suite; it kills
-it, the subtraction raising on an instant carrying a zone against one that does not — on the path
-that reports a refusal. A mutation that crashes is a reached mechanism, but **not** a check shown
-it can fail, and the row says which it is.
+- the window arm never fires, its bound planted to a negative;
+- the arm fires and sets no provisional flag;
+- the age is dropped from the reason, the bound left in it;
+- the report renders a provisional reading through the orphaned wording;
+- an unreadable creation becomes provisional rather than declining.
 
-Green sides are asserted beside it, because this reading is a new branch through code other
-consumers key on: `provisional` sets neither `live` nor `landed`, so the release's *landed or held
-here* test and the sweep's *not landed* branch are unmoved; a provisional claim still refuses a
-start; and a ref whose creation cannot be read keeps the orphaned reading and **names** the half
-it could not establish. That last is the arm this repository's own remote always takes in the
-suite — a bare repository records no branch creation.
+The arm also declines where the two instants cannot be compared. Removing that decline does not
+redden the suite; it kills it, the subtraction raising on an instant carrying a zone against one
+that does not — on the path that reports a refusal. A mutation that crashes is a reached mechanism,
+but **not** a check shown it can fail.
+
+Green sides are asserted beside it, because this reading is a branch through code other consumers
+key on: `provisional` sets neither `live` nor `landed`, so the release's *landed or held here* test
+and the sweep's *not landed* branch are unmoved; a provisional claim still refuses a start; and a
+ref whose creation cannot be read keeps the orphaned reading and **names** the half it could not
+establish. That last is the arm this repository's own remote always takes in the suite — a bare
+repository records no branch creation.
 
 The report check holds the spelling `orphaned-candidate`, which names the question a person is put,
 not a verb: the provisional wording ends *"rather than asking"*, so forbidding *ask* would match
@@ -126,11 +122,11 @@ rollback that deletes whatever it finds deletes somebody else's work.
   read of the refs and its write, and nothing here reproduces that window. The arm is exercised
   directly instead — an update to a ref the lease was told must not exist — and the two arms
   together cover the two orders. What is untested is the *interleaving*, not either mechanism.
-- **The host's own record.** Who pushed a ref and when is read from the host, and the suite's
-  remote is a bare repository that records neither. So the half the surface requires be *named as
-  unestablished* is what gets asserted, and the populated half is proved against the host by hand.
-  That read is bounded by a page of the host's activity, so a claim older than the window reports
-  the time as unestablished rather than reporting the ref free.
+- **The host's own record.** Who pushed a ref and when is read from the host, and the suite's remote
+  is a bare repository that records neither. So the half the surface requires be *named as
+  unestablished* is what gets asserted, and the populated half is held by no suite. That read is
+  bounded by a page of the host's activity, so a claim older than the window reports the time as
+  unestablished rather than reporting the ref free.
 - **That an orphaned candidate is genuinely orphaned.** It cannot be known from outside: a session
   that died holds the same ref as one about to commit. The check holds that both readings are
   stated and that nothing is broken automatically, which is the whole of what is decidable.
@@ -139,10 +135,9 @@ rollback that deletes whatever it finds deletes somebody else's work.
   verdict. On a project whose claims are all fresh refs with no commits, that leaves liveness
   resting on the occupied-tree arm alone — the precondition the window of check 17 sits in front of.
 - **The wiring from the host's record into the window arm.** Check 17 hands the arm a creation time
-  directly, as check 15 does. Proved by hand: the holder read against the live host returns a
-  populated, zone-carrying stamp that the comparison's own parser accepts. Unheld anywhere is the
-  join — a real ref read end-to-end *inside* its own window, which needs a session caught between
-  its publish and its cut.
+  directly, as check 15 does. The holder read against the host returns a zone-carrying stamp that
+  the comparison's own parser accepts. Held nowhere is the join — a real ref read end-to-end
+  *inside* its own window, which needs a session caught between its publish and its cut.
 - **Whether a process occupies a tree, where the open-file table cannot be read.** The arm has
   three answers and the third is *unestablished*, never *the tree is idle*. Check 8 holds the
   at-or-below half against a real process; no check holds the **unreadable** branch, a machine

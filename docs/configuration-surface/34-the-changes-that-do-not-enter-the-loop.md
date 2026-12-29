@@ -1,7 +1,7 @@
-## The changes that never entered the loop, and the rule nobody had written
+## The changes that do not enter the loop, and why a rule says which
 
-Every entry point on this surface assumed an item exists, and nothing said what a project does with
-the changes that should never have one. What closed it is
+Every other entry point on this surface assumes an item exists. What a project does with the changes
+that should never have one is stated at
 [`schema.md § 30`](../../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop).
 
 A project can rule that a one-line correction to a documentation file is a change too small for a
@@ -13,8 +13,8 @@ Two things make that a configured fact, ruled in
 [`schema.md § 30`](../../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop).
 A repository's history can already do it that way while no rule says so, and a session then follows
 a generic branch-first instruction over it — a convention readable by a person and by nothing
-shipped, the same shape `tree_dir` was extracted for. And the cost: a branch, the gate's jobs, a
-merge commit and a branch deletion for a one-line fix, during which the document stays wrong.
+shipped, the same shape `tree_dir` exists for. And the cost: a branch, the gate's jobs, a merge
+commit and a branch deletion for a one-line fix, during which the document stays wrong.
 
 ### The axis is what a change is, and not its size
 

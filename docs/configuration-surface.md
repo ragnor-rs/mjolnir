@@ -3,16 +3,15 @@
 Every rule and flow is stated in
 [`../plugins/mjolnir/config/schema.md`](../plugins/mjolnir/config/schema.md); this document states
 none. It carries the *why*: for each part of the configuration surface, the failure that part
-prevents, and what Mjolnir measured of itself where it measured something. Each section names the
-schema section it explains; where a sentence here reads as a rule, the binding form is the section
-it cites.
+prevents. Each section names the schema section it explains; where a sentence here reads as a rule,
+the binding form is the section it cites.
 
 ## The parts
 
 - [Gating is a role of its own](configuration-surface/01-gating-is-a-role-of-its-own.md)
   - The role that restores a session
   - The loop does not continue itself
-  - Three rulings a verified loop could not pass, and what each one kept
+  - Three statements a verified loop meets, and what keeps the reason each one gives
 - [What a role is keyed on, and what a status needs](configuration-surface/02-what-a-role-is-keyed-on-and-what-a-status.md)
   - A role's carrier is an axis beside its name
   - A carrier of the project's own, reached by route rather than carried
@@ -25,9 +24,9 @@ it cites.
   - What a blocked item needs, and what the item filed to unblock it can leave out
   - Reading a dependency back, per tracker, and the one tracker that cannot
 - [The tracker port, part 2](configuration-surface/06-the-tracker-port-part-2.md)
-  - What building the board's implementation measured
-  - What building the card implementation established
-  - What building the issue implementation established
+  - What the board's host answers
+  - What the card tracker answers, and where each answer is read
+  - What the issue tracker answers, and where each answer is read
 - [What is an ordered list of named checks rather than procedure](configuration-surface/07-what-is-an-ordered-list-of-named-checks.md)
   - The readiness gate
   - The day log's exclusions
@@ -50,28 +49,28 @@ it cites.
   - What a session starts with, and what switches it off
 - [The window is a resource the loop spends, part 2](configuration-surface/19-the-window-is-a-resource-the-loop-spends.md)
   - What a resumed session is actually handed
-  - Which toolkit text sessions fetch by hand, and what each cause was answered with
+  - Which references a role reads by hand, and why each is carried where it is
   - What a compaction leaves behind, and what it does not take
   - Why `committed` is a key of its own, and not implied by `dir`
   - Why the read-side rule lives here rather than beside the write-side one
   - Why the other two legs are a section of their own, and why only one of them has a key
-  - What one run through the real tracker showed, and what it did not
+  - What the arms do not establish, and how the outward one reads a command
   - Why the inherited set is names, and why its arm reports rather than refuses
 - [Bounding the window at the call, and what the harness gives a hook to do it with](configuration-surface/20-bounding-the-window-at-the-call-and-what.md)
   - What a hook may tell the session rather than the person
-- [The revision key never moved, and the markers took its job](configuration-surface/21-the-revision-key-never-moved-and-the.md)
-- [The boundary that was carved out six times](configuration-surface/22-the-boundary-that-was-carved-out-six-times.md)
-- [Four checks behind one workflow name, and the tolerance that hid it](configuration-surface/23-four-checks-behind-one-workflow-name-and.md)
+- [The surface carries no revision key, and the markers do its job](configuration-surface/21-the-surface-carries-no-revision-key-and.md)
+- [One statement of the boundary, and why no work item restates it](configuration-surface/22-one-statement-of-the-boundary-and-why-no.md)
+- [Several checks behind one workflow name, and why a list of commands is refused](configuration-surface/23-several-checks-behind-one-workflow-name.md)
   - A task runner's suite, one of its tasks, and a run against the project's own database
   - The same proceeding answer, on every call of a working session
-- [One entry's two events, and the types the pattern could not carry](configuration-surface/24-one-entrys-two-events-and-the-types-the.md)
-- [The filter a workflow states in the inverse, and the sense the key could not carry](configuration-surface/25-the-filter-a-workflow-states-in-the.md)
+- [One entry's two events, and the types the pattern carries](configuration-surface/24-one-entrys-two-events-and-the-types-the.md)
+- [The filter a workflow states in the inverse, and the sense the key carries](configuration-surface/25-the-filter-a-workflow-states-in-the.md)
 - [A section one role writes and another runs](configuration-surface/26-a-section-one-role-writes-and-another-runs.md)
-- [The surface a tree is held to, and the guards that went quiet in a configured project](configuration-surface/27-the-surface-a-tree-is-held-to-and-the.md)
+- [The surface a tree is held to, and the guards that go quiet in a configured project](configuration-surface/27-the-surface-a-tree-is-held-to-and-the.md)
   - The direction the bound above does not state: a new surface read by an old reader
   - The same failure in an adopter, which no resolution rule reaches
   - How loud an unresolved configuration is, and the two defects it hides
-- [The bookkeeping role, and the two keys that came out of it](configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md)
+- [The bookkeeping role, and the two keys it needs](configuration-surface/28-the-bookkeeping-role-and-the-two-keys-it.md)
   - Staging is per role
   - A save is owed at a compaction boundary, and a script leaves one
 - [The memory store is derived from the working directory](configuration-surface/29-the-memory-store-is-derived-from-the.md)
@@ -89,18 +88,18 @@ it cites.
   - A disposition is re-taken and never cited
   - What the forbidding kind cannot hold here, and why no entry is written for this repository
 - [The day log's destination port](configuration-surface/31-the-day-logs-destination-port.md)
-  - The section a port's operation list is read from had to become a parameter
-  - Where the directory went, and why it is still not required
+  - The section a port's operation list is read from is a parameter
+  - Where the directory is stated, and why it is not required
   - The grain, and the address
-  - The spreadsheet kind, and the three things it had to settle that a directory never did
+  - The spreadsheet kind, and the three things it settles that a directory does not
   - What `locate` may answer with once an address is private
 - [The role-to-person map, and why it is a pointer](configuration-surface/32-the-role-to-person-map-and-why-it-is-a.md)
   - Why a pointer rather than a map
   - The shortcut that is forbidden
 - [The half of a configuration no project could commit](configuration-surface/33-the-half-of-a-configuration-no-project.md)
-  - Three shapes, and why the one that shipped is neither of the first two
-  - What was measured while the facet was built
-- [The changes that never entered the loop, and the rule nobody had written](configuration-surface/34-the-changes-that-never-entered-the-loop.md)
+  - Three shapes, and why the one the surface has is neither of the first two
+  - Three rules of the private layer, and what goes wrong without each
+- [The changes that do not enter the loop, and why a rule says which](configuration-surface/34-the-changes-that-do-not-enter-the-loop.md)
   - The axis is what a change is, and not its size
   - Why both tests are kept
   - Who answers a case the paths cannot, and where the change then goes
@@ -109,12 +108,12 @@ it cites.
   - The clauses of the deploy role
   - What a target differs in, and why each difference is a key
   - The batch, and the two assemblies that lose an item
-  - What the reading settles about the trigger that was left out
+  - The trigger that is left out, and why
   - What a deploy verifies
   - Which repository an act is in, and why it is not the list's own axis
 - [Publishing a release: the two writers, and the precondition that holds a target](configuration-surface/37-publishing-a-release-the-two-writers-and.md)
   - One act or two, decided by the writers rather than by the shape
-  - Which subset: one key, because the rest was already derived
+  - Which subset: one key, because the rest is already derived
   - The precondition: a key, and the two shapes that make it one
   - Where the set comes from, and the two arms it has
   - What the trackers can actually do, which is where the absence is real
@@ -122,10 +121,10 @@ it cites.
   - The three switches, and the one of them that is not a key
   - The optional flag, and the default that inverts § 33's
   - What the ordering buys, and the one guarantee the carrier does not make
-  - The development version, measured on this repository
-  - The announcement, measured on this repository as well
+  - The development version, and the gap it closes
+  - The announcement, and the gap it closes
 - [The live data step, and the stops it carries](configuration-surface/39-the-live-data-step-and-the-stops-it.md)
-  - The size assertion that was the wrong strictness
+  - The size assertion, and why it is the wrong strictness
   - A step that takes no backup
   - A rehearsal the project may not have
   - The prompt the session would have to answer on the applicant's behalf
@@ -137,25 +136,25 @@ it cites.
   - Identical in the carrier, diverged in the script beside it
   - Why a count does not decide it
 - [The one role whose subject is several projects](configuration-surface/41-the-one-role-whose-subject-is-several.md)
-  - Why it reads as not belonging, which is the position that had to be overridden
-  - What made the extraction possible, measured rather than assumed
-  - The two values that may not enter the toolkit, and the mark that was already there
-  - What a marked value costs the role that needs it, measured on this one
-  - The row the port cannot answer, found by running the chain
+  - Why it reads as not belonging, and what overrides that
+  - What makes the extraction possible
+  - The two values that may not enter the toolkit, and the mark that holds them
+  - What a marked value costs the role that needs it
+  - The row the port cannot answer
 - [The document checks, and why they are a facet](configuration-surface/42-the-document-checks-and-why-they-are-a.md)
-  - The admission question, which had to be answered before any of it was built
+  - The admission question, and why the answer is a facet
   - One root is false for a set whose members are addressed by name
-  - The first real run reported a correct document as broken
-  - Three plants that certified nothing, each found by disabling the mechanism
+  - A correct document a naive check reports as broken
+  - Plants that certify nothing, and how disabling the mechanism shows them
   - A ban fails the document that states it
   - What the facet cannot express
-  - Two keys the edges needed
-- [The specification corpus: a block of three keys, one of which was already carried](configuration-surface/43-the-specification-corpus-a-block-of-three.md)
+  - Two keys the edges need
+- [The specification corpus: the keys it carries, and the two it does not need](configuration-surface/43-the-specification-corpus-the-keys-it.md)
   - The obvious rule about `kind` is refused by a shipped example
-  - Three outcomes, and the third was found by building the read
-  - The negative is asserted, and one arm's first form reported the right colour
-  - A bare-revision candidate was two of the defects the facet exists against
-  - The claim about contradictions covers every outcome, not the arms that mentioned it
+  - Three outcomes, and why the third is kept apart from the fallback
+  - The negative is asserted, on a dirty tree and on a clean one
+  - A bare-revision candidate is two of the defects the facet exists against
+  - The claim about contradictions covers every outcome, not the arms that mention it
   - The roles that hold the item read it too, where the project says so
 - [The role that writes a specification, and the half already carried](configuration-surface/44-the-role-that-writes-a-specification-and.md)
   - Where the seam falls
@@ -163,22 +162,22 @@ it cites.
   - Two ways to write a specification do not meet
   - The part with nothing per-project in it
   - What a project holding a specification keeps, and what is dropped
-- [The ordering record: the leg the route consumed and no leg produced](configuration-surface/45-the-ordering-record-the-leg-the-route.md)
-  - What the prototype hardcoded, which is the facet
-  - The second carrier came from the trackers rather than from this project
-  - Why `derived` is not one of the carriers, measured against the store that has it
-  - The private layer's absence is not a load-time refusal, measured
-  - The two operations the port did not state
-  - The prototype's own rule the promotion kept, and the one it had to make general
+- [The ordering record: the leg that keeps the order the route reads](configuration-surface/45-the-ordering-record-the-leg-that-keeps.md)
+  - Which of the pass's values are keys, and which are procedure
+  - Why there is a second carrier, and what neither one holds
+  - Why `derived` is not one of the carriers
+  - The private layer's absence is not a load-time refusal
+  - The port's operations a pass rests on
+  - No audit trail in the record, and another session's half-made edit
 - [The stage between a deploy and a release](configuration-surface/46-the-stage-between-a-deploy-and-a-release.md)
   - The two wrong readings of a deployed commit, and why neither is a key
-  - The writer bar turned out to be stronger than the facet assumed
-- [Whether the work is already built, a step three roles skipped](configuration-surface/47-whether-the-work-is-already-built-a-step.md)
-- [The person's go on the approach, ruled out and then admitted as a project's act](configuration-surface/48-the-persons-go-on-the-approach-ruled-out.md)
+  - Why the accepting role has no writer it can ask as
+- [Whether the work is already built](configuration-surface/47-whether-the-work-is-already-built.md)
+- [The person's go on the approach, asked where a project states it](configuration-surface/48-the-persons-go-on-the-approach-asked.md)
 - [The criteria ledger: the reading a loop, a critic and a merge share](configuration-surface/49-the-criteria-ledger-the-reading-a-loop-a.md)
 - [The critic: a reader that cannot write, and a finding that counts only when reproduced](configuration-surface/50-the-critic-a-reader-that-cannot-write-and.md)
 - [The test a criterion is read by: written where the implementation cannot be seen](configuration-surface/51-the-test-a-criterion-is-read-by-written.md)
-- [The settings a verified loop reads, declared before the roles that read them](configuration-surface/52-the-settings-a-verified-loop-reads.md)
+- [The settings a verified loop reads, and why each default is what it is](configuration-surface/52-the-settings-a-verified-loop-reads-and.md)
   - What this does not establish
 - [An item's research, handed to workers that cannot write](configuration-surface/53-an-items-research-handed-to-workers-that.md)
 - [The goal arm: a metric's target is its exit status, and every hand-back is a return](configuration-surface/54-the-goal-arm-a-metrics-target-is-its-exit.md)
@@ -189,31 +188,24 @@ it cites.
 - [The evidence a person is shown: one list of criteria, before the merge and after the deploy](configuration-surface/57-the-evidence-a-person-is-shown-one-list-of.md)
   - What this does not establish
 - [The item pipeline: legs run as agents of their own, entered by the session holding the claim](configuration-surface/58-the-item-pipeline-legs-run-as-agents-of.md)
-- [Which skills would work better as agents, measured](configuration-surface/59-which-skills-would-work-better-as-agents.md)
-  - What each skill spent
-  - How the trials ran
-  - `implement`
-  - `review`
-  - `load`
-  - What the smaller window is worth to the next skill
-  - What these trials do not establish
-- [A grouping's contract and its run: criteria agreed first, items started as a set](configuration-surface/60-a-groupings-contract-and-its-run-criteria.md)
+- [Which skills would work better as agents, and why none is moved](configuration-surface/59-which-skills-would-work-better-as-agents.md)
   - What this does not establish
+- [A grouping's contract and its run: criteria agreed first, items started as a set](configuration-surface/60-a-groupings-contract-and-its-run-criteria.md)
 - [A tier's needs, established before the suite is launched](configuration-surface/61-a-tiers-needs-established-before-the-suite.md)
 - [An item's end-to-end scenarios, run before its change is opened](configuration-surface/62-an-items-end-to-end-scenarios-run-before.md)
-- [Whether a request fits the design, a judgement filing never made](configuration-surface/63-whether-a-request-fits-the-design-a.md)
+- [Whether a request fits the design, judged before it is filed](configuration-surface/63-whether-a-request-fits-the-design-judged.md)
 - [The batch a person is asked to QA](configuration-surface/64-the-batch-a-person-is-asked-to-qa.md)
 - [The running change a person's verification is handed with](configuration-surface/65-the-running-change-a-persons-verification.md)
 - [What a stopped stack leaves, stated by the project rather than guessed](configuration-surface/66-what-a-stopped-stack-leaves-stated-by-the.md)
 - [A static type check on the code mjolnir runs, stated rather than defaulted](configuration-surface/67-a-static-type-check-on-the-code-mjolnir.md)
 - [An item's criteria tied to the tests that exercise them](configuration-surface/68-an-items-criteria-tied-to-the-tests-that.md)
 - [The runs a release takes at the head it releases](configuration-surface/69-the-runs-a-release-takes-at-the-head-it.md)
-- [The tests a change affects, which nothing let a session run](configuration-surface/70-the-tests-a-change-affects-which-nothing.md)
-- [The practices a design is read against, which no leg collected](configuration-surface/71-the-practices-a-design-is-read-against.md)
-- [The performance a change is held to, which no check read](configuration-surface/72-the-performance-a-change-is-held-to-which.md)
-- [The documents that describe a product, which a change left as they were](configuration-surface/73-the-documents-that-describe-a-product.md)
+- [The tests a change affects, run on a session's own machine](configuration-surface/70-the-tests-a-change-affects-run-on-a.md)
+- [The practices a design is read against](configuration-surface/71-the-practices-a-design-is-read-against.md)
+- [The performance a change is held to](configuration-surface/72-the-performance-a-change-is-held-to.md)
+- [The documents that describe a product, kept true by the change that alters them](configuration-surface/73-the-documents-that-describe-a-product.md)
 - [The level a role runs at, and what the harness lets a plugin set](configuration-surface/74-the-level-a-role-runs-at-and-what-the.md)
-- [The branch model, measured](configuration-surface/75-the-branch-model-measured.md)
+- [The reasons behind the branch rules](configuration-surface/75-the-reasons-behind-the-branch-rules.md)
   - Where the work happens
   - Where a tree is created, and how the session comes to be in it
   - What a session standing in a tree can run

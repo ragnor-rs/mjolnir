@@ -34,6 +34,6 @@ The first is the instructive case: the de-duplication properties find a candidat
 [`schema.md § 36`](../../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here)
 makes the loop what admits one. With nothing per-project in it there is no configuration for this
 toolkit to carry, and what would be shared is a file. For the second, a name for a command each
-project writes would have satisfied the boundary and delivered nothing, which
+project writes would satisfy the boundary and deliver nothing, which
 [`schema.md § 36 → Why a utility has no home`](../../plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#why-a-utility-has-no-home-on-this-surface-from-either-direction)
 forecloses. Length does not decide it either.

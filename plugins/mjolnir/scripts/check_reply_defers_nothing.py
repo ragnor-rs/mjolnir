@@ -528,7 +528,7 @@ POSITION_LINE = re.compile(
 )
 
 # ⛔ **Five forms are read with what makes them hand work over**, by two answers of the person on
-# 2026-12-22, given on the judged hand-backs `docs/single-source-of-truth.md` tables. `left out`,
+# 2026-12-22, given on judged hand-backs; `docs/single-source-of-truth.md` states the forms. `left out`,
 # `what is left` and `left open` rest on the ruling of 2026-10-20, so none is narrowed further
 # without another answer:
 #

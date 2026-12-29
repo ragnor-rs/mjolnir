@@ -15,7 +15,7 @@ The sequence is dump → verify → *(rehearse)* → confirm → write. Projects
 stops are made, which makes each of the three a key. The facet performs the sequence at
 [`schema.md § 35 → The ordering`](../../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#the-ordering-and-what-the-role-reports).
 
-### The size assertion that was the wrong strictness
+### The size assertion, and why it is the wrong strictness
 
 A check can assert that the archive exists and is non-trivial in size before continuing. That is the
 wrong test: a dump can come back much smaller than the last one while the data is intact, because
@@ -35,16 +35,14 @@ records the damage rather than the state before it.
 ### A step that takes no backup
 
 ⚠️ **A target's writes can take no backup**, a staging one among them, and a `backup` that is only a
-pair of commands is one no such step can state. ⚠️ **The case was read against the shipped surface
-rather than run.**
+pair of commands is one no such step can state.
 
 ⛔ **So the absence is stated, never omitted**: `backup` stays required and may carry a reason in
-place of its two commands, on any target, live or not. The ruling weighed allowing it only where
-the target is not live, and declined that limit: what licenses the absence is the project saying
-why, where every go on that write reads it — and the go on such a step has to say there is no
-backup, so an approval of a write nothing can recover from is one that said so —
-[`schema.md § 35 → A step that takes no
-backup`](../../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-step-that-takes-no-backup-and-the-go-that-says-so).
+place of its two commands, on any target, live or not. The absence is not limited to a target that
+is not live, because what licenses the absence is the project saying why, where every go on that
+write reads it — and the go on such a step has to say there is no backup, so an approval of a write
+nothing can recover from is one that said so —
+[`schema.md § 35 → A step that takes no backup`](../../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-step-that-takes-no-backup-and-the-go-that-says-so).
 
 ### A rehearsal the project may not have
 
@@ -96,7 +94,7 @@ knowledge of that project's code, the boundary's middle column.
 ### Two shapes a single block cannot state
 
 A single block holds one `apply` and one `order` moving the whole step — dump, rehearsal and write —
-to one side of the image. Two shapes it cannot state, read against the block rather than run:
+to one side of the image. Two shapes it cannot state:
 
 | the step | what one block does with it |
 |---|---|
