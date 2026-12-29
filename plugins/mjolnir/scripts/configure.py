@@ -106,6 +106,7 @@ import re
 import subprocess
 import sys
 from typing import Callable, Iterator, Sequence, TypedDict
+from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -417,7 +418,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "Does a pull request start only the checks it can break? `none` is proposed, and is what holds "
         "where nothing is stated: every change runs every check. With `radius` it starts the "
         "ones that watch a file it changes, and the run after each merge still starts all of them. It "
-        "needs each check to state the files it watches, and `levels.radius.mode: read`.",
+        "needs each check to state the files it watches, and `levels.radius.mode: read`. GitHub "
+        "leaves a required check pending when a filter skips its workflow, which blocks the "
+        "merge, so keep `none` where a check is required.",
     ),
     "host.selection.watched_by_all": ask(
         "Which files change so much that every check runs when one of them does, written as globs "
@@ -1594,7 +1597,8 @@ ANSWERED_BY: dict[str, Answer] = {
     "test_tiers.tiers.affected.command": ask(
         "Which command runs only the tests a change affects, for this suite (§ 31)? A session runs "
         "it on its own machine before the change is opened. It is told the base in "
-        "`$MJOLNIR_BASE` and the changed files in the file `$MJOLNIR_CHANGED_FILES` names, and "
+        "`$MJOLNIR_BASE`, the changed files in the file `$MJOLNIR_CHANGED_FILES` names, and, where "
+        "a change runs a part of the checks, its radius in `$MJOLNIR_RADIUS`. It "
         "prints § 16's report, or `affects no test`. Leave it out and a unit suite is run whole "
         "there instead.",
     ),
@@ -4195,6 +4199,84 @@ def _merge_policy_needs(proposal: Block) -> list[str]:
             "about. `contract.scope: item` keeps one per item (§ 49)."]
 
 
+def _host_api(path: str) -> Value:
+    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, timeout=30)
+    if done.returncode:
+        raise OSError((done.stderr.strip().splitlines() or ["the read failed"])[-1])
+    return _loaded(done.stdout)
+
+
+HOST_API: Callable[[str], Value] = _host_api
+
+
+def _targets(checks: Value) -> list[str]:
+    found: list[str] = []
+    for check in config.as_blocks(checks):
+        for trigger in config.as_list(check.get("triggers")):
+            stated: Value = trigger.get("trigger") if isinstance(trigger, dict) else trigger
+            event, _arrow, target = str(stated).partition("->")
+            name = target.split("[")[0].strip()
+            if event.strip() == "pull_request" and name and "*" not in name and name not in found:
+                found.append(name)
+    return found
+
+
+def required_checks(slug: str, checks: Value) -> tuple[list[str] | None, str]:
+    """The checks the host requires before a merge, or `None` and why that is not known."""
+    try:
+        default = config.as_block(HOST_API(f"repos/{slug}")).get("default_branch")
+        if not isinstance(default, str):
+            return None, "the host named no default branch"
+        found: list[str] = []
+        for branch in [default, *(one for one in _targets(checks) if one != default)]:
+            held = config.as_block(HOST_API(f"repos/{slug}/branches/{quote(branch, safe='')}"))
+            if not isinstance(held.get("protected"), bool):
+                return None, f"the host did not say whether `{branch}` is protected"
+            if held["protected"] and not isinstance(held.get("protection"), dict):
+                return None, f"the host did not say what protects `{branch}`"
+            required = config.as_block(
+                config.as_block(held.get("protection")).get("required_status_checks"))
+            found += [str(one) for one in config.as_list(required.get("contexts"))]
+            rules = HOST_API(f"repos/{slug}/rules/branches/{quote(branch, safe='')}?per_page=100")
+            if not isinstance(rules, list):
+                return None, f"the host did not list the rules of `{branch}`"
+            for rule in config.as_blocks(rules):
+                if rule.get("type") == "required_status_checks":
+                    listed = config.as_block(rule.get("parameters")).get("required_status_checks")
+                    found += [str(one.get("context")) for one in config.as_blocks(listed)]
+    except (OSError, subprocess.SubprocessError, ConfigError, ValueError) as error:
+        return None, str(error)
+    return sorted(set(found)), ""
+
+
+SELECTION_MODE = "host.selection.mode"
+
+
+def _selection_needs(proposal: Block, stated: Block) -> list[str]:
+    if (not config.as_list(_at(proposal, "host.checks"))
+            or _at(proposal, "host.kind") != "github"
+            or _at(stated, SELECTION_MODE) is not None):
+        return []
+    required, because = required_checks(
+        str(_at(proposal, "host.repo") or ""), _at(proposal, "host.checks"))
+    warning = (
+        "Before a change starts only the checks it can break: GitHub leaves a required check "
+        "pending when a filter skips its workflow, and a pending required check blocks the merge.")
+    if required is None:
+        reading = f"Whether a check is required here could not be read ({because})"
+    elif required:
+        reading = "Required here: " + ", ".join(f"`{one}`" for one in required)
+    else:
+        return [f"{warning} No check is required here, so nothing stands against "
+                f"`{SELECTION_MODE}: radius`. It is off unless you turn it on (§ 2)."]
+    if _at(proposal, SELECTION_MODE) == "radius":
+        return [f"{warning} {reading}. ⛔ The answers turn `{SELECTION_MODE}` on: no filter is "
+                "proposed, and a change whose filter skips a required check could not merge. Take "
+                "the requirement off, or answer `none` (§ 2)."]
+    return [f"{warning} {reading}, so no filter is proposed and `{SELECTION_MODE}` stays "
+            "`none` (§ 2)."]
+
+
 def measure_always_loaded(skills_root: str) -> Block:
     """The always-loaded total the project's tree holds, with the block setup proposes.
 
@@ -5634,6 +5716,7 @@ def propose(
 
     report.extend(_rules_files_over(skills_root, proposal))
     report.extend(_merge_policy_needs(proposal))
+    report.extend(_selection_needs(proposal, stated))
 
     every = {
         one["key"]: one

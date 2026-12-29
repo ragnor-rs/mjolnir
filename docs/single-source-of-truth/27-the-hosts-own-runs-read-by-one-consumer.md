@@ -69,6 +69,9 @@ A third level is what the change's own checks watch, applied to a pull request a
 A check of a shared job is answered by its own lists and never by another check's.
 The suite reads a change inside each list and one outside them all, with the setting on and off, and
 asserts that a push to the main branch or a release branch starts the check whatever changed.
+`selected` answers the first step of a shared job from the same lists, and reads the changed paths
+from git alone. It names every check on a push, over a change it cannot read and for a base no full
+run covers, which `_selection_suite.py` plants.
 
 It enumerates no events, and a plant proves it:
 [§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref)

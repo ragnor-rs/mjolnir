@@ -87,7 +87,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
 
 The lines `local_checks.py report` prints, with the same two options, go in the reply and in the
 change's own plan as they come: a check named there as not run is written as not run, with its
-reason. ⛔ A unit suite named there as not run lets the push go and opens nothing, as one that
+reason, and one left out by the change's radius with the radius and the reason, never counted as
+passed. ⛔ A unit suite named there as not run lets the push go and opens nothing, as one that
 printed no count does.
 
 ## The item's end-to-end scenarios, before the change is opened

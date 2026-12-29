@@ -124,6 +124,8 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_merge_policy_suite.py` | keeps ledgers and evidence and has the policy read them, in planted repositories |
 | `_save_suite.py` | keeps saves, plans and memory entries, in planted repositories |
 | `_proof_suite.py` | asserts what `proof.py` answers, in a planted repository |
+| `_selection.py` | reads the kept readings of how much an item's change can break, for `local_checks.py`, `local_tests.py` and `proof.py`, and writes none |
+| `_selection_suite.py` | keeps such readings and results of checks, in planted repositories |
 | `_qa_dormant.py` | answers `qa.py` and `merge_policy.py` over the dormant findings a kept QA pass holds, and writes none |
 | `_qa_dormant_suite.py` | keeps evidence and QA passes, in planted repositories |
 | `configure.py` | names the store in the questions setup puts |

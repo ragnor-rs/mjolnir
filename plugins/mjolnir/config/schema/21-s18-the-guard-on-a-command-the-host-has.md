@@ -135,7 +135,10 @@ and runs none. What a push carries is read from the commit it names and never fr
 
 **Which checks.** The ones [§ 2](05-s2-code-host.md#2-code-host)'s facet says that push starts, on the branch or on its pull
 request, and no second list. One whose triggers or path filter leave the change out is not run and
-not named as missing. A command two workflows mirror is run once.
+not named as missing. A command two workflows mirror is run once. ⛔ Where [§ 2's
+`selection`](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)
+holds, the change's radius decides which of them run, and each one left out is named with the radius
+and the reason. It is a state of its own and no pass. `--check` runs one all the same.
 
 **A check that cannot run here is named as not run, with its reason, and never shown as passed.**
 The host's run answers it, so it does not hold the push. The reasons are these and no others:
@@ -162,6 +165,10 @@ is answered only by results taken at its own commit with nothing uncommitted.
 | started and not finished, by a stop, a kill or the time bound | holds it: it is not a pass |
 | waiting for a place on [an exclusive resource](13-s10-branch-model.md#exclusive-resources) | holds it, and is not reported as a failure |
 | not run here, with its reason | lets it go |
+| left out by the change's radius | lets it go |
+
+The radius is read once for a commit and kept with its results, so the guard on the push reads the
+same choice. With no reading kept for the commit, every check is owed.
 
 A passed result keeps the count its output printed in
 [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s

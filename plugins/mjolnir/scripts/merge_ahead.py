@@ -134,8 +134,11 @@ def checks_unready(resolved: reader.Config, slug: str, change: reader.Block,
     read_again = done_checks._body_readers(resolved, slug)
     names = _reported(change)
     kept_off = _filtered(resolved, change)
+    base = reader.as_text(change.get("baseRefName"))
     if kept_off:
-        kept_off &= _kept_off(resolved, reader.as_text(change.get("baseRefName")), touched)
+        kept_off &= _kept_off(resolved, base, touched)
+    left_out = ({*host_checks.workflows_kept_off(resolved, base, [*touched])}
+                if touched else set[str]())
     unready: list[str] = []
     notes: list[str] = []
     for name in merge_policy._expected(resolved):
@@ -144,6 +147,9 @@ def checks_unready(resolved: reader.Config, slug: str, change: reader.Block,
         if name in kept_off:
             notes.append(f"`{name}` is not reported at this commit, and the `paths` its entry "
                          "states keep it off this change")
+        elif name in left_out:
+            notes.append(f"`{name}` was not run on this change, and is not counted as passed: the "
+                         "change touches no file it watches")
         else:
             unready.append(f"`{name}` is stated in `host.checks` and the host reports no run of it")
     for one in reported:
@@ -227,7 +233,8 @@ def admit(resolved: reader.Config, records: Records | None, change: str, head: s
         return {**said, "detail": f"the words name issue {issue}, and the host reports that "
                                   f"{change} closes {', '.join(closes)}, so its merge is "
                                   "asked"}, NOT_COVERED
-    touched = _touched(slug, number, bounded) if _filtered(resolved, read) else []
+    touched = (_touched(slug, number, bounded)
+               if _filtered(resolved, read) or resolved.selection()["holds"] is True else [])
     pending, notes = checks_unready(resolved, slug, read, touched)
     if pending:
         waiting: list[reader.Value] = [*pending]

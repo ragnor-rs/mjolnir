@@ -132,7 +132,10 @@ A change's **radius** is how much it can break. Where a project states `levels.r
 the planner's effort, the diff critic's effort and the number of diff critics follow it, and so do
 [the end-to-end scenarios run before the change is
 opened](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break), so a small
-change costs less and a change much else rests on is read harder. `none`, and a project that states
+change costs less and a change much else rests on is read harder. Which checks run follows it too
+where [§ 2's
+`selection`](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)
+is on. `none`, and a project that states
 no mode, reads nothing, and every dispatch carries the arguments it carried before the key.
 
 | Radius | What reads it |
@@ -182,6 +185,9 @@ estimate can only be raised:
 | `item`, before the planner is dispatched | the files the item's text names, one it will add included | the planner's effort |
 | `plan`, once the implementation plan is kept | the files the plan names | nothing by itself: the planner is not run again |
 | `diff`, before the end-to-end scenarios run, before the diff critic is dispatched, and after every push of a fix | the paths the change touches, both of a renamed one | which scenarios run, the diff critic's effort and how many run |
+
+Where `selection` is on, the pass before a push reads the pushed commit as well, and takes the larger
+of that and the readings kept for the item.
 
 ⛔ **A review ends only at the radius the last push reads.** Where it is larger than the one the
 critics ran at, the missing critic, or one at the higher effort, runs before the review ends.

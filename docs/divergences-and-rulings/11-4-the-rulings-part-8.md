@@ -30,6 +30,12 @@
 |---|---|---|---|
 | 109 | Which design choices a role takes without asking | **A role takes its recommended option where the choice is easy to undo, and lists it in the change; a new issue may go into the first open milestone unasked.** Product behaviour, public text, spending and releases are still asked about. A question for every choice stops the work for an answer that is nearly always the recommended option. It is not always that one, so what is taken is recorded with its other options, listed, read again by the review and named in the merge question. It is never kept as the person's answer. A listed choice does not hold a merge the project's policy admits, and the reply after that merge lists it. A project turns the milestone default on by a setting | [schema § The loop](../../plugins/mjolnir/config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked), [schema § 4.8](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) |
 
+### 110. Whether a change runs every check or the ones it can break
+
+| # | Question | Ruling | Outcome lives in |
+|---|---|---|---|
+| 110 | Whether a change runs every check or the ones it can break | **A change runs the tests its radius calls for, and the full set runs after each merge and before a release.** Unit tests test independent pieces of code, so the tests of code a change leaves alone show nothing about it, and running them makes a small change wait for them. A small change runs the tests of what it touches, a medium one those of the code that uses it too, a large one all. A document or a configuration file a test reads counts as code. The cost is that a break the lists miss is seen on the main branch after the merge, so a check left out is always named as not run, and whatever cannot be read runs everything. It is off until a project turns it on, because it rests on lists the project keeps and on a radius it reads | [schema § 2 → What a check watches](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them), [schema § The loop](../../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable) |
+
 ### Where a ruling stands against a stated counter-argument
 
 - **(8) is a choice and not procedure.** The argument against configuring it is that a project would

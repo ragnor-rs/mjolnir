@@ -92,6 +92,10 @@ independent:
    - **The filter is stated here and written into the workflow file**, and the comparison with the
      host's definitions holds the two to each other. A file somebody missed then shows as a red
      check, and never as a check that quietly did not start.
+   - **`selection` is off where nothing is stated.** It rests on lists a project has to keep and on a
+     radius it has to read, and a host that requires a check holds the merge when a filter skips it.
+   - **How far it goes follows the radius and is no key of its own.** A second statement of how much
+     a change can break would be free to disagree with the one that sets the review's depth.
 
    The surface does not carry the default itself. A per-kind table of runner labels here would be a
    second statement of the host's own naming, wrong silently the next time the host changed one —

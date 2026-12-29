@@ -19,6 +19,7 @@ if str(HERE) not in sys.path:
 
 import _ports as tracker_port  # noqa: E402
 import config  # noqa: E402
+import configure  # noqa: E402
 from _key_inventory import (  # noqa: E402
     ANCHORS, ENTRY_LINE, KEY_LINE, _loaded, absolute, blocks, normalized,
 )
@@ -92,6 +93,11 @@ def self_test() -> int:
     import _planted_configs as planted_configs  # noqa: PLC0415
 
     failures = []
+
+    def unreached(_path: str) -> Value:
+        raise OSError("no host is read here")
+
+    configure.HOST_API = unreached
 
     def check(label: str, held: bool, detail: str = "") -> None:
         print(f"  {'ok  ' if held else 'FAIL'}  {label}" + (
@@ -576,6 +582,60 @@ def self_test() -> int:
           ledger_lines({"mode": "auto_when_proven"}, {"scope": "item"}) == [])
     check("and neither is one whose merges are asked",
           ledger_lines({"mode": "ask"}, {"scope": "none"}) == [])
+    asked_of: list[str] = []
+
+    def selection_lines(answers: Callable[[str], Value], mode: str | None = None,
+                        **host: Value) -> list[str]:
+        def heard(path: str) -> Value:
+            asked_of.append(path)
+            return answers(path)
+        configure.HOST_API = heard
+        checks: list[Value] = [{"workflow": "Tests", "mirrors": "make test",
+                                "triggers": ["pull_request -> next/one", "push -> *"]}]
+        chosen: Block = {} if mode is None else {
+            "selection": {"mode": mode, "watched_by_all": ["Makefile"]}}
+        answered: Block = {**documents_answered, "host": {
+            "kind": "github", "repo": "an-owner/a-repo", "checks": checks, **chosen, **host}}
+        return [line for line in propose(ruled, answered, search_root=alone)["report"]
+                if "leaves a required check pending" in line]
+
+    def host_saying(on_branch: list[Value], in_rules: list[Value]) -> Callable[[str], Value]:
+        def answers(path: str) -> Value:
+            if "/rules/" in path:
+                return [{"type": "deletion"}, {"type": "required_status_checks", "parameters": {
+                    "required_status_checks": in_rules}}]
+            if "/branches/" in path:
+                return {"protected": bool(on_branch), "protection": {
+                    "required_status_checks": {"contexts": on_branch}}}
+            return {"default_branch": "main"}
+        return answers
+
+    def silent(_path: str) -> Value:
+        raise OSError("no answer")
+
+    free = selection_lines(host_saying([], []))
+    check("setup says what a filter does to a required check before it speaks of the setting, and "
+          "leaves it off (§ 2)", len(free) == 1 and "No check is required here" in free[0]
+          and "off unless you turn it on" in free[0], f"{free}")
+    check("it reads the default branch and each branch a check names",
+          "repos/an-owner/a-repo/branches/main" in asked_of
+          and "repos/an-owner/a-repo/branches/next%2Fone" in asked_of, f"{asked_of}")
+    refusing: list[tuple[str, Callable[[str], Value], str]] = [
+            ("a check a protected branch requires", host_saying(["Tests"], []), "`Tests`"),
+            ("a check a rule requires", host_saying([], [{"context": "Units"}]), "`Units`"),
+            ("a reading that failed", silent, "could not be read (no answer)"),
+            ("a branch whose protection the host does not state",
+             lambda path: {"default_branch": "main", "protected": True}, "did not say what")]
+    for asked_for, host_says, wanted in refusing:
+        for mode in (None, "radius"):
+            said = selection_lines(host_says, mode)
+            check(f"{asked_for} proposes no filter" + (", whatever the answer" if mode else ""),
+                  len(said) == 1 and wanted in said[0] and "no filter is proposed" in said[0]
+                  and ("could not merge" in said[0]) == (mode is not None), f"{said}")
+    asked_of.clear()
+    check("a project with no check on its host is told nothing, and the host is not asked",
+          selection_lines(silent, checks=[]) == [] and asked_of == [], f"{asked_of}")
+    configure.HOST_API = silent
     # ⛔ § 38's ceiling on one rules file: said where a file is over it, never raised to fit.
     said_within = _rules_files_over(ruled, proposed_here["proposal"])
     grown = _a_tree({"CLAUDE.md": rules_body + section * 5})

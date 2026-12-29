@@ -13,8 +13,9 @@ reaches that project's sessions and no other's. Hence the statement as procedure
 [`schema.md § The loop → What earns a test`](../../plugins/mjolnir/config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable).
 
 A further rule in that subsection is not in the list above: what a test is **derived from** rests on
-the published work ([the reading](../test-first-for-a-model-writer.md)). The list is not the
-subsection's inventory.
+the published work ([the reading](../test-first-for-a-model-writer.md)). Which tests a change runs is
+not in it either, and rests on what a unit test is: a test of one independent piece of code says
+nothing about a change that leaves the piece alone. The list is not the subsection's inventory.
 
 **Why the surface, and not either of two other homes.** The discipline is read by two legs — the
 implementing one and the reviewing role — and

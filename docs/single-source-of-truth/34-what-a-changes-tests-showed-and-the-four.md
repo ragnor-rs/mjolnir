@@ -6,7 +6,8 @@ section, the merge ask and the merge policy each take this one reading. The reco
 `local_tests.py`'s, `local_checks.py`'s and `scenarios.py`'s, and the plan is `test_plan.py`'s.
 A scenario the person declined for the change's radius is shown as not run and holds nothing back at
 the opening. It holds the merge policy back, which `_merge_policy_suite.py --self-test` holds.
-That the opening is refused before any host or tracker call is held by `_open_change_suite.py
+A check the change's radius left out has a row of its own, apart from the results, and holds nothing
+back. That the opening is refused before any host or tracker call is held by `_open_change_suite.py
 --self-test`, over stand-ins that fail the case when they are called. A suite of each reddens
 where the refusal is taken out, or where a shown result no longer comes from its record.
 

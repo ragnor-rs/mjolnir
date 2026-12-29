@@ -55,11 +55,14 @@ def a_line(**lines: reader.Value) -> reader.Block:
 
 class Change:
     def __init__(self, where: str, *tiers: reader.Block,
-                 checks: list[reader.Block] | None = None, follows: bool = False) -> None:
+                 checks: list[reader.Block] | None = None, follows: bool = False,
+                 host: reader.Block | None = None, levels: reader.Block | None = None) -> None:
         more: reader.Block = {"test_tiers": {"carrier": "list", "tiers": [*tiers]}} if tiers else {}
         if follows:
             more["levels"] = {"radius": RADIUS}
-        self.root = local_checks.a_project(where, checks or [], more=more, files={
+        if levels is not None:
+            more["levels"] = levels
+        self.root = local_checks.a_project(where, checks or [], host, more=more, files={
             name: f"def {Path(name).stem}():\n    pass\n" for name in (OTHER, THIRD)}
             if follows else None)
         self.write("affected.sh", "echo executed 3\n")
@@ -161,9 +164,12 @@ def self_test() -> int:
         scratch = os.path.realpath(made)
         count = [0]
 
-        def a_change(*tiers: reader.Block, checks: list[reader.Block] | None = None) -> Change:
+        def a_change(*tiers: reader.Block, checks: list[reader.Block] | None = None,
+                     host: reader.Block | None = None,
+                     levels: reader.Block | None = None) -> Change:
             count[0] += 1
-            return Change(os.path.join(scratch, str(count[0])), *tiers, checks=checks)
+            return Change(os.path.join(scratch, str(count[0])), *tiers, checks=checks, host=host,
+                          levels=levels)
 
         print("What the unit tests a change affects have shown (§ 7):")
         one = a_change(AFFECTED)
@@ -598,6 +604,31 @@ def self_test() -> int:
         check("a suite whose shared check runs for another workflow alone is not owed, and says so",
               not shared.proven().refusals and "for another workflow" in shared.section(),
               shared.section())
+        every: list[reader.Value] = ["push -> main"]
+        by_radius: reader.Block = {"radius": {
+            "mode": "read", "guarded": ["guard.txt"], "irreversible": [],
+            "uncounted": [".claude/**"], "dependents": {"small": 9, "large": 99}}}
+        for here in (True, False):
+            apart = a_change(PUSHED if here else AFFECTED, levels=by_radius, checks=[
+                local_checks.a_check("Units", UNIT if here else "echo whole"),
+                local_checks.a_check("Far", "echo far", triggers=[
+                    {"trigger": "pull_request -> *", "paths": ["far.txt"]}, *every]),
+                local_checks.a_check("Near", "echo near", triggers=[
+                    {"trigger": "pull_request -> *", "paths": ["**"]}, *every])],
+                host={"run_checks_locally": here,
+                      "selection": {"mode": "radius", "watched_by_all": ["guard.txt"]}})
+            if here:
+                apart.pushed_checks()
+            else:
+                apart.tests()
+            far = [line for line in apart.section().splitlines() if "Far" in line]
+            check("a check the change leaves out has a row saying it was not run, with the radius "
+                  "and the reason" + ("" if here else ", where no check runs here"),
+                  len(far) == 1 and "not run" in far[0] and "radius is small" in far[0]
+                  and "no file" in far[0] and "passing" not in far[0], apart.section())
+            check("and is neither owed nor a refusal, and one that runs has no such row",
+                  not apart.proven().refusals and "Near" not in "".join(
+                      row.test for row in apart.proven().left_out), apart.proven())
         jobs = a_change(PUSHED, checks=[{
             "workflow": "Units", "triggers": local_checks.ON_EVERY_CHANGE, "jobs": [
                 {"job": "lint", "mirrors": "echo sound"}, {"job": "cases", "mirrors": UNIT}]}])

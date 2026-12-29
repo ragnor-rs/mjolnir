@@ -54,9 +54,15 @@ with none prints nothing about them.
 
 ⛔ **The host's checks are read whatever `done` states.** The setting admits only what the gate has
 read passing at the head, so a `done` list naming no `gate_green`, or none at all, does not make the
-gate's verdict unnecessary. ⚠️ A workflow whose path filter keeps it off a change is still expected:
+gate's verdict unnecessary. ⚠️ A workflow whose own `paths` keep it off a change is still expected:
 a run the host did not report is unread, and the policy falls back rather than read its absence as a
 pass.
+
+**A workflow, or a step of a shared job, that [§ 2's
+`selection`](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)
+keeps off the change is not expected.** Its lists and the change's paths say so, and never the
+missing run. The record of the merge names it as not run. One the lists select and the host did not
+run still holds the merge, and so does every one of them where no full run covers the change's base.
 
 ⛔ **A finished job that a later run of the same event ran again at the same commit is not counted;
 the later one is.** The events of a change itself, its own, its review's and a review comment's, are

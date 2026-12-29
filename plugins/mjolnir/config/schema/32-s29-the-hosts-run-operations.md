@@ -94,6 +94,10 @@ reading and the reason. The run's own reading is green only where every one of t
 puts beside `runs` two lists over all of them: `failed`, each check that failed, and `not_run`, each
 with no result, whether skipped, cancelled, not there or unread, with its reason. A check with a
 workflow of its own is in them under that workflow's name. A run a later one retired is in neither.
+`left_out` is a third list: the checks [§ 2's
+`selection`](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)
+keeps off the change, each with its reason. One of them is neither missing, green nor under
+`not_run`, and one that ran and failed all the same is under `failed`.
 
 ⛔ A reading this port withholds is a precondition reported as the step it was. An unstated step
 count is precondition 3 — an empty step list is a fact the host declined to give, while zero steps

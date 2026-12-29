@@ -2039,6 +2039,39 @@ def self_test() -> int:
                   the_group(unrun) == host_checks.NEVER_STARTED
                   and named_in(unrun, "not_run") == ["Three"]
                   and word in str(_member(unsaid[0], "because")), f"answered {unrun!r}")
+        members: list[config.Value] = [
+            {"job": "checks", "step": "One", "mirrors": "a-command One"},
+            {"job": "checks", "step": "Two", "mirrors": "a-command Two",
+             "watches": {"paths": ["elsewhere/**"]}},
+            {"job": "checks", "step": "Three", "mirrors": "a-command Three",
+             "watches": {"paths": ["a-tree/**"]}}]
+        by_paths: config.Block = {**A_GROUP_REACHING, "host.checks": [
+            {"workflow": A_WORKFLOW, "triggers": ["pull_request -> *", "push -> main"],
+             "jobs": members},
+            {"workflow": SECOND_WORKFLOW, "mirrors": "a-suite-command", "triggers": [
+                {"trigger": "pull_request -> *", "paths": ["elsewhere/**"]}, "push -> main"]}],
+            "host.selection": {"mode": "radius", "watched_by_all": ["guard.txt"]},
+            "levels.radius": {"mode": "read", "guarded": ["guard.txt"], "irreversible": []}}
+
+        def chosen(*ended: str) -> dict[str, object]:
+            steps: list[config.Block] = [
+                {"name": name, "status": "COMPLETED", "conclusion": word}
+                for name, word in zip(("Set up", "One", "Two", "Three"), ("SUCCESS", *ended))]
+            return answer(_port(_Host(_settling(_listing(
+                _suite(A_RUN, A_WORKFLOW, steps=steps)))), by_paths).invoke(
+                "settle", A_COMMIT, A_CHANGE))
+
+        apart = chosen("SUCCESS", "SKIPPED", "SUCCESS")
+        check("a check and a workflow the change's paths leave out are named so, and are neither "
+              "missing, green nor not run",
+              the_group(apart) == host_checks.GREEN and apart.get("settled") is True
+              and named_in(apart, "left_out") == ["Two", SECOND_WORKFLOW]
+              and named_in(apart, "not_run") == [] and apart.get("missing") == []
+              and "Two" not in str(apart.get("runs")), f"answered {apart!r}")
+        check("a check the paths select and the host skipped is still not run",
+              named_in(chosen("SUCCESS", "SKIPPED", "SKIPPED"), "not_run") == ["Three"])
+        check("and one left out that ran and failed is still failed",
+              named_in(chosen("SUCCESS", "FAILURE", "SUCCESS"), "failed") == ["Two"])
         unset = in_a_group("FAILURE", "SKIPPED", "SKIPPED", "SKIPPED", whole="FAILURE")
         check("a failed setup leaves every check not run, none failed, and names the setup step",
               named_in(unset, "not_run") == ["One", "Two", "Three"]

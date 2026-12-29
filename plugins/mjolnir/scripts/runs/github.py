@@ -96,6 +96,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Iterable
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `runs.github`, so the contract beside it is not otherwise on the path, and
@@ -1056,6 +1057,9 @@ def _change_facts(repo: str, number: str) -> tuple[str, list[str]]:
                 "which runs reach it is unestablished"
             )
         paths.append(filename)
+        before = touched.get("previous_filename") if isinstance(touched, dict) else None
+        if isinstance(before, str) and before:
+            paths.append(before)
     return ref, paths
 
 
@@ -1092,11 +1096,13 @@ def _executed(jobs: list[list[config.Block]] | None) -> int | None:
 
 
 def _with_checks(workflow: object, jobs: list[list[config.Block]] | None,
-                 reading: config.Block) -> config.Block:
+                 reading: config.Block, away: Iterable[str] = ()) -> config.Block:
     names = host_checks.checks_in(_configuration(), workflow)
     if not names:
         return reading
     checks = [{"check": name, **_host_reads.step_reading(name, names, jobs)} for name in names]
+    checks = [check for check in checks
+              if str(check["check"]) not in away or check["reading"] != host_checks.NEVER_STARTED]
     if reading["reading"] is None:
         return {**reading, "checks": [*checks]}
     return {**host_checks.group_reading(checks, reading), "checks": [*checks]}
@@ -1233,7 +1239,8 @@ def _successor_in(listed: list[config.Block], run: config.Block) -> str | None:
     return str(latest["run"])
 
 
-def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> config.Block:
+def _reading_of(repo: str, run: config.Block, listed: list[config.Block],
+                left_out: Iterable[config.Block] = ()) -> config.Block:
     """One listed run's reading, as `conclusion` gives it, from the listing alone."""
     read: config.Block = {
         "workflow": run["workflow"],
@@ -1254,6 +1261,9 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> con
     listed_jobs = run["jobs"]
     jobs = (_run_jobs(repo, str(run["run"])) if listed_jobs == OVERFLOW else
             [config.as_blocks(steps) for steps in config.as_list(listed_jobs)])
+    away = [config.as_text(one["step"]) for one in left_out
+            if one["step"] is not None and one["workflow"] == run["workflow"]
+            and run.get("event") == CHANGE_EVENT]
     steps = _executed(jobs)
     if steps is None:
         return dict(read, **_with_checks(run["workflow"], jobs, {
@@ -1263,9 +1273,9 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> con
                 "jobs executed is unestablished and § 2's precondition 3 is "
                 "unanswered. ⛔ Never read as zero steps."
             ),
-        }))
+        }, away))
     reading = host_checks.conclusion(steps, run["passed"] is True, _successor_in(listed, run))
-    return dict(read, steps=steps, **_with_checks(run["workflow"], jobs, reading))
+    return dict(read, steps=steps, **_with_checks(run["workflow"], jobs, reading, away))
 
 
 def _named_checks(runs: list[config.Block], listed: list[config.Block]
@@ -1461,7 +1471,8 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     # stopped short of its bound is not one that ran out, and saying so would
     # report a timeout nobody reached.
     timed_out = waited and not settled and _clock() >= deadline
-    runs = [_reading_of(repo, run, listed) for run in listed]
+    left_out = config.as_blocks(reach["left_out"])
+    runs = [_reading_of(repo, run, listed, left_out) for run in listed]
     failed, not_run = _named_checks(runs, listed)
     answer: config.Block = {
         "repo": repo,
@@ -1474,6 +1485,7 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
         "runs": [*runs],
         "failed": failed,
         "not_run": not_run,
+        "left_out": [*left_out],
         "settled": settled,
         "ended": "settled" if settled else ("timed_out" if timed_out else "not_waited"),
     }

@@ -1126,6 +1126,16 @@ observed is shown by a scenario, and [the item's test
 plan](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)
 says which. A project with no such suite has no such limit.
 
+**A unit test tests an independent piece of code, so a change runs the tests of what it touches and
+not the tests of code it leaves alone.** How far past the changed files it goes follows how much the
+change can break ([§
+57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break)): their
+own tests, then the tests of the code that uses them, then all. A document or a configuration file a
+test reads is an input of it like code, so a change to one runs that test. The full set still runs
+after a merge and before a release. A project turns this on by
+[§ 2's `selection`](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them);
+where it states none, every change runs every check.
+
 **Fakes over mocks, and the seam a fake stands at is named rather than assumed.** A mock asserts
 the call its author expected, so it reddens when the call moves and stays green when the behaviour
 does; a fake answers as the thing it replaces and fails on the second. A default nothing can be

@@ -58,6 +58,7 @@ import spend  # noqa: E402
 import _leases as leases  # noqa: E402
 import _exclusive as exclusive  # noqa: E402
 import _host_reads as host_reads  # noqa: E402
+import _selection as selecting  # noqa: E402
 
 CITATION = "§ 18"
 FORMAT = 1
@@ -68,6 +69,8 @@ COMMAND = "local_checks.py"
 RUNS = "run"
 NOT_STARTED = "not started by this change"
 NOT_HERE = "not run here"
+LEFT_OUT = "not run, left out by the change's radius"
+SELECTION = "selection"
 
 PASSED = "passed"
 FAILED = "failed"
@@ -197,17 +200,44 @@ def left_out(resolved: reader.Config, record: reader.Block) -> str | None:
             or _place_reason(resolved, record))
 
 
-def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -> list[reader.Block]:
+def _on_the_pull_request(record: reader.Block, paths: list[str]) -> str:
+    return ("its pull request does not start it either"
+            if host_checks.filtered_out(record[reader.CHANGE_PATHS], paths)
+            else "its pull request starts it")
+
+
+def _apart(selection: selecting.Selection, records: list[reader.Block], branch: str,
+           paths: list[str]) -> tuple[list[reader.Block], str | None]:
+    kept: list[reader.Block] = []
+    why = None
+    for record in records:
+        started = host_checks.reaches(record, host_checks.PUSH_EVENT, branch, (None,), paths)
+        said = selection.left_out(record[reader.WATCHES])
+        if said is None or started["answer"] == host_checks.REACHED:
+            kept.append(record)
+        else:
+            why = f"{said}; {_on_the_pull_request(record, paths)}"
+    return kept, why
+
+
+def planned(resolved: reader.Config, branch: str, base: str, paths: list[str],
+            reading: reader.Block | None = None) -> list[reader.Block]:
+    selection = selecting.Selection(resolved, base, paths, reading)
     grouped: dict[str, list[reader.Block]] = {}
     for record in resolved.mirrors():
         grouped.setdefault(key_of(record), []).append(record)
     out: list[reader.Block] = []
     for key, records in grouped.items():
-        answers = [(record, host_checks.pushed(record, branch, base, paths)) for record in records]
+        answers = [(record, host_checks.pushed({**record, reader.CHANGE_PATHS: None}, branch, base,
+                                               paths)) for record in records]
         reached = [record for record, answer in answers
                    if answer["answer"] == host_checks.REACHED]
         unknown = [answer for _record, answer in answers
                    if answer["answer"] in (host_checks.NO_ANSWER, host_checks.UNREADABLE)]
+        apart = None
+        if reached:
+            picked, apart = _apart(selection, reached, branch, paths)
+            reached, apart = (picked, None) if picked else (reached, apart)
         first = (reached or records)[0]
         named_by = sorted({reader.as_text(record["workflow"]) for record in reached or records})
         called = sorted({reader.as_text(record["check"]) for record in reached or records})
@@ -220,7 +250,9 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
                                      if answer["answer"] == host_checks.OUT_OF_SCOPE}
                                     - {*named_by})],
         }
-        if reached:
+        if apart is not None:
+            check.update({"answer": LEFT_OUT, "why": apart})
+        elif reached:
             why = next((reason for record in reached
                         if (reason := left_out(resolved, record)) is not None), None)
             if why is not None:
@@ -231,6 +263,7 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
         else:
             check.update({"answer": NOT_STARTED, "why": answers[0][1]["because"]})
         out.append(check)
+    away = host_checks.workflows_kept_off(resolved, base, paths)
     for run_ in resolved.defined_runs():
         if reader.as_list(run_["commands"]):
             continue
@@ -241,6 +274,13 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
              "paths": {"workflow": run_["paths"], "job": None}},
             branch, base, paths)
         started = answer["answer"] != host_checks.OUT_OF_SCOPE
+        if not started and workflow in away:
+            out.append({
+                "key": _key(None, f"workflow {workflow}"), "workflows": [workflow],
+                "names": [workflow], "command": None, reader.COMMAND_ROOT_REF: None, "runs": None,
+                "answer": LEFT_OUT, "why": "the change touches no file this check watches, so its "
+                                           "pull request does not start it"})
+            continue
         stated = run_.get(reader.NOT_LOCALLY)
         out.append({
             "key": _key(None, f"workflow {workflow}"), "workflows": [workflow],
@@ -313,6 +353,20 @@ def _keep(path: str, binding: reader.Block, key: str, result: reader.Block | Non
         else:
             checks[key] = _over(reader.as_block(checks.get(key)), result)
         _written_whole(path, {**record, "checks": checks})
+
+
+def _keep_reading(path: str, binding: reader.Block, reading: reader.Block | None) -> None:
+    with _locked(os.path.dirname(path)):
+        record = load_record(path, binding)
+        if reading is not None or SELECTION in record:
+            _written_whole(path, {**record, SELECTION: reading})
+
+
+def _reading(resolved: reader.Config, root: str, branch: str, base: str,
+             commit: str) -> reader.Block | None:
+    if host_checks.selection_for(resolved, base)["holds"] is not True:
+        return None
+    return selecting.reading_at(resolved, root, branch, f"{REMOTE}/{base}", commit)
 
 
 def _forget_old(directory: str) -> None:
@@ -704,15 +758,23 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
             root, REMOTE, onto=onto, onto_base=onto and base_of(resolved, root, onto, REMOTE))
         if unread is not None:
             raise Unreadable(f"{unread} ({CITATION}).")
-    checks = _wanted(planned(resolved, branch, base, paths), names)
     path = record_path(resolved, root, binding)
+    reading = (_reading(resolved, root, branch, base, reader.as_text(binding["head"]))
+               if binding["worktree"] == CLEAN else None)
+    _keep_reading(path, binding, reading)
+    checks = _wanted(planned(resolved, branch, base, paths, reading), names)
     held = reader.as_block(load_record(path, binding).get("checks"))
-    todo = [check for check in checks if check["answer"] == RUNS
+    todo = [check for check in checks
+            if (check["answer"] == RUNS or names and check["answer"] == LEFT_OUT
+                and check["command"] is not None)
             and not _settled(reader.as_block(held.get(reader.as_text(check["key"]))))]
     began = time.monotonic()
+    each: list[reader.Value] = []
     width = at_once or _at_once()
 
     def keep(key: str, result: reader.Block | None) -> None:
+        if result is not None:
+            each.append(result.get("seconds"))
         if result is not None and "whole" in result:
             log = f"{path[:-len('.json')]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}.log"
             with open(log, "w", encoding="utf-8", errors="replace") as out:
@@ -763,6 +825,8 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
         spent: reader.Block = {
             "seconds": round(time.monotonic() - began, 1), "ran": len(todo), "at_once": width,
             "processors": os.cpu_count(),
+            "check_seconds": round(sum(one for one in each if isinstance(one, (int, float))), 1),
+            **_counted(answer, reading),
             "taken": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
         with _locked(os.path.dirname(path)):
             record = load_record(path, binding)
@@ -773,15 +837,27 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     return answer
 
 
+def _counted(answer: reader.Block, reading: reader.Block | None) -> reader.Block:
+    if reading is None:
+        return {}
+    checks = reader.as_blocks(answer.get("checks"))
+    return {"radius": reading.get(selecting.RADIUS),
+            "selected": sum(check["answer"] == RUNS for check in checks),
+            "left_out": sum(check["answer"] == LEFT_OUT for check in checks)}
+
+
 def evaluated(resolved: reader.Config, root: str, binding: reader.Block, branch: str, base: str,
               paths: list[str]) -> reader.Block:
     path = record_path(resolved, root, binding)
     record = load_record(path, binding)
     held = reader.as_block(record.get("checks"))
     out: list[reader.Value] = []
-    for check in planned(resolved, branch, base, paths):
-        if check["answer"] == RUNS:
-            kept = reader.as_block(held.get(reader.as_text(check["key"])))
+    stated = record.get(SELECTION)
+    reading = reader.as_block(stated) if stated is not None else None
+    selection = selecting.Selection(resolved, base, paths, reading)
+    for check in planned(resolved, branch, base, paths, reading):
+        kept = reader.as_block(held.get(reader.as_text(check["key"])))
+        if check["answer"] == RUNS or check["answer"] == LEFT_OUT and kept:
             state = reader.as_text(kept.get("state")) if kept else MISSING
             out.append({**check, **kept, "state": state,
                         "workflows": check["workflows"], "names": check["names"],
@@ -790,6 +866,7 @@ def evaluated(resolved: reader.Config, root: str, binding: reader.Block, branch:
             out.append({**check, "state": check["answer"]})
     return {"branch": branch, "base": base, **binding, "checks": out, "record": path,
             "changes": len(paths),
+            "everything": selection.whole if selection.stated else None,
             "failing_passes": failing_passes(os.path.dirname(path), branch)}
 
 
@@ -832,6 +909,15 @@ def report(answer: reader.Block) -> list[str]:
     for check in in_state(answer, WAITING):
         lines.append(f"Still waiting for a place, and not failed: {_names(check)}: "
                      f"{check.get('why')}")
+    everything = answer.get("everything")
+    if everything:
+        lines.append(f"No check was left out: {everything}.")
+    apart: dict[str, list[str]] = {}
+    for check in in_state(answer, LEFT_OUT):
+        apart.setdefault(reader.as_text(check.get("why")), []).append(_names(check))
+    for why, names in apart.items():
+        lines.append(f"Not run, and not counted as passed ({len(names)}): {'; '.join(names)}. Why: "
+                     f"{why}.")
     missing = in_state(answer, MISSING)
     if missing:
         lines.append("Not run here yet: " + "; ".join(_names(check) for check in missing) + ".")
@@ -991,8 +1077,9 @@ def main(argv: list[str]) -> int:
             branch, base, paths, unread = git_refs.change_in(root, REMOTE)
             if unread is not None:
                 raise Unreadable(f"{unread} ({CITATION}).")
+            reading = _reading(resolved, root, branch, base, "HEAD")
             _print({"runs_here": resolved.run_checks_locally(), "branch": branch, "base": base,
-                    "checks": [*planned(resolved, branch, base, paths)]})
+                    "checks": [*planned(resolved, branch, base, paths, reading)]})
             return 0
         if not resolved.run_checks_locally():
             off = (f"This project runs no check on this machine before a push "
@@ -1329,17 +1416,20 @@ def self_test() -> int:
 
         selected: list[reader.Value] = [
             {"trigger": "pull_request -> *", "paths": ["app/core.txt"]}, "push -> main"]
-        selecting = a_project(
+        by_radius = a_project(
             os.path.join(scratch, "selecting"),
             [a_check("Unmirrored", None, triggers=selected),
              a_check("Mirrored", "true", triggers=selected)],
-            {"selection": {"mode": "radius", "watched_by_all": ["all.txt"]}},
+            {"selection": {"mode": "radius", "watched_by_all": ["all.txt"],
+                           "read_by_none": ["app/read-by-none.txt"]}},
             {"levels": {"radius": {"mode": reader.RADIUS_READ, "guarded": ["all.txt"],
                                   "irreversible": ["all.txt"]}}})
-        resolved_there = reader.load(selecting)
+        resolved_there = reader.load(by_radius)
         for path, wanted in (("app/core.txt", [RUNS, NOT_HERE]), ("all.txt", [RUNS, NOT_HERE]),
-                             ("app/far.txt", [NOT_STARTED, NOT_STARTED])):
-            found = [one["answer"] for one in planned(resolved_there, "feature/1-a-change", "main", [path])]
+                             ("app/read-by-none.txt", [LEFT_OUT, LEFT_OUT])):
+            found = [one["answer"] for one in planned(
+                resolved_there, "feature/1-a-change", "main", [path],
+                {selecting.RADIUS: selecting.SMALL, selecting.BECAUSE: "planted"})]
             check_that(f"a change to {path} starts what watches it, with a local command or none",
                        found == wanted, found)
 
