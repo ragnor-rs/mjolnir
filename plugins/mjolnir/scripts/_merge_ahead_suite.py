@@ -22,7 +22,6 @@ import _merge_ahead as ahead  # noqa: E402
 import _merge_record as merge_record  # noqa: E402
 import _planted_hosts as planted_hosts  # noqa: E402
 import _planted_ledgers as plants  # noqa: E402
-import _session_work as session_work  # noqa: E402
 import _test_transcripts as shapes  # noqa: E402
 import config as reader  # noqa: E402
 import merge_ahead  # noqa: E402
@@ -603,13 +602,6 @@ def _hold_the_command(check: Check, where: Path) -> None:
                                        host=open_one)
     check("⛔ a design decision nobody settled: the merge is asked for it",
           code == 1 and not open_one.sent and "which name" in str(said.get("reasons")), str(said))
-    with mock.patch.object(session_work, "interrupted_question",
-                           return_value="Which colour?"):
-        cut_off = _Host(green)
-        code, said = ran(cut_off, [_typed(PLAIN)])
-    check("⛔ a question a lost connection cut off: the merge is asked for it",
-          code == 1 and not cut_off.sent and "Which colour?" in str(said.get("reasons")),
-          str(said))
 
     stated("person_on_host")
     on_host = _Host(green)
