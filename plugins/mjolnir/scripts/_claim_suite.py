@@ -36,7 +36,7 @@ from _git_refs import (  # noqa: E402
 from _test_fixtures import _bare_world  # noqa: E402
 from claim import (  # noqa: E402
     ASK_PERSON, ASSIGNEE_LINE, AUTHENTICATED, BeforeRemoval, CUT, EARLIER, FLIGHT_CITATION,
-    FLIGHT_LINE, GRACE_SECONDS, HELD, HELD_ON_TRACKER, HELD_UNREAD, Holder, InFlightAnswer,
+    FLIGHT_LINE, HELD, HELD_ON_TRACKER, HELD_UNREAD, Holder, InFlightAnswer,
     ItemStatus, Liveness, MINOR_WORDS, NAMED, NOTHING_HELD, NOT_RELEASED_WHOLE, OVER_CEILING,
     RESOURCE_UP_SECONDS, RETAKE_ATTEMPTS, SETTLE_SECONDS, SLUG_LINE, SLUG_MAX, STATUS_LINE,
     StackLeft, Status, TAKEN, TEARDOWN_FLOOR_SECONDS, UNDER_WAY, UNESTABLISHED, WordsReader,
@@ -50,6 +50,24 @@ from claim import (  # noqa: E402
     stated_before_removal, status, status_for_item, step_back_released, take, tracker_hold,
     tree_at, tree_for, tree_for_branch, tree_holds,
 )
+
+
+OUTLASTS_SECONDS = 60
+
+
+def _process_ended(recorded: Path) -> bool:
+    """Whether the process whose id a command wrote to `recorded` ends, none written being none."""
+    if not recorded.exists():
+        return True
+    pid = int(recorded.read_text())
+    until = time.monotonic() + OUTLASTS_SECONDS / 2
+    while time.monotonic() < until:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def _replace(name: str, value: object) -> None:
@@ -3571,18 +3589,17 @@ def _self_test() -> int:
             one, "feature/t", tree, teardown=record, seconds_left=lambda: 1.0)) or ""
         suite.ok("⛔ a teardown with too little time left is not started, and is reported",
                  "did not run" in short and not ran.exists() and Path(tree).exists(), short)
-        # The child outlives its shell unless the whole group is stopped, so what it would write
-        # a moment later is what says whether it was.
-        late, began = Path(tmp) / "late", time.monotonic()
+        # The child outlives its shell unless the whole group is stopped, so its own process is
+        # what says whether it was.
+        late, child = Path(tmp) / "late", Path(tmp) / "late-child"
         stopped = _message(lambda: release(
-            one, "feature/t", tree, teardown=f"(sleep 8; touch '{late}') & wait",
+            one, "feature/t", tree,
+            teardown=f"(sleep {OUTLASTS_SECONDS}; touch '{late}') & echo $! > '{child}'; wait",
             seconds_left=lambda: float(TEARDOWN_FLOOR_SECONDS))) or ""
-        took = time.monotonic() - began
         suite.ok("⛔ a teardown past its bound is stopped, reported, and the tree kept",
-                 "did not finish in 5s" in stopped and took < 8 + GRACE_SECONDS
-                 and Path(tree).exists(), f"{took:.1f}s {stopped}")
-        time.sleep(max(0.0, 9 - (time.monotonic() - began)))
-        suite.ok("⛔ along with what it started", not late.exists())
+                 "did not finish in 5s" in stopped and not late.exists()
+                 and Path(tree).exists(), stopped)
+        suite.ok("⛔ along with what it started", _process_ended(child))
         released_said = release(one, "feature/t", tree, teardown=record)
         saw = ran.read_text().split("\n")
         suite.ok("a teardown that succeeds is followed by the removal, and the report says it ran",
@@ -3692,20 +3709,21 @@ def _self_test() -> int:
         said = refused_with(f"touch '{ran}'", seconds_left=lambda: 0.2)
         suite.ok("⛔ a check with no time left is not asked, and the tree is kept",
                  whole() and "was not asked" in said and not ran.exists(), said)
-        # The child outlives its shell unless the whole group is stopped, so what it would write a
-        # moment later is what says whether it was.
-        began = time.monotonic()
-        said = refused_with(f"(sleep 4; touch '{ran}') & wait", seconds_left=lambda: 1.0)
+        # The child outlives its shell unless the whole group is stopped, so its own process is
+        # what says whether it was.
+        child = Path(tmp) / "ran-child"
+        said = refused_with(
+            f"(sleep {OUTLASTS_SECONDS}; touch '{ran}') & echo $! > '{child}'; wait",
+            seconds_left=lambda: 1.0)
         suite.ok("⛔ one that does not answer in time is stopped, and the tree is kept",
-                 whole() and "did not finish in 1s" in said and time.monotonic() - began < 4, said)
-        time.sleep(max(0.0, 5 - (time.monotonic() - began)))
-        suite.ok("⛔ along with what it started", not ran.exists())
-        held_limit, began = RESOURCE_UP_SECONDS, time.monotonic()
+                 whole() and "did not finish in 1s" in said and not ran.exists(), said)
+        suite.ok("⛔ along with what it started", _process_ended(child))
+        held_limit = RESOURCE_UP_SECONDS
         setattr(claim, "RESOURCE_UP_SECONDS", 1)
-        said = refused_with("sleep 8")
+        said = refused_with(f"sleep {OUTLASTS_SECONDS}; touch '{ran}'")
         setattr(claim, "RESOURCE_UP_SECONDS", held_limit)
         suite.ok("⛔ the limit is the check's own where the caller states no bound",
-                 whole() and "did not finish in 1s" in said and time.monotonic() - began < 8, said)
+                 whole() and "did not finish in 1s" in said and not ran.exists(), said)
         # What the command can see is written down by the command.
         record = (
             f"(echo \"$MJOLNIR_TREE\"; test -d \"$MJOLNIR_TREE\" && echo standing; "
