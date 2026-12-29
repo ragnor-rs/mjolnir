@@ -829,16 +829,16 @@ Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A confirming question asks one thing, in one positive sentence, and names what it is about
 
-issue 896: found_work.py reads a typed yes as a filing request only after a reply that left one
-question open, to file named work; that only the next prompt counts is this design's own rule
+issue 896: the filing check's question names each title and the tracker and asks one thing; a typed
+yes counts only straight after a reply that asked whether to file
 
 Looked up at: https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confirm
 
 ## A confirmation whose wording leaves the person's aim in doubt is asked again, not acted on whole
 
-issue 904: found_work.py files nothing on a typed yes where the question it answers still has two
-readings, and has the person asked again, about one title; issue 908 does the same for any typed
-wording it does not know
+issue 990: found_work.py asks again over a message that says nothing of filing or refuses it in
+part. It departs where a message mentions filing and does not refuse it, which files when quoted:
+the person ruled so on 2026-12-28, after being asked four times for one plain request
 
 Looked up at: https://www.microsoft.com/en-us/haxtoolkit/guideline/scope-services-when-in-doubt/
 
@@ -858,8 +858,9 @@ Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A person's approval covers the exact action it was shown for, and a changed field voids it
 
-issue 908: a yes to the filing check's question admits one title on one tracker; the source wants
-each approval used once, while this one lasts until the person types again, for a create that failed
+issue 990: a yes to the filing check's question admits the titles it lists on one tracker and no
+other. It departs from the source, which wants each approval used once: this one lasts until the
+person calls the filing off, which they accepted on the issue
 
 Looked up at: https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html
 
