@@ -61,6 +61,7 @@ No other project is named or described here.
   - 105. Whether a long document is split, and what a whole file is held to
   - 106. Whether a Mjolnir bug is filed from a session opened on another project
   - 107. Whether a person may approve a session's merges before the changes exist
+  - 108. Whether the configuration repeats the links the documents state
   - Where a ruling overrode a stated counter-argument
   - Further things that are configuration, not procedure
 - [5. What the day log adds](divergences-and-rulings/12-5-what-the-day-log-adds.md)

@@ -2134,6 +2134,23 @@ def self_test() -> int:
           and planned["red"][0]["cause"].startswith("README.md:3:")
           and bool(planned["red"][0]["remedy"]),
           f"red {planned['red']!r}")
+    rowless_answers = copy.deepcopy(prep_answers)
+    config.as_block(rowless_answers["documents"])["graph"] = []
+    rowless_root = _a_tree({
+        config.CONFIG_PATH: _dumped(rowless_answers),
+        ".claude/mjolnir.private.yaml": "ordering:\n  record:\n    dir: /tmp/a-plan-dir\n",
+        "README.md": "# A project\n\nIts [notes](notes.md).\n",
+        "notes.md": "# Notes\n",
+    })
+    subprocess.run(["git", "init", "-q", rowless_root], check=True)
+    subprocess.run(["git", "-C", rowless_root, "add", "README.md", "notes.md",
+                    config.CONFIG_PATH], check=True)
+    rowless_red = prepare(rowless_root, dry_run=True, adapter=a_tracker)["red"]
+    check("a project with no row reports nothing red for a document another one links",
+          rowless_red == [], f"red {rowless_red!r}")
+    row_fixes = [fix for fix in PROPOSED_FIX["documents"].values() if "add a row" in fix]
+    check("and no proposed fix tells the reader to add a row", row_fixes == [], f"{row_fixes!r}")
+
     def ignore_file_text() -> str:
         """The ignore file as the run left it, empty where no run wrote one."""
         if not os.path.exists(ignore_path):

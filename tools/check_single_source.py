@@ -74,12 +74,10 @@ CARRIERS = "plugins/mjolnir/skills"
 EXPLAINS, RECORDS, PROCEDURE = "explains", "records", "procedure"
 
 # ⛔ **Rules and not an enumeration**, which is this file's own first-class
-# finding applied to itself. The first form of this map named all twenty-one
-# documents, and `documents.graph` in the configuration names the same
-# twenty-one -- so adding a document meant two edits, and the second one being
-# forgotten was a document outside one declaration while inside the other. The
-# per-document list lives in the configuration now, read by `documents.py`
-# against `schema.md § 38`; what is here is the *kind*, which is this project's
+# finding applied to itself: a list of the documents would be a second edit for
+# each new one, and the second being forgotten is a document outside it. Which
+# documents are governed is `documents.files` in the configuration, read by
+# `documents.py` against `schema.md § 38`; what is here is the *kind*, which is this project's
 # own taxonomy of its prose and is no adopter's to inherit.
 #
 # ⚠️ Ordered, and the first match wins: the skills pattern is narrower than the
@@ -117,8 +115,8 @@ ROLE_RULES = [
     # store of prose could never be *unclassified*, and the two plants asserting
     # that a new document fails rather than being skipped both stayed green. The
     # names above are each a statement of a **kind**, which lives nowhere
-    # else -- not a second copy of `documents.graph`, which states what each one
-    # may name.
+    # else -- not a second copy of `documents.graph`, which states what a
+    # restricted document may name.
 ]
 
 MAY_NOT_STATE_A_RULE = (EXPLAINS, RECORDS)
