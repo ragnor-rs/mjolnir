@@ -6,8 +6,8 @@ second authority. This document states none of the rules of the procedure. It st
 checks, which kind of check each one is, and what it deliberately does not check.
 
 The check is `tools/check_single_source.py`, run by the `Single source of truth` workflow on every
-pull request and every push to the default branch, and stated in this repository's own
-`host.checks`.
+push to the default branch and on a pull request that touches a file it watches, and stated in this
+repository's own `host.checks`.
 
 **A check is named for the one claim it holds, and has that name everywhere**: in `host.checks`, in
 the release list and on the run's page. Where it is found depends on how long it tests:

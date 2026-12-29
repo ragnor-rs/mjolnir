@@ -13,6 +13,85 @@ name: Claim checks
 
 on:
   pull_request:
+    paths:
+      - "**/SKILL.md"
+      - ".claude/mjolnir.yaml"
+      - ".github/workflows/claim-checks.yml"
+      - ".python-version"
+      - "plugins/mjolnir/config/**/*.md"
+      - "plugins/mjolnir/config/examples/github-issues.yaml"
+      - "plugins/mjolnir/config/examples/github-projects.yaml"
+      - "plugins/mjolnir/config/examples/jira.yaml"
+      - "plugins/mjolnir/config/schema/**"
+      - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+      - "plugins/mjolnir/hooks/hooks.json"
+      - "plugins/mjolnir/scripts/_branch_names.py"
+      - "plugins/mjolnir/scripts/_claim_suite.py"
+      - "plugins/mjolnir/scripts/_claim_suite_flight.py"
+      - "plugins/mjolnir/scripts/_claim_suite_release.py"
+      - "plugins/mjolnir/scripts/_claim_suite_trees.py"
+      - "plugins/mjolnir/scripts/_command_words.py"
+      - "plugins/mjolnir/scripts/_done_checks.py"
+      - "plugins/mjolnir/scripts/_enforce_suite.py"
+      - "plugins/mjolnir/scripts/_exclusive.py"
+      - "plugins/mjolnir/scripts/_git_refs.py"
+      - "plugins/mjolnir/scripts/_guard_answers.py"
+      - "plugins/mjolnir/scripts/_held_lines.py"
+      - "plugins/mjolnir/scripts/_host_reads.py"
+      - "plugins/mjolnir/scripts/_key_inventory.py"
+      - "plugins/mjolnir/scripts/_leases.py"
+      - "plugins/mjolnir/scripts/_log_store.py"
+      - "plugins/mjolnir/scripts/_merge_ahead.py"
+      - "plugins/mjolnir/scripts/_merge_ahead_suite.py"
+      - "plugins/mjolnir/scripts/_merge_policy_suite.py"
+      - "plugins/mjolnir/scripts/_merge_record.py"
+      - "plugins/mjolnir/scripts/_offer.py"
+      - "plugins/mjolnir/scripts/_planted_hosts.py"
+      - "plugins/mjolnir/scripts/_port_contract.py"
+      - "plugins/mjolnir/scripts/_ports.py"
+      - "plugins/mjolnir/scripts/_prune_suite.py"
+      - "plugins/mjolnir/scripts/_qa_dormant.py"
+      - "plugins/mjolnir/scripts/_reads.py"
+      - "plugins/mjolnir/scripts/_release_branch_suite.py"
+      - "plugins/mjolnir/scripts/_run_modes.py"
+      - "plugins/mjolnir/scripts/_test_fixtures.py"
+      - "plugins/mjolnir/scripts/_test_results.py"
+      - "plugins/mjolnir/scripts/_values.py"
+      - "plugins/mjolnir/scripts/_version_files.py"
+      - "plugins/mjolnir/scripts/announce.py"
+      - "plugins/mjolnir/scripts/base_runs.py"
+      - "plugins/mjolnir/scripts/boundary.py"
+      - "plugins/mjolnir/scripts/choices.py"
+      - "plugins/mjolnir/scripts/claim.py"
+      - "plugins/mjolnir/scripts/config.py"
+      - "plugins/mjolnir/scripts/critic.py"
+      - "plugins/mjolnir/scripts/deploy_run.py"
+      - "plugins/mjolnir/scripts/enforce.py"
+      - "plugins/mjolnir/scripts/entering.py"
+      - "plugins/mjolnir/scripts/globs.py"
+      - "plugins/mjolnir/scripts/holder.py"
+      - "plugins/mjolnir/scripts/host_checks.py"
+      - "plugins/mjolnir/scripts/land.py"
+      - "plugins/mjolnir/scripts/leads.py"
+      - "plugins/mjolnir/scripts/ledger.py"
+      - "plugins/mjolnir/scripts/merge_ahead.py"
+      - "plugins/mjolnir/scripts/merge_policy.py"
+      - "plugins/mjolnir/scripts/performance.py"
+      - "plugins/mjolnir/scripts/port.py"
+      - "plugins/mjolnir/scripts/proof.py"
+      - "plugins/mjolnir/scripts/prune.py"
+      - "plugins/mjolnir/scripts/qa.py"
+      - "plugins/mjolnir/scripts/release_branch.py"
+      - "plugins/mjolnir/scripts/rules_files.py"
+      - "plugins/mjolnir/scripts/run_log.py"
+      - "plugins/mjolnir/scripts/spend.py"
+      - "plugins/mjolnir/scripts/throttle.py"
+      - "plugins/mjolnir/scripts/type_check.py"
+      - "plugins/mjolnir/skills/cut-release/references/announce.md"
+      - "plugins/mjolnir/skills/cut-release/references/release-branch.md"
+      - "plugins/mjolnir/skills/start/references/claim-refused.md"
+      - "plugins/mjolnir/skills/start/references/in-flight.md"
+      - "tools/local_python.py"
   push:
     branches: [main, "release/*"]
 
@@ -25,6 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       # The interpreter is the repository's one Python version, read from .python-version and
@@ -36,28 +116,35 @@ jobs:
       # Pinned rather than relying on whatever the runner image ships: the release reads the
       # configuration through the shared reader, which needs the parser.
       - name: Install PyYAML
-        id: ready
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Select the checks this change can break
+        id: ready
+        env:
+          REF: ${{ github.base_ref || github.ref_name }}
+        run: >-
+          python3 plugins/mjolnir/scripts/host_checks.py selected --workflow "Claim checks"
+          --event "$GITHUB_EVENT_NAME" --ref "$REF" --since HEAD^1 >> "$GITHUB_OUTPUT"
 
       # Each step is a check of its own, one command each, and none stops the next. Each arm of the
       # test-and-set is planted away in turn before the rule is held, because an arm attributed
       # to the wrong mechanism is the defect this suite exists to have caught once already.
       - name: Claim carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_claim_suite.py --self-test
 
       - name: Claim in flight
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim in flight') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_claim_suite_flight.py --self-test
 
       - name: Claim release
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim release') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_claim_suite_release.py --self-test
 
       - name: Claim trees
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim trees') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_claim_suite_trees.py --self-test

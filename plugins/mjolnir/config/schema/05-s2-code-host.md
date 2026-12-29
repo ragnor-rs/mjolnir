@@ -18,7 +18,7 @@ host:
   run_checks_locally: true     # whether the checks a push starts run here first; default: true
   local_environment: "<command>"   # prepares what the local checks run with; omitted where nothing
   selection:                   # which checks a change runs; omitted where every change runs all
-    mode: none                 # none | radius; default: none
+    mode: none | radius        # default: none
     watched_by_all: ["…"]      # the files that make a change large; stated with `radius`
     read_by_none: ["…"]        # the tracked files no check reads; omitted where there is none
 ```

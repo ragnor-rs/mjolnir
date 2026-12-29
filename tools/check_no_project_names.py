@@ -672,6 +672,10 @@ def _tokens(groups: dict[str, str]) -> list[tuple[str, str]]:
     return [(token, label) for label, blob in groups.items() for token in blob.split()]
 
 
+WATCH_LISTS = (reader.WATCHED_PATHS, reader.WATCHED_IMPORTS, reader.WATCHED_BY_ALL,
+               reader.READ_BY_NONE)
+
+
 def _leaves(
     node: Value, keys: tuple[str, ...] = ()
 ) -> Iterator[tuple[tuple[str, ...], Value]]:
@@ -1225,6 +1229,8 @@ class Tree:
                     continue
                 value = leaf.strip()
                 if not value or value == own or value in pool or keys in closed:
+                    continue
+                if keys and keys[-1] in WATCH_LISTS and value in self.text:
                     continue
                 if len(value) < MIN_VALUE_LEN and not value.endswith(":"):
                     continue
@@ -2056,8 +2062,8 @@ def _plant_a_configured_path_filter(tree: Tree) -> Tree:
     """A path filter, stated in the configuration and named in a carrier.
 
     ⛔ The filter is planted into the configuration as well as into the carrier,
-    and that is not a convenience. No workflow in **this** repository filters by
-    path, so `host.checks` states no filter and the arm would hold nothing here
+    and that is not a convenience. A workflow of **this** repository filters by the
+    files it watches alone, which a carrier may cite, so the arm would hold nothing here
     -- a plant that read the live configuration would raise rather than assert,
     and the first adopter whose workflows do filter would be the first to find
     out. Planting both halves asserts the arm for that adopter's tree from this
@@ -2076,6 +2082,15 @@ def _plant_a_configured_path_filter(tree: Tree) -> Tree:
     first["paths"] = [glob]
     tree.text[OWN_CONFIG] = _dumped(document)
     return _plant_in_a_carrier(f"\nThe run watches `{glob}`.\n")(tree)
+
+
+def _plant_a_watched_file(tree: Tree) -> Tree:
+    document = reader.as_block(_parsed(tree.text.get(OWN_CONFIG, "")))
+    host = reader.as_block(document.get("host"))
+    host["selection"] = {reader.READ_BY_NONE: [".gitignore"]}
+    document["host"] = host
+    tree.text[OWN_CONFIG] = _dumped(document)
+    return _plant_in_a_carrier("\nRead `.gitignore` first.\n")(tree)
 
 
 def _plant_a_configured_command_root(tree: Tree) -> Tree:
@@ -3009,6 +3024,8 @@ EXEMPTIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
     ("no value is carried in the strict set", "a key path the surface declares, in a carrier",
      lambda tree: _plant_in_a_carrier(
          f"\nThe value is read from `{_a_declared_key_path(tree)}`.\n")(tree)),
+    ("no value is carried in the strict set", "a file of this repository that a watch list names",
+     _plant_a_watched_file),
     # And the narrowest of the four exceptions one format over: in JSON a key is
     # quoted by construction, so rule 2 reads every key of a hook carrier as a
     # value. The value beside it is swept, which is a planted violation above.

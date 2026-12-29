@@ -2,6 +2,162 @@ name: Work item checks
 
 on:
   pull_request:
+    paths:
+      - "**/SKILL.md"
+      - ".claude-plugin/marketplace.json"
+      - ".claude/mjolnir.yaml"
+      - ".github/workflows/work-item-checks.yml"
+      - ".python-version"
+      - "plugins/**/*.md"
+      - "plugins/**/*.py"
+      - "plugins/**/*.yaml"
+      - "plugins/mjolnir-orchestration/.claude-plugin/plugin.json"
+      - "plugins/mjolnir-orchestration/workflows/item.js"
+      - "plugins/mjolnir-orchestration/workflows/milestone.js"
+      - "plugins/mjolnir/**"
+      - "plugins/mjolnir/.claude-plugin/plugin.json"
+      - "plugins/mjolnir/agents/critic.md"
+      - "plugins/mjolnir/agents/planner.md"
+      - "plugins/mjolnir/agents/researcher.md"
+      - "plugins/mjolnir/agents/web-reader.md"
+      - "plugins/mjolnir/config/examples/github-issues.yaml"
+      - "plugins/mjolnir/config/examples/github-projects.yaml"
+      - "plugins/mjolnir/config/examples/jira.yaml"
+      - "plugins/mjolnir/config/examples/none.yaml"
+      - "plugins/mjolnir/config/schema/**"
+      - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+      - "plugins/mjolnir/hooks/hooks.json"
+      - "plugins/mjolnir/scripts/_branch_names.py"
+      - "plugins/mjolnir/scripts/_change_issue.py"
+      - "plugins/mjolnir/scripts/_choices_suite.py"
+      - "plugins/mjolnir/scripts/_close_out_suite.py"
+      - "plugins/mjolnir/scripts/_command_words.py"
+      - "plugins/mjolnir/scripts/_critic_areas.py"
+      - "plugins/mjolnir/scripts/_day_log_suite.py"
+      - "plugins/mjolnir/scripts/_done_checks.py"
+      - "plugins/mjolnir/scripts/_enforce_suite.py"
+      - "plugins/mjolnir/scripts/_exclusive.py"
+      - "plugins/mjolnir/scripts/_findings_form.py"
+      - "plugins/mjolnir/scripts/_found_work_suite.py"
+      - "plugins/mjolnir/scripts/_frontmatter.py"
+      - "plugins/mjolnir/scripts/_frozen_suite.py"
+      - "plugins/mjolnir/scripts/_git_refs.py"
+      - "plugins/mjolnir/scripts/_guard_answers.py"
+      - "plugins/mjolnir/scripts/_hand_backs.py"
+      - "plugins/mjolnir/scripts/_harness_store.py"
+      - "plugins/mjolnir/scripts/_held_lines.py"
+      - "plugins/mjolnir/scripts/_host_reads.py"
+      - "plugins/mjolnir/scripts/_item_names.py"
+      - "plugins/mjolnir/scripts/_key_inventory.py"
+      - "plugins/mjolnir/scripts/_leases.py"
+      - "plugins/mjolnir/scripts/_log_store.py"
+      - "plugins/mjolnir/scripts/_merge_ahead.py"
+      - "plugins/mjolnir/scripts/_merge_ahead_suite.py"
+      - "plugins/mjolnir/scripts/_merge_policy_suite.py"
+      - "plugins/mjolnir/scripts/_merge_record.py"
+      - "plugins/mjolnir/scripts/_offer.py"
+      - "plugins/mjolnir/scripts/_planted_configs.py"
+      - "plugins/mjolnir/scripts/_planted_hosts.py"
+      - "plugins/mjolnir/scripts/_planted_ledgers.py"
+      - "plugins/mjolnir/scripts/_port_contract.py"
+      - "plugins/mjolnir/scripts/_ports.py"
+      - "plugins/mjolnir/scripts/_prune_suite.py"
+      - "plugins/mjolnir/scripts/_qa_dormant.py"
+      - "plugins/mjolnir/scripts/_read_only_commands.py"
+      - "plugins/mjolnir/scripts/_readiness.py"
+      - "plugins/mjolnir/scripts/_reads.py"
+      - "plugins/mjolnir/scripts/_record_store.py"
+      - "plugins/mjolnir/scripts/_release_branch_suite.py"
+      - "plugins/mjolnir/scripts/_research_store.py"
+      - "plugins/mjolnir/scripts/_research_suite.py"
+      - "plugins/mjolnir/scripts/_run_modes.py"
+      - "plugins/mjolnir/scripts/_selection.py"
+      - "plugins/mjolnir/scripts/_served.py"
+      - "plugins/mjolnir/scripts/_test_fixtures.py"
+      - "plugins/mjolnir/scripts/_test_plan_suite.py"
+      - "plugins/mjolnir/scripts/_test_results.py"
+      - "plugins/mjolnir/scripts/_test_transcripts.py"
+      - "plugins/mjolnir/scripts/_ties_suite.py"
+      - "plugins/mjolnir/scripts/_values.py"
+      - "plugins/mjolnir/scripts/_version_files.py"
+      - "plugins/mjolnir/scripts/adapters/__init__.py"
+      - "plugins/mjolnir/scripts/adapters/_code_host_closing.py"
+      - "plugins/mjolnir/scripts/adapters/_comments.py"
+      - "plugins/mjolnir/scripts/adapters/_policy.py"
+      - "plugins/mjolnir/scripts/adapters/_search.py"
+      - "plugins/mjolnir/scripts/adapters/jira.py"
+      - "plugins/mjolnir/scripts/announce.py"
+      - "plugins/mjolnir/scripts/approach.py"
+      - "plugins/mjolnir/scripts/base_runs.py"
+      - "plugins/mjolnir/scripts/batch.py"
+      - "plugins/mjolnir/scripts/billing.py"
+      - "plugins/mjolnir/scripts/boundary.py"
+      - "plugins/mjolnir/scripts/built.py"
+      - "plugins/mjolnir/scripts/check_e2e_register.py"
+      - "plugins/mjolnir/scripts/check_reply_defers_nothing.py"
+      - "plugins/mjolnir/scripts/choices.py"
+      - "plugins/mjolnir/scripts/claim.py"
+      - "plugins/mjolnir/scripts/close_out.py"
+      - "plugins/mjolnir/scripts/config.py"
+      - "plugins/mjolnir/scripts/configure.py"
+      - "plugins/mjolnir/scripts/corrections.py"
+      - "plugins/mjolnir/scripts/covers.py"
+      - "plugins/mjolnir/scripts/critic.py"
+      - "plugins/mjolnir/scripts/day_log.py"
+      - "plugins/mjolnir/scripts/deploy_run.py"
+      - "plugins/mjolnir/scripts/enforce.py"
+      - "plugins/mjolnir/scripts/entering.py"
+      - "plugins/mjolnir/scripts/executed.py"
+      - "plugins/mjolnir/scripts/file_window.py"
+      - "plugins/mjolnir/scripts/fit.py"
+      - "plugins/mjolnir/scripts/found_work.py"
+      - "plugins/mjolnir/scripts/frozen.py"
+      - "plugins/mjolnir/scripts/globs.py"
+      - "plugins/mjolnir/scripts/handback.py"
+      - "plugins/mjolnir/scripts/held.py"
+      - "plugins/mjolnir/scripts/holder.py"
+      - "plugins/mjolnir/scripts/host_checks.py"
+      - "plugins/mjolnir/scripts/hours_breakdown.py"
+      - "plugins/mjolnir/scripts/item_sections.py"
+      - "plugins/mjolnir/scripts/land.py"
+      - "plugins/mjolnir/scripts/leads.py"
+      - "plugins/mjolnir/scripts/ledger.py"
+      - "plugins/mjolnir/scripts/live.py"
+      - "plugins/mjolnir/scripts/local_checks.py"
+      - "plugins/mjolnir/scripts/local_tests.py"
+      - "plugins/mjolnir/scripts/merge_ahead.py"
+      - "plugins/mjolnir/scripts/merge_offer.py"
+      - "plugins/mjolnir/scripts/merge_policy.py"
+      - "plugins/mjolnir/scripts/milestone.py"
+      - "plugins/mjolnir/scripts/named_work.py"
+      - "plugins/mjolnir/scripts/needs.py"
+      - "plugins/mjolnir/scripts/orchestrate.py"
+      - "plugins/mjolnir/scripts/performance.py"
+      - "plugins/mjolnir/scripts/port.py"
+      - "plugins/mjolnir/scripts/practices.py"
+      - "plugins/mjolnir/scripts/proof.py"
+      - "plugins/mjolnir/scripts/prune.py"
+      - "plugins/mjolnir/scripts/qa.py"
+      - "plugins/mjolnir/scripts/radius.py"
+      - "plugins/mjolnir/scripts/release_branch.py"
+      - "plugins/mjolnir/scripts/research.py"
+      - "plugins/mjolnir/scripts/run_log.py"
+      - "plugins/mjolnir/scripts/scenarios.py"
+      - "plugins/mjolnir/scripts/spend.py"
+      - "plugins/mjolnir/scripts/surface.py"
+      - "plugins/mjolnir/scripts/test_plan.py"
+      - "plugins/mjolnir/scripts/throttle.py"
+      - "plugins/mjolnir/scripts/ties.py"
+      - "plugins/mjolnir/scripts/title_form.py"
+      - "plugins/mjolnir/scripts/try_it.py"
+      - "plugins/mjolnir/scripts/type_check.py"
+      - "plugins/mjolnir/scripts/window.py"
+      - "plugins/mjolnir/scripts/yields.py"
+      - "plugins/mjolnir/skills/deploy/**"
+      - "plugins/mjolnir/skills/file-work-item/**"
+      - "plugins/mjolnir/skills/implement/references/practices.md"
+      - "plugins/mjolnir/skills/review/references/diff.md"
+      - "tools/local_python.py"
   push:
     branches: [main, "release/*"]
 
@@ -14,6 +170,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       - uses: actions/setup-python@v5
@@ -21,115 +178,122 @@ jobs:
           python-version-file: .python-version
 
       - name: Install PyYAML
-        id: ready
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
 
+      - name: Select the checks this change can break
+        id: ready
+        env:
+          REF: ${{ github.base_ref || github.ref_name }}
+        run: >-
+          python3 plugins/mjolnir/scripts/host_checks.py selected --workflow "Work item checks"
+          --event "$GITHUB_EVENT_NAME" --ref "$REF" --since HEAD^1 >> "$GITHUB_OUTPUT"
+
       - name: Batch carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Batch carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/batch.py --self-test
 
       - name: Billing carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Billing carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/billing.py --self-test
 
       - name: Built check carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Built check carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/built.py --self-test
 
       - name: Held criteria carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Held criteria carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/held.py --self-test
 
       - name: Fit check carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Fit check carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/fit.py --self-test
 
       - name: Practices carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Practices carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/practices.py --self-test
 
       - name: Hand-back carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Hand-back carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/handback.py --self-test
 
       - name: Approach ask carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Approach ask carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/approach.py --self-test
 
       - name: Critic carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Critic carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/critic.py --self-test
 
       - name: Research carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Research carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_research_suite.py --self-test
 
       - name: Ties carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Ties carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_ties_suite.py --self-test
 
       - name: Pipeline carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Pipeline carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/orchestrate.py --self-test
 
       - name: Milestone carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Milestone carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/milestone.py --self-test
 
       - name: Needs carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Needs carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/needs.py --self-test
 
       - name: Close-out carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Close-out carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_close_out_suite.py --self-test
 
       - name: Day log
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Day log') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_day_log_suite.py --self-test
 
       - name: Filing window
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Filing window') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/file_window.py --self-test
 
       - name: Hours breakdown carrier
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Hours breakdown carrier') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/hours_breakdown.py --self-test
 
       - name: Item sections
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Item sections') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/item_sections.py --self-test
 
       - name: Yielding label
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Yielding label') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/yields.py --self-test
 
       - name: Named work
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Named work') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/named_work.py --self-test
 
       - name: Found work
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Found work') }}
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_found_work_suite.py --self-test
