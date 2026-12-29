@@ -1,4 +1,4 @@
-name: Claim carrier
+name: Claim checks
 
 # The claim on a work item: that taking one is a real test-and-set, and not merely described as
 # one. Its own workflow rather than a job of a sibling, for the reason its siblings are: § 2 of
@@ -16,16 +16,20 @@ on:
     paths:
       - "**/SKILL.md"
       - ".claude/mjolnir.yaml"
-      - ".github/workflows/claim-carrier.yml"
+      - ".github/workflows/claim-checks.yml"
       - ".python-version"
       - "plugins/mjolnir/config/**/*.md"
       - "plugins/mjolnir/config/examples/github-issues.yaml"
       - "plugins/mjolnir/config/examples/github-projects.yaml"
       - "plugins/mjolnir/config/examples/jira.yaml"
+      - "plugins/mjolnir/config/schema/**"
       - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
       - "plugins/mjolnir/hooks/hooks.json"
       - "plugins/mjolnir/scripts/_branch_names.py"
       - "plugins/mjolnir/scripts/_claim_suite.py"
+      - "plugins/mjolnir/scripts/_claim_suite_flight.py"
+      - "plugins/mjolnir/scripts/_claim_suite_release.py"
+      - "plugins/mjolnir/scripts/_claim_suite_trees.py"
       - "plugins/mjolnir/scripts/_command_words.py"
       - "plugins/mjolnir/scripts/_done_checks.py"
       - "plugins/mjolnir/scripts/_enforce_suite.py"
@@ -94,12 +98,13 @@ on:
 permissions: {}
 
 jobs:
-  claim-carrier:
-    name: Claim carrier
+  claim-checks:
+    name: Claim checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       # The interpreter is the repository's one Python version, read from .python-version and
@@ -113,8 +118,33 @@ jobs:
       - name: Install PyYAML
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
 
-      # One step, one command — the string `host.checks` states this run mirrors. Each arm of the
+      - name: Select the checks this change can break
+        id: ready
+        env:
+          REF: ${{ github.base_ref || github.ref_name }}
+        run: >-
+          python3 plugins/mjolnir/scripts/host_checks.py selected --workflow "Claim checks"
+          --event "$GITHUB_EVENT_NAME" --ref "$REF" --since HEAD^1 >> "$GITHUB_OUTPUT"
+
+      # Each step is a check of its own, one command each, and none stops the next. Each arm of the
       # test-and-set is planted away in turn before the rule is held, because an arm attributed
       # to the wrong mechanism is the defect this suite exists to have caught once already.
-      - name: Assert each check can fail, then hold the claim to the rule
+      - name: Claim carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim carrier') }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_claim_suite.py --self-test
+
+      - name: Claim in flight
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim in flight') }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_claim_suite_flight.py --self-test
+
+      - name: Claim release
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim release') }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_claim_suite_release.py --self-test
+
+      - name: Claim trees
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Claim trees') }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_claim_suite_trees.py --self-test

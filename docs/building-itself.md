@@ -106,7 +106,7 @@ files `write` cannot see are the ones that make the Python the checks run in, su
 | A new file that no check reads | It goes under `read_by_none` |
 | A new check | Its entry is written without a list, then the same command writes one. In a job several checks share, the condition of its step names it |
 
-Three of the shared jobs select their checks in the last step of their setup. `Checks without
+Five of the shared jobs select their checks in the last step of their setup. `Checks without
 packages` runs all of its checks once one of them is needed, because the selection needs PyYAML and
 that job installs nothing.
 
