@@ -815,7 +815,7 @@ question tool's free-text answer and do the role's search for it.
   that choosing it **sends web searches about the item off the machine**, since that round
   dispatches the web reader: the choice is the person's ask for one, which § 47 requires.
 - **A closed question** offers a fixed set that no further search could add to, and carries no such
-  option: the merge ask, a take-over, a claim, the start's plan question, a yes-or-no question, the
+  option: the merge ask, a take-over, a claim, a yes-or-no question, the
   asks [the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
   names as not design questions, which leaves out § 43's go on a changed plan and § 47's on a
   changed test plan or scenario, the gate's three outcomes, the filing role's duplicate gate,

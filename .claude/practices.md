@@ -687,6 +687,15 @@ else is `unnamed`; vendor guidance, not a standard
 Looked up at:
 https://docs.guidewire.com/security/secure-coding-guidance/logging-sensitive-information-PII/
 
+## Dotted version numbers are compared part by part as numbers, the shorter padded with zeros
+
+Applies to: ordering or placing version numbers, such as milestones named by a version
+
+issue 995: a new milestone's place in the stated order is worked out this way when it is created, so
+0.10.0 goes after 0.9.0
+
+Looked up at: https://packaging.python.org/en/latest/specifications/version-specifiers/
+
 ## The start of an operation is recorded apart from its end, so one that was killed still shows
 
 issue 918: a call's open file is written before it runs and removed with its record; that a missing
@@ -853,8 +862,8 @@ Looked up at: https://specifications.freedesktop.org/basedir/latest/
 
 ## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
 
-issue 879: the start's plan question folds *Take an item the person names* where two items are
-offered, and says so
+issue 879: a question with more answers than the tool takes left *Take an item the person names* to
+the free-text answer, and said so
 
 Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
 

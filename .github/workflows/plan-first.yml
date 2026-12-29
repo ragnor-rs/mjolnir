@@ -1,13 +1,11 @@
 name: Plan first
 
-# A start with nothing named reads the person's recorded plan before the ordering, and asks before
-# it claims anything over one unless the plan's current step names one grouping value. This run
-# holds the carrier that reads it: that an item named is never read against the plan, that no plan
-# recorded goes on the ordering, that an unread plan is never taken for no plan, that a recorded
-# plan puts one question with the item it names first and an answer that claims nothing, that a
-# claimed candidate is never offered, that a done item is never offered and a step whose items are
-# all done is passed over, and that a step naming one grouping value takes its first free unrouted
-# candidate -- each case first shown a planted violation.
+# A start with nothing named works the current milestone or ends, and asks nothing about which issue
+# to take. This run holds the carrier that decides it: that an item named is read against neither
+# the plan nor the milestones, that no issue of a later milestone is taken, that a milestone the
+# order leaves out and an unread plan each end the start, that a claimed, routed or held issue is
+# passed over and named, and that each row of the plan table is followed with the plan's file left
+# as it was -- each case first shown a planted violation.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of

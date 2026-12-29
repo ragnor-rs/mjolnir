@@ -946,8 +946,8 @@ ordering:
     # GitHub orders milestones only by due date, and these carry none, so the order between them
     # is stated here, earliest first. ⚠️ Where every open milestone later carries a due date, the
     # tracker's order wins and a sequence disagreeing with it is reported as a conflict. A new
-    # milestone is added here when it is created, and a renamed one is renamed here at the same
-    # time. ⛔ While an open one is missing and the order is read from here, `--queue` stops and
+    # milestone is opened with `close_out.py --create --in <value>`, which writes its place here
+    # first; a renamed one is renamed here at the same time. ⛔ While an open one is missing and the order is read from here, `--queue` stops and
     # prints no issue of any milestone, so the starting role is offered no next issue. The full pass
     # still runs: it reports the milestone as outside the order and holds its issues in it.
     order: stated
@@ -3275,7 +3275,9 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/grouping.md"
-      may_name: ["plugins/mjolnir/config/schema/06-s3-tracker-port.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
+        - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/levels.md"
       may_name: ["plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"]
@@ -4073,7 +4075,6 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/nothing-named.md"
       may_name:
-        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/skills/start/references/held-reading.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -4246,6 +4247,7 @@ documents:
         - "plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md"
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
+        - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
@@ -4354,6 +4356,7 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
@@ -4397,6 +4400,7 @@ documents:
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md"
+        - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
       may_name:

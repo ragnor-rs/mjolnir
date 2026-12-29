@@ -131,6 +131,25 @@ above, and every item carries the blockers that hold it.
    what the person approves is an *order of work*, and a grouping is a named set. Placing items
    into it is the ordinary pass.
 
+### A new grouping, opened with its place
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py" --create --in <the grouping's value> \
+  [--before <a grouping of the order> | --after <one>]
+```
+
+⛔ A grouping is opened through this command and never by the port alone or by hand:
+[`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#a-new-grouping-and-the-place-recorded-before-it-is-open)
+states the place it records first and each case. The reply carries what it printed.
+
+- **It exits 0** ⇒ the grouping is open. Where the output names a file it wrote, that edit still has
+  to land, and the reply says so.
+- **It exits 5** ⇒ its place cannot be told. Put the question it printed to the person, and run it
+  again with `--before` or `--after`.
+- **It exits 6** ⇒ the place is written in this tree and the grouping is not open. Run it again once
+  the edit has landed, or as the output says.
+- **It exits 2** ⇒ a stop, reported as printed. Run again, it finishes a creation cut short.
+
 A record brought into existence carries no account of having been drafted.
 
 ## 3. Tiers — count, never infer
