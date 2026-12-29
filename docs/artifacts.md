@@ -58,7 +58,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Pull request: summary | the pull request | the finish role | the person at the merge ask; the review role and its critic | opening the change | |
 | Pull request: the change's own plan | the pull request | the finish role, ticked by the review role | the review role; `enforce.py` | opening the change, review | |
 | Pull request: open items | the pull request | the finish role | `enforce.py`; the `Nothing deferred` run | opening the change | |
-| Pull request: evidence | the pull request | `qa.py render` | `qa.py ask`; `open_change.py`; `qa_batch.py` | opening the change, review | |
+| Pull request: evidence, and the choices taken without asking | the pull request | `qa.py render` | `qa.py ask`; `open_change.py`; `qa_batch.py` | opening the change, review | |
 | Recorded answers | comments on the pull request | `enforce.py`, for the review and finish roles | `enforce.py`, as the merge guard | review, merge ask | |
 | Findings and answers on a review thread | threads on the pull request | the review role | the review role on its next pass; the person; the `Nothing deferred` run | review | |
 | Result of a try-it check | a comment on the pull request | `try_it.py`, for the review role | the merge guard; the merge ask | review | |
