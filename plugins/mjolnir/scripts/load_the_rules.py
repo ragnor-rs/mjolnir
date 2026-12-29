@@ -87,6 +87,9 @@ Usage:
     load_the_rules.py --scope <always|stated|tree>
                                    the same, with that scope's rules alone; the invitation to
                                    an unconfigured project is the `always` call's
+    load_the_rules.py --remind     read a hook payload on stdin, answer with the names of the
+                                   lines a reply opens with where the session holds an item;
+                                   silent, and exit 0, on anything it cannot read
     load_the_rules.py --self-test  assert each table is read out of the surface, that
                                    every row reaches the context, that the tree rule
                                    arrives live where the session is standing in a tree
@@ -103,6 +106,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -227,9 +231,10 @@ RULES: list[dict[str, str]] = [
             "The position statement every reply a role writes opens with ({citation}): the "
             "lines of the table below, in its order, each written as the line's name, a colon "
             "and its content. It is procedure, and it is this table's to state — no role's own "
-            "file carries the lines. ⛔ One reply opens without it: the restoring role's, where "
+            "file carries the lines. ⛔ Two replies open without it: the restoring role's, where "
             "the session holds no item (schema § 24 → What a person needs to choose the work, "
-            "and where the rest is kept)."
+            "and where the rest is kept), and the answer to a side question, one the person "
+            "types that the reply answers without moving the item on."
         ),
         "live": (
             "After the lines a reply states the item's goal in a sentence or two, the outcome, "
@@ -346,6 +351,14 @@ OPENS_A_SESSION = "SessionStart"
 ENTERS_A_TREE = "PostToolUse"
 ENTERING_TOOL = "EnterWorktree"
 CARRIER_EVENTS: dict[str, Optional[str]] = {OPENS_A_SESSION: None, ENTERS_A_TREE: ENTERING_TOOL}
+
+REMIND_FLAG = "--remind"
+TAKES_A_PROMPT = "UserPromptSubmit"
+AFTER_A_COMPACTION = "compact"
+REMINDER_EVENTS: dict[str, Optional[str]] = {
+    TAKES_A_PROMPT: None, OPENS_A_SESSION: AFTER_A_COMPACTION}
+POSITION_PART = SURFACE.parent / "schema" / "11-s8-language-register-audience--per-artifact.md"
+SIDE_QUESTION = "side question"
 
 # The anchor of the subsection that states both of this script's answers -- the
 # invitation and the silence around it. Grammar, as above: a reword is free, a
@@ -724,7 +737,7 @@ def opening_calls(carrier: Value) -> list[tuple[str, ...]]:
             args = handler.get("args")
             words = [str(word) for word in args] if isinstance(args, list) else []
             at = next((i for i, word in enumerate(words) if word.endswith(name)), None)
-            if at is not None:
+            if at is not None and words[at + 1:] != [REMIND_FLAG]:
                 calls.append(scopes_in(words[at + 1:]) or ())
     return calls
 
@@ -768,6 +781,56 @@ def hook(stream: IO[str], out: IO[str] | None = None,
         return 0
     if answered:
         print(json.dumps(answered), file=out)
+    return 0
+
+
+def line_names(text: str) -> list[str]:
+    return [cells[0].strip("`* ") for cells in read_table(text, POSITION_ANCHOR)[1]]
+
+
+def reminder(names: list[str]) -> str:
+    citation = next(rule["citation"] for rule in RULES if rule["anchor"] == POSITION_ANCHOR)
+    return (
+        "This session holds an item, so the reply that ends this turn opens with the position "
+        f"statement ({citation}): " + ", ".join(f"`{name}`" for name in names) + ", in this "
+        "order, each on a line of its own as its name, a colon and its content. What each line "
+        "carries, and which is left out when, is in the table this session was handed when it "
+        f"started or was compacted. ⛔ A {SIDE_QUESTION} is exempt: one the person types that "
+        "the reply answers without moving the item on."
+    )
+
+
+def reminded(payload: Block, part: Path = POSITION_PART) -> Block:
+    event = str(payload.get("hook_event_name") or "")
+    if event not in REMINDER_EVENTS or payload.get("agent_id"):
+        return {}
+    source = REMINDER_EVENTS[event]
+    if source is not None and payload.get("source") != source:
+        return {}
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import holder  # noqa: PLC0415
+    import run_log  # noqa: PLC0415
+
+    where = str(payload.get("cwd") or ".")
+    if not run_log._configured(where, os.environ.get("CLAUDE_PROJECT_DIR"), True):  # noqa: SLF001
+        return {}
+    session = str(payload.get("session_id") or "")
+    if not any(stood.held for stood in holder.standing(session, [where])):
+        return {}
+    names = line_names(part.read_text(encoding="utf-8"))
+    if not names:
+        return {}
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": reminder(names)}}
+
+
+def remind(stream: IO[str], out: IO[str] | None = None, part: Path = POSITION_PART) -> int:
+    try:
+        payload = _parsed(stream.read())
+        answered = reminded(payload if isinstance(payload, dict) else {}, part)
+        if answered:
+            print(json.dumps(answered), file=out if out is not None else sys.stdout)
+    except Exception:  # noqa: BLE001
+        pass
     return 0
 
 
@@ -1406,6 +1469,8 @@ def self_test() -> int:
 def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         return self_test()
+    if argv[:1] == [REMIND_FLAG]:
+        return remind(sys.stdin) if len(argv) == 1 else 0
     scopes = scopes_in(argv)
     if scopes is None:
         print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")
