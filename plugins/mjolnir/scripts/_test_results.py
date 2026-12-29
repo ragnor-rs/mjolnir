@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import platform
 import sys
 from pathlib import Path
 from typing import Protocol
@@ -99,6 +100,21 @@ def counts(output: str) -> tuple[int | None, list[reader.Value]]:
     except executed.Unreadable:
         return None, []
     return count, [{"count": number, "wanted": wanted} for number, wanted in skips]
+
+
+RUN_KEYS = {"environment", "executed", "skipped", "report"}
+ENVIRONMENT_KEYS = {"kind", "tree", "platform", "inherited"}
+LOCAL = "local"
+
+
+def ran(tree: str, shell: dict[str, str], output: str) -> reader.Block:
+    report = [line.strip() for line in output.splitlines()
+              if executed.EXECUTED_LINE.match(line.strip())
+              or executed.SKIPPED_LINE.match(line.strip())]
+    count, skipped = counts("\n".join(report))
+    return {"environment": {"kind": LOCAL, "tree": tree, "platform": platform.platform(),
+                            "inherited": [*sorted(shell)]},
+            "executed": count, "skipped": skipped, "report": [*report]}
 
 
 def _cell(text: str) -> str:

@@ -385,6 +385,17 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         check("the offer carries the change's address, the evidence summary, what runs and the ask",
               _ADDRESS in said and section.splitlines()[0] in said
               and "No target is configured" in said and said.endswith(THE_ASK), why or said)
+        words = "The bundle holds. Evidence held from an earlier commit: c1 from `aaaaaaaaaaaa`."
+
+        def held_ask(*_given: object, **_named: object) -> reader.Block:
+            return {"put": True, "offer": True, "summary": words}
+
+        with mock.patch.object(qa, "asked", held_ask):
+            held_put, held_why = composed(resolved)
+        held_said = _text(_block(_items((held_put or {}).get("questions"))[0]).get("question")) \
+            if held_put else ""
+        check("and it names what is held from an earlier commit in the ask's own words",
+              words in held_said, held_why or held_said)
         check("and what it prints is what the hook and the recorder recognise",
               put is not None and read_offer(put) == Offer(_CHANGE, head, _digest(
                   _CHANGE, head, said.split("\n\nChange: ")[0])), why)
