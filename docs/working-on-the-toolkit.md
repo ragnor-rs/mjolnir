@@ -76,19 +76,25 @@ other. A red self-test, and one that printed no case, both read as failing.
 
 ## Which changes merge here without a question
 
-This repository states `merge.mode: auto_when_proven` and `contract.scope: item`. Each issue keeps a
-ledger of its criteria, and a change merges without a question where the merge policy reads all of
-its evidence as passing at the change's commit (schema § 49). Every other change is put to the
-person with each reason. That always includes:
+This repository states `merge.mode: auto_when_proven` and `contract.scope: item`. A ledger of an
+issue's criteria is opened when its design begins, and a change merges without a question where the
+merge policy reads all of its evidence as passing at the change's commit (schema § 49). The policy
+never admits these:
 
 - a change with no issue behind it, or one that does not close its issue;
+- a change of an issue whose design began before this setting, which keeps no ledger;
 - a change with a criterion that only a person can read, or that no run showed;
 - a change that moves a setting the policy judges by, one that adds a workflow to `host.checks`
-  included.
+  included;
+- a change to a file `levels.radius.guarded` names: the scripts that decide a merge and hold it.
+
+A change the policy does not admit is put to the person with each reason, unless they approved this
+session's merges in advance. One it does admit is still put to them where its description carries a
+design decision for them to make.
 
 To see what the policy would do with an open change, with nothing written:
 
 ```bash
-python3 plugins/mjolnir/scripts/merge_policy.py decide --change <owner>/<repo>#<number> \
-  --item <the issue> --root <its worktree>
+python3 plugins/mjolnir/scripts/merge_policy.py --skills-root <worktree> decide \
+  --change <owner>/<repo>#<number> --item <the issue> --root <worktree>
 ```

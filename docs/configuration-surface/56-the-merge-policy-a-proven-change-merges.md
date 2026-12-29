@@ -75,8 +75,9 @@ agents press merge*). The rule is
 - **A job a later run of the same event ran again is judged by the later one**, at the same section.
   An edit of the description starts a workflow again at the same commit, and the host keeps listing
   the run it replaced, so one early red held a change back for good. The event has to be the same,
-  because a push and a change can check out different code. That such a workflow's newest run read
-  the description as it stands is the merge guard's own reading, used a second time.
+  because a push and a change can check out different code. A change's own event and a review of it
+  check out the same code, so they count as one. That such a workflow's newest run read the
+  description as it stands is the merge guard's own reading, used a second time.
 - **A criterion no run showed goes to the person**, at
   [`schema.md § 49 → The end-to-end reading`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply).
   The bundle holds with such a criterion in it, because a person who reads the section sees the
@@ -88,6 +89,10 @@ agents press merge*). The rule is
   settings that switch a reading on, or say what it asks for, are compared for the same reason. The
   comparison is with the base as it stands and not only with the commit the branch was cut from, or
   a branch cut while the setting was on would go on merging after a person took it back.
+- **A change to a guarded file is never admitted either**, at the same section. The scripts that
+  decide a merge are files like any other in a repository that builds them, and a change that
+  loosened one would have been judged by the loosened reading in every change after it. The list is
+  the one the project states for its radius, so nothing new is asked of it.
 
 ### What this does not establish
 
