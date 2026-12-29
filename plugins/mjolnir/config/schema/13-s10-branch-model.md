@@ -156,7 +156,8 @@ closes. A reword between two starts is a second branch name before it is a secon
 the ref is where the refusal lands.
 
 A branch carrying no work item derives no leaf and states its path instead: deriving from an absent
-identifier would collect every such branch in one directory.
+identifier would collect every such branch in one directory. The command for one is
+[below](#a-change-with-no-issue-and-the-claim-it-takes).
 
 So the directory is a second place one item collides with itself, after the ref. It is not a second
 claim and nothing reads it as one — the ref arbitrates, per the next subsection — but it is why a
@@ -641,6 +642,14 @@ session with an identity whose record could not be written is refused instead, w
 nothing can adopt or hand over a claim that carries no record. Its ref, tree and branch are given
 back, and the refusal names the reason found. It never says that the item is taken.
 
+**The claim's own record is a second file there**, `mjolnir-claim.json`: the branch, the item, that
+there is none or that it was not read, and when it was taken. Every take writes it once the tree is
+cut, before the holder record, and gives the cut back where it cannot be written. It names no
+session and is no holder. It says that the tree was claimed where no holder could be recorded, which
+is what [§ 7](10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it)
+tells a claimed tree from a hand-made one by, and it says which item the claim is on, so that no
+name is read for one. A claim taken before this record existed has none and is read by its names.
+
 **What the session took is kept beside it**, one file a session in the clone's common git directory
 (`mjolnir/sessions/`), since the holder record is gone with the tree and what a session landed is
 asked after that. Taking a claim writes the item, the branch and the tree; taking one over moves the
@@ -709,6 +718,49 @@ stay held, and the item is no longer in flight for it.
 - It stops the agents it has working in the tree and leaves the tree at once: from the takeover on,
   every shell call standing there is refused as another session's.
 
+### A change with no issue, and the claim it takes
+
+⛔ **A change that has no issue behind it and gets a pull request is claimed like any other**, by the
+same command with `--no-item`: a release's version change is one. A worktree made by hand records
+nobody, and [§ 7](10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it)
+refuses the commit in it. A change [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop)
+exempts from the loop takes no claim.
+
+1. Claim it. The branch is published, the worktree is cut and the session is recorded as holder:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take --no-item --repo-root <code-root> \
+     --skills-root <skills-root> --branch <branch> --tree <path>
+   ```
+
+   `<path>` is a new directory straight under `branch_model.tree_dir`. The base is the remote's
+   default. A change cut from a version's branch adds `--grouping-value "<the version>"`.
+2. Enter the worktree with the harness's entry tool, on the path the claim printed, and work there.
+3. Land it through the finishing role, which passes `--no-item` as well, and the same
+   `--grouping-value` where the claim carried one.
+4. Leave the worktree, then release the claim, which removes the worktree and the branch, here and
+   on the remote:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" release --repo-root <code-root> \
+     --skills-root <skills-root> --branch <branch> --tree-dir <tree-dir>
+   ```
+
+   Under [`delete_branch: never`](05-s2-code-host.md#how-a-pull-request-lands) it takes
+   `--keep-ref` too, which leaves the branch on the remote.
+
+`--no-item` is refused beside `--item`, and without `--branch` and `--tree`, since no name can be
+derived. With it, this clone reads no number in the branch or the path as an issue: neither the next
+start, nor a start on the issue of that number, nor the release, even once the worktree is gone. The
+mark is kept beside the local branch and goes with it. ⚠️ Choose a name that does not open on a
+number all the same. Another clone, the restoring role and the Stop hook read the branch name alone,
+and so does the merge question, which refuses the change until its branch is renamed. Without the
+flag a branch named `feature/8-x` is a claim on item 8, and a branch whose item cannot be read is
+claimed with its item unread, never as a change with no issue.
+
+The claim cannot take over a worktree or a branch that already exists. Edits made in a hand-made one
+are carried into the new worktree, by the commands § 7's refusal prints.
+
 ### An item in flight in the session, and the start it stops
 
 ⛔ **A start in a session that already holds an unfinished item is declined before any ref is
@@ -735,14 +787,15 @@ every item it is asked for:
 
 | the answer | exit | what the start does |
 |---|---|---|
-| none | 0 | goes on, and says nothing of it |
+| none | 0 | goes on, and says nothing of it, except a claim it names as having no issue behind it, which the reply carries |
 | in flight | 1 | stops. Where the item named is the one held, the refusal says it is this session's own claim and points at resuming it |
 | unread | 3 | goes on, and its reply says what went unread. ⛔ It is never said as *nothing in flight* |
 
 *Unread* is a session with no readable identity, a damaged record of what the session took, or a
 damaged holder record that no entry ties to this session, which may be another session's and so
 never stops the start. A damaged holder record whose tree this session's own entry names is in
-flight, and the refusal says the record could not be read.
+flight, and the refusal says the record could not be read. A claim that says it has no issue is
+neither in flight nor unread: the answer names its branch and its tree beside whichever row holds.
 
 **A grouping's run claims several items in one session** and is let through by its own mark
 ([§ 51](54-s51-a-groupings-contract-and-the-run-that.md#the-run-a-chain-of-workflows-split-at-every-ask)):

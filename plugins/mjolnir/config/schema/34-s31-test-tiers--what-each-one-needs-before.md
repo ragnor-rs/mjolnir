@@ -27,7 +27,7 @@ test_tiers:
   full_suite_locally: false # default; true runs a covered suite whole on the session's machine
   remote_end_to_end: false  # default; true lets a change's end-to-end scenarios run remotely
   at_release:               # § 56's; a project that cuts releases states one of the first two
-    full_suite: [{tier: "<a tier>"}, {workflow: "<a workflow>"}, {command: "<a command>"}]
+    full_suite: [{tier: "<a tier>"}, {workflow: "<a workflow>"}, {check: "<a check>"}, {command: "<a command>"}]
     no_tests: "<why there are none>"
     smoke: "<the tier a release runs first>"
     item_tests: false

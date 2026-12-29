@@ -70,22 +70,18 @@ for it. One pick is a request: a finding the person accepted in
 review, filed from the title and text the review printed.
 
 ⛔ **While this session holds an item, or after it landed one, the request is a message the person
-typed that asks for the filing**, by
-[§ Nothing is deferred](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item): a pick
-from a role's option is not one, and the port refuses the create without it. This role judges what
-the message meant, however it is worded, and never asks for another wording: where the port cannot
-read it as a request, it prints the question that settles it. ⛔ A message that asks for nothing is
-never quoted to raise that question. Every question this role puts then quotes those words in its
-text, in quotation marks, and section 5 passes them. Where there are none, this role is not entered
-and the work is done under that item.
+typed that asks for the filing**, as a prompt or as their own answer in a question, by [§ Nothing
+is deferred](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item): a pick from a
+role's option is not one, and the port refuses the create without it. This role judges what the
+message meant and which work it is about, however it is worded, and never asks for another wording.
+⛔ **A message that only mentions filing is never passed as the request**, *sessions like to file an
+issue too early*: the port no longer tells a remark from a request, and files on it. ⛔ Nor is a
+message that asks for nothing quoted to raise the port's question. Every question this role puts
+then quotes the request in its text, in quotation marks, and section 5 passes it. Where there is
+none, this role is not entered and the work is done under that item.
 
-A project's own noun with no article, *file mjolnir bug*, is such words too, by the same section,
-and so are `file` closing their prompt and a typed yes to a reply that left one question open,
-whether to file named work. ⛔ **The last two file only the work described beside them, or named in
-the question they answer**, and never other work this session found: the port compares a yes's
-question with the title by their words alone, so this role compares what they mean. Each is spent
-once the person types again, so what this role has to ask on one goes through the question tool,
-never into a reply that ends the turn.
+A yes typed straight after a reply that asked whether to file is such a request, for the work that
+reply named. ⛔ A request files only the work it is about, never other work this session found.
 
 ⛔ Read [`references/mjolnir-bug.md`](references/mjolnir-bug.md) when a bug of Mjolnir's is asked for
 in a session opened on another project, or `$ARGUMENTS` is a lead's id (`lead-…`), before anything
@@ -433,9 +429,10 @@ refused by name is corrected before the create is asked for again, nothing havin
 milestone where every grouping the project carries is one.
 **Where section 0 has the request be the person's typed words, they go in it too**, as
 `--asked '<the words>'` beside `--invoke create_item`, the same words on every create of that one
-request. A `file` that closes a longer prompt is quoted with the words beside it: one word counts
-only as the whole prompt. An unusual wording is passed as it is, and a refusal over the words is
-never answered by other words than the person's, nor by asking them to type it again.
+request. ⛔ **Every title of the request is settled before the first create**, and with several items
+that create also carries `--also-title '<title>'` once for each other title: where the person has to
+be asked, one question then lists them all. A refusal over the words is never answered by other
+words than the person's, nor by asking them to type it again.
 **The reading 4b kept goes on the create, and on each relation, as `--covers <the reading>`**: the
 port refuses a relation without one, and a create whose body leaves something out.
 ⛔ Read [`references/filing-question.md`](references/filing-question.md) when the create exits 5:

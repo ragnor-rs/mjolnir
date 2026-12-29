@@ -74,11 +74,6 @@ def question(*options: str, text: str = "What is done with this?",
     return {"questions": [one_question]}
 
 
-# The question a typed yes was refused after, word for word (issue 904).
-OBSERVED = ("Do you want me to file a mjolnir issue saying that, when a person merges on GitHub, the "
-            "open session should wait for the merge through one built-in, rate-limited command and "
-            "then finish the cleanup itself?")
-
 # The options measured offering found work as an item of its own (issue 854), a question to a row.
 MEASURED = (
     ("File it", "Fix it here"),
@@ -98,5 +93,9 @@ def write_transcript(path: Path, records: Iterable[Mapping[str, object]]) -> Pat
     return path
 
 
-# The three messages issue 908 was filed over, word for word, and a remark that asks for nothing.
-MISREAD = ("i mean file you", "it's your job to route to file item", "make sure you filed them botrh")
+# The messages issues 908 and 990 were filed over, word for word: each asks for a filing.
+MISREAD = ("i mean file you", "it's your job to route to file item", "make sure you filed them botrh",
+           "create 0.2.2, file there")
+TYPED_ANSWER = ("file it. how is it not telling if message asks for the item? it's obvious it does. "
+                "file this bug too")
+SILENT = ("well, maybe do", "go on with the export")

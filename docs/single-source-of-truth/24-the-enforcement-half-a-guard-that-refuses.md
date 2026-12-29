@@ -68,10 +68,33 @@ None is made until the call has matched a mirrored command in command position, 
 the parsed words. The client's exit status is read as the answer nowhere: the client exits non-zero
 while runs are pending and also when one has failed.
 
+A command that is a step of a shared job is answered by its own step, by name, and the refusal
+gives that check's result where another check turned the job red. The suite plants a check that
+passed in a red run, one that failed, one still to run, and, on the side that lets the call go on,
+one skipped, one cancelled and one the run has no step for, the first two also while the run is
+still going. A name two steps carry, and a listing of a hundred runs without the workflow, are
+planted as not established.
+
 An ordinary `Bash` call pays for the interpreter's start and the configuration read, which the arm
 does not add to, the facet already being walked by that read. A call that matches a mirrored command
 costs 0.8 to 1.0 seconds on this repository, nearly all of it the host round trip, and only the
 calls this guard exists for pay it.
+
+**A commit in a hand-made worktree is held on two files.** The rule is
+[schema § 7 → A commit in a worktree made by hand](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it).
+Its plants are real worktrees of a real clone. On the red side: a commit from inside the worktree,
+by its path, after a `cd` into it, on a detached HEAD, in the very call that makes the worktree, and
+each of the first three again once the branch is pushed, with the edits read before and after. On
+the green side: a worktree claimed for an issue, one claimed for none, one claimed with no session
+identity, a held branch, the exempt destination, a helper's worktree, an attempt's, another
+repository, another branch model, and a record that does not parse or cannot be looked at. A call
+that makes a worktree on a held branch, elsewhere, or through the claim is green too. The commands
+the refusal prints are run as printed, once under git's defaults and once under settings that change
+a diff's form, and the new worktree is read for an edit, an untracked file, a binary file and an
+earlier commit. The refusal is planted away on every run, which lets the commit through. Its own
+processor time was measured on this repository's configuration, 55 rounds of each side in turn: a
+call with no commit in it is 0.05ms before and after, a commit in a claimed worktree 23ms before and
+after, and a commit it refuses 50ms against 23ms.
 
 **The base-reading arm also reaches the network, and refuses nothing.** Its rule is
 [schema § 7 → A branch that has fallen behind its base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
