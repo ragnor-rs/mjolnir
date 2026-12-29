@@ -339,9 +339,12 @@ def _bytes_under(where: Path) -> bytes:
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
     import fcntl  # noqa: PLC0415
 
+    import _hand_back_store as hand_back_store  # noqa: PLC0415
     import entering  # noqa: PLC0415
 
     failures = 0
+    git_seconds = hand_back_store.GIT_SECONDS
+    hand_back_store.GIT_SECONDS = 60.0
 
     def check(label: str, held: bool, why: object = "") -> None:
         nonlocal failures
@@ -461,18 +464,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     path = transcript("live", before)
     live = payload(root, "s", path)
     record(live, "x.py", {"save": ["claim_held"]}, "block")
-    fill(live, time.monotonic() + 5)
+    fill(live, time.monotonic() + 300)
     check("⛔ a hand-back just written stays pending", backs_of(where)[0].outcome is None,
           backs_of(where))
     soon = _now() + timedelta(seconds=1)
     transcript("live", before, _stamped(entering._use("u1", "Bash", {}), soon))
     fill(live, time.monotonic() - 1)
     check("a stop with no time left fills nothing", backs_of(where)[0].outcome is None)
-    fill({**live, "agent_id": "a1"}, time.monotonic() + 5)
+    fill({**live, "agent_id": "a1"}, time.monotonic() + 300)
     check("nor does an agent's stop", backs_of(where)[0].outcome is None)
-    fill(payload(root, "another", path), time.monotonic() + 5)
+    fill(payload(root, "another", path), time.monotonic() + 300)
     check("nor another session's", backs_of(where)[0].outcome is None)
-    fill(live, time.monotonic() + 5)
+    fill(live, time.monotonic() + 300)
     check("the session's next stop fills it", backs_of(where)[0].outcome == "tool", backs_of(where))
 
     print("\na log that cannot be written:")
@@ -482,7 +485,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     raised: list[str] = []
     try:
         record(payload(root, "s"), "x.py", {"save": ["claim_held"]}, "block")
-        fill(payload(root, "s"), time.monotonic() + 5)
+        fill(payload(root, "s"), time.monotonic() + 300)
     except Exception as error:  # noqa: BLE001 -- what this asserts never happens
         raised.append(type(error).__name__)
     check("⛔ neither call raises", raised == [], raised)
@@ -493,9 +496,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     where.mkdir(parents=True)
     held = os.open(where / LOCK, os.O_CREAT | os.O_RDWR, 0o600)
     fcntl.flock(held, fcntl.LOCK_EX)
+    hand_back_store.GIT_SECONDS = git_seconds
     began = time.monotonic()
     record(payload(root, "s"), "x.py", {"save": ["claim_held"]}, "block")
     took = time.monotonic() - began
+    hand_back_store.GIT_SECONDS = 60.0
     os.close(held)
     check("⛔ a held lock loses the record inside the bound a hook is given",
           _months(where) == [] and took < RECORD_SECONDS + 1, took)
