@@ -3978,6 +3978,13 @@ class Config:
         self.get("host.runner")
         return host_runner(self.answering.data)
 
+    def selection(self) -> Block:
+        self.get(SELECTION_KEY)
+        data = self.answering.data
+        found = host_selection(data)
+        why = selection_stop(data, found, defined_runs(data))
+        return {**found, "holds": why is None, "because": why}
+
     def run_checks_locally(self) -> bool:
         self.get(RUN_CHECKS_LOCALLY)
         return host_run_checks_locally(self.answering.data)
@@ -13534,6 +13541,78 @@ def _type_clauses(value: Value, where: str) -> None:
             )
 
 
+def as_patterns(triggers: Value) -> Value:
+    if isinstance(triggers, dict):
+        return triggers.get(TRIGGER_OF)
+    if isinstance(triggers, list):
+        return [one.get(TRIGGER_OF) if isinstance(one, dict) else one for one in triggers]
+    return triggers
+
+
+def _watched(block: Value, where: str) -> Block:
+    if not isinstance(block, dict) or set(block) - {WATCHED_PATHS, WATCHED_IMPORTS}:
+        raise ConfigError(
+            where,
+            f"is {block!r}; § 2 states what a check watches as `{WATCHED_PATHS}`, and "
+            f"`{WATCHED_IMPORTS}` where it reaches code as a direct dependent, and nothing else.",
+        )
+    if WATCHED_PATHS not in block:
+        raise ConfigError(
+            f"{where}.{WATCHED_PATHS}",
+            "is required (§ 2): the script of the check, its test and the files that test reads.",
+        )
+    lists: Block = {}
+    for key in (WATCHED_PATHS, WATCHED_IMPORTS):
+        lists[key] = [*_globs(block[key], f"{where}.{key}", omittable=key == WATCHED_IMPORTS)
+                      ] if key in block else []
+    return lists
+
+
+def _trigger_lists(entry: Block, where: str) -> Block | None:
+    stated = entry.get("triggers")
+    members = stated if isinstance(stated, list) else [stated]
+    on_change: list[Block | None] = []
+    for position, member in enumerate(members):
+        at = f"{where}.triggers[{position}]" if isinstance(stated, list) else f"{where}.triggers"
+        pattern = as_patterns(member)
+        parsed = parse_trigger(pattern) if isinstance(pattern, str) else None
+        changes = parsed is not None and parsed[0] == CHANGE_TRIGGER
+        if not isinstance(member, dict):
+            if changes:
+                on_change.append(None)
+            continue
+        if not changes:
+            raise ConfigError(
+                at,
+                f"states what the check watches on {pattern!r}. § 2 states it on a "
+                f"`{CHANGE_TRIGGER}` trigger alone, so the push after a merge starts every check.",
+            )
+        on_change.append(_watched(
+            {key: value for key, value in member.items() if key != TRIGGER_OF}, at))
+    lists = [one for one in on_change if one is not None]
+    if not lists:
+        return None
+    if "paths" in entry:
+        raise ConfigError(
+            f"{where}.paths",
+            "is stated beside a trigger that states its own (§ 2). The first filters every event "
+            "and the second one alone, so a push would be filtered too.",
+        )
+    if any(one != lists[0] for one in on_change):
+        raise ConfigError(
+            f"{where}.triggers",
+            f"states two `{CHANGE_TRIGGER}` triggers that do not watch the same files (§ 2). The "
+            "host has one filter for one event, so state the same lists on each.",
+        )
+    if any(isinstance(job, dict) and STEP in job for job in as_list(entry.get("jobs"))):
+        raise ConfigError(
+            f"{where}.triggers",
+            f"states what the workflow watches, and its checks are steps of a shared job. § 2 "
+            f"states it on each check there, as `{WATCHES}`.",
+        )
+    return lists[0]
+
+
 def _triggers(entry: Block, where: str) -> None:
     """§ 2's `triggers`, held to its shape and then to its clause rules.
 
@@ -13543,7 +13622,7 @@ def _triggers(entry: Block, where: str) -> None:
     """
     if "triggers" not in entry:
         return
-    value = entry["triggers"]
+    value = as_patterns(entry["triggers"])
     patterns = value if isinstance(value, list) else [value]
     if not patterns or any(
         not isinstance(p, str) or not p.strip() for p in patterns
@@ -13574,6 +13653,17 @@ RUN_CHECKS_LOCALLY = "host.run_checks_locally"
 LOCAL_ENVIRONMENT = "host.local_environment"
 NOT_LOCALLY = "not_locally"
 STEP = "step"
+TRIGGER_OF = "trigger"
+CHANGE_TRIGGER = "pull_request"
+PUSH_TRIGGER = "push"
+WATCHES = "watches"
+WATCHED_PATHS = "paths"
+WATCHED_IMPORTS = "imports"
+CHANGE_PATHS = "change_paths"
+SELECTION_KEY = "host.selection"
+SELECTION_MODES = ("none", "radius")
+WATCHED_BY_ALL = "watched_by_all"
+READ_BY_NONE = "read_by_none"
 # § 33's own reference into § 1's roots: which repository a target's act is in.
 # ⚠️ Not `COMMAND_ROOT_REF`'s neighbour by accident -- the two sit together
 # because an entry states both and they name different things, which is § 1's
@@ -13959,6 +14049,8 @@ def mirrored_runs(data: Block) -> list[Block]:
                     "check": mirrored[STEP] or run["workflow"],
                     "triggers": run["triggers"],
                     "paths": {"workflow": run["paths"], "job": mirrored["paths"]},
+                    WATCHES: mirrored[WATCHES] or run[WATCHES],
+                    CHANGE_PATHS: run[CHANGE_PATHS],
                     NOT_LOCALLY: mirrored[NOT_LOCALLY],
                 }
             )
@@ -14027,7 +14119,71 @@ def defined_runs(data: Block) -> list[Block]:
             )
         out.append(run)
     _hold_check_names(out, keyed)
+    selection = host_selection(data)
+    holds = selection_stop(data, selection, out) is None
+    for run in out:
+        run[CHANGE_PATHS] = _change_filter(run, selection) if holds else None
     return out
+
+
+def _all_watched(run: Block) -> list[Block]:
+    if run[WATCHES] is not None:
+        return [as_block(run[WATCHES])]
+    stated = [command[WATCHES] for command in as_blocks(run["commands"])]
+    return [] if None in stated else [as_block(one) for one in stated]
+
+
+def _change_filter(run: Block, selection: Block) -> Block | None:
+    watched = _all_watched(run)
+    if not watched:
+        return None
+    globs = {glob for lists in watched for key in (WATCHED_PATHS, WATCHED_IMPORTS)
+             for glob in as_texts(lists[key])} | {*as_texts(selection[WATCHED_BY_ALL])}
+    return {EXCLUDING: False, "globs": [*sorted(globs)]}
+
+
+def host_selection(data: Block) -> Block:
+    host = _get(data, "host")
+    if not isinstance(host, dict) or "selection" not in host:
+        return {"mode": SELECTION_MODES[0], WATCHED_BY_ALL: [], READ_BY_NONE: []}
+    block = host["selection"]
+    known = {"mode", WATCHED_BY_ALL, READ_BY_NONE}
+    if not isinstance(block, dict) or set(block) - known or block.get("mode") not in SELECTION_MODES:
+        raise ConfigError(
+            SELECTION_KEY,
+            f"is {block!r}; § 2 states it as a `mode`, {' or '.join(SELECTION_MODES)}, with "
+            f"`{WATCHED_BY_ALL}` and `{READ_BY_NONE}` beside it and nothing else.",
+        )
+    on = block["mode"] != SELECTION_MODES[0]
+    if on and WATCHED_BY_ALL not in block:
+        raise ConfigError(
+            f"{SELECTION_KEY}.{WATCHED_BY_ALL}",
+            "is required where checks are selected (§ 2): the files that make a change large, "
+            "which every check watches.",
+        )
+    lists: Block = {}
+    for key in (WATCHED_BY_ALL, READ_BY_NONE):
+        lists[key] = [*_globs(block[key], f"{SELECTION_KEY}.{key}", omittable=True)
+                      ] if key in block else []
+    return {"mode": block["mode"], **lists}
+
+
+def selection_stop(data: Block, selection: Block, runs: list[Block]) -> str | None:
+    if selection["mode"] == SELECTION_MODES[0]:
+        return f"`{SELECTION_KEY}.mode` is `{SELECTION_MODES[0]}`"
+    if _get(data, RADIUS_MODE) != RADIUS_READ:
+        return f"`{RADIUS_MODE}` is not `{RADIUS_READ}`, so no change's radius is read (§ 57)"
+    for run in runs:
+        if not _all_watched(run):
+            continue
+        stated = run["triggers"]
+        patterns = as_texts(stated) if isinstance(stated, list) else [as_text(stated)]
+        events = {parsed[0] for one in patterns if (parsed := parse_trigger(one)) is not None}
+        if PUSH_TRIGGER not in events:
+            return (f"the `{run['workflow']}` workflow states what it watches and no "
+                    f"`{PUSH_TRIGGER}` trigger, so no full run after a merge would find what a "
+                    "selection missed (§ 2)")
+    return None
 
 
 def _hold_check_names(runs: list[Block], workflows: dict[str, int]) -> None:
@@ -14071,8 +14227,9 @@ def _entry_run(entry: Block, index: int, roots: dict[str, Block]) -> Block:
         "index": index,
         "where": where,
         "workflow": workflow,
-        "triggers": entry.get("triggers"),
+        "triggers": as_patterns(entry.get("triggers")),
         "paths": filters,
+        WATCHES: _trigger_lists(entry, where),
         "jobs": entry.get("jobs") if "jobs" in entry else None,
         "commands": commands,
         NOT_LOCALLY: _not_locally(entry, where),
@@ -14117,7 +14274,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
 
     def record(command: str, root: Value, at: str, mirrored_by: str, job: str | None,
                filters: Block | None, parts: list[str], left_out: str | None,
-               step: str | None = None) -> Block:
+               step: str | None = None, watches: Block | None = None) -> Block:
         # ⛔ § 1's one resolution, called rather than reproduced: the join of a
         # form and a command is stated once, and a second join written here
         # would be the per-consumer reading this facet exists to delete.
@@ -14146,6 +14303,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             "job": job,
             STEP: step,
             "paths": filters,
+            WATCHES: watches,
             NOT_LOCALLY: left_out,
         }
 
@@ -14261,7 +14419,20 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             _parts(job, f"{at}.{PARTS}"),
             _not_locally(job, at),
             step,
+            _step_watches(job, at, step),
         )
+
+
+def _step_watches(job: Block, at: str, step: str | None) -> Block | None:
+    if WATCHES not in job:
+        return None
+    if step is None:
+        raise ConfigError(
+            f"{at}.{WATCHES}",
+            f"is stated on a job with no `{STEP}`. § 2 states what such a job's workflow watches "
+            f"on its `{CHANGE_TRIGGER}` trigger.",
+        )
+    return _watched(job[WATCHES], f"{at}.{WATCHES}")
 
 
 def _step(job: Block, at: str, shared: bool) -> str | None:
@@ -17478,6 +17649,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     host_runner(data)
     host_run_checks_locally(data)
     host_local_environment(data)
+    host_selection(data)
 
     # § 2. What a pull request title opens with, walked here for its refusals
     # alone and for the reason the walk above is: the facet has two readers and

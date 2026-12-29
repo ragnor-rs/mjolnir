@@ -21,9 +21,9 @@ import host_checks  # noqa: E402
 from globs import glob as glob  # noqa: E402
 from merge_policy import (  # noqa: E402
     ASK, AUTO, CRITIC_TYPE, END_TO_END, GATE_GREEN, GITHUB, HUMAN, HostRun, ItemState, MERGED,
-    MODE_KEY, QA_USE, READINGS, Reading, Reads, Unreadable, _item_state, _moved_settings,
-    critic_file, critic_ran, decide, done_reading, end_to_end_reading, ended_on, has_suite, hook,
-    kept_answer, main, mode_of, record_answer, write,
+    MODE_KEY, QA_USE, READINGS, Reading, Reads, Unreadable, _expected, _item_state,
+    _moved_settings, critic_file, critic_ran, decide, done_reading, end_to_end_reading, ended_on,
+    has_suite, hook, kept_answer, main, mode_of, record_answer, write,
 )
 
 
@@ -797,6 +797,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 type_check=a_checker("Body gate", job="types") if typed else None, host=_a_host(
                 state={"statusCheckRollup": shown}, runs=[*runs], edited=edited, fails=fails))
 
+        after_a_merge = "push -> main"
+        own: reader.Block = {"trigger": "pull_request -> *", "paths": ["a"]}
+        on_both: list[reader.Value] = [own, after_a_merge]
+        suite_run: reader.Block = {"workflow": "Suite", "triggers": on_both}
+        merged_run: reader.Block = {"workflow": "Merged", "triggers": after_a_merge}
+        two_workflows: list[reader.Value] = [suite_run, merged_run]
+        check_that("a change that states what it watches still starts its workflow",
+                   _expected(_a_config(host__checks=two_workflows)) == ["Suite"],
+                   str(_expected(_a_config(host__checks=two_workflows))))
         red_run, green_run = a_gate_run(1, "failure", 1), a_gate_run(2, "success", 5)
         replaced = gated(red_run, green_run, edited="2026-12-01T00:04:00Z")
         check_that("a red run replaced by a green one at the same head is admitted",
@@ -943,6 +952,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("contract.scope", "item"), ("done", [{"check": MERGED}]), ("host.checks", []),
             ("type_check.carrier", "checker"), ("e2e_register.carrier", "none"),
             ("test_tiers.tiers", []), ("host.repo", "an-owner/another"), ("host.kind", "gitlab"),
+            ("host.selection", {"mode": "none"}),
             ("levels.radius.uncounted", ["**"]), ("product_documents.files", "none"),
             ("qa_passes", 1),
             ("roots.code.one.host.checks", []),

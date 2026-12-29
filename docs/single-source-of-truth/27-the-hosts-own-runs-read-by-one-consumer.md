@@ -64,6 +64,11 @@ pattern a rule turns on, and the four answers by name. A parser written with `st
 neither assertion directly, the arrow being a return annotation on half the file's functions;
 the behavioural plants catch that shape, since a split-based parser cannot read a type clause.
 
+A third level is what the change's own checks watch, applied to a pull request and to no push
+([§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)).
+The suite reads a change inside each list and one outside them all, with the setting on and off, and
+asserts that a push to the main branch or a release branch starts the check whatever changed.
+
 It enumerates no events, and a plant proves it:
 [§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref)
 states that the event vocabulary is the host's and that the facet holds no name against one, so a

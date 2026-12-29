@@ -5,7 +5,7 @@ The rule is
 `plugins/mjolnir/config/schema.md § 2 -> The facet against the host's own definitions`,
 which states it and carries the argument behind it. Neither is restated here.
 
-⛔ Five dimensions are compared, the first three in both directions, because
+⛔ Six dimensions are compared, the first three in both directions, because
 neither direction shows from the other's output: the **name** an entry is keyed
 on, the **triggers** that start the run, the **paths** it covers and in which of
 § 2's two senses, the **jobs** an entry names where it states them, and the
@@ -244,6 +244,8 @@ class Definition:
         self.name: str | Unknown = UNKNOWN
         self.triggers: set[Trigger] | Unknown = UNKNOWN
         self.paths: FilterReading = UNKNOWN
+        self.filters: dict[str, Filter | None] = {}
+        self.split = ""
         self.jobs: set[str] | Unknown = UNKNOWN
         self.steps: dict[str, list[reader.Block]] = {}
         self.shown: dict[str, str] = {}
@@ -611,6 +613,8 @@ def _derive(
         ):
             continue
         filters.append(filtered)
+        found.filters[event] = (
+            None if filtered is None else {reader.EXCLUDING: filtered[0], "globs": [*filtered[1]]})
 
     # ⛔ One filter for the whole event block, because an entry carries one
     # `paths` for the whole entry (§ 2). A workflow filtering its events
@@ -619,7 +623,7 @@ def _derive(
     distinct = set(filters)
     if len(distinct) > 1:
         killed.add("paths")
-        found.unstatable.append(
+        found.split = (
             "filters its events differently from one another, and an entry states one "
             "`paths` for the whole event block"
         )
@@ -689,7 +693,9 @@ class Subject:
     def __init__(self, kind: reader.Value, entries: list[reader.Value],
                  texts: dict[str, str | Exception] | Unknown, where: Where | None,
                  runner: reader.Block | None = None,
-                 roots: dict[str, reader.Block] | None = None):
+                 roots: dict[str, reader.Block] | None = None,
+                 settings: reader.Block | None = None):
+        self.settings = settings or {}
         self.kind = kind
         self.entries = entries
         # § 1's command roots of the code root these entries are that root's, or
@@ -723,7 +729,10 @@ class Subject:
         second direction is about runs no entry names.
         """
         if self._checks is None:
-            stated: reader.Block = {"host": {"checks": self.entries}}
+            host: reader.Block = {"checks": self.entries}
+            if "selection" in self.settings:
+                host["selection"] = self.settings["selection"]
+            stated: reader.Block = {"host": host, "levels": self.settings.get("levels")}
             if self.roots:
                 stated[reader.COMMAND_ROOTS] = {name: root for name, root in self.roots.items()}
             self._checks = reader.defined_runs(stated)
@@ -750,6 +759,7 @@ class Subject:
         return Subject(
             self.kind, copy.deepcopy(self.entries), texts, self.where,
             copy.deepcopy(self.runner), copy.deepcopy(self.roots),
+            copy.deepcopy(self.settings),
         )
 
 
@@ -776,9 +786,13 @@ def read_subject(skills_root: str, root: str | None = None) -> Subject:
     # this one statement, and a second walk of it here would be allowed to
     # disagree with what the installer writing a workflow file reads.
     runner = config.runner()
+    settings: reader.Block = {"levels": {"radius": {"mode": config.get(reader.RADIUS_MODE)}}}
+    selection = config.get(reader.SELECTION_KEY)
+    if selection is not None:
+        settings["selection"] = selection
     where = DEFINITIONS.get(kind) if isinstance(kind, str) else None
     if where is None:
-        return _walked(Subject(kind, entries, UNKNOWN, None, runner, roots))
+        return _walked(Subject(kind, entries, UNKNOWN, None, runner, roots, settings))
     root = os.path.join(config.code_root, where.directory)
     texts: dict[str, str | Exception] = {}
     for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
@@ -790,7 +804,7 @@ def read_subject(skills_root: str, root: str | None = None) -> Subject:
                 texts[path] = handle.read()
         except (OSError, UnicodeDecodeError) as error:
             texts[path] = error
-    return _walked(Subject(kind, entries, texts, where, runner, roots))
+    return _walked(Subject(kind, entries, texts, where, runner, roots, settings))
 
 
 def _walked(subject: Subject) -> Subject:
@@ -968,6 +982,42 @@ def check_every_entrys_paths_are_its_workflows_own(subject: Subject) -> list[str
     return problems
 
 
+def check_every_filter_of_a_change_is_what_its_checks_watch(subject: Subject) -> list[str]:
+    if subject.definitions is UNKNOWN:
+        return []
+    named = _named(subject)
+    problems: list[str] = []
+    for run in subject.checks:
+        found = named.get(reader.as_text(run["workflow"]))
+        if found is None or run[reader.CHANGE_PATHS] is None:
+            continue
+        wanted = reader.as_block(run[reader.CHANGE_PATHS])
+        for event, on_file in found.filters.items():
+            if event != reader.CHANGE_TRIGGER:
+                if on_file is not None:
+                    problems.append(
+                        f"{found.path} filters `{event}` on {_shown_filter(on_file)}. A change is "
+                        f"filtered under `{reader.CHANGE_TRIGGER}` alone, so that the run after a "
+                        "merge starts every check (§ 2).")
+                continue
+            if on_file is None or on_file[reader.EXCLUDING]:
+                problems.append(
+                    f"{run['where']} states what the checks of the `{found.name}` workflow watch, "
+                    f"and {found.path} filters `{event}` on "
+                    f"{'nothing' if on_file is None else _shown_filter(on_file)}. It has to be "
+                    f"{_shown_filter(wanted)} (§ 2).")
+                continue
+            held = {*reader.as_texts(on_file["globs"])}
+            watched = {*reader.as_texts(wanted["globs"])}
+            for globs, side in ((watched - held, "lacks"), (held - watched, "adds")):
+                if globs:
+                    problems.append(
+                        f"{found.path} filters `{event}` on what the checks of {run['where']} "
+                        f"watch, and {side} {', '.join(f'`{glob}`' for glob in sorted(globs))} "
+                        "(§ 2).")
+    return problems
+
+
 def check_every_job_an_entry_names_is_its_workflows_own(subject: Subject) -> list[str]:
     """A job id an entry names, held against the `jobs:` block of its own file (§ 2)."""
     if subject.definitions is UNKNOWN:
@@ -1015,6 +1065,12 @@ def step_condition(ready: str) -> str:
     return f"${{{{ !cancelled() && steps.{ready}.outcome == 'success' }}}}"
 
 
+def selected_step_condition(ready: str, name: str) -> str:
+    quoted = name.replace("'", "''")
+    return (f"${{{{ !cancelled() && steps.{ready}.outcome == 'success' && "
+            f"contains(fromJSON(steps.{ready}.outputs.checks), '{quoted}') }}}}")
+
+
 def _condition(text: reader.Value) -> str:
     inside = " ".join(str(text).split())
     if inside.startswith(AN_EXPRESSION) and inside.endswith("}}"):
@@ -1022,7 +1078,8 @@ def _condition(text: reader.Value) -> str:
     return "".join(inside.split())
 
 
-def _shared_job_problems(where: str, found: Definition, job: str, names: list[str]) -> list[str]:
+def _shared_job_problems(where: str, found: Definition, job: str, names: list[str],
+                         selected: list[str]) -> list[str]:
     steps = found.steps.get(job, [])
     shown = f"the `{job}` job of {found.path}"
     held = [reader.as_text(step.get("name")).strip() for step in steps]
@@ -1046,7 +1103,10 @@ def _shared_job_problems(where: str, found: Definition, job: str, names: list[st
                 problems.append(f"{shown} runs {name or step['run']!r} beside its checks, and "
                                 f"{where} does not state it, so its result is read by nobody (§ 2).")
             continue
-        if ready and _condition(step.get("if")) != _condition(step_condition(ready)):
+        admitted = [step_condition(ready)]
+        if name in selected:
+            admitted.append(selected_step_condition(ready, name))
+        if ready and _condition(step.get("if")) not in [_condition(one) for one in admitted]:
             problems.append(f"{shown} runs the `{name}` check under `if: {step.get('if')}`. An "
                             "earlier check's failure or a failed setup is then read wrongly; the "
                             f"one form is `if: {step_condition(ready)}` (§ 2).")
@@ -1066,6 +1126,8 @@ def check_every_shared_jobs_steps_are_the_stated_checks(subject: Subject) -> lis
         if found is None or found.jobs is UNKNOWN or run["jobs"] is None:
             continue
         grouped: dict[str, list[str]] = {}
+        selected = [reader.as_text(one[reader.STEP]) for one in reader.as_blocks(run["commands"])
+                    if one[reader.WATCHES] is not None and run[reader.CHANGE_PATHS] is not None]
         for job in reader.as_blocks(run["jobs"]):
             if reader.STEP in job:
                 grouped.setdefault(reader.as_text(job.get("job")), []).append(
@@ -1073,7 +1135,7 @@ def check_every_shared_jobs_steps_are_the_stated_checks(subject: Subject) -> lis
         for job_id, names in grouped.items():
             if job_id in found.jobs:
                 problems += _shared_job_problems(
-                    reader.as_text(run["where"]), found, job_id, names)
+                    reader.as_text(run["where"]), found, job_id, names, selected)
     return problems
 
 
@@ -1170,6 +1232,8 @@ def check_the_supersession_group_is_the_stated_one(subject: Subject) -> list[str
     return problems
 
 
+CHANGE_FILTER = "every filter of a change is what its checks watch"
+
 CHECKS = [
     ("every entry names a workflow the host defines",
      check_every_entry_names_a_workflow_the_host_defines),
@@ -1179,6 +1243,7 @@ CHECKS = [
      check_every_entrys_triggers_are_its_workflows_own),
     ("every entry's paths are its workflow's own",
      check_every_entrys_paths_are_its_workflows_own),
+    (CHANGE_FILTER, check_every_filter_of_a_change_is_what_its_checks_watch),
     ("every job an entry names is its workflow's own",
      check_every_job_an_entry_names_is_its_workflows_own),
     ("every step of a shared job is a stated check, in the one form",
@@ -1228,6 +1293,9 @@ def undeterminable(subject: Subject) -> list[str]:
                 notes.append(f"{found.path} {reason}")
     named = _named(subject)
     unnamed = _unnamed(subject)
+    filtered = {run["workflow"] for run in subject.checks if run[reader.CHANGE_PATHS] is not None}
+    notes += [f"{found.path} {found.split}" for found in subject.definitions
+              if found.split and found.name not in filtered]
     for run in subject.checks:
         workflow = run["workflow"]
         # The other end of the suspended name comparison. ⛔ Stated per entry and
@@ -1786,6 +1854,51 @@ def _a_group_with(old: str, new: str) -> Callable[[Subject], Subject]:
     return lambda subject: _edit("group.yml", old, new)(_states_a_group(subject))
 
 
+A_CHANGE = "pull_request -> *"
+A_FILTERED_CHANGE = """\
+on:
+  pull_request:
+    paths: [all.py, first.py, near.py]
+  push:
+    branches: [main]
+"""
+SELECTED = ("${{ !cancelled() && steps.ready.outcome == 'success' && "
+            "contains(fromJSON(steps.ready.outputs.checks), 'First check') }}")
+
+
+def _selects(subject: Subject, mode: str = "radius") -> Subject:
+    subject.settings = {"selection": {"mode": mode, "watched_by_all": ["all.py"]},
+                        "levels": {"radius": {"mode": reader.RADIUS_READ}}}
+    return subject
+
+
+def _a_filtered_change(old: str = "", new: str = "", mode: str = "radius"
+                       ) -> Callable[[Subject], Subject]:
+    def apply(subject: Subject) -> Subject:
+        _entry(0, triggers=[{"trigger": A_CHANGE, "paths": ["first.py"], "imports": ["near.py"]},
+                            "push -> main"])(_selects(subject, mode))
+        return _edit("first.yml", "on:\n  pull_request:\n  push:\n    branches: [main]\n",
+                     A_FILTERED_CHANGE.replace(old, new))(subject)
+
+    return apply
+
+
+def _a_group_that_selects(condition: str, mode: str = "radius") -> Callable[[Subject], Subject]:
+    def apply(subject: Subject) -> Subject:
+        _states_a_group(_selects(subject, mode))
+        group = reader.as_block(subject.entries[-1])
+        group["triggers"] = [A_CHANGE, "push -> main"]
+        for job in reader.as_blocks(group["jobs"]):
+            job[reader.WATCHES] = {"paths": [f"{job['mirrors']}.py"]}
+        watched = "" if mode == "none" else (
+            "    paths: [all.py, the-first-check.py, the-second-check.py]\n")
+        _edit("group.yml", "  pull_request:\n",
+              f"  pull_request:\n{watched}  push:\n    branches: [main]\n")(subject)
+        return _edit("group.yml", A_CHECKS_CONDITION, f"        if: {condition}\n")(subject)
+
+    return apply
+
+
 def _plant_a_step_the_entry_leaves_out(subject: Subject) -> Subject:
     _states_a_group(subject)
     reader.as_list(reader.as_block(subject.entries[-1])["jobs"]).pop()
@@ -1809,6 +1922,17 @@ VIOLATIONS = [
     (SHARED, "a check whose failure the host reports as a success",
      _a_group_with(A_CHECKS_CONDITION, A_CHECKS_CONDITION + "        continue-on-error: true\n")),
     (SHARED, "a setup no check can name", _a_group_with("        id: ready\n", "")),
+    (SHARED, "a selected check that names another one",
+     _a_group_that_selects(SELECTED.replace("First", "Second"))),
+    (SHARED, "a check that waits to be selected with the setting off",
+     _a_group_that_selects(SELECTED, mode="none")),
+    (CHANGE_FILTER, "a watched file the filter lacks", _a_filtered_change(", near.py", "")),
+    (CHANGE_FILTER, "a filter on a file no check watches",
+     _a_filtered_change("near.py", "near.py, far.py")),
+    (CHANGE_FILTER, "a watched change the file does not filter",
+     _a_filtered_change("    paths: [all.py, first.py, near.py]\n", "")),
+    (CHANGE_FILTER, "a filter under a push",
+     _a_filtered_change("[main]\n", "[main]\n    paths: [first.py]\n")),
     ("every entry names a workflow the host defines", "a workflow renamed with the facet left alone",
      _plant_a_renamed_workflow),
     ("every entry names a workflow the host defines", "an entry naming no definition",
@@ -2204,6 +2328,10 @@ EXEMPTIONS = [
     ("a check's condition with its expression spaced otherwise",
      _a_group_with("${{ !cancelled() && steps.ready.outcome == 'success' }}",
                    "${{!cancelled()&&steps.ready.outcome=='success'}}")),
+    ("a change filtered on what its checks watch, and a push on nothing", _a_filtered_change()),
+    ("a shared job that selects its checks", _a_group_that_selects(SELECTED)),
+    ("a shared job that runs each check it could select",
+     _a_group_that_selects("${{ !cancelled() && steps.ready.outcome == 'success' }}")),
     ("a trigger list in another order", _plant_reordered_triggers),
     ("a type clause in another order", _plant_reordered_types),
     ("an entry mirroring nothing", _plant_an_entry_mirroring_nothing),

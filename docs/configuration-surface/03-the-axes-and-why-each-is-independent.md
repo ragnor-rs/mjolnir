@@ -80,6 +80,18 @@ independent:
      names elsewhere would outlive a renamed workflow, and a bare flag would leave the reply with
      nothing to say about why.
 
+   What a check watches is stated on its trigger and not on its entry, so a pull request can start
+   some of the checks while a push to the main branch starts all of them
+   ([`schema.md § 2 → What a check watches`](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them)):
+
+   - **One `paths` for the whole entry could not say that.** It filters the push too, and the full
+     run after a merge is what finds a break the selection missed.
+   - **`paths` and `imports` are two lists** because how much a change can break decides whether the
+     second is used. One list would make a small change and a medium one run the same checks.
+   - **The filter is stated here and written into the workflow file**, and the comparison with the
+     host's definitions holds the two to each other. A file somebody missed then shows as a red
+     check, and never as a check that quietly did not start.
+
    The surface does not carry the default itself. A per-kind table of runner labels here would be a
    second statement of the host's own naming, wrong silently the next time the host changed one —
    the same argument that keeps the event vocabulary off this surface. A project that writes no

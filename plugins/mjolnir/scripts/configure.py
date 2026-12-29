@@ -345,10 +345,19 @@ ANSWERED_BY: dict[str, Answer] = {
         "workflow's steps run, so a value read out of one would be a reading no "
         "later check keeps true.",
     ),
-    "host.checks.triggers": detect(
+    "host.checks.triggers.trigger": detect(
         HOST_CLIENT,
         "the events and branches each workflow definition states, read out of its "
-        "own trigger block",
+        "own trigger block. One that states no files it watches is written as the pattern alone",
+    ),
+    "host.checks.triggers.paths": ask(
+        "Which files does this check watch: its script, its test, and every file that test reads? "
+        "Asked only where a change runs a part of the checks. Leave it out, and the check runs on "
+        "every change.",
+    ),
+    "host.checks.triggers.imports": ask(
+        "Which code does this check reach through another file, as a direct dependent? A small "
+        "change to it does not run this check on a session's machine, and a larger one does.",
     ),
     "host.checks.command_root": ask(
         "Which command root does this check's mirrored command run in?",
@@ -382,6 +391,14 @@ ANSWERED_BY: dict[str, Answer] = {
         "job, so one machine is set up for all of them. Leave it out where the job runs one "
         "command alone.",
     ),
+    "host.checks.jobs.watches.paths": ask(
+        "Which files does this one check of the shared job watch: its script, its test, and every "
+        "file that test reads? Asked only where a change runs a part of the checks.",
+    ),
+    "host.checks.jobs.watches.imports": ask(
+        "Which code does this one check of the shared job reach through another file, as a direct "
+        "dependent?",
+    ),
     "host.checks.jobs.command_root": ask(
         "Which command root does this job's mirrored command run in?",
     ),
@@ -395,6 +412,20 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "host.checks.jobs.paths": ask(
         "Which paths does this job of the workflow run for?",
+    ),
+    "host.selection.mode": ask(
+        "Does a change run only the checks it can break? `none` is proposed, and is what holds "
+        "where nothing is stated: every change runs every check. With `radius` a change runs what "
+        "its size of effect calls for, and the run after each merge still starts all of them. It "
+        "needs each check to state the files it watches, and `levels.radius.mode: read`.",
+    ),
+    "host.selection.watched_by_all": ask(
+        "Which files change so much that every check runs when one of them does, written as globs "
+        "from the repository's top? Asked only where a change runs a part of the checks.",
+    ),
+    "host.selection.read_by_none": ask(
+        "Which tracked files does no check read? A new file that is in no check's list and not "
+        "named here is then noticed. Leave it out where there is none.",
     ),
     "host.run_checks_locally": ask(
         "Does a session run the checks a push would start on its own machine first, and push "
@@ -3378,7 +3409,7 @@ def _definitions(skills_root: str, detected: dict[str, Value]) -> Reading:
         jobs_of[workflow] = jobs
     if found:
         detected["host.checks.workflow"] = workflows
-        detected["host.checks.triggers"] = triggers_of
+        detected["host.checks.triggers.trigger"] = triggers_of
         detected["host.checks.jobs.job"] = jobs_of
     return {
         "reading": HOST_CLIENT,
@@ -6002,6 +6033,9 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
             "set the entry's `triggers` to the ones its definition states",
         "every entry's paths are its workflow's own":
             "set the entry's `paths` to the ones its definition states",
+        "every filter of a change is what its checks watch":
+            "filter the definition's `pull_request` on what the finding prints, and no other "
+            "event on anything",
         "every job an entry names is its workflow's own":
             "rename or remove the job the entry names, to match the definition",
         "every step of a shared job is a stated check, in the one form":

@@ -237,7 +237,8 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
         workflow = reader.as_text(run_["workflow"])
         answer = host_checks.pushed(
             {"mirrored_by": f"the `{workflow}` workflow", "workflow": workflow,
-             "triggers": run_["triggers"], "paths": {"workflow": run_["paths"], "job": None}},
+             "triggers": run_["triggers"], reader.CHANGE_PATHS: run_[reader.CHANGE_PATHS],
+             "paths": {"workflow": run_["paths"], "job": None}},
             branch, base, paths)
         started = answer["answer"] != host_checks.OUT_OF_SCOPE
         stated = run_.get(reader.NOT_LOCALLY)

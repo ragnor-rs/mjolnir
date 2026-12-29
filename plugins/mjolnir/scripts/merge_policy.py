@@ -96,7 +96,7 @@ CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)
 
 READINGS = ("tier", "bundle", "critic", END_TO_END, "done", "settings", "threads")
 MERGE_SETTINGS = ("merge", SCOPE_KEY, "qa_passes", "done", "host.kind", "host.repo", "host.checks",
-                  reader.TYPE_CHECK_KEY, "e2e_register", "test_tiers", reader.RADIUS_KEY,
+                  reader.SELECTION_KEY, reader.TYPE_CHECK_KEY, "e2e_register", "test_tiers", reader.RADIUS_KEY,
                   reader.PRODUCT_DOCUMENTS_KEY)
 RUN_OF = re.compile(r"/actions/runs/(\d+)(?:/|$)")
 SKIPPED = "SKIPPED"
@@ -319,7 +319,7 @@ def _expected(resolved: Reads) -> list[str]:
 
     return sorted({reader.as_text(entry.get("workflow"))
                    for entry in reader.as_blocks(resolved.get("host.checks"))
-                   if type_check.on_a_change(entry.get("triggers"))})
+                   if type_check.on_a_change(reader.as_patterns(entry.get("triggers")))})
 
 
 def _workflow_of(entry: reader.Block) -> str:
