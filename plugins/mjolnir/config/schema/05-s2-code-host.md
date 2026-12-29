@@ -191,7 +191,8 @@ the check watches. Every reader of `triggers` gets the pattern back, whichever w
   document or a configuration file the test reads is in `paths`, like code.
 - **The lists stand on a `pull_request` trigger and on no other.** On a push they are refused: the
   full run after a merge is what finds a break the selection missed.
-- **An entry's own `paths` beside them is refused.** It filters every event, the push included.
+- **`paths` on the entry or on one of its jobs is refused beside them**, and beside a `watches`. It
+  filters every event, the push included.
 - **Two `pull_request` triggers of one entry state the same lists**, because the host has one filter
   for one event.
 - **A check that is a step of a shared job states `watches` on its own member**, and its workflow

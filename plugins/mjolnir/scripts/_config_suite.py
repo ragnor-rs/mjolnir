@@ -13220,6 +13220,12 @@ def _what_a_check_watches(check: _Check) -> None:
          f"{at}[0].paths"),
         ("a filter on the entry beside its lists",
          _watching({**entry, "paths": ["a.py"]}), "host.checks[0].paths"),
+        ("a filter on the entry beside what its steps watch",
+         _watching({**steps, "paths": ["a.py"]}), "host.checks[0].paths"),
+        ("a filter on a job beside the lists of its workflow", _watching({
+            "workflow": "By jobs", "triggers": [own, MERGED],
+            "jobs": [{"job": "a", "mirrors": "two", "paths": ["a"]}]}),
+         "host.checks[0].jobs[0].paths"),
         ("two triggers of a change that watch different files", _watching({
             **entry, "triggers": [own, "pull_request(edited) -> *", MERGED]}), at),
         ("the lists of a workflow whose checks are steps",

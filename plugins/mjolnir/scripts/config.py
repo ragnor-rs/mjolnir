@@ -13590,21 +13590,26 @@ def _trigger_lists(entry: Block, where: str) -> Block | None:
         on_change.append(_watched(
             {key: value for key, value in member.items() if key != TRIGGER_OF}, at))
     lists = [one for one in on_change if one is not None]
+    jobs = [job if isinstance(job, dict) else {} for job in as_list(entry.get("jobs"))]
+    if not lists and not any(WATCHES in job for job in jobs):
+        return None
+    filtered = [f"{where}.paths"] if "paths" in entry else [
+        f"{where}.jobs[{position}].paths" for position, job in enumerate(jobs) if "paths" in job]
+    if filtered:
+        raise ConfigError(
+            filtered[0],
+            "is stated beside what the checks of the workflow watch (§ 2). It filters every event, "
+            f"and what they watch filters `{CHANGE_TRIGGER}` alone, so a push would be filtered too.",
+        )
     if not lists:
         return None
-    if "paths" in entry:
-        raise ConfigError(
-            f"{where}.paths",
-            "is stated beside a trigger that states its own (§ 2). The first filters every event "
-            "and the second one alone, so a push would be filtered too.",
-        )
     if any(one != lists[0] for one in on_change):
         raise ConfigError(
             f"{where}.triggers",
             f"states two `{CHANGE_TRIGGER}` triggers that do not watch the same files (§ 2). The "
             "host has one filter for one event, so state the same lists on each.",
         )
-    if any(isinstance(job, dict) and STEP in job for job in as_list(entry.get("jobs"))):
+    if any(STEP in job for job in jobs):
         raise ConfigError(
             f"{where}.triggers",
             f"states what the workflow watches, and its checks are steps of a shared job. § 2 "
