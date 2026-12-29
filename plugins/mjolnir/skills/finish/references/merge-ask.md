@@ -83,10 +83,12 @@
   as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under
   `ask`: the criterion, the target it is read on, and the role that reads it. Where that role is
   `no role this project maps`, the ask says nothing reads it after the merge and names nothing as
-  covered. Exit 1 is the hold unread, and the ask says so rather than naming none. For one read on
-  `sessions` the ask says which figure is awaited over how many sessions, and what becomes of the
-  item: it stays open where open and closed are the tracker's only record, and otherwise it waits
-  short of its last status and is read when a person names it to the starting role.
+  covered. Exit 1 is the hold unread, and the ask says so rather than naming none.
+- **Where the item asks for a figure over later sessions or later merges**, in its text or as a row
+  the same command prints under `retired`, the ask names it and says that it will not be read and
+  that the merge closes the item. ⛔ A change opened while such a row withheld its closing reference
+  gets the reference that `held.py closing` prints written into its body before the ask, since the
+  comparison before the merge names the item as missing without it.
 - **The ask is not put while the body's plan reads as not run**: `held.py plan --body <the body
   file>` exiting 4 withdraws it, naming each line it printed, since a body edited after the
   reviewing role's `plan_run_by` record is not read again by that record.

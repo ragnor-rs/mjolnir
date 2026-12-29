@@ -997,7 +997,7 @@ class Port:
             result=result,
         )
 
-    # -- a criterion answered only after the merge, on a target or by later sessions (§ 41)
+    # -- a criterion answered only after the merge, on a deploy target (§ 41)
 
     def status_writer(self, role: str, item: object = None) -> str | None:
         """Who writes `role`'s status for an item whose change landed, or `None` where none does.
@@ -1070,7 +1070,7 @@ class Port:
         return Outcome(
             LINK_FOR_CLOSE, performed=False, refused=True,
             detail=f"Withheld: item {item} holds {', '.join(unread)}, which only a deploy target "
-            "or later sessions answer, and open/closed is this tracker's only record. The body "
+            "answers, and open/closed is this tracker's only record. The body "
             "carries no closing reference, and the reading of the last one closes the item (§ 41 → A criterion only "
             "a deploy target can answer).",
         )
@@ -1088,7 +1088,7 @@ class Port:
                     f"the merge could not be read ({why}), so it is not moved to its last status."
                     if unread is None else
                     f"Refused: item {args[0]} holds {', '.join(unread)}, which only a deploy "
-                    "target or later sessions answer and nothing has read passing, so no writer "
+                    "target answers and nothing has read passing, so no writer "
                     "moves it to its last status.")
             + " (§ 41 → A criterion only a deploy target can answer)",
         )

@@ -4,7 +4,7 @@
 that [`.claude/mjolnir.yaml`](../../.claude/mjolnir.yaml) states and
 [`.github/workflows/session-and-guard-checks.yml`](../../.github/workflows/session-and-guard-checks.yml) defines. The
 rule it serves is
-[`schema.md § 11 → A token item is held until its after figure is read`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read).
+[`schema.md § 61 → Whether a fix worked`](../../plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked).
 The suite plants its own transcripts and holds each figure to a value worked out by hand, a request
 written as several records to one count, a transcript that could not be read to its identifier and a
 fixed reason, a second run to the same bytes, and every exit to printing nothing a transcript says.
@@ -23,17 +23,10 @@ ends it.
 by what started the turn. A reply of the restoring role with no claim held, and an answer to a side
 question, are counted apart. The suite holds each group, each start and each form of the header to
 counts worked out by hand. The header's name is read from the table and not written in the script.
-Which role reads a criterion held on sessions is `held.py`'s, in the `Held criteria carrier` run.
 
 ### What this check deliberately does not hold
 
-- **Whether an item is a token item.** That is read from its text, by the filing and the finishing
-  roles, and an item neither recognises is held by nothing.
-- **Whether a before reading was taken, or its range fairly chosen.** The criterion states both, and
-  nothing compares them with the command's output.
-- **That a held figure is ever read where the tracker keeps a status.** Nothing offers such an item
-  again, so the reading waits on a person naming it, which the merge ask says.
-- **What moved a figure.** Sessions differ in their work, so a pass says that the figure moved.
+- **What moved a figure.** Sessions differ in their work, so two readings say only that it moved.
 - **That a lone read could have been joined.** The figure counts single reads straight after
   another, and a transcript does not say which of them needed the answer before it, so it is an
   upper bound.

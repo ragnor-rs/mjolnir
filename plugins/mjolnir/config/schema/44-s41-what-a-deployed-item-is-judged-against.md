@@ -270,13 +270,13 @@ reading`, under the procedure's own tracker credential. A tracker that cannot
 read its comments back holds nothing, and the hold is refused rather than written where no role
 after the merge could read it.
 
-**A criterion only sessions run on the landed change can answer is held the same way**, with
-`--on sessions` in the target's place: a token item's after figure, by
-[§ 11](14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read). The starting
-role reads it, so the hold names that role, or says that this project maps none. It is admitted
-whatever targets the project states, and refused where one of them is itself named `sessions`. An issue
-filed from a review of the records is not held: the review reads its after figure
-([§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked)).
+⛔ **Nothing is held for later sessions or later merges**, by
+[§ The loop](03-the-loop.md#what-an-acceptance-condition-is-written-as), and `held.py hold` refuses
+`sessions` as a place in every project. A row for `sessions` in an old hold no longer counts,
+whether it is unread or was read as failing, while a deploy-target row of the same comment does. An
+item whose change merged under such a row is closed by the starting role with `held.py close`,
+which writes on the item that the figure was not read, and refuses while a deploy-target criterion
+is unread.
 
 ⛔ **The item does not read as complete while a held criterion is unread**, which is said per
 tracker:

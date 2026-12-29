@@ -2393,6 +2393,7 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
     the merge where open/closed is the only record, a text closing it stops the merge, and no
     writer moves it to its last status while a criterion is unread.
     """
+    import _held_lines
     import held
 
     if not {LINK_FOR_CLOSE, "read_comments", "read_identity", "set_state",
@@ -2462,6 +2463,44 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
               refused.detail)
     check("the last status is written once every held criterion reads passing",
           tracker(False, read).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY).performed)
+    figure: _held_lines.Held = {
+        "id": "c2", "criterion": "the share fell", "target": held.SESSIONS,
+        "reader": "the starting role (`start`)", "author": ""}
+    answers: _held_lines.Held = {
+        "id": "c1", "criterion": "the rerun answers on the target", "target": "a target",
+        "reader": held.READER, "author": ""}
+
+    def said(body: str) -> dict[str, str]:
+        return {"author": "builder", "body": body}
+
+    def judged(one: str, verdict: str) -> dict[str, str]:
+        return said(held.render_reading({"id": one, "verdict": verdict, "reading": "read",
+                                         "by": "a role"}))
+
+    old = said(held.render_hold([figure]))
+    for label, comments in (("unread", [old]),
+                            ("read as failing", [old, judged("c2", _held_lines.FAIL)])):
+        check(f"an old row for a later figure, {label}, holds back neither the reference nor the "
+              "last status",
+              tracker(True, comments).closing_reference(7).result == "Closes #7"
+              and tracker(False, comments).advance_to(
+                  TERMINAL_ROLE, 7, as_writer=DEPLOY).performed)
+    for label, rows in (("alone", [answers]), ("beside an old row", [answers, figure])):
+        both = [said(held.render_hold(rows))]
+        for state, comments in (("unread", both),
+                                ("failing", [*both, judged("c1", _held_lines.FAIL)])):
+            for outcome in (tracker(True, comments).closing_reference(7),
+                            tracker(False, comments).advance_to(
+                                TERMINAL_ROLE, 7, as_writer=DEPLOY)):
+                check(f"⛔ a deploy-target criterion {label}, {state}, refuses "
+                      f"`{outcome.operation}` and is the only one named",
+                      outcome.refused and "c1" in outcome.detail and "c2" not in outcome.detail,
+                      outcome.detail)
+        cleared = [*both, judged("c1", held.PASS)]
+        check(f"and {label}, its passing reading is all that is waited for",
+              tracker(True, cleared).closing_reference(7).result == "Closes #7"
+              and tracker(False, cleared).advance_to(
+                  TERMINAL_ROLE, 7, as_writer=DEPLOY).performed)
     check("an unreadable hold refuses the last status",
           tracker(False, None).advance_to(TERMINAL_ROLE, 7, as_writer=DEPLOY).refused)
     spoofed = [*holding, {"author": "outsider", "body": hold},

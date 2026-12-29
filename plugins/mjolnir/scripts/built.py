@@ -207,6 +207,12 @@ def _check_place(resolved: reader.Config, where: str, entry: reader.Block) -> st
         raise FindingError(
             f"{where} carries `{READ_ON}` and names no place it will be read (§ 42)."
         )
+    if place.strip() == held.SESSIONS:
+        raise FindingError(
+            f"{where} names `{held.SESSIONS}` under `{READ_ON}`, which is no place a bullet is "
+            f"read: one asking for a figure over later sessions or later merges is `{ABSENT}`, "
+            "and its `read` says which figure it asks for (§ 42)."
+        )
     refusal = held.place_refusal(resolved, place.strip())
     if refusal:
         raise FindingError(f"{where}: {refusal} (§ 42).")
@@ -367,7 +373,7 @@ def form() -> reader.Block:
         "bullet_evidence": {**BULLET_FORM},
         READ_ON: (
             f"on an `{UNESTABLISHED}` bullet only, beside its `why`: a deploy target the project "
-            f"states, or `{held.SESSIONS}`; § 42 says which bullets take it"
+            "states; § 42 says which bullets take it"
         ),
         "cites": [*CITE_KINDS],
     }
@@ -627,11 +633,15 @@ def self_test() -> int:
         later: reader.Block = {"bullet": "it answers on staging", "verdict": UNESTABLISHED,
                                "why": "no target serves the change yet", "read_on": "staging"}
         for point in ("start", IMPLEMENT_POINT):
-            for place in ("staging", "sessions"):
-                got = answered(finding(point=point, bullets=[a, a, {**later, "read_on": place}]),
-                               staged, root)
-                check_that(f"absent beside one read on `{place}` proceeds at `{point}`",
-                           (got["verdict"], got["does"]) == (ABSENT, PROCEED), f"{got}")
+            got = answered(finding(point=point, bullets=[a, a, later]), staged, root)
+            check_that(f"absent beside one read on `staging` proceeds at `{point}`",
+                       (got["verdict"], got["does"]) == (ABSENT, PROCEED), f"{got}")
+        figure: reader.Block = {"bullet": "the share falls", "verdict": ABSENT,
+                                "read": "it asks for a figure over later sessions"}
+        got = answered(finding(bullets=[a, figure]), staged, root)
+        check_that("absent beside one asking for a later figure proceeds, and both are listed",
+                   (got["verdict"], got["does"]) == (ABSENT, PROCEED)
+                   and got.get("bullets") == [a, figure] and got.get("unread") == [], f"{got}")
         got = answered(finding(point="file", bullets=[a, a, later]), staged, root)
         check_that("and at `file` for an open item",
                    (got["verdict"], got["does"]) == (ABSENT, PROCEED), f"{got}")
@@ -674,8 +684,12 @@ def self_test() -> int:
             ("a place that is no stated target", staged, {**later, "read_on": "production"},
              "names no deploy target"),
             ("a target where the project states none", report, later, "names no deploy target"),
+            ("`sessions` beside stated targets", staged, {**later, "read_on": "sessions"},
+             "is `absent`"),
+            ("`sessions` where the project states no target", report,
+             {**later, "read_on": "sessions"}, "is `absent`"),
             ("`sessions` where a target carries that name", clashing,
-             {**later, "read_on": "sessions"}, "two things"),
+             {**later, "read_on": " sessions "}, "is `absent`"),
             ("a place with no reason", staged, unsaid, "why nothing readable now"),
             ("a place with a blank reason", staged, {**later, "why": " "},
              "why nothing readable now"),
