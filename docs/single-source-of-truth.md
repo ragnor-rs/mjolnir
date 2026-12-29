@@ -50,6 +50,10 @@ to being imported by no script. It has its own `Imports` workflow and `host.chec
 recorded in
 [its own section](single-source-of-truth/65-the-scripts-import-one-another-in-one.md#the-scripts-import-one-another-in-one-direction).
 
+`tools/check_lists.py` writes and holds the lists of files each check watches. It has its own
+`Check lists` check and `host.checks` entry, and is recorded with
+[the checks a push starts](single-source-of-truth/26-the-checks-a-push-starts-run-on-the.md#the-checks-a-push-starts-run-on-the-sessions-machine-first).
+
 `plugins/mjolnir/scripts/enforce.py` refuses an act in the session on the strength of a record
 somebody else wrote, and holds a place on what a project says contends. What runs on the gate is
 its assertion suite, in an `Enforcement` workflow with its own `host.checks` entry; it is recorded

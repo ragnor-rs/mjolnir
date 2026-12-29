@@ -35,7 +35,7 @@ result stands at a later commit; `local_checks.py` asks it and derives nothing. 
 planted checks in a Python built for it. A changed script, imported module, document, configuration
 file, command or package runs a check again, and a commit that touches none of them does not. A
 check that starts a program the recorder cannot follow, one that fails, and one with the setting off
-are run each time.
+are run each time. One that opens a file its list lacks fails, with the file named.
 
 **What is red on the base is read once, by `base_runs.py`**, for the start, the merge ask and
 `land.py`, by
@@ -66,6 +66,22 @@ it, and keeps one built environment per set of them. It asserts, over planted re
 two builders install once, that a half-built environment is built again, and that a changed pin or
 a changed `_reads.py`, which it puts into that environment, gives another one.
 
+`tools/check_lists.py --self-test` runs in the `Check lists` check. It is this repository's own
+writer and holder of
+[what each check watches](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them).
+A list is made of what the check's script imports, read as `tools/affected_tests.py` reads it, and
+of what the check was seen to open, read by `_reads.py`. Once a check states a list it holds that:
+
+- each list has what its script reaches;
+- every tracked file is in a list, under `watched_by_all` or under `read_by_none`;
+- `watched_by_all` has each file that makes a change large;
+- a test the change touched opens nothing outside its list. On the host the check runs those tests
+  itself, and before a push `local_checks.py` reads it of every check it runs.
+
+While no check states a list it says so and passes. Over a planted repository the suite has a test
+edited to open another file and a new file in no list each turn it red and be named, a second
+`write` change nothing, and an entry a person added stay.
+
 `tools/affected_tests.py --self-test` runs in the `Affected tests` workflow. It is this
 repository's own `affected.command`. The self-tests it chooses from are the ones `host.checks`
 mirrors, so it carries no list of them, and which script imports which is read from the source,
@@ -85,8 +101,9 @@ and a red one, or one that printed no case, fails.
   counts as reaching nothing. A module name computed at the call is matched only against the strings
   of the script making it. The pass before the push runs every self-test and finds these, and where
   the change's radius leaves some out, the run after the merge does.
-- **That a check's lists are complete.** A file a test reads and its list lacks starts no check
-  here. The run after the merge finds what that lets through.
+- **That a check's lists are complete.** Only what a run opened is known: not a file it only asks
+  about, not one a program that is no Python reads, and not what an importer past the first one with
+  a self-test reaches. The run after the merge finds what that lets through.
 - **That a check passing here passes on the host.** Another operating system, a base that moved, or
   a tool of another version than the workflow installs, wherever a project's `local_environment`
   does not prepare it, each end in a red the pass could not show.

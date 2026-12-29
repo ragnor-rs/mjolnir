@@ -133,6 +133,8 @@ class Seen:
                  libraries: list[str] | None = None, words: list[str] | None = None) -> None:
         self.read: set[str] = set()
         self.made: set[str] = set()
+        self.opened: set[str] = set()
+        self.ran: set[str] = set()
         self.doubt: str | None = None
         started: dict[str, int] = {}
         children: dict[str, int] = {}
@@ -145,8 +147,10 @@ class Seen:
                 began = reader.as_texts(told[2]) if len(told) > 2 else []
                 root = root or pid == str(launched) or (
                     said == str(launched) and began[1:] == (words or [""])[1:])
-            elif kind == reads.READ:
+            elif kind in (reads.READ, reads.LOADED, reads.RAN):
                 self.read.add(_source_of(said))
+                if kind != reads.LOADED:
+                    (self.ran if kind == reads.RAN else self.opened).add(_source_of(said))
                 if said not in self.made:
                     found.add(said)
             elif kind == reads.WROTE:
@@ -239,6 +243,7 @@ class Reuse:
         self.listing = evidence._listing_digest(self.tracked)  # noqa: SLF001
         self.lists = {reader.as_text(record["check"]): reader.as_block(record[reader.WATCHES])
                       for record in resolved.mirrors() if record[reader.WATCHES] is not None}
+        self.watched_by_all = resolved.selection()[reader.WATCHED_BY_ALL]
         self.digests: dict[str, str | None] = {}
         self.pythons: dict[str, tuple[str, list[str], list[str]] | None] = {}
         self.folders = tempfile.TemporaryDirectory()
@@ -315,13 +320,27 @@ class Reuse:
                 return reader.as_block(entry.get("result"))
         return None
 
-    def keep(self, check: reader.Block, at: str, folder: str, launched: int,
-             result: reader.Block) -> str | None:
+    def seen(self, check: reader.Block, folder: str, launched: int) -> Seen | str:
         command = reader.as_text(check["runs"])
         python = self._python(command)
         if python is None:
             return UNREAD if _python_word(command) else "it is no single Python command"
-        seen = Seen(folder, self.places, launched, python[1], python[2], shlex.split(command))
+        return Seen(folder, self.places, launched, python[1], python[2], shlex.split(command))
+
+    def used(self, paths: set[str]) -> list[str]:
+        beneath = (_within(path, self.tree) for path in paths)
+        return sorted(name for name in beneath if name is not None and name in self.tracked)
+
+    def outside(self, check: reader.Block, seen: Seen) -> list[str]:
+        held = [self.lists[name] for name in reader.as_texts(check["names"]) if name in self.lists]
+        if not held:
+            return []
+        globs = [self.watched_by_all, *(one[key] for one in held for key in (
+            reader.WATCHED_PATHS, reader.WATCHED_IMPORTS))]
+        return [name for name in self.used(seen.opened | seen.ran) if not any(
+            selecting._held(one, name) for one in globs)]  # noqa: SLF001
+
+    def keep(self, check: reader.Block, at: str, seen: Seen, result: reader.Block) -> str | None:
         if seen.doubt is not None:
             return seen.doubt
         files: reader.Block = {}
