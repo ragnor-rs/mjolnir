@@ -31,12 +31,16 @@ HEADER = "Design: test"
 ASK = "Should this change be made?"
 TEXTS_BEFORE = "Both texts are in the message before this question."
 COMMENT_LINES = 400
+ELSEWHERE = (f"This project bars some of this from its items. What is not shown here is whole in "
+             f"`{RECORD}`, in the clone the answer was recorded in, in the directory "
+             f"`research.py path` prints for the item.")
 NAMES = {"scenarios": "scenario", "units": "unit test", "checks": "check the repository runs",
          "readings": "person's reading", "reason": "nothing can show it",
          "no_scenario": "no scenario is planned"}
 OPTIONS: tuple[tuple[str, str], ...] = (
     ("Approve the change", "The proposed text takes the place of what stands. The answer is "
-                           "recorded on the item with both texts, and covers this version only."),
+                           "recorded on the item with both texts, or with a digest of each "
+                           "the project bars from its items, and covers this version only."),
     ("Keep what stands", "The proposed text is dropped, what stands is put back, and the work is "
                          "made to meet it."),
     ("None of these: propose another", "Neither text is right. What stands is still held, the "
@@ -752,16 +756,31 @@ def _block_of(lines: list[str]) -> str:
     return f"{fence}\n{text}\n{fence}"
 
 
-def comment(change: Change, chosen: str, given: str, by: str, at: str) -> str:
+def comment(change: Change, chosen: str, given: str, by: str, at: str,
+            configuration: reader.Config | None = None) -> str:
+    from adapters import _policy
+
+    replaced = False
+
+    def part(rendered: str, whole: str, also: str = "") -> str:
+        nonlocal replaced
+        if configuration is None or not any(_policy.barred(text, configuration)
+                                            for text in (rendered, also) if text):
+            return rendered
+        replaced = True
+        return f"not shown here, sha256 {digest_of(whole.encode('utf-8', 'surrogateescape'))}"
+
     lines = [MARKER, f"**A change to what was going to be tested was put to a person** "
                      f"(schema {CITATION}).", "",
              f"- change: {change.ident}", f"- answer: {chosen}",
-             f"- given: {json.dumps(given, ensure_ascii=False)}", f"- by: {by}", f"- at: {at}",
-             f"- about: {change.kind} `{_plain(change.subject)}`"]
+             f"- given: {part(json.dumps(given, ensure_ascii=False), given, given)}",
+             f"- by: {part(' '.join(by.split()), by)}", f"- at: {at}",
+             f"- about: {change.kind} {part(f'`{_plain(change.subject)}`', change.subject)}"]
     if change.kind == SCENARIO:
         lines.append(f"- digests: {change.old_digest or 'none'} to {change.new_digest or 'none'}")
-    return "\n".join([*lines, "", "What stood:", "", _block_of(change.old), "",
-                      "What was proposed:", "", _block_of(change.new)])
+    lines += ["", "What stood:", "", part(_block_of(change.old), "\n".join(change.old)), "",
+              "What was proposed:", "", part(_block_of(change.new), "\n".join(change.new))]
+    return "\n".join([*lines, *(["", ELSEWHERE] if replaced else [])])
 
 
 def _moved(directory: str, root: str, read: Reading, change: Change, chosen: str,
@@ -833,7 +852,8 @@ def _put_back(directory: str, read: Reading, change: Change) -> reader.Block:
 
 def answer(directory: str, root: str, item: str, read: Reading, suite: reader.Block,
            tracker: corrections.Tracker, ident: str, chosen: str, given: str, by: str,
-           branch: str | None = None, now: str | None = None) -> reader.Block:
+           branch: str | None = None, now: str | None = None,
+           configuration: reader.Config | None = None) -> reader.Block:
     import approach
     import boundary
     import corrections
@@ -851,10 +871,10 @@ def answer(directory: str, root: str, item: str, read: Reading, suite: reader.Bl
             f"question ({CITATION}).")
     change = _find(read, ident)
     at = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-    note = comment(change, chosen, given, " ".join(by.split()), at)
-    if boundary.credentials(note):
+    if boundary.credentials(comment(change, chosen, given, by, at)):
         raise FrozenError(f"the answer carries what reads as a credential, so nothing was recorded "
                           f"(§ 14; {CITATION}).")
+    note = comment(change, chosen, given, by, at, configuration)
     old = [_kept_or_base(directory, root, change, suite, branch)] if change.kind == SCENARIO else []
     if _on_the_item(tracker, item) is None:
         noted, why = True, "the tracker holds no comments: kept in the clone's own record alone"

@@ -12,7 +12,8 @@ disagree, and the one that rots is whichever tracker nobody is looking at.
 ⛔ **The grammar is here; the refusal is not.** What a refusal says names the
 thing a write was about to reach -- a card, an issue -- so each implementation
 raises its own, keyed on `tracker.policy.forbid_on_item`. What they share is only
-the question *does this text carry a barred class*.
+the question *does this text carry a barred class*, and the reading of the
+configuration that says which classes a project bars.
 
 ⛔ **Nothing here is matched by how a sentence reads.** A class decided by
 meaning is a guard whose refusals cannot be argued with, so every form below is a
@@ -38,6 +39,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import boundary  # noqa: E402
+import config  # noqa: E402
 
 FENCE = re.compile(r"^\s*(?:```|~~~)", re.MULTILINE)
 
@@ -78,6 +80,22 @@ def branch_name_form(prefixes: list[str]) -> re.Pattern[str]:
     """
     alternation = "|".join(re.escape(prefix) for prefix in sorted(set(prefixes)))
     return re.compile(rf"\b(?:{alternation})/[\w.-]+", re.I)
+
+
+def classes_of(configuration: config.Config) -> list[str]:
+    stated = config.as_list(configuration.get("tracker.policy.forbid_on_item") or [])
+    return [str(name) for name in stated]
+
+
+def prefixes_of(configuration: config.Config) -> list[str]:
+    prefixes = configuration.get("work_item.type_branch_prefix") or {}
+    if isinstance(prefixes, dict):
+        return [str(value) for value in prefixes.values() if str(value).strip()]
+    return []
+
+
+def barred(text: str, configuration: config.Config) -> list[str]:
+    return forbidden(text, classes_of(configuration), prefixes_of(configuration))
 
 
 def forbidden(text: str, classes: list[str], prefixes: list[str]) -> list[str]:

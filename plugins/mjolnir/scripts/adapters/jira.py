@@ -123,7 +123,7 @@ if _SCRIPTS not in sys.path:
 import config  # noqa: E402
 import _port_contract as port  # noqa: E402
 from _values import Block, Value, as_block, as_blocks, as_list, as_value
-from adapters._policy import forbidden  # noqa: E402
+from adapters._policy import classes_of, forbidden, prefixes_of  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from adapters import _comments  # noqa: E402
 from _values import ConfigError
@@ -745,15 +745,11 @@ def _field_named(name: str, *, key: str, again: bool = False) -> Block:
 
 def policy_classes() -> list[str]:
     """What the bound configuration bars from reaching an item, in its own words."""
-    stated = _configuration().get("tracker.policy.forbid_on_item") or []
-    return [str(name) for name in as_list(stated)]
+    return classes_of(_configuration())
 
 
 def _branch_prefixes() -> list[str]:
-    prefixes = _configuration().get("work_item.type_branch_prefix") or {}
-    if isinstance(prefixes, dict):
-        return [str(value) for value in prefixes.values() if str(value).strip()]
-    return []
+    return prefixes_of(_configuration())
 
 
 def _hold_to_policy(where: str, **texts: str) -> None:
