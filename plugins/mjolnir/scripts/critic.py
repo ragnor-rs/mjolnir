@@ -1440,10 +1440,10 @@ def self_test() -> int:
         check_that("a probe that timed out settles nothing, even against \"nonzero\"",
                    not timed["counted"] and timed_why == ["probe timed out"], str(timed))
 
-        for command, why in (("no-such-command-here", "the shell could not run the probe"),
-                             ("./a.txt", "the shell could not run the probe"),
-                             ("kill -9 $$", "a signal ended the probe"),
-                             ("sh -c 'kill -9 $$'; exit $?", "a signal ended the probe")):
+        for command, reason in (("no-such-command-here", "the shell could not run the probe"),
+                                ("./a.txt", "the shell could not run the probe"),
+                                ("kill -9 $$", "a signal ended the probe"),
+                                ("sh -c 'kill -9 $$'; exit $?", "a signal ended the probe")):
             not_run = planted(lambda d: d.update({"findings": [
                 {"id": "f1", "claim": "a probe no shell runs", "where": "nowhere", "firing": True,
                  "probe": {"command": command, "expect_exit": 0}}]}))
@@ -1453,7 +1453,7 @@ def self_test() -> int:
             settled_why = [reader.as_block(entry).get("why")
                            for entry in reader.as_list(settled["unreproduced"])]
             check_that(f"`{command}` is told apart from a probe that ran and exited otherwise",
-                       not settled["counted"] and settled_why == [why], str(settled))
+                       not settled["counted"] and settled_why == [reason], str(settled))
 
         only_unreproduced = planted(lambda d: d.update({"findings": list[reader.Value](_findings(d)[1:3])}))
         _write(path, only_unreproduced)

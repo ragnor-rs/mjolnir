@@ -268,7 +268,7 @@ def _activity_once(suite: Suite) -> None:
                         for b in branches]
             asked_held = asked()
             report = sweep(work, [], "never", tree_dir=_trees(tmp),
-                           occupants=lambda _p: [], listing=True)
+                           occupants=lambda _p: [], listing=True, clock=lambda: 0.0)
             asked_sweep = asked()
             after = claim.status(work, branches[0], "origin", tree_dir=_trees(tmp)).report()
             asked_after = asked()

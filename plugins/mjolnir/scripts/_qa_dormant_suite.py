@@ -34,6 +34,11 @@ def _finding(ident: str, claim: str, word: str, **more: reader.Value) -> reader.
             "probe": {"command": f"grep -q -e {word} guide.md", "expect_exit": 0}, **more}
 
 
+def _probed(finding: reader.Block, command: str) -> reader.Block:
+    probe: reader.Block = {"command": command, "expect_exit": 0}
+    return {**finding, "probe": probe}
+
+
 def _guide(*words: str) -> str:
     return "\n".join(["Run example.py.", *words, ""])
 
@@ -73,7 +78,8 @@ class Work:
 
     def confirm(self, document: reader.Block | None = None,
                 timeout: float | None = None, cap: int = qa.DEFAULT_PASSES) -> reader.Block:
-        given = reader.as_block(reader.as_value(json.loads(json.dumps(document or self.document))))
+        copied: object = json.loads(json.dumps(document or self.document))
+        given = reader.as_block(reader.as_value(copied))
         return qa.confirm(self.path, "7", self.root, self.config,
                           critic.reproduce(given, self.root, timeout), cap)
 
@@ -173,7 +179,7 @@ def self_test() -> int:  # noqa: PLR0915
         say("a probe that settles nothing at the later commit")
         for shape, late in (("times out", "test -e slow && sleep 5; grep -q -e --mode guide.md"),
                             ("the shell cannot run", "./probe.sh")):
-            hung = {**mode, "probe": {"command": late, "expect_exit": 0}}
+            hung = _probed(mode, late)
             with Work(flag, hung, words=("--fast", "--mode")) as work:
                 plants._write(work.root, "probe.sh", "#!/bin/sh\nexit 0\n")  # noqa: SLF001
                 os.chmod(os.path.join(work.root, "probe.sh"), 0o755)
@@ -218,8 +224,8 @@ def self_test() -> int:  # noqa: PLR0915
             check("⛔ the answer still holds at the commit that fixes the other finding",
                   ids(stood, "answered") == ["f2"] and ids(stood, "fixed") == ["f1"]
                   and asked["put"] is True and MODE in str(asked["disclosed"]), (stood, asked))
-            other = {**work.document, "head": work.head(),
-                     "findings": [{**mode, "claim": f"{MODE}, twice"}]}
+            twice: reader.Block = {**mode, "claim": f"{MODE}, twice"}
+            other: reader.Block = {**work.document, "head": work.head(), "findings": [twice]}
             again = work.confirm(other)
             check("⛔ an answer kept on one critic's pass clears nothing on another's",
                   ids(again, "dormant") == ["f2"] and work.ask()["put"] is False, again)
@@ -351,11 +357,12 @@ def self_test() -> int:  # noqa: PLR0915
             qa.save(work.path, {**bundle, "confirmed": older})
             check("a pass with neither still reads, and its dormant finding withdraws the ask",
                   work.ask()["put"] is False)
-            for shape, edit, fragment in (
-                    ("`fixed` with no commit the critic read", {"fixed": []}, "only"),
-                    ("`seen` that is no count", {"seen": -1}, "`seen`"),
-                    ("`touched` that is no list of paths",
-                     {"fixed": [], "read_at": work.head(), "touched": [1]}, "`touched`")):
+            edits: tuple[tuple[str, reader.Block, str], ...] = (
+                ("`fixed` with no commit the critic read", {"fixed": []}, "only"),
+                ("`seen` that is no count", {"seen": -1}, "`seen`"),
+                ("`touched` that is no list of paths",
+                 {"fixed": [], "read_at": work.head(), "touched": [1]}, "`touched`"))
+            for shape, edit, fragment in edits:
                 planted: reader.Block = {**bundle, "confirmed": {**kept, **edit}}
                 refused(f"a pass carrying {shape} is refused",
                         lambda: qa.validate(planted), fragment)
@@ -384,7 +391,7 @@ def self_test() -> int:  # noqa: PLR0915
                   ids(again, "answered") == ["f1"] and FLAG in str(work.ask()["disclosed"]), again)
         with Work(flag) as work:
             work.confirm()
-            other = {**work.document, "findings": []}
+            other: reader.Block = {**work.document, "findings": []}
             refused("⛔ another pass does not replace one whose dormant finding waits",
                     lambda: work.confirm(other), "would drop them")
             check("and the ask still names it", FLAG in str(work.ask()["withdrawn"]), work.ask())
@@ -394,8 +401,7 @@ def self_test() -> int:  # noqa: PLR0915
 
     def shows_no_fix() -> None:
         say("a probe that can show no fix")
-        ended = {**flag, "probe": {"command": "test -e marker && kill -9 $$; "
-                                              "grep -q -e --fast guide.md", "expect_exit": 0}}
+        ended = _probed(flag, "test -e marker && kill -9 $$; grep -q -e --fast guide.md")
         with Work(ended) as work:
             work.confirm()
             work.commit("marker", "x\n")
@@ -408,8 +414,7 @@ def self_test() -> int:  # noqa: PLR0915
             work.take(drawn, shot)
             entry = reader.as_blocks(qa.load(work.path, "7").get("criteria"))[0]
             kept = reader.as_block(reader.as_blocks(entry.get("readings"))[-1].get("artifact"))
-            copied = {**flag, "probe": {"command": f"grep -q -e --fast {kept.get('path')}",
-                                        "expect_exit": 0}}
+            copied = _probed(flag, f"grep -q -e --fast {kept.get('path')}")
             work.document["findings"] = [copied]
             work.confirm()
             work.commit("guide.md", _guide())
@@ -462,4 +467,6 @@ def self_test() -> int:  # noqa: PLR0915
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, self_test))
