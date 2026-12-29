@@ -70,9 +70,9 @@ shows:
 | a nested block list read as the end of the list | this repository's **own file**, alone | one of its entries states `triggers` as a block list, so the walk stops inside a member and the entry lands between a key and its own values |
 | a parser round trip in place of the textual edit | this repository's **own file**, and the comment arm of the dumped one | only a hand-written file has lines a round trip can lose |
 
-A dumped configuration has no comments, its keys are sorted and its list sits at its key's column;
-a hand-written one has the opposite of all three, and each shape is the only one that reddens for
-one of the two walk defects. The one hand-written configuration in reach of a test is this
+A dumped configuration has its keys sorted, its list at its key's column and no list written on one
+line; a hand-written one has the opposite of all three, and each shape is the only one that reddens
+for one of the two walk defects. The one hand-written configuration in reach of a test is this
 project's own file.
 
 **The step asks nothing**

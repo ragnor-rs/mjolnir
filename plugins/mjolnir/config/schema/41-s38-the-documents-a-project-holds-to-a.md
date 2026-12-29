@@ -5,11 +5,11 @@ documents:
   carrier: list | none             # required; absent_reason
   files: ["*.md", "docs/**/*.md"]  # required_when: documents.carrier = list
   entry_points: ["README.md"]      # required_when: documents.carrier = list
-  graph:                           # required_when: documents.carrier = list
+  graph:                           # required_when: documents.carrier = list; `[]` restricts none
     - document: "docs/architecture.md"
       named_as: "architecture"               # how prose names it, where that is not its path
       may_name: ["docs/requirements.md"]     # the enforced row; `[]` may name nothing, `null` unenforced
-      derived_from: ["docs/requirements.md"] # recorded and held acyclic, never read against the text
+      derived_from: ["docs/requirements.md"] # optional; held acyclic, never read against the text
   forbidden: []                    # required_when: documents.carrier = list
   quoted: []                       # required_when: documents.carrier = list
   exempt_targets: ["site/**"]      # link targets the build writes and no index holds; omitted, none
@@ -45,7 +45,7 @@ documents:
     document:     "<the document, relative to the code root>"
     named_as:     "<an expression a mention of it matches, where prose does not use its path>"
     may_name:     ["<each document this one's text may name>"]
-    derived_from: ["<each document this one's content flowed in from>"]
+    derived_from: ["<each document this one's content flowed in from>"]  # may be left out
   forbidden:
     pattern:        "<the name or pattern that may not appear in a governed document>"
     reason:         "<what its appearance would mean>"
@@ -142,10 +142,15 @@ entry says it holds every one or exempts none.
 
 ### The two edges, and which of them is enforced
 
+A governed document needs no row. The links of one that has none are read from its own text, so a
+new document, or a new link between two, is no edit of the configuration. ⛔ **A row exists to
+restrict what one document may name.** What is given up is stated here because no run can report
+it: a link nobody intended is reported only where the document carrying it keeps a row.
+
 `derived_from` records where content flowed in, and is never checked against the text. A document
-that does not name what it was built from is correct, so the edge obliges no citation. What is held
-about it is that the record is complete — every governed document has a row — and that the declared
-graph stays acyclic.
+that does not name what it was built from is correct, so the edge obliges no citation, and a row
+may leave the key out. Where it is stated it is a list, never `null`, each entry is a governed file
+that is there, and the edges stated stay acyclic.
 
 ⛔ **`may_name` is what is enforced, and it is enforced in both directions**: a document may name
 only what its row allows, and it must name all of it — without the second,
@@ -154,11 +159,13 @@ a row stating an edge the text dropped stays green for ever.
 An empty `may_name` row may name nothing at all: a filename appearing in such a document is an edge
 running the wrong way.
 
-`may_name: null` is a third state: the edge is not enforced for that document. A project may govern
-a document set and declare no reference graph at all, and under two states its only options would be
-to list every edge its text happens to carry or to be red for ever. `[]` is a decision that this
-document may name nothing; `null` is the absence of a decision, and the run reports how many rows
-carry it. A project where every row is `null` is told the graph half holds nothing.
+`may_name: null` is a third state: the row states something else about the document, its spelling
+for one, and restricts nothing. `[]` is a decision that this document may name nothing; `null` is
+the absence of a decision, and the run reports how many rows carry it. Where some governed document
+has no row, the links of a `null` row are read from its text as a rowless document's are, and where
+no row is enforced a document with a `null` row that nothing reaches is not reported, which the run
+says. Where every governed document has a row and every row is `null`, no link is read and the run
+says that the two edge checks and reachability hold nothing.
 
 How a mention is recognised is `named_as`, and a path is only the default. A project may refer to
 its role carriers by slug and never by filename, and every row of its graph would otherwise read as
@@ -170,15 +177,20 @@ and an `a_site-CLAUDE.md`, a plain substring test reports an edge to the root fi
 document that names either of the others. The boundary tells all three apart, so no key is declared
 for them.
 
-The graph a machine walks and the statement a person maintains are one thing, read from one place,
-which is why the rows are configuration rather than a table inside a document.
+The links a machine walks are read from the documents, and a restriction a person decides is read
+from the configuration, so neither is written twice.
 
-⛔ **Every governed document is a declared node, and a tracked file the globs match that no row
-declares is a stop**, not a skip: a new store of prose is the thing that quietly becomes a second
-authority. A declared document that is not on disk is the same stop from the other side.
+⛔ **A row is about a governed file.** A row whose document moved or was deleted is a stop, since
+every assertion over it would otherwise report green, and so is a governed file that cannot be read.
+An edge, a quoted sentence or a diagram exemption names a governed document, with a row or without.
 
-Every governed document is an entry point or reachable from one by `may_name` edges. A document
-nothing names and nothing addresses is a document no reader arrives at.
+Every governed document is an entry point or reachable from one, by the edges a row lists or, where
+a document has no row, by what a reader of its text can follow: each link
+[the link check reads](#a-link-resolves-to-something-the-repository-holds), and a document named in
+prose, its path in a code span included. A link or a name inside a comment or a fenced block reaches
+nothing. A document nothing names and nothing addresses is a document no reader arrives at, and a
+new store of prose nothing links to is a stop by this rule. The one exception is the `null` row
+above.
 
 `entry_points` is a list and not one root. Reachability from a single document is false of a set
 whose members are addressed by name from outside the prose: this repository's role carriers are each
@@ -549,8 +561,8 @@ as with no budget, and the run prints their footprint beside the total. `rules_f
 `none` too, and where neither key is stated its defaults hold.
 The reader names it among what is unavailable, with the consequence rather than the key alone. A
 reader asked what holds a document then answers *nothing is stated* rather than *the documents
-are consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that
-governs documents and has not written its rows yet.
+are consistent*. ⚠️ **`graph: []` is another answer**: the documents are governed, reached and held
+to their links, and none of them is restricted in what it may name.
 
 Stated as a list, the block states every key and none is defaulted, `exempt_targets`,
 `box_diagrams`, `budget`, `rules_files` and `copied_words` excepted, each for the reason its own
@@ -560,9 +572,9 @@ subsection states —
 [the budget's](#a-documents-size-held-against-a-budget-the-configuration-states),
 [the rules files'](#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back) and
 [the copy report's](#a-run-of-words-two-documents-share-reported-and-never-held).
-`forbidden: []` and `quoted: []` are a project forbidding and quoting nothing, written; `files`,
-`entry_points` and `graph` carry no empty form, a governed set with nothing in it being a check that
-never fires while reading as one that does.
+`forbidden: []`, `quoted: []` and `graph: []` are a project forbidding, quoting and restricting
+nothing, written; `files` and `entry_points` carry no empty form, a governed set with nothing in it
+being a check that never fires while reading as one that does.
 
 ⛔ **This key is required of every project, so a configuration that does not state it is refused** —
 [§ 1](04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)'s own case: the absent form is stated here

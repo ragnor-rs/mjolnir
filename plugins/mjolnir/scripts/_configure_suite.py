@@ -1439,6 +1439,18 @@ def self_test() -> int:
           corpus_decision is not None
           and "ref_prefix" in str((corpus_decision.get("dropped") or {}).get("repository")),
           f"said {corpus_decision!r}")
+    sibling_merging = a_sibling_block()
+    sibling_merging["merge"] = {"mode": "auto_when_proven"}
+    a_project("a-sibling-merging-unasked", {"a-source.kt": "\n", "a-build.kts": "\n"},
+              sibling_merging)
+    beside_merging = propose(my_project, search_root=search_dir,
+                             sibling="a-sibling-merging-unasked")
+    merge_tagged = next((each for each in beside_merging["values"]
+                         if each["key"] == "merge.mode"), None)
+    check("⛔ a project beside one that merges without asking is proposed `ask`, from the default",
+          _at(beside_merging["proposal"], "merge") == {"mode": "ask"}
+          and merge_tagged is not None and merge_tagged["source"] == FROM_DEFAULT,
+          f"proposed {merge_tagged!r}")
     sibling_planning = a_sibling_block()
     config._must_block(sibling_planning["work_item"])["grouping"] = _at(
         _an_example("github-issues.yaml"), "work_item.grouping")
@@ -1677,6 +1689,9 @@ def self_test() -> int:
           proposed_bare["sibling"] is None
           and any("No configured project" in said_line for said_line in proposed_bare["report"]),
           f"said {proposed_bare['report']!r}")
+    check("and it is proposed that the person is asked before each merge",
+          _at(proposed_bare["proposal"], "merge.mode") == "ask",
+          f"proposed {_at(proposed_bare['proposal'], 'merge')!r}")
     bare_threshold = threshold_asked(proposed_bare)
     check("⛔ and an unconfigured project is asked for the window threshold, with the value the "
           "surface suggests, and not told of it as left unset",
@@ -2119,6 +2134,23 @@ def self_test() -> int:
           and planned["red"][0]["cause"].startswith("README.md:3:")
           and bool(planned["red"][0]["remedy"]),
           f"red {planned['red']!r}")
+    rowless_answers = copy.deepcopy(prep_answers)
+    config.as_block(rowless_answers["documents"])["graph"] = []
+    rowless_root = _a_tree({
+        config.CONFIG_PATH: _dumped(rowless_answers),
+        ".claude/mjolnir.private.yaml": "ordering:\n  record:\n    dir: /tmp/a-plan-dir\n",
+        "README.md": "# A project\n\nIts [notes](notes.md).\n",
+        "notes.md": "# Notes\n",
+    })
+    subprocess.run(["git", "init", "-q", rowless_root], check=True)
+    subprocess.run(["git", "-C", rowless_root, "add", "README.md", "notes.md",
+                    config.CONFIG_PATH], check=True)
+    rowless_red = prepare(rowless_root, dry_run=True, adapter=a_tracker)["red"]
+    check("a project with no row reports nothing red for a document another one links",
+          rowless_red == [], f"red {rowless_red!r}")
+    row_fixes = [fix for fix in PROPOSED_FIX["documents"].values() if "add a row" in fix]
+    check("and no proposed fix tells the reader to add a row", row_fixes == [], f"{row_fixes!r}")
+
     def ignore_file_text() -> str:
         """The ignore file as the run left it, empty where no run wrote one."""
         if not os.path.exists(ignore_path):

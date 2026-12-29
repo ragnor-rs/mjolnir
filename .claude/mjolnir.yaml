@@ -1,55 +1,10 @@
-# mjolnir's own configuration.
-#
-# The toolkit builds itself with itself: every issue here is filed, started, finished and
-# reviewed through the loop this repository ships. That is a correctness requirement, not a
-# nicety — a procedure whose own repository cannot run it is not finished.
-#
-# ⚠️ THIS FILE'S VALUES ARE READ, AND NOT EVERY ROLE ACTS ON THEM YET. The shared reader
-# (#1) resolves this file, applies the surface's defaults and refuses a configuration the
-# surface does not allow — `plugins/mjolnir/scripts/config.py`, held to the examples on
-# every change. The tracker behind `kind: github-issues` **is** implemented (#27): the port
-# finds its implementation, every operation but the three checklist ones is available, and
-# a role that asks for one of those is given the fallback the surface states. What is still
-# driven by hand is the loop *around* the port — the roles that would call it are their own
-# items. The other readers of this file are the single-source gate, which holds its
-# top-level keys to the schema so a key invented here reddens the build, and the
-# names-no-project sweep below. ⛔ No count of them is carried: the readers are named where
-# they are, and a number here would be wrong by the next one.
-#
-# ⛔ The repository slug is named here, and it is correct that it is: this is the project's own
-# configuration, the same file every adopter writes. It is not the only such place — README.md
-# carries the install command and an issue link, and docs/single-source-of-truth.md cites this
-# backlog — so the names-no-particular-project guard (#19) excludes this project's own slug
-# everywhere, and config/examples/ as example data.
-#
-# That guard is live as of #19: tools/check_no_project_names.py, and it reads the permitted
-# slug out of `host.repo` below rather than carrying one. ⚠️ The exceptions are THREE, not two,
-# and they are stated in the script rather than left to a reader — the third turned up in the
-# tree while #19 was being built: a public artifact cited as evidence in docs/ is an artifact,
-# not a project in scope. That third exception is a table, carrying a reason and the roots each
-# entry is permitted in; no count of its entries is written here or in any document.
-#
-# What survives all three without exception: nothing under a carrier root — skills, commands or
-# hooks — carries a value, and no OTHER project is ever named.
 roots:
-  # One code repository, and the skills root is it — so the single form, which § 1 keeps as the
-  # form a project with one repository writes rather than a shape it migrates off.
   code: "."
 
 host:
   kind: github
   repo: "ragnor-rs/mjolnir"
   local_environment: "python3 tools/local_python.py"
-  # ⚠️ The first entry this facet has ever been written for (#47), and the cheapest place to
-  # find out whether its shape survives contact with a real workflow. It did not survive
-  # unchanged: the first workflow written against it has two triggers, which the single-string
-  # form could not state, so the schema now declares a list. `paths` is omitted throughout —
-  # none of these workflows filters.
-  #
-  # ⛔ Every name, trigger and filter below is held to the file that defines it by the `Host
-  # checks drift` entry's own run, in both directions: an entry naming no definition and a
-  # definition no entry names are each reported. ⚠️ That a workflow's
-  # name equals its job's name is not held by it: it stays a convention a reader keeps.
   checks:
     - workflow: "Adapter suites"
       mirrors: "python3 plugins/mjolnir/scripts/adapter_suites.py"
@@ -63,22 +18,12 @@ host:
     - workflow: "Affected tests"
       mirrors: "python3 tools/affected_tests.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 44's carrier. ⚠️ No role here opens a ledger yet. What this run holds is every shape § 44
-    # refuses, every stale reading, that a state is read only off a test whose red was observed and
-    # which a test critic confirmed, and the shipped test writer's tool list, against a repository
-    # the suite builds.
     - workflow: "Criteria ledger"
       mirrors: "python3 plugins/mjolnir/scripts/_ledger_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 48's carrier. What this run holds is that a reading passes only on an executed count, that
-    # a reading from an earlier head or a reasonless uncovered criterion is refused, and that a
-    # reading cannot be pointed at a deploy target.
     - workflow: "QA carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_qa_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 56's carrier. What this run holds is that a release needs the project's full test suite passed
-    # at its own commit, or the stated absence of tests, and that a suite not passing, not run, or
-    # read at another commit refuses the cut before anything is written.
     - workflow: "Release runs carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_release_runs_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -88,18 +33,9 @@ host:
     - workflow: "Config reader"
       mirrors: "python3 plugins/mjolnir/scripts/_config_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⛔ Two checks and not one, this and `Documents carrier`, and the division is which question
-    # each answers. This one reads *this* tree: `documents` below is a carried list, so the run goes
-    # red when a document here gains an edge no row allows, loses one a row states, or arrives with
-    # no row at all. ⚠️ Most of what this repository ships is prose, so a facet held only through
-    # its carrier's suite would be a facet nothing had ever run over real text.
     - workflow: "Documents"
       mirrors: "python3 plugins/mjolnir/scripts/documents.py"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ Both halves are live in this repository: the capacity half over the one entry of
-    # `exclusive_resources` below, and the merge half in every session. This run still holds the
-    # carrier's suite, on planted projects, rather than a verdict about this tree, and it asserts
-    # both fail directions and not only the refusal.
     - workflow: "Enforcement"
       mirrors: "python3 plugins/mjolnir/scripts/_enforce_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -109,31 +45,15 @@ host:
     - workflow: "Coverage carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_covers_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What this run holds is the step's own suite and not a verdict about this tree: the step
-    # reports what its registry states and writes nothing this project has not asked for. The entry
-    # is here because the step ships from this repository and nothing else would ever assert it —
-    # and because one arm of that suite inserts an entry into a copy of THIS file, which is the only
-    # hand-written configuration in reach of a test. ⛔ No reading of what the registry currently
-    # holds is written here: that is one line of the module, and a copy of it in this comment goes
-    # stale the day an artifact is registered.
     - workflow: "Installer"
       mirrors: "python3 plugins/mjolnir/scripts/install.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The destructive carrier, and the reason its entry is worth a sentence: every other run in
-    # this list fails by reporting something wrong, while this one can fail by deleting a working
-    # tree. What the suite behind it holds is therefore both directions per arm — a must-keep and a
-    # must-remove — since a sweep that removes nothing passes a red-side-only check.
     - workflow: "Landed trees"
       mirrors: "python3 plugins/mjolnir/scripts/_prune_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Names no other project"
       mirrors: "python3 tools/check_no_project_names.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The entry the type clause was added to the surface for, and the one place in this file a
-    # clause is written at all: an entry carries one exactly where its workflow states a `types:`
-    # key, so the clause's absence elsewhere is a reading of those files and not an omission here. ⛔
-    # No count of the entries on either side is carried, for the reason no count of this file's
-    # readers is: it would be wrong by the next workflow.
     - workflow: "Nothing deferred"
       mirrors: "python3 tools/check_nothing_deferred.py --self-test"
       triggers:
@@ -178,12 +98,6 @@ host:
     - workflow: "Plan first"
       mirrors: "python3 plugins/mjolnir/scripts/plan_first.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The counterpart carrier of `Save artifact`, and the one whose suite asserts a **negative**:
-    # that every reading it takes creates and removes nothing, with one exception named rather than
-    # smoothed over — reading a working tree through git may refresh git's own index, which is git's
-    # cache and not the reading's output. ⛔ Not a superlative: the install entry's suite asserts a
-    # narrower negative of the same kind, so what is particular here is the scope rather than the
-    # shape — a whole fixture tree digested before and after.
     - workflow: "Session restore"
       mirrors: "python3 plugins/mjolnir/scripts/load.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -202,10 +116,6 @@ host:
     - workflow: "Checks without packages"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
       jobs:
-        # ⚠️ What this run holds is the rule the `commit-msg` rail carries and not whether any clone
-        # has one installed: the hook fires on a developer's machine, and neither route survives a
-        # clone, so what reports an absent rail is the install step's own per-route answer read in
-        # the repository.
         - job: "checks-without-packages"
           step: "Attribution rail"
           mirrors: "python3 plugins/mjolnir/scripts/strip_attribution.py --self-test"
@@ -215,24 +125,15 @@ host:
         - job: "checks-without-packages"
           step: "Local Python"
           mirrors: "python3 tools/local_python.py --self-test"
-        # ⚠️ What this run holds is the carrier's own suite and not a verdict about this tree:
-        # `e2e_register` below is `none`, so pointed at this project the check says it has no
-        # subject and exits without one. The entry is here because the carrier ships from this
-        # repository and nothing else would ever assert it.
         - job: "checks-without-packages"
           step: "End-to-end register"
           mirrors: "python3 plugins/mjolnir/scripts/check_e2e_register.py --self-test"
-        # ⚠️ Not live in this repository: `executed` below is `none`, so this run holds the
-        # carrier's own suite rather than a verdict about this tree. No tier here stands a
-        # dependency up for a run, which is the only tier § 16 is about.
         - job: "checks-without-packages"
           step: "Executed count"
           mirrors: "python3 plugins/mjolnir/scripts/executed.py --self-test"
         - job: "checks-without-packages"
           step: "Figures carrier"
           mirrors: "python3 plugins/mjolnir/scripts/figures.py --self-test"
-        # ⚠️ What a push runs of this check and of `Nothing deferred` is stated with each check, in
-        # docs/single-source-of-truth.md.
         - job: "checks-without-packages"
           step: "No audit trail"
           mirrors: "python3 tools/check_no_audit_trail.py --self-test"
@@ -242,12 +143,6 @@ host:
         - job: "checks-without-packages"
           step: "Rules loaded"
           mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
-        # ⚠️ `spec_corpus` below reads this repository's own surface at a milestone's release
-        # branch, and at `main` where the milestone has none, so the corpus a filing pass reads here
-        # is real. ⛔ One check and not two, unlike `Documents` and `Documents carrier`: what a
-        # self-test can hold is the three outcomes against repositories the suite builds — a branch
-        # per version, a dirty tree on a third branch, and a single-branch clone, which is the only
-        # place the unread arm exists at all — and none of those is this repository's remote.
         - job: "checks-without-packages"
           step: "Spec corpus"
           mirrors: "python3 plugins/mjolnir/scripts/spec_corpus.py --self-test"
@@ -257,106 +152,57 @@ host:
         - job: "work-item-checks"
           step: "Batch carrier"
           mirrors: "python3 plugins/mjolnir/scripts/batch.py --self-test"
-        # ⚠️ What this run holds is the one arm no other suite can reach: § 28's layer resolved for
-        # one client, the shape of a rate the tracked file never held, and that what the carrier
-        # prints carries neither that rate nor the money it produces. ⛔ The projects it assembles a
-        # period over are its own, stood up per arm — nobody is billed for this repository, so the
-        # facet here is `carrier: none` and the suite's fixtures are the only billing projects there
-        # are.
         - job: "work-item-checks"
           step: "Billing carrier"
           mirrors: "python3 plugins/mjolnir/scripts/billing.py --self-test"
-        # ⚠️ `built_check` below names no point, so no role here hands the carrier a finding. What
-        # this run holds is every shape § 42 refuses, planted against a repository the suite builds.
         - job: "work-item-checks"
           step: "Built check carrier"
           mirrors: "python3 plugins/mjolnir/scripts/built.py --self-test"
         - job: "work-item-checks"
           step: "Held criteria carrier"
           mirrors: "python3 plugins/mjolnir/scripts/held.py --self-test"
-        # ⚠️ `fit_check` below runs at filing, but what this run holds is every shape § 52 refuses,
-        # planted against a tree the suite builds, and never a verdict on a real request.
         - job: "work-item-checks"
           step: "Fit check carrier"
           mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
-        # ⚠️ `practices` below states a record and no source, so what this run holds is every shape
-        # § 59 refuses, planted against a tree and a store the suite builds, and never a real note.
         - job: "work-item-checks"
           step: "Practices carrier"
           mirrors: "python3 plugins/mjolnir/scripts/practices.py --self-test"
         - job: "work-item-checks"
           step: "Hand-back carrier"
           mirrors: "python3 plugins/mjolnir/scripts/handback.py --self-test"
-        # ⚠️ `approach_ask` below is at its default, so no leg here asks. What this run holds is
-        # every shape § 43 refuses, against a tracker the suite fakes.
         - job: "work-item-checks"
           step: "Approach ask carrier"
           mirrors: "python3 plugins/mjolnir/scripts/approach.py --self-test"
-        # § 45's carrier. What this run holds is the shipped critic's read-only tool list, every
-        # refused definition and finding, and that only a reproduced finding counts.
         - job: "work-item-checks"
           step: "Critic carrier"
           mirrors: "python3 plugins/mjolnir/scripts/critic.py --self-test"
-        # § 47's carrier. What this run holds is the read-only command list a research worker's
-        # shell is held to, each shipped worker definition's tool list, and the order the research
-        # documents are kept in.
         - job: "work-item-checks"
           step: "Research carrier"
           mirrors: "python3 plugins/mjolnir/scripts/_research_suite.py --self-test"
-        # § 55's carrier. What this run holds is that a named test the suites do not hold is
-        # refused, a judged change's criterion names a scenario or a reason, each suite runs exactly
-        # the tests an item names, and a run that executed nothing or ran at another head never
-        # reads passing.
         - job: "work-item-checks"
           step: "Ties carrier"
           mirrors: "python3 plugins/mjolnir/scripts/_ties_suite.py --self-test"
-        # § 50's carrier. What this run holds is whether a pipeline runs, the stages in their order,
-        # what each leg is told, the workflow's arguments, the goal's mapping and the records'
-        # reading.
         - job: "work-item-checks"
           step: "Pipeline carrier"
           mirrors: "python3 plugins/mjolnir/scripts/orchestrate.py --self-test"
-        # § 51's carrier. What this run holds is whether a grouping runs as a set, the contract and
-        # its agreement, which items a link may start within its width, the link's script, the
-        # grouping's QA reading, and that deploy, release and acceptance stay the person's.
         - job: "work-item-checks"
           step: "Milestone carrier"
           mirrors: "python3 plugins/mjolnir/scripts/milestone.py --self-test"
-        # § 31's needs carrier. What this run holds is that a deploy need is established only where
-        # the commit a target serves contains the change's head, that a failing preflight leaves its
-        # need unestablished, and that a refused suite runs no preflight.
         - job: "work-item-checks"
           step: "Needs carrier"
           mirrors: "python3 plugins/mjolnir/scripts/needs.py --self-test"
-        # § 40's carrier. ⚠️ What a gate can hold about it is every reading that needs no tracker:
-        # both record carriers are driven over a fake, so the two quiet readings — a grouping having
-        # no order between its places, and a pass that writes where it should not — are asserted as
-        # facts about the calls rather than as the absence of a crash.
         - job: "work-item-checks"
           step: "Close-out carrier"
           mirrors: "python3 plugins/mjolnir/scripts/_close_out_suite.py --self-test"
-        # ⚠️ What this run holds is the bookkeeping corpus and the stream derivations, which is what
-        # a gate can hold: whether the deduction still catches every form, whether it discounts an
-        # instruction, and whether a sub-window's minutes survive. ⛔ What it cannot hold is a
-        # measured day — that needs a store and a history, and the acceptance for it is each
-        # project's own total reproduced by hand.
         - job: "work-item-checks"
           step: "Day log"
           mirrors: "python3 plugins/mjolnir/scripts/_day_log_suite.py --self-test"
         - job: "work-item-checks"
           step: "Filing window"
           mirrors: "python3 plugins/mjolnir/scripts/file_window.py --self-test"
-        # ⚠️ What this run holds is the two arms the role rests on — a given total distributed so
-        # the parts sum back to it with no store asked, and no total answered by an offer and a stop
-        # — over repositories and day logs the suite stands up itself. ⛔ This project maps no
-        # `hours_breakdown` carrier, so there is no real period here for a run to read.
         - job: "work-item-checks"
           step: "Hours breakdown carrier"
           mirrors: "python3 plugins/mjolnir/scripts/hours_breakdown.py --self-test"
-        # ⚠️ This project states no `work_item.template.declared` and no `tracker.duplicate`, so
-        # pointed at this tree the module answers that nothing is declared and nothing is appended.
-        # This run holds both readings against planted declarations, bodies and appended sections,
-        # which is the only place they can be held.
         - job: "work-item-checks"
           step: "Item sections"
           mirrors: "python3 plugins/mjolnir/scripts/item_sections.py --self-test"
@@ -372,13 +218,6 @@ host:
     - workflow: "Session and guard checks"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
       jobs:
-        # ⚠️ What this run holds is everything about the adoption check that needs no adoption
-        # target: the two closed vocabularies and their disjointness, the loop's size agreeing with
-        # the surface, that every carrier this toolkit ships declares its own class in its own file,
-        # and all three verdicts out of one path — each stood up on the suite's own trees, since a
-        # property asserted against the live targets would pass or fail for reasons outside this
-        # repository. ⛔ The targets themselves are never named here: they arrive on an invocation,
-        # so no run can measure them and this gate holds the check rather than the migration.
         - job: "session-and-guard-checks"
           step: "Adoption check"
           mirrors: "python3 plugins/mjolnir/skills/adoption/scripts/adoption.py --self-test"
@@ -400,23 +239,12 @@ host:
         - job: "session-and-guard-checks"
           step: "Rules files"
           mirrors: "python3 plugins/mjolnir/scripts/rules_files.py --self-test"
-        # § 54's inventory. What this run holds is every verdict planted against a tree and a
-        # checker the suite stands in for. Whether a real checker's error lines are read was
-        # measured by hand, on this repository with mypy installed, and is not held here.
         - job: "session-and-guard-checks"
           step: "Inventory carrier"
           mirrors: "python3 plugins/mjolnir/scripts/inventory.py --self-test"
-        # ⚠️ Like `Live guard` and `Spend guard`, what this run holds is the carrier's own suite: no
-        # command of this project is named as unbounded and no result limit is stated, so pointed at
-        # this tree no *shell call* of this project's reaches a decision and the ones the suite
-        # judges are the ones it plants. ⛔ The read arm is the exception and is live here, `reread`
-        # below stating `refuse`: a read this session already made is refused in this repository
-        # like any other.
         - job: "session-and-guard-checks"
           step: "Context guard"
           mirrors: "python3 plugins/mjolnir/scripts/context.py --self-test"
-        # ⚠️ No command in this repository opens a session on another machine, so `live_guard` below
-        # is `[]` and this run holds the carrier's own suite rather than a verdict about this tree.
         - job: "session-and-guard-checks"
           step: "Live guard"
           mirrors: "python3 plugins/mjolnir/scripts/live.py --self-test"
@@ -441,71 +269,36 @@ host:
     - workflow: "Change and release checks"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
       jobs:
-        # ⚠️ `qa_batch` below asks nobody, so what this run holds is every shape § 58 refuses,
-        # planted against a scratch repository and a tracker the suite fakes.
         - job: "change-and-release-checks"
           step: "Batch QA carrier"
           mirrors: "python3 plugins/mjolnir/scripts/qa_batch.py --self-test"
-        # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
-        # planted against a scratch repository and a stack the suite fakes with a marker file.
         - job: "change-and-release-checks"
           step: "Try-it carrier"
           mirrors: "python3 plugins/mjolnir/scripts/try_it.py --self-test"
-        # § 54's carrier. ⚠️ This repository's own checker is answered by `Strict typing`, so no
-        # entry here is run locally. What this run holds is every verdict planted against a checker
-        # the suite stands in for, and never a real checker's judgement.
         - job: "change-and-release-checks"
           step: "Type check carrier"
           mirrors: "python3 plugins/mjolnir/scripts/type_check.py --self-test"
-        # § 49's carrier. What this run holds is that a change outside every tier a project states,
-        # over a bundle that does not hold, with no recorded critic, or with a scenario not passed
-        # at its head falls back to the ask, and that the guard allows the policy's record only
-        # under the setting and at its head.
         - job: "change-and-release-checks"
           step: "Merge policy"
           mirrors: "python3 plugins/mjolnir/scripts/_merge_policy_suite.py --self-test"
-        # ⚠️ This one reads a project built for it, answering about the **carrier**: every arm
-        # reddens on its planted violation and every exemption stays green. It is the answer an
-        # adopter whose `documents.carrier` is `none` can still get, which is why it is separate
-        # from `Documents` rather than folded into it.
         - job: "change-and-release-checks"
           step: "Documents carrier"
           mirrors: "python3 plugins/mjolnir/scripts/documents.py --self-test"
-        # ⚠️ The one entry of this list whose own run reads the list. Its suite answers from planted
-        # configurations rather than from this one, so the circularity is confined to a single
-        # assertion — that every entry here states a trigger the consumer can parse, which is the
-        # state in which every consumer would report no answer about a run this project really
-        # makes.
         - job: "change-and-release-checks"
           step: "Host checks consumer"
           mirrors: "python3 plugins/mjolnir/scripts/host_checks.py --self-test"
-        # ⚠️ The other half of the circularity `Host checks consumer` states: this run holds every
-        # entry of this facet, its own included, against the files under .github/workflows/. A
-        # rename of a workflow or a step reddens this run rather than passing it.
         - job: "change-and-release-checks"
           step: "Host checks drift"
           mirrors: "python3 plugins/mjolnir/scripts/check_host_checks.py --self-test"
-        # ⚠️ This project states no deploy target, so there is no background run here to follow.
-        # This run holds the start, the hand-over, the bounded wait and the three readings against
-        # planted commands, which is the only place they can be held.
         - job: "change-and-release-checks"
           step: "Deploy background run"
           mirrors: "python3 plugins/mjolnir/scripts/deploy_run.py --self-test"
-        # ⚠️ Both halves of § 35, this check and `Live data record`: this repository states `deploy:
-        # []`, so no target here carries a live data step. The carrier's run holds its own suite
-        # against planted trees and planted commands; the record check's holds a repository the
-        # suite builds and makes one change in, because its in-memory arms say nothing about the
-        # diff.
         - job: "change-and-release-checks"
           step: "Live data carrier"
           mirrors: "python3 plugins/mjolnir/scripts/live_data.py --self-test"
-        # ⚠️ On § 33's tree conditions: no target here states one, so this run holds the carrier's
-        # readings against repositories its suite builds.
         - job: "change-and-release-checks"
           step: "Deploy tree carrier"
           mirrors: "python3 plugins/mjolnir/scripts/deploy_tree.py --self-test"
-        # ⚠️ On § 33's run over several targets: no target here states one, so this run holds the
-        # carrier's plan and verdict against configurations its suite states.
         - job: "change-and-release-checks"
           step: "Deploy targets carrier"
           mirrors: "python3 plugins/mjolnir/scripts/deploy_targets.py --self-test"
@@ -515,93 +308,34 @@ host:
         - job: "change-and-release-checks"
           step: "Prose width"
           mirrors: "python3 tools/check_prose_width.py --self-test"
-        # ⚠️ What this run holds is the carrier's own suite against planted trees, and never this
-        # repository's version files, which `release` below states.
         - job: "change-and-release-checks"
           step: "Release carrier"
           mirrors: "python3 plugins/mjolnir/scripts/_release_suite.py --self-test"
-        # A version's own branch: created, cut from, and its fixes brought back (§ 34), held against
-        # a bare remote and clones of the suite's own making.
         - job: "change-and-release-checks"
           step: "Release branch carrier"
           mirrors: "python3 plugins/mjolnir/scripts/_release_branch_suite.py --self-test"
         - job: "change-and-release-checks"
           step: "Release images"
           mirrors: "python3 tools/release_images.py --self-test"
-        # ⚠️ This project does not state this facet: `host.pull_request_title` is absent below, so
-        # pointed at this tree the module answers that there is no form and the installer writes no
-        # gate. This run holds the derivation against planted forms, which is the only place it can
-        # be held, this project stating no form.
         - job: "change-and-release-checks"
           step: "Title form"
           mirrors: "python3 plugins/mjolnir/scripts/title_form.py --self-test"
-        # ⚠️ The strongest case of a facet this project does not state: `verify.carrier: none`
-        # below, so pointed at this tree the carrier answers that nothing here is judged on an
-        # environment and exits with no subject. ⛔ What this run holds is the two arms no
-        # configuration can supply — that a reading taken before the commit a target serves is
-        # refused, and that a role is refused the `accepted` write however it asks — each planted
-        # against a tree of the suite's own.
         - job: "change-and-release-checks"
           step: "Verify carrier"
           mirrors: "python3 plugins/mjolnir/scripts/verify.py --self-test"
-  # ⛔ No `runner` here, and that absence is the statement § 2 makes it: every workflow above runs
-  # on this host kind's own default, which the surface deliberately does not name, so there is
-  # nothing to write down. ⚠️ What it costs is stated rather than discovered — the `Host checks
-  # drift` check holds no label, budget or supersession group against any file under
-  # .github/workflows/ on this project, and says so at the end of a green run rather than letting
-  # the green read as agreement. A project whose account carries its own runners writes the block
-  # and gets all three held; this one has one job per workflow on a shared pool and no queue of
-  # its own, so every budget here is a run budget and no run of this project's supersedes another.
-  # ⛔ No `pull_request_title` here either, and that absence is the statement § 2 makes it: a title
-  # in this repository is a sentence and opens with no work-item reference, so the finishing role
-  # renders none and the install writes no title gate. ⚠️ The `(#N)` every subject on `main`
-  # carries is NOT one: the host appends it to a squashed subject and it is the pull request's
-  # number rather than the item's, which is the confusion a key written here on its strength would
-  # have made permanent. What the absence costs is stated rather than discovered — nothing holds a
-  # title here to anything, and the one check that could have is the one this project does not get.
-  # ⚠️ Measured on this repository rather than declared for it (#76), and the measurement is the
-  # argument for the key existing at all: `main` is linear, which is equally consistent with
-  # squash and with rebase, so every landing before this line picked a method by reading the
-  # shape of the history. Squash is what the landings have in fact been, and the evidence is not
-  # that shape: a six-commit branch and a three-commit branch each added exactly ONE commit to a
-  # `main` carrying no merge commit, which neither a rebase merge nor a merge commit can do.
-  # ⚠️ Not the `(#N)` in the subjects — the finishing role passes those itself.
-  #
-  # ⛔ What the host permits is NOT restated here, per § 2 — and the gap is the point: the host
-  # allows all three methods and this project uses one, so a history that drifts is a history
-  # nothing on the host refuses. Measured 2026-10-19: `allow_squash_merge`,
-  # `allow_merge_commit` and `allow_rebase_merge` are all true.
-  #
-  # `procedure`, because the host's `delete_branch_on_merge` is false here (measured the same day)
-  # and the cleanup after a merge happens on this side — remote ref, local branch and tree. ⚠️ Only
-  # the remote ref is this key's; the other two are § 10's release either way. What was a standing
-  # convention held by whoever remembered it is a stated fact a role reads as of this line.
-  #
-  # A version is finished on `release/<version>` while the next is worked on `main` (the grouping
-  # below), so both globs name those branches. `protected` holds a release branch to the merge
-  # record and to the direction rule exactly as `main` is held; `bases` has every role that reads
-  # landed work read it there too, a fix for a version landing on its branch and not on `main`.
   landing:
     method: squash
     delete_branch: procedure
     protected: ["release/*"]
     bases: ["release/*"]
-  # § 29's port, and the kind that answers for it is the same host the keys above address — which
-  # is why the key is stated rather than derived: it says who can be *asked about a run*, and the
-  # key above says who holds the code. ⚠️ All four operations are reachable here, and the dispatch
-  # is the reviewing role's re-dispatch once a resolved thread needs the gate read again.
   runs:
     kind: github
 
 tracker:
-  # Plain GitHub issues with no project board — the cheapest real configuration. The gap was
-  # found by writing this file, and `config/examples/github-issues.yaml` now covers the kind.
   kind: github-issues
 
 work_item:
   type:
-    # The host's labels classify work by the part of the toolkit it touches rather than by
-    # type, and nothing here reads a type. Deliberately absent rather than unset.
     carrier: none
     absent_reason: >-
       Work here is classified by which part of the toolkit it touches, not by bug/feature.
@@ -629,10 +363,6 @@ work_item:
       issues that predate it.
     revisit_when: An issue is filed that states no acceptance check.
   due_date:
-    # ⚠️ Absent for the same reason the gating role is unmapped below rather than as a second
-    # decision: § 4.5 gives the date one writer, and this project maps no `ready` status for
-    # that writer to move an item into. Plain issues have no due-date field either, but that
-    # is the weaker of the two reasons and is not the one stated.
     carrier: none
     absent_reason: >-
       Nothing here would write one. There is no gating role to map — a plain issue is open or
@@ -642,170 +372,72 @@ work_item:
       Someone outside the build starts asking when a given issue lands, which is the same
       trigger the estimate above carries and would be answered by the same role.
   priority:
-    # This backlog's own axis, which existed as a convention before it was a key: the two
-    # labels are on the host, and what they meant was readable in a person's head and in one
-    # project-local script.
     carrier: label
     label_prefix: "P: "
-    # Two values and no third: nothing below `P: High` is ever set here, so the axis holds
-    # these and an issue carrying neither is **unranked** rather than low (§ 4.6). That is
-    # load-bearing on this backlog — most issues serve this repository's own loop and are not
-    # less important for it.
     values: [Highest, High]
-    # `orderer`: a tier here says an external consumer depends on the item, which is a fact
-    # about those projects rather than about this one. No role derives it, and the procedure
-    # reports the tier it would have suggested instead of writing one.
     writer: orderer
   grouping:
-    # § 4.8. Every issue here is planned into the GitHub milestone of the version this plugin is
-    # cut as, which the issue carries natively. Several milestones are open at once and none is
-    # marked current, so the one being worked in is `stated` — named on a role's invocation, and
-    # read by the load role as the first open one in the order `ordering.record` states.
     carrier: native_milestone
     kind: milestone
     current: stated
-    # A milestone states no acceptance of its own: each issue carries its own check.
     has_own_acceptance: false
-    # Closing a milestone closes none of its issues; an issue closes by its own change.
     closes_items: false
     closed_by: orderer
-    # A milestone is a version, and a version being finished is kept on `release/<milestone>`,
-    # created by the release role's branch step. An item in a milestone with that branch on the
-    # remote is cut from it and lands on it; an item in a milestone with none is cut from `main`
-    # and lands there, which is every milestone until its branch is created.
     ref_prefix: "release/"
     ref_absent: default
 
 statuses:
-  # Two states, and that is the whole vocabulary: a plain issue is open or closed.
-  # ⚠️ There is no `in_flight` role here, and an absent role is a legitimate configuration —
-  # this repository is the proof of that claim rather than merely its author.
   - { name: "open",   role: initial,  writer: procedure }
-  # A merge closes an item with a change, and the procedure closes one answered with no change,
-  # which no merge reaches (§ 4 → An item answered with no change).
   - { name: "closed", role: terminal, writers: [{ writer: automation, rest: true }, { writer: procedure, empty: true }] }
 
-# § 32. One edge: an item found undelivered after it landed is reopened, and the work found is done
-# under it (§ Nothing is deferred). `initial` is the one status here a closed item can go back to,
-# and the starting role takes it again from there. The other triggers are left unruled: with two
-# statuses, a claim given up and a rejected acceptance move an item nowhere this edge does not.
 reversals:
   - { trigger: work_added_under_a_finished_item, to_role: initial, writer: procedure }
 
-# § 33. This repository deploys nothing. What it ships is a plugin served out of a directory
-# source, so a merge to the integration branch is the whole of how a change reaches whoever runs
-# it — there is no machine to put it on, no run that puts it there and no target to name. ⚠️ So
-# `[]`, which § 33 states as the behaviour the procedure already had: the deploy role stops with
-# this key named rather than choosing a target.
 deploy: []
 
 readiness:
   - { check: state_is, roles: [initial], stop: "The issue is already closed." }
   - { check: no_open_blockers, stop: "An issue this one depends on has not landed yet." }
 
-# ⛔ What this repository ships is text and the scripts that hold it, so there is no running
-# application for anyone to drive and no `human_verification` to configure: the host's own
-# runs in `host.checks` *are* the verification here, and every check below is machine-answered.
-# (Not the readiness gate directly above, which answers a different question.) That is the
-# behaviour this project already had, written down (§ 13) rather than assumed, and `merged`
-# last is what makes the gate block the merge.
-# ⚠️ Whether a person is going to look at the diff is a different question and is **not** a
-# check here: the reviewing role asks it every pass as procedure, so configuring it would be
-# the same ask twice with one of the two allowed to disagree.
 done:
   - { check: gate_green, answered_by: procedure,
       stop: "The host's own runs are not green for this commit." }
-  # § 54. Answered by the `Strict typing` run, which mirrors the checker's command below.
   - { check: type_check, answered_by: procedure,
       stop: "The static type check is red or did not run for this commit." }
   - { check: merged, answered_by: procedure,
       stop: "The change has not landed on the integration branch." }
 
-# The stated absence (§ 17), and it is a measurement of this repository rather than a default:
-# every check here is mirrored by a workflow above, so a local check would collide with one and
-# be refused. Nothing is cached, nothing is stood up for a run, and each check answers about the
-# tree it runs in — so there is no verdict that is this side's alone.
 checks_local: []
 
-# § 18. Every check above is a verdict that changes nothing — each one reports and repairs
-# nothing — so none of them is a command this guard has to be kept off, and `[]` is the
-# measurement rather than a key left at its emptiest. ⚠️ `escape` names a variable and never a
-# value: setting it to a reason § 18's escape table admits stands one refusal down, and nothing
-# else does. ⛔ No `operational_when`: nothing in
-# this repository owns a probe answering whether the host can run these jobs, so the host's own
-# answer is the only one there is and a second implementation would be the duplication this
-# toolkit exists to delete.
 already_run:
   never_guard: []
   escape: "MJOLNIR_RUN_ANYWAY"
 
 commit:
-  # Per role (§ 6), and the same answer for all three here rather than by default: every commit
-  # this repository makes rides an item's branch into a pull request, the bookkeeping one
-  # included, so there is no role whose commit nobody reviews and nothing to be swept in
-  # unnoticed.
   staging:
     session: explicit
     finish: explicit
     review: explicit
-  # ⛔ Not read_from_history. The only author is this host's authenticated user; no tool,
-  # assistant or generator is credited as author, committer or co-author. See the
-  # authorship rule in the schema — it is procedure, not a setting, and `read_from_history`
-  # would hand back whatever history happened to carry.
   trailer: none
 
-# § 20. Nothing here is deployed and no role collects a section out of a change, so there is no
-# section to require beyond what § 6 already rules and no gate to install. ⛔ The open-items
-# section is not an entry here and must not become one: it is procedure's, required of every
-# body with no key that turns it off, and an entry of this facet is one a project may stop
-# stating.
 body_sections: []
 
 carriers:
   day_log: skill
   file: skill
   start: skill
-  # § The loop's implementing leg. ⚠️ Mapped here because this is where the leg was measured as
-  # carried by nothing: the route named it twice and no entry of this block answered for it, so
-  # every session held itself to whatever it decided about the discipline that leg reads.
   implement: skill
   finish: skill
   review: skill
   session: skill
-  # § 24's counterpart of the role above it, mapped here because a session that opens on work
-  # already started has no other carrier to restore it: the phrase that asks for it is a bookkeeping
-  # turn, and one with nothing behind it is answered by whatever the session decides.
   load: skill
-  # § 40's role, mapped because this project keeps its order of work in the record that facet
-  # states and runs this role over it — `ordering.command` below is this carrier's own queue read.
-  # ⛔ Not the absent-leg case the reader admits beside it: a record kept by hand with no role
-  # mapped is legitimate, and it would be a false statement about this project.
   close_out: skill
 
-carrier_routes: []   # no label or type is worked through a carrier of the project's own (§ 7)
+carrier_routes: []
 
-# § 23. All three thirds: the backlog is this project's own tracker, memory is what a later
-# session reads this build's rulings out of, and the commit is § 6's above.
 session:
   parts: [tracker, memory, commit]
 
-# § 25. ⛔ `derived` because that is what is true here, and not because pinning is harder: the
-# store this project actually refreshes is the agent harness's own per-project directory, whose
-# name the harness derives from the absolute path of the working directory. A path written here
-# would be a *second* store — one the procedure writes and the harness's own machinery ignores —
-# which is two records of one thing allowed to disagree, the defect this whole toolkit deletes.
-#
-# ⚠️ Measured in this repository rather than reasoned about: with four trees cut from this
-# checkout, the harness held a per-project directory for each of them and the store existed under
-# the checkout's alone. A save from a tree would have written where the checkout never reads, and
-# reported that it succeeded.
-#
-# What the carrier leaves open is accepted knowingly, and the reader reports each of it — ⚠️ which
-# is why this comment names none of them: a list here is a list allowed to disagree with the one
-# the reader prints, and it was measured doing exactly that, pricing this carrier at two costs
-# while the carrier already left three open.
-# `main_tree` is what turns the measurement above into a refusal a role has to name rather than a
-# write nobody sees — and it is the only value this carrier allows, the reader refusing the other.
 memory:
   carrier: derived
   write_from: main_tree
@@ -813,11 +445,6 @@ memory:
 language:
   work_item: en
   repo: en
-  # Measured, not declared: the habit in this tree was already ~100 columns everywhere, and
-  # writing it down is what makes it readable by a role rather than by whoever typed last. It
-  # governs files here and nothing on the host — a body and a pull request are never wrapped,
-  # which is procedure and carries no key. ⚠️ Absence would mean no wrapping at all, so the
-  # check below holds nothing if this line is deleted and says so rather than passing.
   prose_width: 100
   artifacts:
     day_log: { language: en, register: technical, audience: "whoever maintains this toolkit" }
@@ -829,75 +456,26 @@ day_log:
   enforce_grid: true
   streams: [sessions, commits]
   attribute_to: null
-  # ⚠️ Measured rather than assumed: every command name in this project's own transcripts is
-  # either on the shared closed list or is work — the loop's roles, `close-out` and the adoption
-  # check. Nothing bookkeeping has been retired, so the list is empty, and the reader reports
-  # that by name.
   ritual_retired: []
   exclusions: [log_upkeep, rework, overhead]
   sections: billed_only
   evidence:
-    # No chat carries this build: it is a solo project with no client thread and no standup, so
-    # the `chat` stream is absent above rather than empty here, and the reader reports it.
     chat:
       kind: none
     calendars: []
-  # § 26's port. A file under the temp root, which is the kind the default names anyway — written
-  # out rather than left implicit because the directory is this project's own and the kind is what
-  # the directory belongs to.
   destination:
     kind: file
     out_dir: "$TMPDIR/mjolnir"
 
 branch_model:
-  # Measured on this repository rather than declared for it: parallel sessions take a tree each
-  # off the primary checkout, which is how rows of the backlog are worked concurrently.
   kind: worktree
-  # Each session takes its own tree; the primary checkout is not where an issue's work happens.
-  # It is also what the registered marketplace path points at, so leaving it alone keeps it
-  # serving the procedure while a branch is in flight in a tree under it. ⚠️ Under rather than
-  # beside, since the relocation below: what keeps that path serving main is that the trees are
-  # ignored and no reader of the marketplace descends into them, rather than where they sit —
-  # the plugin manifest names what it serves rather than scanning for it, and the gates under
-  # `tools/` enumerate through `git ls-files`, which skips an ignored path. ⛔ No count of either
-  # is written here: the readers are named where they are, and a number would be wrong by the
-  # next one.
   work_in_shared_checkout: never
   parallel_trees: true
-  # One level under the agent harness's own managed root, which § 10 makes the placement rather
-  # than a preference: the harness answers *allow* for a session moved into a path below
-  # `.claude/worktrees/` and *ask* for anywhere else, and returns that ask before it reads any
-  # permission rule — so every entry into a sibling directory needed a person, measured on this
-  # repository for the length of time trees were cut at `../mjolnir-wt`. ⚠️ `items/` rather than
-  # the managed root itself, because the harness cuts its helpers' trees directly under that root:
-  # one level down is what keeps a tree this procedure cut apart from one it did not, which is the
-  # discriminator § 10 may not spell as a name. The leaf is the item's own number and then its
-  # title's slug, derived rather than stated here — § 10. ⚠️ Relative, so it resolves against this
-  # checkout and no other.
   tree_dir: ".claude/worktrees/items"
-  # Null because there is nothing to point at: a tree here needs no dependency install, no asset
-  # copy, no port, no container, and nothing to tear down. The cheapest proof that a project
-  # whose trees are free to create still has to state the model.
   mechanics: null
-  # The two ignored paths a tree here acquires by being worked in, both written again by the next
-  # run that needs them: the interpreter's byte-code cache, and the file the desktop drops into
-  # any directory somebody opens. ⚠️ `.claude/worktrees/` is deliberately absent even though
-  # `.gitignore` names it, and the relocation above makes the reason wider rather than narrower:
-  # that path now holds this project's own trees as well as the ones a harness cut for a helper,
-  # and neither is written back by anything — so a tree still holding either is kept and the path
-  # reported rather than removed with it inside.
   regenerable:
     - "__pycache__"
     - ".DS_Store"
-  # One full pass of the checks a push starts runs at a time on the machine, and the others wait in
-  # line: a pass takes half the processors and does not count the passes of other sessions. A
-  # single check run with `--check` takes no place, and neither does a self-test started directly.
-  # A pass the command itself puts in the background, with `&`, gives its place back at once: use the
-  # harness's own background option. Another project on the machine joins the line by stating the
-  # same `shared_as`. The interpreter is written as `./python3`, which matches it at any path,
-  # because `Names no other project` reads the bare word as a project's own value. The spaces the
-  # patterns admit in a path stand where a command substitution was. The version named beside it is
-  # the one `.python-version` states.
   exclusive_resources:
     - name: "the full pass of the local checks"
       cap: 1
@@ -920,59 +498,22 @@ branch_model:
       ttl: 2400
 context:
   artifacts:
-    # ⚠️ Measured rather than chosen: the one artifact concurrent sessions here coordinate
-    # through is a plan file carried in no configuration and committed nowhere. It sits in the
-    # agent harness's own per-project store, beside the session transcripts, while the standing
-    # convention that tells a session to read it names a path beside the repository that does
-    # not resolve. The file and its pointer disagree, and nothing reports it — which is the
-    # absence this facet makes statable.
     carrier: file
-    # A choice rather than a constraint, since § 11 offers two legal shapes: this repository
-    # keeps per-item working papers out of its history, so `committed` is false — and that is
-    # what obliges the store to sit outside every tree, because `kind: worktree` with
-    # `work_in_shared_checkout: never` means every item's work happens in a tree that is then
-    # removed. No `dir` is stated, so the store is § 11's default, `mjolnir/artifacts` under the
-    # clone's common git directory: outside every tree, reached from each of them, and kept
-    # across a reboot, which the temp directory this repository named before #850 was not.
     committed: false
-    # The session's figure (2026-12-21, #841): the person left it to the session. It applies to work
-    # no item holds: a stop leaving some that no save from the last hour covers is blocked once. An
-    # item in work is asked for none; stating the figure is also what has a landed one asked for its
-    # landing save. A session that dies before it stops is not read at all.
     max_age_minutes: 60
-  # The person's figure (2026-12-22, #860), "Lower to 200,000", asked against the window sizes
-  # measured in docs/configuration-surface.md → The threshold the window is read against.
   window:
     save_at: 200000
 
 ordering:
-  # The command is the project's and the contract on its output is the surface's (§ 12): it prints
-  # the takeable issues milestone by milestone, in the order the record below states.
   carrier: command
   command: "python3 plugins/mjolnir/scripts/close_out.py --queue"
   record:
-    # § 40. The order of work is the milestones: an issue's place is the milestone it is planned
-    # into, and the order within one is yield, the relations' layers stating the rest.
     carrier: grouping
     grouping: "grouping"
-    # GitHub orders milestones only by due date, and these carry none, so the order between them
-    # is stated here, earliest first. ⚠️ Where every open milestone later carries a due date, the
-    # tracker's order wins and a sequence disagreeing with it is reported as a conflict. A new
-    # milestone is opened with `close_out.py --create --in <value>`, which writes its place here
-    # first; a renamed one is renamed here at the same time. ⛔ While an open one is missing and the order is read from here, `--queue` stops and
-    # prints no issue of any milestone, so the starting role is offered no next issue. The full pass
-    # still runs: it reports the milestone as outside the order and holds its issues in it.
     order: stated
     sequence: ["0.2.0", "0.2.1", "0.2.2", "0.3.0", "1.0.0"]
-    # ⛔ `dir` is not here: it is a path on whoever's machine keeps the baseline, which this
-    # repository may not hold, so `private` below is what supplies it (§ 28, § 40).
 
 people:
-  # § 27. One person writes every line here and nobody else takes work from this backlog, so there
-  # is no role for a map to distinguish from another: *the dev*, *the owner* and *the reviewer* are
-  # one identity, and a map stating that three times would be a map with nothing in it to disagree
-  # about. ⛔ Which is why `readiness` above configures no `assignee_matches_role` — the check would
-  # compare every item against the only identity there is and pass, which reads as coverage.
   carrier: none
   absent_reason: >-
     A solo build with one identity behind every role. A map would distinguish roles nobody here
@@ -984,60 +525,20 @@ people:
     that there is one of them.
 
 private:
-  # § 28. This repository is the toolkit itself and is public, so the one thing it may not hold is
-  # the class of value this facet names — and it holds none, for the reason below. ⛔ Which is a
-  # measurement of this file rather than a policy: the gate beside it sweeps every tracked
-  # configuration for a value under a `# private` key, and this one is what it sweeps.
   carrier: file
   source: ".claude/mjolnir.private.yaml"
-  # ⛔ One key, and it is the one § 28 predicted: § 40's baseline outlives the work and sits in
-  # no tree, so its directory is a path on whoever's machine keeps it — the one class of value
-  # with no absent case, and the class the gate beside this file sweeps every tracked
-  # configuration for.
   keys:
     - ordering.record.dir
 
 loop_exempt:
-  # § 30, and the empty form is this repository's own measured convention rather than caution:
-  # measured over the whole integration branch at 9062f45 — 120 commits, of which 113 are squash
-  # merges carrying a pull request number and 7 are not, every one of those 7 predating the loop.
-  # Documentation changes, comment changes and one-line corrections are all among the 113. ⛔ So a
-  # class here would state an exemption the history does not take, which is the inverse of the
-  # defect § 30 was written for. ⚠️ The window is named rather than left as *the recent history*,
-  # which grows under its own claim — the first form of this said *the last two hundred commits*
-  # of a branch that had 120.
-  #
-  # ⚠️ And the reason the convention holds is that this repository's own content *is* its
-  # behaviour: the surface, the skills and the documents beside them are what every consuming
-  # project runs on, so a prose edit here is a behavioural change to all of them and has nothing in
-  # common with an edit that changes documentation alone.
   classes: []
   borderline: ask
   destination: null
 
 environment:
-  # ⚠️ Measured, not declared (#90), and the measurement is the argument for the key: the shell a
-  # role runs in here holds forty-odd variables and the procedure reads five of them. Nothing in
-  # that shell is a credential — the host's own credential lives in its credential helper rather
-  # than in a variable, which is why no token is named below and why writing one in would be the
-  # false statement rather than the cautious one.
-  #
-  # ⛔ Names only. Two paths every command needs, the temp root `day_log.destination.out_dir` is
-  # written under, and the two the harness substitutes into a carrier —
-  # the plugin's own location, and the per-user directory the reply hook keeps its
-  # one-hand-back marker in.
   inherits: [PATH, HOME, TMPDIR, CLAUDE_PLUGIN_ROOT, CLAUDE_PLUGIN_DATA]
 
 e2e_register:
-  # ⛔ Nothing here is driven end to end, so there is no suite for a register to describe. What
-  # this repository ships is read by a person running a role and by the gates in `tools/`; the
-  # thing an end-to-end case would drive — a deployed system behind the interface a person uses —
-  # does not exist to be deployed.
-  #
-  # ⚠️ The facet is still stated, because an unset key and a decided one read alike. ⛔ And what
-  # stands in for a register is nothing one property of the gate list above could carry: each
-  # check states its own holding — `adapter_suites.py` ships no `--self-test` by its own design
-  # statement where its siblings carry one — so there are no scenarios here to read rows off.
   carrier: none
   absent_reason: >-
     No end-to-end tier: nothing here is deployed and no interface is driven, so no scenario exists
@@ -1047,20 +548,6 @@ e2e_register:
     a hosted endpoint, or an install this repository performs rather than describes.
 
 executed:
-  # ⛔ No tier this project states has a dependency § 16 makes a subject of, so this facet has no
-  # subject. The reader says the same thing from the other side: `carrier: command` is refused
-  # beside a `test_tiers` list naming no entry whose `needs` carries a dependency — so `none` here
-  # is the only value the surface admits while that list stands, rather than a preference.
-  #
-  # ⚠️ And the reason stops there, because the wider claims this absence used to rest on are false
-  # of this tree: suites here do build fixtures for their runs, and a run here can drop a block of
-  # assertions and still exit zero. Where those sites are named is the `test_tiers` comment below,
-  # cited rather than restated — the shape that comment already uses for the adjacent fact.
-  #
-  # ⛔ So the degradation § 16 names is reachable here by a route its subject test does not reach,
-  # and nothing holds it. ⚠️ Not the tier's `selects` below, which is the criterion and not a
-  # holder, and not the count `adapter_suites.py` prints, which nothing judges: what § 31 offers is
-  # `selection_held_by`, and stating none is the gap the tier entry below already records.
   carrier: none
   absent_reason: >-
     No tier whose dependency is stood up for the run, which is the one property § 16 makes a tier
@@ -1072,62 +559,15 @@ executed:
     `executed.carrier: command` beside a tier list naming none.
 
 test_tiers:
-  # ⛔ One entry, and it is **not** the absence this facet was first written with here. Almost
-  # every check in this repository is a gate by § 31's test — its subject is this tree's own files
-  # and it selects no cases, its planted violations being written inline — and the absence looked
-  # right for that reason. One check is not: `adapter_suites.py` **discovers** the suites it runs
-  # by walking the port packages and keying on each module's `KIND`, so it has a set of cases it
-  # selects from, which is exactly the property § 31 makes the test.
-  #
-  # ⚠️ And the selection is unheld, which is why stating it is worth more than the absence was —
-  # ⛔ but the hazard is narrow, and narrower than this comment first claimed. A module that omits
-  # `KIND` does **not** drop out silently: `_ports.load_adapters` raises on it, keyed on the module,
-  # and the runner turns that into a red. What is silent is the **rename**: an implementation moved
-  # to a leading-underscore name stops being an implementation by the package's own rule, so it
-  # leaves the discovered set with nothing saying an adapter has gone.
-  #
-  # ⚠️ What holds the other direction is already recorded in docs/single-source-of-truth.md — that
-  # every declared port has an implementation installed, and every implementation a test file — so
-  # it is cited here and not restated.
-  #
-  # ⚠️ And this runner is why the facets above carry no one property of the gate list: it ships no
-  # `--self-test` by its own design statement, so it carries no planted violations and is not its
-  # own suite over the tree. ⛔ And what it prints is a count nothing judges, so the count holds it
-  # no better — § 16's `min` is what would, and the `executed` facet above says why none is set.
-  #
-  # ⛔ The reason the absence was wrong is recorded rather than quietly replaced: its clauses were
-  # false of this tree. «Every fixture is created inside the assertion using it» is false — several
-  # suites build one per block — and «a failure to create one raises rather than skipping» is false
-  # wherever a missing binary or a uid-0 process drops a block of assertions and the run still
-  # exits zero. Among them: `destinations/_file_suite.py` under uid 0, `_claim_suite.py` where `lsof`
-  # is absent, and `tools/check_nothing_deferred.py` where git cannot be reached.
-  #
-  # ⚠️ The gates are deliberately not rows of `tiers`, by § 31's rule that the list is the suites
-  # that need something rather than an inventory. `at_release.full_suite` below is the inventory
-  # § 56 asks for: every check a push starts, since each one runs planted cases of its own. The
-  # `Single source of truth` run holds it to `host.checks` in both directions. A check no push
-  # starts is named in the list as a comment, `left out: "<workflow>": <reason>`, which the same
-  # run reads. None is left out today.
   carrier: list
   tiers:
     - tier: unit
-      # Nothing: the suites run on what the build already starts. ⛔ `[]` is the statement rather
-      # than an unset key, and it is what makes this a `unit` entry rather than a tier that could
-      # fail to run — nothing is deployed, reached, indexed or metered.
       needs: []
       started: automatic
-      # The criterion, which is a discovery rather than a list — one of the mechanisms a tier may
-      # state, and the one that goes stale without saying so.
       selects: >-
         every module under a port's implementation directory whose name does not begin with an
         underscore and which declares a `KIND`, each contributing the suite it exposes
-      # ⛔ No `selection_held_by`, and it is this repository's own open gap rather than an
-      # oversight: an implementation renamed to a leading underscore leaves the set with nothing
-      # saying so, and the criterion is reported **unheld**. One installed with no test file fails
-      # the run.
       workflow: "Adapter suites"
-      # The self-tests a change reaches, this tier's own suite among them: every script here is
-      # held by the self-test beside it, so the quick answer is taken over all of those.
       affected:
         command: "python3 tools/affected_tests.py"
   at_release:
@@ -1234,90 +674,21 @@ test_tiers:
       - check: "Verify carrier"
 
 spend_guard:
-  # ⛔ Nothing here spends. Every command this repository runs is a gate over its own tree: no
-  # model provider is called, no tier is metered, and nothing is deployed — so the deny list is
-  # empty and the guard is installed and refuses nothing. `[]` rather than an unset key, because
-  # a project that decided none of its commands costs money and one that never asked read alike.
-  #
-  # ⚠️ The empty list is also what makes this repository the green side of its own check: the
-  # carrier's suite plants the denials it has to refuse, and the tree it actually runs in is the
-  # project that must get no spend hook at all.
   deny: []
-  # ⚠️ Stated although the value above makes nothing match it: `approval` is defaulted on the
-  # surface, and writing it here says which of the two this project would be under rather than
-  # leaving the stricter one to be read in later by somebody who finds the key missing.
   approval: per_invocation
-  # No `resume_bar_usd`: a resume here pays to rewrite a prompt cache like any other, and there is
-  # no spend beside it for the figure to be worth interrupting a person about. The key is
-  # legitimately unset, and the arm that would read it says nothing.
 
-# No launcher is listed: the lists the guards read are empty here, so there is no command for one to
-# hide.
 command_position:
   launchers: []
 
 live_guard:
-  # ⛔ No command this repository runs opens a session anywhere else. Every check here is a suite
-  # over the tree it runs in, the code host is reached by its own client and the tracker through
-  # that client too — so there is no machine to be live, and the list is empty. `[]` rather than
-  # an unset key, by § 21: a project that looked at its commands and found none that leave this
-  # machine and a project that never looked read alike otherwise.
-  #
-  # ⚠️ The empty list is also what makes this repository the green side of its own check: the
-  # carrier's suite plants the session commands it has to hold, and the tree it actually runs in
-  # is the project that must get no verdict at all.
   session_tools: []
-  # No `allowlist` and no `local_names`: both are read only once an entry above matches, and with
-  # no entry there is nothing for either to decide. ⛔ A path stated here would name a file on
-  # whatever machine this is checked out on, which is the one thing § 21 keeps outside every
-  # working tree.
 
 context_guard:
-  # ⛔ No command of this repository's own is named, and that is a measurement rather than a key
-  # left at its emptiest: every command a role runs here is a gate over the tree it runs in, and
-  # each one prints a verdict whose length is its own suite's business. What is unbounded in a
-  # session here belongs to the tools the harness ships rather than to this project, and § 22
-  # states a project's own commands.
-  #
-  # ⚠️ The empty list is also what makes this repository the green side of its own check: the
-  # carrier's suite plants the calls it has to refuse and rewrite, and the tree it actually runs
-  # in is the project whose shell calls must reach no decision at all.
   unbounded: []
-  # ⛔ Nothing is exempt, which is the ordinary configuration with nothing above to be exempt
-  # from. The role this facet's exemption exists for is this toolkit's own day log, and ⚠️ the
-  # exemption is what covers a project whose evidence comes back in a result — which § 22 states,
-  # and which is not this project: the day log here writes its measurement to `destination.out_dir`
-  # and reads the file, so its command's result carries nothing to bound or replace.
   never_bound: []
-  # No `result_limit_chars`, so no result is replaced here and none of the roles that read a long
-  # evidence file meets a head and a tail in place of it. ⛔ Stated as an absence rather than as a
-  # large number: a limit nothing reaches is a limit somebody raises, and the measurement this
-  # project has is that its own long results are the ones a role was told to read whole.
-  #
-  # And no `sidecar_dir`, which § 22 reads only once a limit is stated.
-  #
-  # ⚠️ Written although it is the surface's default: the arm reads nothing this project knows, so
-  # what the key says here is that the default was looked at rather than left to be read in later
-  # by somebody who finds it missing.
   reread: refuse
 
 release:
-  # The version lives in the manifests an install reads — the plugin's own and the marketplace's —
-  # and each cut writes a section at the head of the changelog. `v0.1.0` was tagged by hand on a
-  # tree already carrying this list; every version after it goes through the release role.
-  #
-  # ⚠️ Nothing is published to a registry: the marketplace is this repository, read by git, so a
-  # version spends nothing that cannot be moved, and the cut itself asks for no go. What becomes
-  # public after the tag does: `announce` below puts one question before any of it.
-  #
-  # A version with a branch of its own is cut on it: `release/<version>`, which the release role's
-  # branch step creates from `main`. A version with none is cut on `main`. How `main` and that
-  # branch each move to a development version is § 34's lifecycle, and `next` below is the step
-  # `main` takes. Unreleased code never reports itself as the release before it. Each capture
-  # accepts the suffix so a cut can read a manifest between two releases.
-  #
-  # An adopting project's checkout follows `main`, where the next version's work lands; a project
-  # wanting a released version reads its tag.
   carrier: list
   files:
   - path: plugins/mjolnir/.claude-plugin/plugin.json
@@ -1338,13 +709,7 @@ release:
   changelog_ci_owned: false
   development:
     suffix: "-dev"
-    # Handed in at each cut: the next milestone may be a patch or a minor version, so no increment
-    # rule names it. With none handed in, the step stops and asks.
     next: given
-  # The images are this toolkit's own output over a demo project the script makes. The script is the
-  # checkout's and the commands it runs are the tagged copy's, so a version tagged before the script
-  # existed can be drawn too. Drawings and not recordings: a still image is read at a glance and can
-  # be looked at whole before it is public.
   announce:
     tag: "v{version}"
     readme: "README.md"
@@ -1354,20 +719,6 @@ release:
     page: true
 
 billing:
-  # ⛔ Nobody is billed for this repository's hours, so there is no period to assemble and no set
-  # of roots to assemble one from. ⚠️ The day log here is measured and recorded — `day_log` is a
-  # mapped carrier above and its destination is stated — so the absence is this facet's and not
-  # that one's: the hours exist and no invoice reads them.
-  #
-  # ⛔ Stated rather than omitted, for the reason every absent carrier here is: a project nobody
-  # bills and a project whose roots have not been listed yet read alike otherwise, and the second
-  # would assemble a period from whatever the invocation reached.
-  #
-  # ⚠️ And `private.carrier` above is `none`, so a rate here would have no § 28 layer to be
-  # resolved from. ⛔ Not that a rate would be unstatable: the mark makes the key eligible for that
-  # layer and never obliges it into one, so a repository in this position states the key's shape in
-  # its own tracked file — which is why the sweep over the marks is what holds a concrete value out
-  # of one, rather than the absence of a layer.
   carrier: none
   absent_reason: >-
     Nobody is invoiced for work on this toolkit, so no period is assembled and no project root is
@@ -1377,19 +728,8 @@ billing:
     entries this repository already writes would decide what appears on an invoice.
 
 documents:
-  # ⛔ Most of what this repository ships is prose, so the graph is configuration and not a table
-  # inside one of the documents: two records of one graph are free to disagree, and the one a check
-  # reads is the one nobody proofreads.
-  #
-  # ⚠️ The rows were **measured** off the text rather than composed — every `may_name` set is what
-  # that document names today — so the graph asserts nothing about this commit. What it asserts is
-  # every commit after it: an edge added to a text with no row, and a row whose edge the text
-  # dropped, are each a failure, which is the direction a hand-written graph is worth having for.
   carrier: list
   files: ["*.md", "docs/**/*.md", "plugins/**/*.md"]
-  # ⛔ One glob and not a path per carrier. A role carrier is addressed **by name** by the harness
-  # that loads it, so it is arrived at without any document naming it — the class is the reason,
-  # and listing the members would state the reason once per member and lose it.
   entry_points: ["README.md", "plugins/mjolnir/skills/*/SKILL.md"]
   graph:
     - document: "README.md"
@@ -2898,13 +2238,6 @@ documents:
         - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
       derived_from: ["docs/configuration-surface.md", "docs/divergences-and-rulings.md"]
-    # ⚠️ The one carrier that is no leg of the loop, and the row is where that sits: it names the
-    # surface alone, like every role carrier, because what admits it and every rule it follows
-    # are stated there — and it is derived from the surface for the same reason.
-    # ⚠️ The subagent definitions, and no role carrier: the surface names each as what § 45's critic,
-    # § 44's test writer and § 47's research workers are dispatched as, and each names the surface's
-    # section in prose
-    # rather than by a link.
     - document: "plugins/mjolnir/agents/critic.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2936,8 +2269,6 @@ documents:
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
-    # ⚠️ The one carrier that names another: the billing role states what the hours-breakdown role
-    # is, those two having been told apart from each other and from a third by one ruling.
     - document: "plugins/mjolnir/skills/billing-report/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -3583,10 +2914,6 @@ documents:
     - document: "plugins/mjolnir/skills/gate-work-item/references/work-ahead.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
-    # ⚠️ The reading is a `derived_from` and not a `may_name`: this leg declines an ask that reading
-    # supports and names the cost of declining it, but a carrier root may carry no path a
-    # configuration supplies, so the citation goes through the surface and the edge is the one that
-    # records where content flowed in rather than the one held against the text.
     - document: "plugins/mjolnir/skills/implement/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -3710,8 +3037,6 @@ documents:
     - document: "plugins/mjolnir/skills/implement/references/rules-split.md"
       may_name: ["plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
-    # The reasons the reading of a test is declined moved here with the cost of declining it, so
-    # this reference derives from the reading as the skill file does.
     - document: "plugins/mjolnir/skills/implement/references/scenarios.md"
       may_name:
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
@@ -3788,8 +3113,6 @@ documents:
     - document: "plugins/mjolnir/skills/load/references/session-edges.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
-    # ⛔ A carrier's references are reached through the carrier that names them, and never declared
-    # entry points: one only some runs read is still one a run arrives at from its carrier (§ 38).
     - document: "plugins/mjolnir/skills/review/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -4131,14 +3454,6 @@ documents:
     - document: "plugins/mjolnir/skills/start/references/yields.md"
       may_name: ["plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
-  # ⛔ Nothing is forbidden by name here, and that is stated rather than left out. The forbidding
-  # checks this repository runs — no audit trail, no other project's name, nothing deferred — are
-  # procedure with facets of their own, so a list repeating any of them would be a second statement
-  # of a rule that already has one. What this key is for is a project's **own** stable name: a
-  # module it deleted, a word its own rules ban. This repository has none.
-    # ⛔ The surface's parts, one row each, measured off their links like every row
-    # above: what a part names is the other parts it links and the documents its
-    # prose links, and the index is what reaches each of them from an entry point.
     - document: "plugins/mjolnir/config/schema/00-the-configuration-surface.md"
       may_name:
         - "docs/single-source-of-truth.md"
@@ -5156,24 +4471,8 @@ documents:
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
       derived_from: []
   forbidden: []
-  # ⛔ Nothing is quoted. The kind goes red on an innocent reword and green when the claim is
-  # reworded into its opposite, so an entry here would be a check whose green says nothing — which
-  # is what the reader warns about rather than refuses.
   quoted: []
-  # Twelve words, the window the surface's copies into the skills and documents were measured with.
-  # The report holds nothing, so the length decides only how many stock phrases it prints.
   copied_words: 12
-  # The size budget (§ 38 → A document's size). The targets are the person's (ruling 79): a
-  # SKILL.md body or an agent file at Anthropic's guidance for a skill body, any `##` or `###` unit
-  # at the smaller figure below, and every other document at the skill body's figure for the whole
-  # file (ruling 105): one over it is split into an index and parts, as docs/ is. The baseline
-  # records what is over its target. ⛔ Every figure here is recommended and none refuses a change
-  # (ruling 92): no instruction is cut to meet one.
-  #
-  # ⚠️ The always-loaded ceiling is the total as the host's run reads it, in a checkout. The hook
-  # adds a sentence naming the tree to a session standing in one, so a run inside a worktree reads
-  # a few tokens more than this ceiling. Its target is 100 tokens per skill or agent description
-  # plus the hook's tables, the person's figure.
   budget:
     chars_per_token: 4
     classes:
@@ -5291,8 +4590,6 @@ documents:
       - {file: "plugins/mjolnir/skills/start/SKILL.md", lines: 508, tokens: 8084}
     always_loaded:
       frontmatter: ["plugins/*/skills/*/SKILL.md", "plugins/*/agents/*.md"]
-      # The rules files the harness loads whole (§ 38). None is tracked here today, so the total
-      # does not move; one added later is counted from its first line.
       rules: ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"]
       commands:
         - command: "python3 plugins/mjolnir/scripts/load_the_rules.py"
@@ -5300,11 +4597,6 @@ documents:
       tokens: 5028
       target: 4332
 
-# § 39. This repository's specification **is** the configuration surface, which `documents` above
-# governs as prose, and a version kept on `release/<version>` carries the surface as it stood for
-# that version. So a filing pass on an item in a milestone reads the surface at that milestone's
-# branch, and at `main`, reported, where it has none. The one grouping `work_item` carries names
-# the ref through its `ref_prefix`, so no `grouping` key is stated here.
 spec_corpus:
   carrier: repository
   files:
@@ -5314,31 +4606,18 @@ spec_corpus:
   - plugins/mjolnir/config/schema.md
 
 built_check:
-  # § 42 at its defaults. Items here are filed against the code as it stands and taken within the
-  # day, so the reading would be paid on every item to catch a case nobody has measured here.
   points: []
   on_finding: report
 
 approach_ask:
-  # § 43 at its default. One person files, orders and merges here, and the merge ask is where
-  # they read the work; a second stop per item would ask them about a plan they wrote.
   asked: never
 
 fit_check:
-  # § 52 stated, because this repository is where the gap was measured: a request contradicting a
-  # standing ruling was nearly filed as build work. The rulings and the surface are the design; there
-  # is no corpus to read (`spec_corpus.carrier: none` above).
   runs: at_filing
   sources: ["docs/divergences-and-rulings.md", "docs/divergences-and-rulings/*.md", "plugins/mjolnir/config/schema.md", "plugins/mjolnir/config/schema/*.md"]
   corpus: skip
 
 practices:
-  # § 59 stated with a record and no source. How this toolkit's own scripts and surface are
-  # written is held by its gates rather than stated in a conventions document, so there is
-  # nothing to list; a design correction the person gives is kept from the first one on. The
-  # lookup is left at its default. ⚠️ The record sits outside `documents.files` above on purpose:
-  # that graph is hand-written, and a file the carrier creates would be a governed document with
-  # no row.
   sources: []
   record: .claude/practices.md
   lookup: web
@@ -5354,20 +4633,12 @@ product_documents:
     - "docs/working-on-the-toolkit.md"
 
 qa_batch:
-  # § 58's default, and a measurement rather than a choice left unmade: what this repository
-  # ships is text and the scripts that hold it, so there is no running work for a person to try,
-  # and every landing is read by its one author at the merge ask.
   asked: never
 
 try_it:
-  # § 53's absent case, and a measurement rather than a default: `deploy: []` above, so there is
-  # no target to stand a change up on, and `done:` carries no `human_verification` for one to serve.
   target: none
 
 type_check:
-  # § 54. Every command this configuration names is a Python script of this repository, held to
-  # tools/check_typing.py: mypy --strict plus every flag that forbids `Any`, over every tracked
-  # module. The command is the one the `Strict typing` run mirrors, so that run answers it.
   carrier: checker
   checkers:
     - language: python
@@ -5375,11 +4646,6 @@ type_check:
       paths: ["plugins/mjolnir/scripts", "plugins/mjolnir/skills", "tools"]
 
 verify:
-  # § 40's absent case, and it holds here for the first of that section's two shapes: `deploy: []`
-  # above, so nothing this repository ships reaches an environment through the procedure and there
-  # is no commit being served for a reading to be taken against. ⛔ Not a statement about whether
-  # the work is judged — it is reviewed on the host, and an adopting project's own acceptance pass
-  # is exactly what the role this facet configures is for.
   carrier: none
   absent_reason: >-
     Nothing here is deployed: the plugin is installed from the tree at its default branch, so no
@@ -5391,14 +4657,8 @@ verify:
     above carry and would be answered by the same reading.
 
 open_questions:
-  # § 5 at its default. Requests here come from the person running the session, who answers a
-  # question in the same sitting, so nothing waits days for an answer.
   mode: ask
 
-# § 46 at its defaults, written out so a reader sees each was considered: no criteria are written
-# before the work, one critic reads it at each point a role dispatches one, the goal is the item's condition and
-# may spend three returns, every leg enters the next in the session holding the item, and every
-# merge is asked.
 contract:
   scope: none
 critics: 1
@@ -5416,15 +4676,6 @@ orchestration:
 merge:
   mode: ask
 
-# § 57: items and specifications are composed on the `opus` model family at `high` (the filing
-# role drafts in an agent dispatched at that level wherever the session falls short, asking first
-# where the dispatch names a family above the session's). Each shipped agent's level is stated
-# here as a value, as setup writes one out, and these entries take precedence over § 57's rows:
-# the critic, the planner and the test writer on `opus`, at `medium`, `high` and `high`. The
-# researcher and the web reader are lowered to `sonnet` at `medium`: they read and return sourced
-# findings for the questions their brief names, and what they find reaches a design only through
-# the role that dispatched them, which writes the practice note and the plan at its own level.
-# Every other role runs at the session's own level.
 levels:
   composing:
     model: opus
