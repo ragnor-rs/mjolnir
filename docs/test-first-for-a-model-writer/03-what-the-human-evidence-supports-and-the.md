@@ -16,6 +16,6 @@ the human literature does not carry either.
 The part that genuinely cannot transfer is Beck's mechanism. The design benefit is asserted to come
 from the writer's experience of needing the interface before it exists: wanting to call something
 that is not there is what exposes a bad shape. For a model writer that experience is not available
-to be had, and the two measurements that would stand in for it — a design or coupling outcome
-measured against test-first ordering — have not been taken. What *has* been measured for a model
-writer is correctness and fault detection.
+to be had, and no located source takes the two measurements that would stand in for it: a design
+outcome, or a coupling outcome, set against test-first ordering. What the sources do measure for a
+model writer is correctness and fault detection.

@@ -19,16 +19,16 @@ window degrades before it fills carries no number either. A budget is a judgemen
 hardcoded in a check is the copy
 [the next section](04-the-check-must-not-become-one-more-copy-of.md#the-check-must-not-become-one-more-copy-of-the-principles) rules out.
 
-A threshold on the **window** is a key since #788, because a hook can read it as it fills: every
-transcript record carries its request's usage, and the number lives in a project's configuration
-([`schema § 11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)).
+A threshold on the **window** is a key, because a hook can read it as it fills: every transcript
+record carries its request's usage, and the number lives in a project's configuration ([`schema §
+11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)).
 A budget on **files** is not that threshold. Every size is readable from the tree, and the number
 lives once, in a project's configuration rather than in the check, so the documents facet holds it
-where a project states one
-([`schema § 38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)).
-The printing alone did not stop the growth it was meant to show, which
-[`configuration-surface.md`](../configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)
-measures.
+where a project states one ([`schema §
+38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)).
+Printing alone does not stop the growth it shows; what the window's own threshold is read against is
+in
+[`configuration-surface.md`](../configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against).
 
 A third report of the same kind is printed by the documents run rather than by this gate: every
 run of words two governed documents carry verbatim, at a length the configuration states

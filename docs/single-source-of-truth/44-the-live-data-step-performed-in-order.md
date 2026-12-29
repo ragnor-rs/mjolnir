@@ -1,4 +1,4 @@
-## The live data step performed in order, and the reading the carrier gave up on
+## The live data step performed in order, and the output it reads no verdict from
 
 `plugins/mjolnir/scripts/live_data.py --self-test` holds
 [schema § 35](../../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)
@@ -46,8 +46,8 @@ never writes. The record-prepared-for-another-target arm uses the pair of names 
 tell apart — `a target` and `a-target` — since two plainly different targets already miss each other
 by file name; that pair is why the carrier writes the name itself into the record.
 
-No store exists in this tree and no arm of this suite reaches one: a step performed against a
-project that states one is the first exercise of that half.
+No store exists in this tree and no arm of this suite reaches one, so no run here shows a step
+performed against a real store.
 
 **What the reader's companion refusal does not reach.** The load-time refusal of a command that
 carries its own answer is lexical, so it sees a here-string and a pipe whose left-hand side is a

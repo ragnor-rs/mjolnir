@@ -31,17 +31,17 @@ the exemptions untestable in a change removing overruns.
   hard-wrapped body is distinguishable from a short one by heuristic alone — line breaks falling
   mid-sentence — which reddens on a deliberate break, a pasted quotation and a list. The rendered
   half is a convention, held by the writer.
-- **Anything that is not markdown.** This repository's Python carries tens of lines past the width,
-  the longest half as long again. A programming language's line width is that language's business,
-  and the comments inside a configuration example are annotation on a line of data.
+- **Anything that is not markdown.** This repository's Python carries lines past the width. A
+  programming language's line width is that language's business, and the comments inside a
+  configuration example are annotation on a line of data.
 - **Whether a wrapped paragraph is wrapped *well*.** A line of twenty columns beside one of
   ninety-nine passes, because the rule is a ceiling and not a measure of raggedness — the
   *fidelity* limit.
 - **A line made long by several short unbreakable runs.** Every run is set aside before the
   measurement, so a line of four code spans and a few words passes at well over the width while
-  being breakable between them — a planted 144-column line of that shape is not reported. The
-  stricter reading, *one* run, reddens the ordinary citation line this repository carries by the
-  dozen. Nothing in the tree is exempt by this route.
+  being breakable between them, and is not reported. The stricter reading, *one* run, reddens the
+  ordinary citation line this repository carries by the dozen. Nothing in the tree is exempt by this
+  route.
 - **A document outside the repository.** A project's ordering document (§ 40) and the per-item
   working papers (§ 11) live outside every tree, where `git ls-files` cannot reach them and no
   width is stated for them.

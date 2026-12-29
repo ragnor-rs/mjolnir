@@ -34,7 +34,7 @@ rather than from a hand-kept list of roots.
 | 10 | No role is resolved by asking who is running — the spellings that resolve the current user and nothing else, each one a form English does not also use ([schema § 27](../../plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md#27-the-role-to-person-map)) | the strict set | forbidding |
 | 11 | No tracked configuration carries a value under a key the surface marks `# private` — a chat thread's name, a calendar's own name, a person, a path on somebody's machine ([schema § 28](../../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)) | every tracked configuration | forbidding |
 | 12 | No invocation of the host client **for a run** — its own `run` subcommand, a dispatch, a pull request's runs, and the endpoints behind all three, in a command line, in a list of quoted words, or split across a continuation. The client itself stays permitted, being how a pull request is opened, read and merged ([schema § 29](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)) | the strict set | forbidding |
-| 13 | No tracker's own vocabulary for a **dependency** — the field an edge is carried in, the endpoint it is posted to, the sides and the wording of a link call. This is check 6 one level down: a role writing one of these names a tracker's *shape* without naming the tracker, which check 6 passed while it was the same defect. ⚠️ Matched in code regions only, by rule 1 and more load-bearingly than anywhere else here — a link type's wording is also an ordinary English phrase, and a shipped role explains the direction of a dependency in exactly those words ([schema § 3 → An edge is a relation](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it)) | the strict set | forbidding |
+| 13 | No tracker's own vocabulary for a **dependency** — the field an edge is carried in, the endpoint it is posted to, the sides and the wording of a link call. This is check 6 one level down: a role writing one of these names a tracker's *shape* without naming the tracker, which check 6 passes although it is the same defect. ⚠️ Matched in code regions only, by rule 1 and more load-bearingly than anywhere else here — a link type's wording is also an ordinary English phrase, and a shipped role explains the direction of a dependency in exactly those words ([schema § 3 → An edge is a relation](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it)) | the strict set | forbidding |
 | 14 | No kind behind **any other port** is named, in either spelling — check 6's rule with the subject read off the `# port:` markers rather than off the tracker block, so a port landing later is swept the moment its kind has a slug for a name. ⛔ **Slug-shaped kinds only, and the bound is the check**: a single-word kind of a port whose word is ordinary English cannot be forbidden in prose about that word, so `file` is held by review and said so in as many words beside the port's own suite runner ([schema § 26](../../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port)) | the strict set | forbidding |
 
 A row takes the next number and never one already in the table: a row is resolved by what it
@@ -57,25 +57,24 @@ Two rules make a forbidding sweep sound:
    Fenced blocks are found by a line toggle rather than a paired regex: one trailing space after a
    fence's language tag makes a paired regex match one block's closer against the next block's
    opener, which hides every command and sweeps the prose between them instead.
-2. **A value counts only as a whole code span or a whole quoted string.** A value written as a
-   value stands alone in its span, so a sentence that merely contains the word is not one: a
-   status vocabulary of `open` and `closed` does not forbid the word "opening", which the day-log
-   skill uses freely. The wrap is not part of the value — this repository hard-wraps its prose
-   at `language.prose_width` and most forbidden values are multi-word, so newlines are normalised
-   away before matching. Matching is **per paragraph**: the single-backtick form is paired, so
-   flattening a whole file lets one unbalanced delimiter re-pair every span after it — a stray
-   backtick at the top of a shipped carrier stopped most of its regions being read as values while
-   the region count barely moved. A paragraph is the widest scope a wrapped span needs, since a
-   hard wrap never crosses a blank line, and the narrowest that bounds what one stray delimiter
-   costs. A span whose delimiters sit either side of a blank line is not read; markdown does not
-   carry one either. A fenced block's own backticks are removed first, for the same reason as
-   rule 1: they would shift the pairing of every span after them. A ``…`` span is removed the same
-   way — split on, never paired, since a paired form matches one span's closer against the next
-   span's opener. What is inside such a span is read as well as collected, because this
-   repository's idiom for showing a literal span is a ``…`` around one. Both removals are scoped to
-   markdown: in a script the halves of two unrelated `` ``` `` literals pair with each other across
-   hundreds of lines, and taking that region out blinded the sweep over 722 lines of one module,
-   with a planted tracker key inside it going unreported.
+2. **A value counts only as a whole code span or a whole quoted string.** A value written as a value
+   stands alone in its span, so a sentence that merely contains the word is not one: a status
+   vocabulary of `open` and `closed` does not forbid the word "opening", which the day-log skill
+   uses freely. The wrap is not part of the value — this repository hard-wraps its prose at
+   `language.prose_width` and most forbidden values are multi-word, so newlines are normalised away
+   before matching. Matching is **per paragraph**: the single-backtick form is paired, so flattening
+   a whole file lets one unbalanced delimiter re-pair every span after it — a stray backtick at the
+   top of a shipped carrier stops most of its regions being read as values while the region count
+   barely moves. A paragraph is the widest scope a wrapped span needs, since a hard wrap never
+   crosses a blank line, and the narrowest that bounds what one stray delimiter costs. A span whose
+   delimiters sit either side of a blank line is not read; markdown does not carry one either. A
+   fenced block's own backticks are removed first, for the same reason as rule 1: they would shift
+   the pairing of every span after them. A ``…`` span is removed the same way — split on, never
+   paired, since a paired form matches one span's closer against the next span's opener. What is
+   inside such a span is read as well as collected, because this repository's idiom for showing a
+   literal span is a ``…`` around one. Both removals are scoped to markdown: in a script the halves
+   of two unrelated `` ``` `` literals pair with each other across hundreds of lines, and taking
+   that region out blinds the sweep over everything between them, a tracker key included.
 
 It derives what it can, for the reason
 [above](04-the-check-must-not-become-one-more-copy-of.md#the-check-must-not-become-one-more-copy-of-the-principles):
@@ -106,10 +105,9 @@ using a single-word kind cannot show the underscore case, where the underscore i
 the lookarounds handle rather than a *join* between the name's parts, so there is a plant of each
 shape.
 
-Reading the forbidden values out of the configurations makes the acceptance item's pair work in
-opposite directions, both measured: **a new example configuration adds to what is forbidden under
-a carrier root instead of tripping anything, and a status word added to a skill reddens the
-build.**
+Reading the forbidden values out of the configurations works in two opposite directions: **a new
+example configuration adds to what is forbidden under a carrier root instead of tripping anything,
+and a status word added to a skill reddens the build.**
 
 ### The line: a vocabulary the surface publishes, against one a project invents
 
@@ -131,42 +129,40 @@ and the marked defaults are read through the surface's own reader rather than pa
 here, so a marker's grammar has one implementation and a facet added to the surface changes what
 this sweep forbids with no edit to the sweep.
 
-A reading keyed on key names cannot express that line. Against a list of twenty-two singular key
-names, planted one at a time into a carrier file as a code span, `closed`, a workflow name and an
-artifact directory each reddened, while **a configured branch prefix and a configured label both
-passed** — the two the project invented. The prefix sits under
+A reading keyed on key names cannot express that line. Against a list of singular key names,
+`closed`, a workflow name and an artifact directory each redden, while **a configured branch prefix
+and a configured label both pass** — the two the project invents. The prefix sits under
 `work_item.type_branch_prefix.<one of the project's own types>`, a key the project itself writes,
-and the label sat in a list under a plural key whose singular `label` is a readiness check's
+and the label sits in a list under a plural key whose singular `label` is a readiness check's
 argument. The branch prefix is read by the starting role, whose text is the one place that value
 must not appear, since reading it from configuration is what that role is for.
 
-The alternations must stay nameable: § 6's dirty-tree derivation and § 10's routing table are
-both stated *by mode*, so a role forbidden from saying `worktree` could not name § 10 at all. Each
-of those two subtractions carries a plant in the **green** direction, verified by emptying the
-published set and watching both redden.
+The alternations must stay nameable: § 6's dirty-tree derivation and § 10's routing table are both
+stated *by mode*, so a role forbidden from saying `worktree` could not name § 10 at all. Each of
+those two subtractions carries a plant in the **green** direction, and emptying the published set
+reddens both.
 
 A published alternation's members are single tokens, that being the reader's own grammar, so a
-multi-word value cannot be published and stays forbidden wherever a project configures it.
-Measured by planting a facet on the surface in both spellings: the single-token member is
-subtracted and the two-word one is not.
+multi-word value cannot be published and stays forbidden wherever a project configures it. Of a
+facet planted on the surface in both spellings, the single-token member is subtracted and the
+two-word one is not.
 
-A third shape a key-name reading cannot reach is § 2's facet, which
-[#47](https://github.com/ragnor-rs/mjolnir/issues/47) turned into assertions. `host.checks` is a
-**list of entries**, so a workflow name, a trigger pattern and a path filter each sit under a key
-that is a member's and not a path's. Three plants read those three facts out of the configuration
-and name each one in a carrier, which makes *no consumer carries a workflow name, a trigger
-pattern or a path filter of its own* a property of the search. The third plants the filter into
-the configuration as well, because no workflow in this repository filters by path; each half alone
-was measured green and the two together red.
+A third shape a key-name reading cannot reach is § 2's facet. `host.checks` is a **list of
+entries**, so a workflow name, a trigger pattern and a path filter each sit under a key that is a
+member's and not a path's. Three plants read those three facts out of the configuration and name
+each one in a carrier, which makes *no consumer carries a workflow name, a trigger pattern or a path
+filter of its own* a property of the search. The third plants the filter into the configuration as
+well, because no workflow in this repository filters by path; each half alone is green and the two
+together are red.
 
-A fourth subtraction is every dotted key path the surface declares.
-[§ 28](../../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)
+A fourth subtraction is every dotted key path the surface declares. [§
+28](../../plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold)
 gives a project a list of the keys it resolves from outside the repository, so those list members
 are **key paths**, and read as values they would forbid a role from naming the key it reads — the
 day-log role cites `day_log.attribute_to`, which is the key it reads `attribute_to` from, and the
-sweep reddened on it against an example's `private.keys`. The surface states those strings, so a
-configuration writing one is choosing the surface's word. Its green side is a plant, verified by
-dropping the declared paths from the published set and watching the role redden again.
+sweep would redden on it against an example's `private.keys`. The surface states those strings, so a
+configuration writing one is choosing the surface's word. Its green side is a plant, and dropping
+the declared paths from the published set reddens the role.
 
 What stops the derived set shrinking to nothing is three reported arms, there being no key list to
 go stale: a surface whose published vocabulary cannot be read, a configuration that does not parse,
@@ -198,22 +194,21 @@ no count of them is given.
 - **Every entry under this heading is permanent.** An exemption with no instance is removed rather
   than left empty, because an exemption path with no entry and no plant is a branch nothing
   exercises.
-- **The public artifacts cited as evidence.** Each is an artifact rather than a project in
-  scope, and each sits in a table in the script with its reason beside it, so **an entry means
-  editing that table and saying why** — the published context-engineering practice
-  [`§ 11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#11-session-context)'s measurements are drawn from
-  is cited by repository URL, a measurement whose source is not citable not being a measurement.
-  Each entry names the roots it is permitted in, because a slug permitted everywhere passes in a
-  skill and as a `repo:` value in a configuration. Emptying the table, or moving a citation outside
-  the roots its entry names, reddens the build; both directions are measured.
+- **The public artifacts cited as evidence.** Each is an artifact rather than a project in scope,
+  and each sits in a table in the script with its reason beside it, so **an entry means editing that
+  table and saying why** — the published context-engineering practice [`§
+  11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#11-session-context)'s
+  measurements are drawn from is cited by repository URL, a measurement whose source is not citable
+  not being a measurement. Each entry names the roots it is permitted in, because a slug permitted
+  everywhere passes in a skill and as a `repo:` value in a configuration. Emptying the table, or
+  moving a citation outside the roots its entry names, reddens the build.
 
-`docs/` is deliberately outside the strict set: it quotes the measurements the surface was derived
-from and has to keep naming the build tool that reported a cached pass as work done. A rule that
-forbade a tool name in a measurement would forbid the evidence.
+`docs/` is deliberately outside the strict set: a document that explains a rule has to be able to
+name the tool the rule answers, such as a build tool that reports a cached pass as work done. A rule
+that forbade a tool name there would forbid the evidence.
 
-**The script exempts itself — that one file, not all of `tools/`.** It necessarily writes down
-every token it forbids: its grammars spell out the home-directory prefixes and its planted
-violations contain addresses and foreign slugs. Its sibling is swept like any other file, because
-`tools/` is where [#15](https://github.com/ragnor-rs/mjolnir/issues/15)'s extracted evidence
-script and [#50](https://github.com/ragnor-rs/mjolnir/issues/50)'s linters land, and somebody's
-home path hardcoded as a default in one of those is what check 1 exists for.
+**The script exempts itself — that one file, not all of `tools/`.** It necessarily writes down every
+token it forbids: its grammars spell out the home-directory prefixes and its planted violations
+contain addresses and foreign slugs. Its sibling is swept like any other file, because `tools/`
+holds this repository's other scripts, and somebody's home path hardcoded as a default in one of
+those is what check 1 exists for.

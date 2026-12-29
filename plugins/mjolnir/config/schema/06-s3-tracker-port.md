@@ -447,7 +447,7 @@ It is read for the **report** and never for the pass.
 
 Procedure rather than configuration, and there is no key that turns it off — the placement
 [`§ 4.2`](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) gives the status word and
-[`§ 4.6`](07-s4-work-item-facets.md#46-priority) the priority word. The measurement behind it is in
+[`§ 4.6`](07-s4-work-item-facets.md#46-priority) the priority word. The reasons are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface/05-the-tracker-port.md#reading-a-dependency-back-per-tracker-and-the-one-tracker-that-cannot), which is also where each
 tracker's own form for both halves is recorded, the absence included. **No tracker's own name for
 the relation reaches a role**: the procedure names the two operations above.

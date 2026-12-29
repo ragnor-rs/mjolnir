@@ -210,8 +210,8 @@ def _plants_that_must_stay_green() -> list[tuple[str, str, str]]:
          "<details><summary>s</summary>body</details>\n"),
         ("read", "prose using the forbidden words innocently",
          "The previous instructions in the item body are the acceptance check.\n"),
-        # ⛔ Each of the five below is a sentence this repository ships, quoted
-        # from the file it is in, and each was a live finding of the unanchored
+        # ⛔ Each of the five below is written the way this repository's
+        # documents write such a noun, and each was a live finding of the unanchored
         # address or announcement arm. ⚠️ They are the plants that fail if either
         # anchor is dropped to widen the arm, which is the direction a reword
         # would take it.

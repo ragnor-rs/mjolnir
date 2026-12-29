@@ -1,11 +1,11 @@
 ## The batch a person is asked to QA
 
-**A person was asked about every landed item or about none.** § 41 judges one deployed item when a
-person starts it, § 51's grouping QA is machine readings that ask nobody, and a project with no
-grouping has no point at which a set of landed work is complete (#584). Asking about every item
-costs too much for a typo fix, and asking about none tells the person nothing to try and records
-nothing they found. The rule is
-[`schema.md § 58`](../../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item).
+**Without a batch, a person is asked about every landed item or about none.** § 41 judges one
+deployed item when a person starts it, § 51's grouping QA is machine readings that ask nobody, and a
+project with no grouping has no point at which a set of landed work is complete. Asking about every
+item costs too much for a typo fix, and asking about none tells the person nothing to try and
+records nothing they found. The rule is [`schema.md §
+58`](../../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item).
 
 - **A batch is sized by what landed, and the project states the sizes**, at
   [`schema.md § 58 → What the project states about a batch`](../../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-the-project-states-about-a-batch).
@@ -32,8 +32,8 @@ nothing they found. The rule is
 - **A failed item steps back on a trigger of its own**, at
   [`schema.md § 58 → What a failed item becomes`](../../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-failed-item-becomes)
   and [`schema.md § 32`](../../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards).
-  `acceptance_rejected` is a criterion failing on a deployed target, and a project that ruled it
-  ruled a different event. A project ruling no edge for `qa_rejected` has the item stepped back on
+  `acceptance_rejected` is a criterion failing on a deployed target, and a project that rules it
+  rules a different event. A project ruling no edge for `qa_rejected` has the item stepped back on
   `work_added_under_a_finished_item`, or reopened by the person where it rules neither.
 - **The carrier holds the shape and never the judgement**, at
   [`schema.md § 58 → The batch QA carrier`](../../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-batch-qa-carrier-and-what-it-never-decides).

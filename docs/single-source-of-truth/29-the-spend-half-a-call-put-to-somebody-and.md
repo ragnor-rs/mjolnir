@@ -1,15 +1,15 @@
 ## The spend half: a call put to somebody, and the one price stated beforehand
 
 `plugins/mjolnir/scripts/spend.py --self-test` runs in the `Spend guard` workflow, with no
-credential and no network. The rules are
-[schema § 19](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without),
-[schema § 19 → What an approval is per](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs),
-and
-[schema § 19 → The command position](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)
-— the last being the hundred lines of lesson, about where a command *is* in a call, that the header
-of the guard this one is extracted from carries. **It is extracted, not written from the idea**,
-since a rewrite from the idea reproduces the defect, so the suite's two halves are the shapes that
-must be refused and the shapes that must not, planted beside each other.
+credential and no network. The rules are [schema §
+19](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without),
+[schema § 19 → What an approval is
+per](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs),
+and [schema § 19 → The command
+position](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)
+— the last being about where a command *is* in a call. **A parse rewritten from the idea alone
+gets those positions wrong**, so the suite's two halves are the shapes that must be refused and the
+shapes that must not, planted beside each other.
 
 | arm | what it reads | kind | what it does |
 |---|---|---|---|

@@ -1,41 +1,39 @@
 ## The day log's destination port
 
-The destination began as one key: a directory, in the section that measures a day. That is the
-shape [`schema.md § 26`](../../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port)
-replaced; what follows is the argument for the replacement.
+A destination stated as one key, a directory in the section that measures a day, is the shape
+[`schema.md § 26`](../../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#26-the-day-logs-destination-port)
+refuses in favour of a port; what follows is the argument for the port.
 
 A file is an ordinary place for a day log, and a directory addresses a file store completely. None
 of the reasons below is about files being insufficient.
 
 - **The store is read back, and not only written.** § 9's own cross-day validation already reads
-  every recorded day, and against a directory of per-day text files that is a filename convention
-  the surface never stated. A second reader — the role that takes a period's line items out of the
-  same store — is proposed and not built
-  ([`divergences-and-rulings.md`](../divergences-and-rulings.md)'s still-open list); the shape has to
-  admit it. An operation with a stated absent case is what answers this everywhere else here.
-- **The grain of the two values differs by consumer.** Hours aggregate across days and a
-  description does not, so the store has to be readable for hours over a range without the
-  descriptions being what is read — which a store addressed as *a directory of entries* cannot
-  express and an operation can.
+  every recorded day, and against a directory of per-day text files that is a filename convention no
+  surface states. A second reader, the billing role, takes a period's hours out of the same store.
+  An operation with a stated absent case is what answers this everywhere else here.
+- **The grain of the two values differs by consumer.** Hours aggregate across days and a description
+  does not, so the store has to be readable for hours over a range without the descriptions being
+  what is read — which a store addressed as *a directory of entries* cannot express and an operation
+  can.
 - **A store that is not a file has no directory.** A spreadsheet, a document or a worklog is
   addressed by an identifier and a tab, and the artifact store's own `dir`
   ([`schema.md § 11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe))
   cannot carry one either.
-- **The day-log role's own rules were written in one carrier's vocabulary.** *A redo deletes the
-  file and writes a new one* is how a file is rebuilt whole; a spreadsheet row is replaced, and a
-  store with no delete would be patched in place — the thing the rule exists to forbid. The rule
-  was right and its statement was not portable, which makes this a port rather than a second key,
-  and the same reading reaches every other place that skill said *the file* where it meant *the
-  entry*.
+- **A rule written in one carrier's vocabulary is not portable.** *A redo deletes the file and
+  writes a new one* is how a file is rebuilt whole; a spreadsheet row is replaced, and a store with
+  no delete would be patched in place — the thing the rule exists to forbid. The rule is right and
+  that statement of it holds for files alone, which makes this a port rather than a second key, and
+  the same reading reaches every place the day-log skill would say *the file* and mean *the entry*.
 
-### The section a port's operation list is read from had to become a parameter
+### The section a port's operation list is read from is a parameter
 
 The contract finds an operation list by its table's column headers and refuses a second one:
 appending a second table with those headers to the surface and asking for the list comes back
 refused, the operation list stated more than once and the tables free to disagree. That refusal is
-correct, and it made a second port impossible while the section the contract read was a constant —
+correct, and it would make a second port impossible if the section the contract reads were a
+constant —
 [`schema.md § 26 → Which section`](../../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#which-section-a-ports-operation-list-is-read-from)
-is the shape that resolved it, chosen over a sibling module.
+is the shape that answers it, rather than a sibling module.
 
 A second copy of the contract per port would be a second place a fallback could be defaulted — the
 defect the contract's own docstring refuses — so what is parameterised is the lookup, and a port is
@@ -50,9 +48,9 @@ its section's table then belongs to no port, which is refused as an operation li
 The reader's inventory comparison catches it only where the surface is left declaring no port at
 all; with another port still declared the inventory is non-empty and that comparison is silent.
 
-### Where the directory went, and why it is still not required
+### Where the directory is stated, and why it is not required
 
-The directory key moved under the kind it was always addressing —
+The directory key sits under the kind it addresses —
 [`schema.md § 26 → What each kind`](../../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#what-each-kind-of-destination-block-carries).
 It is deliberately unmarked, as § 3 leaves the three state-mapping keys in its per-kind blocks:
 whether a project needs a destination at all is the carrier axis's question, so an absent directory
@@ -72,10 +70,10 @@ refuse a project that maps no day-log carrier, the one project certain not to ne
 
 One entry per day per project, which the skills root already decides —
 [`schema.md § 26 → One entry per day`](../../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#one-entry-per-day-and-the-day-belongs-to-one-project).
-One entry per day across projects, with the project named inside the entry, loses to a rule the day
-log already carries: the entry is the two values and nothing else, which a project name inside it
-would be the first thing to break. A shared timesheet, the first store two projects would write to,
-is answered by the store partitioning, not by the entry growing a third value.
+One entry per day across projects, with the project named inside the entry, loses to a rule of the
+day log's own: the entry is the two values and nothing else, which a project name inside it would be
+the first thing to break. A shared timesheet, the first store two projects would write to, is
+answered by the store partitioning, not by the entry growing a third value.
 
 A destination block carries an address and never a credential, so this surface declares no key for
 one —
@@ -83,14 +81,14 @@ one —
 That bounds what may be written in the block, not which kinds may exist: the credential is named in
 `environment.inherits` and carried by the shell, exactly as a tracker kind behind a service does it.
 
-### The spreadsheet kind, and the three things it had to settle that a directory never did
+### The spreadsheet kind, and the three things it settles that a directory does not
 
-The kind was stated for the reading half of this port —
+The kind exists for the reading half of this port —
 [`schema.md § 26 → The destination's operations`](../../plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md#the-destinations-operations-and-what-each-absence-does).
 A directory answers a period by being listed and parsed per entry; a spreadsheet already holds a
-column of figures against a column of days, which is what a period's consumer sums. The
-descriptions ride in a column of their own and are not a period's line items, which are stated at a
-grain the day log is deliberately below.
+column of figures against a column of days, which is what a period's consumer sums. The descriptions
+ride in a column of their own and are not a period's line items, which are stated at a grain the day
+log is deliberately below.
 
 **The sheet's shape is the project's.** A person who already keeps a timesheet has their own header
 words in their own order, so the kind configures a mapping from the surface's three roles to the

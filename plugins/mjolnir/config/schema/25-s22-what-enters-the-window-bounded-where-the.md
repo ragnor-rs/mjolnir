@@ -32,7 +32,7 @@ boundary is reached. It is not the window's threshold, which
 [§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills) states and reads:
 every reading below is of the **call** — a command's own arguments, a result's own length, a file's
 own modification time
-([the measurement](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)).
+([the reasons](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)).
 
 `unbounded: []` is the stated absence and means no command here produces output nothing bounds. A
 reader reports it as unavailable, and the guard is then installed and silent on that arm, as
@@ -111,7 +111,7 @@ one call.
 ⛔ The rewriting arm replaces the arguments and tells the session it did. A bound the session is not
 told about is a bounded result read as complete. The channel is the one that reaches the session's
 own next request, not the one that reaches a person
-([the measurement](../../../../docs/configuration-surface/20-bounding-the-window-at-the-call-and-what.md#what-a-hook-may-tell-the-session-rather-than-the-person)).
+([the reasons](../../../../docs/configuration-surface/20-bounding-the-window-at-the-call-and-what.md#what-a-hook-may-tell-the-session-rather-than-the-person)).
 
 A rewrite is made on a call that is one command and on no other. A compound call's arguments cannot
 be rewritten without re-rendering a parse of it, and a re-rendered call's quoting is this toolkit's,

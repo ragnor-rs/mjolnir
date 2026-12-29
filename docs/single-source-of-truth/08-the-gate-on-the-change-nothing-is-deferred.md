@@ -17,14 +17,13 @@ threads the host records a resolution for — and names each one it finds.
 | 3 | No unticked item in the body | the body | forbidding |
 | 4 | Every changed file was read, and no deferral marker is on a line this change adds | the diff's added lines | forbidding |
 | 5 | No line this change adds names work with no owner | the diff's added lines | forbidding |
+| 6 | No work found under the change is moved to another item | the body and the threads | forbidding |
 
-Check 1 is *forbidding*, not computed. The heading `Open items` and the answer `None.` are a
-grammar the gate publishes, so the check reddens on a reword — `Open questions` is not that
-heading and `Nothing outstanding.` is not that answer. That is sound because the gate itself fixes
-the grammar; nothing is compared against the text it came from. Making both strings
-configuration, in the repository's own language, is
-[#51](https://github.com/ragnor-rs/mjolnir/issues/51)'s, and this script is the implementation
-that item would call.
+Check 1 is *forbidding*, not computed. The heading `Open items` and the answer `None.` are a grammar
+the gate publishes, so the check reddens on a reword — `Open questions` is not that heading and
+`Nothing outstanding.` is not that answer. That is sound because the gate itself fixes the grammar;
+nothing is compared against the text it came from. Both strings are fixed in this script, and no
+configuration states them.
 
 The grammar check 1 enforces, in full, since the refusal names the items and not the shape:
 an ATX heading whose text is `Open items` at any level, appearing **once**; the section running to
@@ -32,20 +31,20 @@ the next heading of any level; and, inside it, nothing but the answer — `None.
 case, optionally as a list item or emphasised. Blank lines, horizontal rules and single-line HTML
 comments are not content. Anything else in that section is an open item and is named as one.
 
-Check 5 reads prose. It holds the same section's statement that the rule binds every artifact a
-role produces, a file the change adds a line to among them
-([§ *Nothing is deferred*](../../plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred)): a change
-whose `Open items` section read exactly `None.`, with no unresolved thread and no marker, can still
-ship a deferral as a clause in a document. The body, the threads and the markers are where a
-writer defers *knowingly*; prose is where it reads as diligence.
+Check 5 reads prose. It holds the same section's statement that the rule binds every artifact a role
+produces, a file the change adds a line to among them ([§ *Nothing is
+deferred*](../../plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred)): a change whose
+`Open items` section reads exactly `None.`, with no unresolved thread and no marker, can still ship
+a deferral as a clause in a document. The body, the threads and the markers are where a writer
+defers *knowingly*; prose is where it reads as diligence.
 
-Check 5 reads the unowned half, not the unfinished half: the commonest ways this repository states
-a limit honestly appear across nine lines of tracked text, so sweeping those hands a change back
-for the candid form of a sentence. What reddens is a line that names no owner for a cure. The forms
-themselves are not written down here: the run prints what it found, and this arm would redden on
-its own list. The remedy for a hit is usually **deletion** rather than filing: a cure nobody
-measured is not a measured gap. The whole-change fixture carries three honest limit lines taken
-from lines this repository ships, and widening the arm to the unfinished half reddens it.
+Check 5 reads the unowned half, not the unfinished half: the commonest ways of naming what is
+unfinished are also how this repository states a limit honestly, so sweeping those hands a change
+back for the candid form of a sentence. What reddens is a line that names no owner for a cure. The
+forms themselves are not written down here: the run prints what it found, and this arm would redden
+on its own list. The remedy for a hit is usually **deletion** rather than filing: a cure nobody
+established is not an established gap. The whole-change fixture carries three honest limit lines
+taken from lines this repository ships, and widening the arm to the unfinished half reddens it.
 
 Check 2 follows the cursor rather than reading a first page, because a review that ran long is the
 change this gate is for. Check 1 reddens a body that lists what it knows is unfinished under a
@@ -61,10 +60,8 @@ needs it rather than left in the git config.
 
 On a push the run takes the planted cases alone and says so, there being no pull request to read.
 
-Check 2 is **prospective**. `reviewThreads.totalCount` was zero on every pull request this
-repository had before the gate, every earlier review finding being an issue comment, which the
-query does not return. A finding now goes in a thread; the scope is not evidence that earlier
-threads existed.
+Check 2 reads threads alone. A review finding left as an issue comment is not in what its query
+returns, so a finding goes in a thread.
 
 Where the host supplies no patch for a file — a binary, a diff over its per-file size limit — that
 file is reported unread, per

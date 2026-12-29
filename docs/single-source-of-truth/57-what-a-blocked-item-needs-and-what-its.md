@@ -23,4 +23,4 @@ so those two are what hold it.
 - **That an exclusion worded another way, or in another language, is found.**
 - **That the request file holds what the person sent.** The role writes it.
 - **That a live session follows the steps.** The roles' text is held to name each command, and no
-  run was read.
+  run is read.

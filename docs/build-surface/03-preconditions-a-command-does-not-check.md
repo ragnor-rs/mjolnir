@@ -1,9 +1,9 @@
 ## Preconditions a command does not check itself
 
-Eight classes. The key already exists for one tier —
-[`schema § 16`](../../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
-declares `requires:` and states its form once — and
-[`schema § 17`](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)
+Eight classes. The key exists for one tier — [`schema §
+16`](../../plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
+declares `requires:` and states its form once — and [`schema §
+17`](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)
 reads the same field for a local verdict, where a precondition is one a consumer evaluates. So what
 each class **is** decides whether that description holds:
 

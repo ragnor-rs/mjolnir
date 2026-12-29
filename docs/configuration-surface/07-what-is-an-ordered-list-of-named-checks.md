@@ -1,8 +1,8 @@
 ## What is an ordered list of named checks rather than procedure
 
-No count is given, for the reason [`schema.md § The
-loop`](../../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) gives for the axes: a number in this heading
-would have gone wrong when what counts as done was added, while the gate stayed green.
+No count is given, for the reason
+[`schema.md § The loop`](../../plugins/mjolnir/config/schema/03-the-loop.md#the-loop) gives for the
+axes: a number in this heading goes wrong when a list is added, while the gate stays green.
 
 ### The readiness gate
 

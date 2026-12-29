@@ -13,12 +13,12 @@ preferring the longer or the newer form.
 | 6 | May the bookkeeping role write to the tracker? | A full sweep including a terminal state — against — **only** the in-flight state — against — **no writes at all**: read, compare, report |
 | 7 | A dirty tree at start | **Abort** — against — **report and continue**, because the branch goes in a fresh worktree so nothing here is touched |
 
-Two structural observations shaped the rulings:
+Three structural observations stand behind the rulings:
 
 - **(1) and (2) interact.** Position A on both is coherent and so is position B on both, but A on
   staging with B on the message mechanism loses the multi-paragraph message entirely.
 - **(4) and (5) are the same disagreement twice** — whether the log measures delivery or time
   spent. Deciding that once settles both. (5) matters additionally because a checker that
   *enforces* the grid fails files written under the other answer outright.
-- **(6) was never really a contradiction.** It is the status-writer model, correctly configured
-  in different ways. It belongs in configuration, and that is where it went.
+- **(6) is not really a contradiction.** It is the status-writer model, correctly configured
+  in different ways, so it belongs in configuration.

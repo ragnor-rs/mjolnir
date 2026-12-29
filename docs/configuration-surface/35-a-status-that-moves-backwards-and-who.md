@@ -14,9 +14,9 @@ The answer is a function of *what happened*, not of where the item sits, so the 
 trigger and carries its own writer —
 [`schema.md § 32`](../../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards).
 
-The first case also settles the writer, which § 4.2 had nowhere to say: the status's forward writer
-is the deploy, and the person sending it back is the one who ordered the work. So a reverse edge's
-writer is not the target status's — two writers on one transition pair.
+The first case also settles the writer, which § 4.2 does not say: the status's forward writer is the
+deploy, and the person sending it back is the one who ordered the work. So a reverse edge's writer
+is not the target status's — two writers on one transition pair.
 
 The third case makes it a facet. A release gate can read every item *below* the deployed status and
 fail the release where one owns a commit on the integration branch. An item that stepped back is
@@ -39,10 +39,11 @@ Two near-miss criteria each drop a case:
 A facet that lets a project rule what is already happening to it cannot take *already ruled* as its
 admission test. What would add a missing trigger is a project whose work does it.
 
-One word is in the set on a different ground, and it is the only one: `claim_released`. The case is
-created by the procedure itself, which advances an item to `in_flight` when its claim is taken, so a
-claim released with its work unlanded leaves an item in a role nothing is working it under. That is
-the test
-[the section on what a deploy role has to do](36-what-a-deploy-role-has-to-do-and-what-its.md#what-the-reading-settles-about-the-trigger-that-was-left-out)
-states for the word it leaves out — an advance that runs first — met by the procedure's own
-advance, not by a project's.
+Two words are in the set on a different ground: the procedure itself creates their cases.
+`claim_released` is one, since the procedure advances an item to `in_flight` when its claim is
+taken, so a claim released with its work unlanded leaves an item in a role nothing is working it
+under. That is the test
+[the section on what a deploy role has to do](36-what-a-deploy-role-has-to-do-and-what-its.md#the-trigger-that-is-left-out-and-why)
+states for the word it leaves out — an advance that runs first — met by the procedure's own advance,
+not by a project's. `qa_rejected` is the other, since the procedure is what asks a person for a
+verdict on landed work.

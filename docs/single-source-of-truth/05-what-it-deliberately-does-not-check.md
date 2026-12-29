@@ -5,27 +5,26 @@ An unstated limit reads later as coverage, so every section of this document sta
 - **Fidelity.** Whether a document's paraphrase still matches the section it cites is the
   *quoting* kind. No check here attempts it; it stays a reviewer's job, which is why a document
   paraphrases as little as it can and cites instead.
-- **A document's audience and register, and a role value the document gives nothing to hold.**
-  Check 0 gives every document a *role* — explains, records or carries procedure — and a role bounds
-  what a document may **state**, never who it is written for or in what register. The front page's
-  own reader is stated in
-  [README § Who this page is written for](../../README.md#who-this-page-is-written-for), as a
-  convention of this repository, and held by nobody; nothing configures it, the README not being
-  one of the artifacts
-  [schema § 8](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)'s
-  map names. By
-  [schema § What the procedure models](../../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s
-  test this is the boundary, not a missing facet: no role reads a document's audience to decide
-  what to do next. What a file's prose **is** held to is
-  [§ The file-prose floor, retired](18-the-file-prose-floor-retired.md#the-file-prose-floor-retired), and a floor is not a register.
-  Measured on `docs/working-on-the-toolkit.md`: setting its role to `procedure` leaves every check
-  green, because the checks that discriminate on a role read a binding statement or a citation of
-  the surface and that document carries neither. The entry itself is held by check 0 either way.
-- **Issue state.** Check 3 resolves the *form* of a work-item cell, not whether that issue is
-  still open. Reading the tracker needs a token scope, and per
-  [#50](https://github.com/ragnor-rs/mjolnir/issues/50) this workflow is granted none: its
+- **A document's audience and register, and a role value the document gives nothing to hold.** Check
+  0 gives every document a *role* — explains, records or carries procedure — and a role bounds what
+  a document may **state**, never who it is written for or in what register. The front page's own
+  reader is stated in [README § Who this page is written
+  for](../../README.md#who-this-page-is-written-for), as a convention of this repository, and held
+  by nobody; nothing configures it, the README not being one of the artifacts [schema §
+  8](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)'s
+  map names. By [schema § What the procedure
+  models](../../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s
+  test this is the boundary, not a missing facet: no role reads a document's audience to decide what
+  to do next. What a file's prose **is** held to is [§ No check reads a file's prose for its
+  style](18-no-check-reads-a-files-prose-for-its.md#no-check-reads-a-files-prose-for-its-style), and a style
+  is not a register. Setting the role of `docs/working-on-the-toolkit.md` to `procedure` leaves
+  every check green, because the checks that discriminate on a role read a binding statement or a
+  citation of the surface and that document carries neither. The entry itself is held by check 0
+  either way.
+- **Issue state.** Check 3 resolves the *form* of a work-item cell, not whether that issue is still
+  open. Reading the tracker needs a token scope, and this workflow is granted none: its
   `permissions` are empty and the checkout is told to persist no credential. A ruling whose work
-  item landed without its outcome moving into the schema is caught by a reader, not by the gate.
+  item is closed while its outcome is not in the schema is caught by a reader, not by the gate.
 - **A binding marker that does not open a line.** Check 4 reads a statement as one that **opens** a
   line, optionally as a list item: mid-sentence the marker is prose *about* a rule. So a rule
   written mid-line in a document that may not state one passes. A marker-anywhere grammar reddens
@@ -55,9 +54,9 @@ An unstated limit reads later as coverage, so every section of this document sta
   this plugin ships being a skill there.
 - **The schema's own section numbers, and whether a `(44)` in prose names the ruling it means.**
   Check 12 holds the rulings table and no other numbered sequence: the surface's `## N.` headings
-  sit in the same position and were scoped out when the item was filed. The order of the rows is
-  not held, only the set, since a reference resolves by number rather than by position. A reference
-  to a ruling that exists but is the wrong one reads correctly to it — that half is a reader's.
+  sit in the same position and are out of its scope. The order of the rows is not held, only the
+  set, since a reference resolves by number rather than by position. A reference to a ruling that
+  exists but is the wrong one reads correctly to it — that half is a reader's.
 - **A heading inside a region the citation scan skips and the heading scan does not.** The two
   scans share one fence walker, so a fenced block is the same bytes to both, under either
   delimiter and at any delimiter length. What remains is the rest of what *shows* markdown —
@@ -68,8 +67,8 @@ An unstated limit reads later as coverage, so every section of this document sta
   drops live citations written as continuation lines of nested list items. A fenced example is
   the form to use in these documents; an indented one is read as a citation.
 - **Every script in the tree, this gate's own included.** The globs reach markdown, so a module's
-  comments are not held to citing the surface, measured in the footprint, or read for an outcome.
-  A carrier's own text is strict and the `scripts/` beside it is implementation, as in the names
+  comments are not held to citing the surface, counted in the footprint, or read for an outcome. A
+  carrier's own text is strict and the `scripts/` beside it is implementation, as in the names
   sweep. A rule a module's comment states is a rule no mechanism holds to one authority.
 - **Whatever is not committed.** Every check here reads the working tree, which is not what a
   commit takes: edits verified green and then left out of the commit give a verdict about a tree
@@ -89,10 +88,13 @@ An unstated limit reads later as coverage, so every section of this document sta
   the key set from one showing what *not* to write. A counter-example block would make every
   configuration refuse for lacking the key it warns about. There is no such block; the surface
   carries a marker convention for a fence's own reader, which is where a fix would go.
-- **Issues and pull requests.** Not from *this* workflow, for the reason under *Issue state*
-  ([#50](https://github.com/ragnor-rs/mjolnir/issues/50)); [the gate on the change](08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred) reads that
-  store with a scope of its own. Why the documentation names no other project is
-  [#19](https://github.com/ragnor-rs/mjolnir/issues/19)'s, and why it describes none is [ruling
+- **Issues and pull requests.** Not from *this* workflow, for the reason under *Issue state*; [the
+  gate on the
+  change](08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred)
+  reads that store with a scope of its own. Why the documentation names no other project is in [the
+  names
+  sweep](06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project),
+  and why it describes none is [ruling
   104](../divergences-and-rulings/10-4-the-rulings-part-7.md#104-a-fault-of-mjolnirs-met-in-another-project)'s.
 - **Configurations outside the globs.** A configuration added where `CONFIG_GLOBS` does not look
   is skipped. The guard asserts only that each glob matched something, which catches a moved
