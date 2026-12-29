@@ -167,6 +167,28 @@ anything is said about it.
   An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
   change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
   as the design of another tree.
+- **A listed choice that is not easy to undo.** Area: `behaviour`.
+  Each choice a role took without asking is read back and held against the diff, the item and the
+  project's rulings, by
+  [the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked):
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" choices --item <the item> --root <work-root>
+  ```
+
+  One whose other option gives the reader or user a different command, message, setting name or
+  default is a finding: it was the person's to decide. So is one with any other line of the test
+  answered wrongly, and a choice the diff shows that nobody recorded. Each entry gets a reading at
+  the head under review, kept again after a fix is pushed:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read-choice --item <the item> --id <its id> --as holds|fails \
+    [--line subject|undecided|small|complete --why "<why it fails>"] --root <work-root>
+  ```
+
+  ⛔ One that fails is not settled here: it goes to the merge ask as the person's decision. What
+  `choices` prints goes into the critic's brief, headed as choices a role took without asking, and
+  never as the person's answers.
 - **A change that departs from its test plan.** Area: `behaviour`.
   The plan
   [`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)

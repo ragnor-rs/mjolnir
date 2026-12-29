@@ -465,6 +465,7 @@ def main(argv: list[str]) -> int:
             answer = check(ask, resolved, kept)
         else:
             import _ports as ports  # noqa: PLC0415 -- only the two tracker arms need it
+            import choices  # noqa: PLC0415
 
             tracker = ports.load(skills_root)
             item = _arg(args, "item") or ""
@@ -474,6 +475,14 @@ def main(argv: list[str]) -> int:
                 print(f"the kept implementation plan could not be read: {error}", file=sys.stderr)
                 return 2
             if command == "record":
+                try:
+                    choices.hold_answer(resolved, os.path.abspath(_arg(args, "root") or "."), item,
+                                        _arg(args, "given") or "")
+                except choices.ChoiceError as error:
+                    raise AskError(str(error)) from error
+                except choices.Unreadable as error:
+                    print(str(error), file=sys.stderr)
+                    return 2
                 answer = record(tracker, item, _arg(args, "answer") or "",
                                 _arg(args, "given") or "", _arg(args, "by") or "",
                                 _arg(args, "at"), kept_now)

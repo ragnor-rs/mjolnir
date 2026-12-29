@@ -360,7 +360,8 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
 
         head = ledger.head(repo)
         section = qa.section(*qa.proven_at(reader.load(project), ["7"], repo, False))
-        body = qa.into("# A change\n", section)
+        body = qa.write_into("# A change\n", qa.sections(
+            *qa.proven_at(reader.load(project), ["7"], repo, False)))
 
         def composed(resolved: reader.Config, facts: str = _FACTS, at: str = head,
                      comments: list[str] | None = None, on_host: str = head,
@@ -414,7 +415,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             check(f"{label}: no offer is composed, saying why",
                   attempt[0] is None and fragment in attempt[1], f"{attempt}")
 
-        none_behind = qa.into("# A change\n", qa.section(
+        none_behind = qa.write_into("# A change\n", qa.sections(
             *qa.proven_at(reader.load(project), [], repo, True)))
         put, _before = compose(with_done(CHECK), _CHANGE, head, [], repo, none_behind,
                                _NO_ISSUE_FACTS, host=planted_hosts._a_host(head=head),  # noqa: SLF001

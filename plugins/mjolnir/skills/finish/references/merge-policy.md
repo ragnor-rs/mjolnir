@@ -10,6 +10,11 @@
   reads nothing that would see one. The merge is then asked as step 8 states, with the decision
   named, and no merge call is made on the policy's record, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
+- **A choice a role took without asking** by
+  [the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+  is no such decision and does not hold the merge. The policy reads each one itself, and falls back
+  where the review read one as the person's. The reply copies every line printed under `choices`,
+  and says nothing about them where the key is absent.
 - ⛔ **Except too where `port.py --after-merge` answers `person`**: that move is the person's
   to answer, so the merge is asked as step 8 states, with that move asked beside it.
 - **What the record says of scenarios that did not run is quoted too**: the radius, how many it left

@@ -301,8 +301,10 @@ Where it reports none kept, no reading is taken, the reply says so, and a runnin
 item needs is step 6's source alone.
 ⛔ Read [`references/ledger-readings.md`](references/ledger-readings.md) when it reports one kept.
 
-⛔ **With a ledger or without one, the change's `Evidence` section is rendered at the head this review
-ends on**, after those readings and after every fix: it shows what the change's tests showed at that
+⛔ **With a ledger or without one, the change's `Evidence` section and its `Choices taken without
+asking` section are rendered, by one command, at the head this review
+ends on**, after those readings, after step 4b's reading of each listed choice and after every fix.
+The first shows what the change's tests showed at that
 commit
 ([`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and
 the merge is not offered over a section that is not the render
@@ -489,6 +491,7 @@ role writes to: the change's body, a review comment, and this reply.
 - whether any exclusive resource is still held, and by what;
 - on a hand-over: the instructions themselves, and plainly that nothing was ticked, nothing was
   recorded as inspected and nothing was merged;
+- each choice a role took without asking, with this review's reading of it;
 - anything that could not be established, named rather than omitted, and each design decision
   settled or carried to the merge ask, which step 5 states.
 

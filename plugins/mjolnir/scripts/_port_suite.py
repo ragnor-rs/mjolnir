@@ -33,7 +33,7 @@ from _ports import (  # noqa: E402
     ORDERER, Outcome, PROCEDURE, Port, READ_RELEASED, REVERSALS, STATE_ABSENT, STATE_REGISTERED,
     STATE_UNCONFIGURED, TERMINAL_ROLE, TRACKER, WRITE_BODY, _discovered, _discovery_failed,
     _item_name, _listed, _mapping, _record, _set_from, _takes_a_list, _text, _word,
-    filing_grouping, filing_grouping_refusal, installed, invocation_report, left_out_by, load,
+    filing_grouping, filing_grouping_refusal, first_in_order, installed, invocation_report, left_out_by, load,
     load_adapters, names_a_tracker, placed, port_spec, refusal_report, register, section_body,
     set_report, tracker_named,
 )
@@ -145,6 +145,49 @@ def _with_grouping(
     configuration = _with_statuses(statuses)
     configuration.groupings = dict(groupings)
     return configuration
+
+
+def _first_in_order_cases(check: Callable[[str, bool, str], None]) -> None:
+    now: dict[str, object] = {"value": "9", "name": "now"}
+    later: dict[str, object] = {"value": "4", "name": "later"}
+    apart: dict[str, object] = {"open": [], "unplaced": [later, now]}
+    stated: config.Block = {"order": "stated", "sequence": ["gone", "Now", "later"]}
+    short: config.Block = {"order": "stated", "sequence": ["later"]}
+    asked_of: list[str] = []
+
+    def holding(ends: list[bool] | None) -> Callable[[str], tuple[list[bool] | None, str]]:
+        def read(value: str) -> tuple[list[bool] | None, str]:
+            asked_of.append(value)
+            return ends, "the host said no"
+        return read
+
+    rows: list[tuple[str, dict[str, object], config.Block, list[bool] | None,
+                     tuple[str, object], tuple[str, ...]]] = [
+        ("the first open one of the stated order is taken, with the reason",
+         apart, stated, [True, False], ("order", "9"), ("'now'", "first open", "sequence")),
+        ("where the tracker places every open one, its order is read",
+         {"open": [later, now], "unplaced": []}, stated, [False], ("order", "4"),
+         ("'later'", "the tracker's order")),
+        ("one with no items yet is taken", apart, stated, [], ("order", "9"), ("'now'",)),
+        ("⛔ one missing from the order is asked about and named, and the next is not taken",
+         apart, short, [False], ("ask", None), ("'now'", "does not name it")),
+        ("⛔ one the tracker does not place is asked about where no sequence is stated",
+         {"open": [now], "unplaced": [later]}, {"order": "tracker"}, [False], ("ask", None),
+         ("'later'", "nowhere")),
+        ("⛔ with every item of the first one closed it is asked for",
+         apart, stated, [True, True], ("ask", None), ("every item of 'now'", "closed")),
+        ("⛔ with its items unread it is asked for",
+         apart, stated, None, ("ask", None), ("went unread", "the host said no")),
+        ("⛔ a listing cut by the page bound is never read as whole",
+         {**apart, "at_limit": True}, stated, [False], ("ask", None), ("page bound",)),
+        ("with none open nothing is taken",
+         {"open": [], "unplaced": []}, stated, [], ("none_open", None), ("created first",)),
+    ]
+    for label, reading, record, ends, wanted, fragments in rows:
+        answer = first_in_order(reading, record, holding(ends))
+        check(label, (answer["source"], answer["value"]) == wanted
+              and all(one in str(answer["report"]) for one in fragments), f"answered {answer!r}")
+    check("only the first one's items are ever read", set(asked_of) == {"9", "4"}, str(asked_of))
 
 
 def _refused(call: Callable[[], object]) -> str | None:
@@ -570,6 +613,8 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         answer = placed(position, reading)
         check(label, (answer["source"], answer["value"], answer.get("fallback")) == expected,
               f"answered {answer!r}")
+
+    _first_in_order_cases(check)
 
     # An absent capability resolves to the stated fallback, for every operation,
     # and nothing raises on the way. This is the acceptance item that would be

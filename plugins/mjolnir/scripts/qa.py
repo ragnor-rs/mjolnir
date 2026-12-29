@@ -60,6 +60,7 @@ host.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
 import json
 import os
@@ -79,6 +80,7 @@ if HERE not in sys.path:
 import check_body_sections as body_grammar  # noqa: E402 -- § 20's reading of a body, never a second
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import executed  # noqa: E402 -- § 16's grammar, never a second one
+import choices  # noqa: E402
 import critic  # noqa: E402
 import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
 import ties  # noqa: E402
@@ -1146,7 +1148,7 @@ def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
     return found
 
 
-def _spans(lines: list[str]) -> list[tuple[int, int]]:
+def _spans(lines: list[str], wanted: str = SECTION) -> list[tuple[int, int]]:
     """Each section under the heading, from its heading to the next at its level or above.
 
     ⛔ A subheading is inside the section, so text written by hand under one is
@@ -1155,7 +1157,7 @@ def _spans(lines: list[str]) -> list[tuple[int, int]]:
     headings = _headings(lines)
     spans: list[tuple[int, int]] = []
     for place, (start, level, title) in enumerate(headings):
-        if title != SECTION.lower():
+        if title != wanted.lower():
             continue
         end = next((index for index, depth, _ in headings[place + 1:] if depth <= level),
                    len(lines))
@@ -1163,19 +1165,19 @@ def _spans(lines: list[str]) -> list[tuple[int, int]]:
     return spans
 
 
-def into(body: str, rendered: str) -> str:
+def into(body: str, rendered: str, title: str = SECTION) -> str:
     """`body` with its section replaced by `rendered`, or added before the open-items section."""
     lines = body.splitlines()
-    block = [f"## {SECTION}", "", *rendered.splitlines(), ""]
-    mine = _spans(lines)
+    block = [f"## {title}", "", *rendered.splitlines(), ""]
+    mine = _spans(lines, title)
     if len(mine) > 1:
-        raise QAError(f"the body states `{SECTION}` {len(mine)} times; there is one section to "
+        raise QAError(f"the body states `{title}` {len(mine)} times; there is one section to "
                       f"render into ({CITATION}).")
     if mine:
         start, end = mine[0]
         lines[start:end] = block
     else:
-        before = [index for index, _, title in _headings(lines) if title == OPEN_ITEMS]
+        before = [index for index, _, one in _headings(lines) if one == OPEN_ITEMS]
         if before:
             lines[before[0]:before[0]] = block
         else:
@@ -1192,22 +1194,46 @@ def _trimmed(lines: list[str]) -> list[str]:
     return held
 
 
-def differs(body: str, rendered: str) -> str:
+def sections(answers: list[reader.Block], proven: proof.Proof) -> dict[str, str]:
+    return {SECTION: section(answers, proven), choices.SECTION: choices.rendered(proven.choices)}
+
+
+def write_into(body: str, rendered: dict[str, str]) -> str:
+    for title, text in rendered.items():
+        body = into(body, text, title)
+    return body
+
+
+def apart(body: str, rendered: dict[str, str]) -> str:
+    found: list[str] = []
+    lines = {line.rstrip() for line in body.splitlines()}
+    for title, text in rendered.items():
+        why = differs(body, text, title)
+        gone = [line.removeprefix("- ") for line in text.splitlines()
+                if line.startswith("- **") and line.rstrip() not in lines]
+        if why:
+            found.append(why + (f". It leaves out {'; '.join(gone)}"
+                                if gone and title == choices.SECTION else ""))
+    return "; ".join(found)
+
+
+def differs(body: str, rendered: str, title: str = SECTION) -> str:
     lines = body.splitlines()
-    found = [lines[start + 1:end] for start, end in _spans(lines)]
+    found = [lines[start + 1:end] for start, end in _spans(lines, title)]
     if not found:
-        return f"the body carries no `{SECTION}` section; `qa.py render --into` writes it"
+        return f"the body carries no `{title}` section; `qa.py render --into` writes it"
     if len(found) > 1:
-        return f"the body states `{SECTION}` {len(found)} times"
+        return f"the body states `{title}` {len(found)} times"
     if _trimmed(found[0]) != _trimmed(rendered.splitlines()):
-        return (f"the body's `{SECTION}` section is not what the kept records render at this "
+        return (f"the body's `{title}` section is not what the kept records render at this "
                 f"state: it was written by hand or rendered at another state, and "
                 f"`qa.py render --into` writes it again")
     return ""
 
 
 def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head: str,
-        tree_head: str, clean: bool, held: list[str] | None = None, offer: bool = False) -> reader.Block:
+        tree_head: str, clean: bool, held: list[str] | None = None, offer: bool = False,
+        facts: str | None = None) -> reader.Block:
     """Whether the merge ask may be put over this body, and every reason it is withdrawn.
 
     ⛔ Withdrawn where the bundle predates the change's head: a reading taken at
@@ -1221,7 +1247,8 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
     named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing by itself: it is shown in the section, and the
     person reads it there. `held` is every reason the change's done checks hold the ask,
-    read on the host by `done_held` (§ 7), each withdrawing it.
+    read on the host by `done_held` (§ 7), each withdrawing it. `facts` is the text of the
+    question, which names every choice a role took without asking.
     """
     if not ledger.SHA.match(change_head):
         raise QAError(f"the change's head {change_head!r} is not a whole commit name; the ask is "
@@ -1251,17 +1278,23 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
             withdrawn.append(f"{stale}, so the named tests were not run at the head about to "
                              f"merge (§ 55)")
     withdrawn.extend(proven.refusals)
-    rendered = section(answers, proven)
-    apart = differs(body, rendered)
-    if apart:
-        withdrawn.append(apart)
+    rendered = sections(answers, proven)
+    differing = apart(body, rendered)
+    if differing:
+        withdrawn.append(differing)
+    withdrawn.extend(choices.withheld(proven.choices, change_head))
+    if proven.choices:
+        withdrawn.extend(["the change lists choices taken without asking, and the text of the merge "
+                          "question was not given: pass it as `--facts`"] if facts is None else
+                         choices.left_out(proven.choices, facts))
     withdrawn.extend(held or [])
     return {
         "item": ", ".join(plan.item for plan in proven.plans if plan.item) or None,
         "head": change_head,
         "ledger": bool(answers),
         "section": SECTION,
-        "summary": rendered.splitlines()[0],
+        "summary": rendered[SECTION].splitlines()[0],
+        "choices": [reader.as_value(one) for one in choices.lines(proven.choices)],
         "criteria": [{"id": entry.get("id"), "reading": entry.get("reading")}
                      for answer in answers for entry in reader.as_blocks(answer.get("criteria"))],
         "put": not withdrawn,
@@ -1327,6 +1360,9 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "ask":
             command.add_argument("--body", required=True,
                                  help="the change's body, as the host holds it")
+            command.add_argument("--facts", default=None,
+                                 help="the text of the merge question, which names each choice "
+                                      "taken without asking")
             command.add_argument("--head", required=True,
                                  help="the change's head commit, whole, as the host reports it")
             # ⛔ Required: an optional address is one a role skips, which is how a done check
@@ -1402,14 +1438,14 @@ def _base_of(change: str, host: Callable[[list[str], int], tuple[int, str]] | No
 
 def asked(resolved: reader.Config, items: list[str], root: str, body: str, change: str, head: str,
           host: Callable[[list[str], int], tuple[int, str]] | None = None,
-          no_item: bool = False) -> reader.Block:
+          no_item: bool = False, facts: str | None = None) -> reader.Block:
     answers, proven = proven_at(resolved, items, root, no_item, head)
     clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
     held, offer = done_held(resolved, change, head, host)
     carried = [plan.item for plan in proven.plans if plan.item]
     if carried:
         held = [*held, *documents_held(resolved, root, carried, head, _base_of(change, host))]
-    return ask(answers, proven, body, head, ledger.head(root), clean, held, offer)
+    return ask(answers, proven, body, head, ledger.head(root), clean, held, offer, facts)
 
 
 def proven_at(resolved: reader.Config, items: list[str], root: str, no_item: bool,
@@ -1431,7 +1467,12 @@ def proof_at(resolved: reader.Config, items: list[str], root: str, no_item: bool
         raise QAError(str(error)) from error
     except (local_checks.Unreadable, test_plan.Unreadable) as error:
         raise Unreadable(str(error)) from error
-    return carried, proof.read(resolved, root, branch, commit or ledger.head(root), carried)
+    proven = proof.read(resolved, root, branch, commit or ledger.head(root), carried)
+    try:
+        return carried, dataclasses.replace(
+            proven, choices=tuple(choices.of_items(resolved, root, carried)))
+    except choices.Unreadable as error:
+        return carried, dataclasses.replace(proven, refusals=(*proven.refusals, str(error)))
 
 
 def main(argv: list[str], *,
@@ -1454,21 +1495,23 @@ def main(argv: list[str], *,
         resolved = reader.load(_arg(args, "skills_root") or ".")
         if chosen == "render":
             answers, proven = proven_at(resolved, items, root, without is True)
-            rendered = section(answers, proven)
+            rendered = sections(answers, proven)
             target = _arg(args, "into")
             if target is None:
-                print(rendered)
+                print("\n\n".join(f"## {title}\n\n{text}" for title, text in rendered.items()))
                 return 0
-            written = into(_body(target), rendered)
+            written = write_into(_body(target), rendered)
             with open(target, "w", encoding="utf-8") as out:
                 out.write(written)
             _print({"item": [plan.item for plan in proven.plans if plan.item], "into": target,
-                    "section": SECTION, "summary": rendered.splitlines()[0]})
+                    "section": SECTION, "sections": [*rendered],
+                    "summary": rendered[SECTION].splitlines()[0]})
             return 0
         if chosen == "ask":
+            told = _arg(args, "facts")
             verdict = asked(resolved, items, root, _body(_arg(args, "body") or ""),
                             _arg(args, "change") or "", _arg(args, "head") or "", host,
-                            without is True)
+                            without is True, None if told is None else _body(told))
             _print(verdict)
             return 0 if verdict["put"] else 1
         path = path_for(resolved, root, item)
@@ -1487,6 +1530,7 @@ def main(argv: list[str], *,
             except holder.HolderError as error:
                 raise QAError(str(error)) from error
         if chosen == "settle":
+            choices.hold_answer(resolved, root, item, _arg(args, "answer") or "")
             _print(settle(path, item, _arg(args, "answer") or "", _arg(args, "record") or "",
                           _arg(args, "by") or "", _arg(args, "finding"), root))
             return 0
@@ -1515,10 +1559,10 @@ def main(argv: list[str], *,
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
-    except (Unreadable, ledger.Unreadable, critic.Unreadable) as error:
+    except (Unreadable, ledger.Unreadable, critic.Unreadable, choices.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
-    except (QAError, ledger.LedgerError, critic.CriticError) as error:
+    except (QAError, ledger.LedgerError, critic.CriticError, choices.ChoiceError) as error:
         _print({"holds": False, "refused": str(error)})
         return 1
 

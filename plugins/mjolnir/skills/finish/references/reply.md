@@ -14,6 +14,9 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
 - after a landing, the artifact: where it was written, the boundary it names, that `save.py check`
   held, and under `committed: true` that it was left uncommitted — or that no store is carried and
   nothing was written;
+- after a merge the project's policy admitted without an ask, each line `merge_policy.py` printed
+  under `choices`: what a role chose without asking, the option it took and the others. Where it
+  printed none, nothing is said of them;
 - found work with its fixing commits, by
   [`§ Nothing is deferred`](../../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every one of § 2's preconditions that ran, and its verdict;

@@ -71,7 +71,7 @@ def compose(resolved: reader.Config, change: str, head: str, items: list[str], r
     import qa  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
-    verdict = qa.asked(resolved, items, root, body, change, head, host, no_item)
+    verdict = qa.asked(resolved, items, root, body, change, head, host, no_item, facts)
     if not verdict["put"]:
         raise OfferError("the merge ask is withdrawn, so no offer is composed: "
                          + "; ".join(reader.as_texts(verdict["withdrawn"])))

@@ -48,7 +48,8 @@ Otherwise, in this order:
 5. Keep each answer the person gave before the first edit for the QA critic, which reads it as
    settled ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)):
    `qa.py settle --item <the item> --answer "<the answer>" --record "<where it was given>"
-   --by "<who gave it>" --root <work-root>`, before any reading is taken.
+   --by "<who gave it>" --root <work-root>`, before any reading is taken. ⛔ A choice a role took
+   without asking is not one of them, and the command refuses it.
 
 **Where the item keeps a ledger, the test each criterion is read by is not this role's to write.**
 [§ 44 → The test a criterion is read by](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)

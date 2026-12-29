@@ -286,18 +286,12 @@ def read_as(path: str, ident: str, reading: str, head: str, line: str | None = N
 
 def answer(path: str, ident: str, option: str, given: str, by: str, head: str,
            now: str | None = None) -> dict[str, object]:
-    import approach
-
     record = load(path)
     entries = standing(record)
     entry = _entry(entries, ident)
     if not all(one.strip() for one in (option, given, by)):
         raise ChoiceError("an answer states the option, the person's words and who gave it, and one "
                           f"of the three is empty ({CITATION}).")
-    route = approach.names_the_route(by)
-    if route:
-        raise ChoiceError(f"the answer is recorded as given by {by!r}, and `{route}` names the "
-                          f"route rather than a person ({CITATION}).")
     stands = _said(option) == _said(entry.get("taken"))
     entry["answer"] = {"option": option.strip(), "stands": stands, "given": given.strip(),
                        "by": by.strip(), "head": head, "at": now or _now()}

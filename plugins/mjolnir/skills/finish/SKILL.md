@@ -293,10 +293,14 @@ when this pass reaches the merge, before the sixth below.
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <each item the change carries> --body <the body file> \
-     --head <the change's head commit> --change <owner>/<repo>#<number> --root <work-root>
+     --head <the change's head commit> --change <owner>/<repo>#<number> --facts <the ask's text> --root <work-root>
    ```
 
-   `--item` repeats, and `--no-item` stands in its place for a change with no item behind it. With
+   `--item` repeats, and `--no-item` stands in its place for a change with no item behind it.
+   `--facts` is a file holding the text of the ask, by
+   [`references/merge-ask.md`](references/merge-ask.md): where the change lists a choice a role took
+   without asking, the ask is withdrawn while that text leaves one out, and while the review has not
+   read one at this head. With
    a ledger or without one, it withdraws on each test result the change owes that has not passed
    at the head, by [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). It reads the change on the host too, and withdraws on every done check
    a person answers before `merged` that has no passing answer at the head, on a `performance`

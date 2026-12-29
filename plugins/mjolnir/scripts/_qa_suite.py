@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import choices  # noqa: E402
 import config as reader  # noqa: E402
 import _planted_ledgers as plants  # noqa: E402
 import ledger  # noqa: E402
@@ -174,6 +175,9 @@ def self_test() -> int:
         def its_section(answer: reader.Block | None) -> str:
             return section([] if answer is None else [answer], owed_by(answer))
 
+        def with_both(body: str, shown: str) -> str:
+            return into(into(body, shown), choices.NONE_TAKEN, choices.SECTION)
+
         def put(answer: reader.Block | None, body: str, at: str, tree_at: str, clean: bool,
                 held: list[str] | None = None, offer: bool = False) -> reader.Block:
             return ask([] if answer is None else [answer], owed_by(answer), body, at, tree_at,
@@ -228,7 +232,7 @@ def self_test() -> int:
         answer = read(load(path, "7"), item_ledger, now)
         check_that("every criterion passing or uncovered still waits on the QA critic",
                    answer["open"] == [] and answer["holds"] is False, str(answer))
-        unjudged = put(answer, into("## Summary\n\nx\n", its_section(answer)), ledger.head(repo),
+        unjudged = put(answer, with_both("## Summary\n\nx\n", its_section(answer)), ledger.head(repo),
                        ledger.head(repo), True)
         check_that("fresh readings no QA critic's pass judged withdraw the ask",
                    unjudged["put"] is False
@@ -365,7 +369,7 @@ def self_test() -> int:
                    "the record it contradicts",
                    "dormant finding f2" in nine_section and "answered finding f3" in nine_section
                    and record_nine in nine_section, nine_section)
-        nine_ask = put(nine_now, into("## Summary\n\nx\n", nine_section), head, head, True)
+        nine_ask = put(nine_now, with_both("## Summary\n\nx\n", nine_section), head, head, True)
         check_that("the merge ask carries each kept finding under `disclosed`",
                    nine_ask["put"] is True and len(reader.as_list(nine_ask["disclosed"])) == 2,
                    str(nine_ask))
@@ -543,7 +547,7 @@ def self_test() -> int:
         check_that("the section names the head it was read at and that the bundle holds",
                    head in rendered.splitlines()[0] and "The bundle holds." in rendered, rendered)
         draft = "## Summary\n\nWhat changed.\n\n## Open items\n\nNone.\n"
-        body = into(draft, rendered)
+        body = with_both(draft, rendered)
         check_that("the section is written before the open-items section",
                    body.index(f"## {SECTION}") < body.index("## Open items")
                    and body.startswith("## Summary"), body)
@@ -576,8 +580,8 @@ def self_test() -> int:
         check_that("a tree carrying changes beyond its head withdraws the ask",
                    verdict["put"] is False and "beyond its head" in str(verdict["withdrawn"]),
                    str(verdict))
-        annotated = body.replace("## Open items",
-                                 "### c1\n\npassing, checked by hand\n\n## Open items", 1)
+        annotated = body.replace(f"## {choices.SECTION}", "### c1\n\npassing, checked by hand\n\n"
+                                 f"## {choices.SECTION}", 1)
         verdict = put(holding, annotated, head, head, True)
         check_that("text written by hand under a subheading inside the section withdraws the ask",
                    verdict["put"] is False and "written by hand" in str(verdict["withdrawn"]),
@@ -596,7 +600,7 @@ def self_test() -> int:
         ok, detail = malformed(lambda: latest(planted_bundle, lone), "c9")
         check_that("a bundle criterion the ledger does not hold is refused by the one derivation",
                    ok, detail)
-        bare = into(draft, its_section(None))
+        bare = with_both(draft, its_section(None))
         verdict = put(None, bare, head, head, True)
         check_that("an item keeping no ledger renders what its change owes, and the ask is put over it",
                    "No test plan is kept for issue 70" in its_section(None) and verdict["put"] is True
@@ -657,11 +661,11 @@ def self_test() -> int:
         withheld, as_offer = done_held(project_done, a_change, head, on_host(head))
         check_that("an unanswered `human_verification` withdraws nothing: the ask is put as the "
                    "merge offer (issue 873)", withheld == [] and as_offer, f"{withheld}")
-        verdict = put(None, into(draft, its_section(None)), head, head, True, withheld, as_offer)
+        verdict = put(None, with_both(draft, its_section(None)), head, head, True, withheld, as_offer)
         check_that("and `ask` says so, naming the command that composes it",
                    verdict["put"] is True and verdict["offer"] is True
                    and "merge_offer.py compose" in str(verdict["put_as"]), str(verdict))
-        verdict = put(None, into(draft, its_section(None)), head, head, True)
+        verdict = put(None, with_both(draft, its_section(None)), head, head, True)
         check_that("where no check waits it is the plain ask", verdict["offer"] is False
                    and verdict["put_as"] == "the merge ask", str(verdict))
         failed = merge_record.record_body(checked, "it fails", "a-person", "x", head, "declined")
@@ -669,7 +673,7 @@ def self_test() -> int:
         check_that("⛔ one a person declined at this head withdraws the ask, naming the check",
                    len(withheld) == 1 and f"`{checked}`" in withheld[0] and not as_offer,
                    f"{withheld}")
-        verdict = put(None, into(draft, its_section(None)), head, head, True, withheld)
+        verdict = put(None, with_both(draft, its_section(None)), head, head, True, withheld)
         check_that("and the reason stands among the ask's withdrawals",
                    verdict["put"] is False and withheld[0] in reader.as_texts(verdict["withdrawn"]),
                    str(verdict))
@@ -711,7 +715,7 @@ def self_test() -> int:
 
         gate_body = os.path.join(where, "gate-body.md")
         with open(gate_body, "w", encoding="utf-8") as out:
-            out.write(into(draft, its_section(None)))
+            out.write(with_both(draft, its_section(None)))
 
         def a_gate_run(ident: int, status: str, conclusion: str, started: str) -> reader.Block:
             return {"databaseId": ident, "status": status, "conclusion": conclusion,
@@ -808,7 +812,7 @@ def self_test() -> int:
                    and "criterion c1's reading is stale" in str(verdict["withdrawn"])
                    and "QA critic's pass was taken before" in str(verdict["withdrawn"]),
                    str(verdict))
-        verdict = put(answer, into(body, its_section(answer)), moved_head, moved_head, True)
+        verdict = put(answer, with_both(body, its_section(answer)), moved_head, moved_head, True)
         check_that("rendering the section again at the new head does not put the ask",
                    verdict["put"] is False and verdict["withdrawn"] != [], str(verdict))
         check_that("`ask` exits 1 where the bundle predates the head",

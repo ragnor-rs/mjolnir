@@ -44,6 +44,13 @@ named:
 | `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, or a `performance` check the host answers, the change loosens no performance target ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask)), `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed | the host's checks at the head |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
 
+**A choice [a role took without asking](03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+does not hold a merge the policy admits.** The `bundle` reading falls back only where the review has
+not read a listed choice at this head, where it read one as the person's, or where the person picked
+another option at this head. `decide` and `admit` print one line for each listed choice, and the
+reply that reports the landing carries those lines, since nobody was asked about the merge. A change
+with none prints nothing about them.
+
 ⛔ **The host's checks are read whatever `done` states.** The setting admits only what the gate has
 read passing at the head, so a `done` list naming no `gate_green`, or none at all, does not make the
 gate's verdict unnecessary. ⚠️ A workflow whose path filter keeps it off a change is still expected:

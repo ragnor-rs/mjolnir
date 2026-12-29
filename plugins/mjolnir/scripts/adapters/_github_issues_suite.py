@@ -1757,6 +1757,39 @@ def self_test() -> int:
     with open(os.path.join(config.EXAMPLES, f"{KIND}.yaml"), encoding="utf-8") as handle:
         limited_configuration = config.load_text(handle.read(), config.EXAMPLES)
 
+    with open(os.path.join(config.EXAMPLES, f"{KIND}.yaml"), encoding="utf-8") as handle:
+        by_order = config.load_text(handle.read(), config.EXAMPLES)
+    by_order.groupings["grouping"][config.DEFAULT_FROM_KEY] = config.BY_ORDER
+    config.as_block(by_order.data["ordering"])["record"] = {
+        "carrier": "grouping", "order": "stated", "sequence": ["the current one", "the next one"]}
+    order_port = port.Port(by_order, port.port_spec("tracker.kind"), adapter=under_test.ADAPTER)
+    undated: list[Block] = [
+        {"title": "the next one", "number": 11, "state": "open", "due_on": None},
+        {"title": "the current one", "number": 12, "state": "open", "due_on": None}]
+
+    def filed_into(held: list[Block], items: list[Value], given: str | None = None) -> Block:
+        found = with_host(_with_milestones(held, listed=items),
+                          lambda: order_port.default_in(None, given=given))
+        return config.as_block(config.as_value(found))
+
+    done: Block = {**_issue(BLOCKED), "state": "CLOSED"}
+    for label, answer, wanted, said in (
+        ("the first open milestone of the stated order, with the reason",
+         filed_into(undated, [done, _issue(BLOCKED)]), ("order", "the current one"), "first open"),
+        ("a milestone with no issue yet", filed_into(undated, []),
+         ("order", "the current one"), "first open"),
+        ("the one named on the request", filed_into(undated, [], "the next one"),
+         ("given", "the next one"), "given on the request"),
+        ("⛔ a question where every issue of the first one is closed",
+         filed_into(undated, [done]), ("ask", None), "is closed"),
+        ("⛔ a question naming an open one the order leaves out",
+         filed_into([*undated, {"title": "a hotfix", "number": 13, "state": "open"}], []),
+         ("ask", None), "'a hotfix'"),
+    ):
+        check(f"a filing under a default by order: {label}",
+              (answer.get("source"), answer.get("value")) == wanted
+              and said in str(answer.get("report")), f"answered {answer!r}")
+
     # --- a refusal for a rate limit -------------------------------------------
     #
     # ⛔ Planted one level under the transport, as the client prints it -- exit 1

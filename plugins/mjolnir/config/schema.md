@@ -16,6 +16,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Nothing is deferred
   - What holds found work to its item
   - A design question is asked before the first edit, and never after it
+  - A choice that is easy to undo is taken and listed, never asked
   - A design question carries an option rejecting every proposal, and a closed question none
   - A question that can end the work is put alone, and before the rest
   - An artifact states what is true now

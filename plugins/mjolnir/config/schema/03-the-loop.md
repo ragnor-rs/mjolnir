@@ -530,7 +530,10 @@ fourteen to anything choosing between them.
 
 **A work item is delivered whole.** A role that reaches a question it cannot answer **asks**,
 and waits for the answer. It does not note the question, pick a default and carry on, and it does
-not hand the question forward as a follow-up item for the same work. Where in the route a design
+not hand the question forward as a follow-up item for the same work. ⛔ One kind of choice is the
+exception, and it is the only one: a choice that passes the test of
+[its own section](#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked) is taken by the role,
+recorded and listed. Where in the route a design
 question is put is [the next section](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)'s:
 before the first edit, and after it only through the merge ask, which no merge passes unanswered.
 
@@ -737,29 +740,34 @@ where the person can no longer weigh it with the design.
 
 ⛔ **From the first edit to the merge ask, no leg puts a design question to the person** through
 the harness's question tool or in a reply — the implementing leg, a return, and a reviewing pass
-fixing a finding alike. A decision that arises in that span takes one of two routes:
+fixing a finding alike. A decision that arises in that span takes one of three routes, tried in
+this order:
 
+- **Taken and listed.** Where it passes the test of
+  [the section on a choice that is easy to undo](#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked),
+  the role takes the option it recommends and records it, and the merge ask names it as taken.
 - **Settled by the role.** Where the item's acceptance wording or the behaviour the code already
   has supports one reading, the role takes that reading. The reply and the change's body state the
   choice, the other readings and why this one, and the merge ask names it, so the person decides
   the merge on it.
-- **Carried to the merge ask.** Where neither settles it, the decision is the person's and the role
-  picks no side. The leg ends without asking, handing over with the decision named, and the change
-  is opened with it stated in its body. A ledger criterion it governs stands uncovered with the
-  decision as its reason
-  ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)),
+- **Carried to the merge ask.** Where none of these settles it, the decision is the person's and the
+  role picks no side. The leg ends without asking, handing over with the decision named, and the
+  change is opened with it stated in its body. A ledger criterion it governs stands uncovered with
+  the decision as its reason ([§
+  44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)),
   so no return is spent on it. The merge ask puts it beside the merge, and no merge policy admits
-  such a change in the ask's place
-  ([§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)).
+  such a change in the ask's place ([§
+  49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)).
   An answer choosing a side is a return to the implementing leg on that side, and nothing merges
   before the answer.
 
 A decision the person gives in that span unasked, against a finding the QA critic's refused pass
-counted, takes neither route: it is recorded against that finding (§ 48 → The QA critic's pass),
-so the finding is kept as answered rather than chased, and the merge ask names it.
+counted, takes none of the routes: it is recorded against that finding (§ 48 → The QA critic's
+pass), so the finding is kept as answered rather than chased, and the merge ask names it.
 
-A decision that could be foreseen from the item is not left for either route: the design stage is
-where it is raised. This section adds no setting, and a project stating nothing is held to it.
+A decision that could be foreseen from the item is not left for any of these routes: the design
+stage is where it is raised. This section adds no setting, and a project stating nothing is held to
+it.
 
 The asks other sections own are not design questions and are unchanged by it: a spend, a dispatch's
 go, a model family above the session's, a command a guard holds
@@ -771,6 +779,46 @@ goes are the ones among them that are design questions by [the next
 section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
 The first is the approach ask again, put where it is because the plan it answers changed. The second
 is asked at once because work done on a plan or a scenario known to be wrong is work thrown away.
+
+### A choice that is easy to undo is taken and listed, never asked
+
+**A role that would put a design question first holds the choice to four lines.** Where all four
+hold, the role takes the option it recommends, records the choice and carries on. The person reads
+the choice in the change and in the merge ask, and may overturn it there. Where a line fails, where
+the role cannot answer one, or where it has no option to recommend, the choice is the person's and
+is asked or carried as
+[the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it) states.
+
+| line | what is written for it | what a reader holds it against |
+|---|---|---|
+| **No kept subject** | for each of behaviour, public text, spending and a release: what a person using or reading the product would meet differently under another option, or `nothing` | the diff: a command, a message, a setting's name, a default, a text people outside the project read, money spent, a tag or a published version |
+| **Nothing decides it already** | what was read for an answer, and what in it speaks against the option, or `nothing` | the item's acceptance check, the project's rulings and practices, and what the person already answered or rejected |
+| **A small undo** | the files another option changes, and whether the rest of the plan stands | the implementation plan: another option that writes other steps again is not small |
+| **A whole undo** | the act that undoes it, and what stays behind afterwards, or `nothing` | the change: a published name, a migrated record or a sent message stays behind |
+
+- **It covers every question a role has about the design**: one the planner has, one a role meets
+  before the first edit, and one it meets after it.
+- **The choice is recorded before the work rests on it**, by `research.py choice`: the option taken
+  and why, every other option with its cost, and the four answers. An empty part is refused, naming
+  it. An answer that says anything but that the line holds keeps nothing, and the command answers
+  that the choice is the person's.
+- **It is listed and named.** The change's body carries every recorded choice in a section of its
+  own (§ 48), and the merge ask names each one. Where a policy merges in the ask's place, the reply
+  that reports the landing lists them ([§
+  49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)).
+- ⛔ **It is a role's choice and never the person's answer.** No carrier records it as one, and no
+  critic is told that the person decided it.
+- **The review holds each one to the four lines again** at the head it reads. One that fails is the
+  person's decision, and the change's body and the merge ask show it as that.
+- **The person overturns one by picking another option.** Before the merge, nothing merges: the
+  work is done again with that option, and reviewed again. After the merge, the item is taken again.
+
+⛔ **What another rule gives the person is still asked**: the merge by its own setting, a split, a
+fit or an open question in the filing role, since an item's text is public, a change to the item's
+outcome or acceptance check or to a kept test plan, the go on the approach where a project asks for
+one, and every permission. Where a project states a setting that asks for more, what it asks is the
+person's decision and is not listed as a role's. This section adds no setting, and a project
+stating nothing is held to it.
 
 ### A design question carries an option rejecting every proposal, and a closed question none
 

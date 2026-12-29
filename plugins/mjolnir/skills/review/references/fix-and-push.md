@@ -35,7 +35,9 @@ rather than asserted here.
   raised it close the thread; silence reads as agreement and leaves the record wrong.
 - ⛔ **A finding with two readings is settled or carried to the merge ask, never asked mid-fix**, by
   [`§ The loop → A design question is asked before the first edit`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
-  Picking one silently is the same defect as deferring it.
+  Picking one silently is the same defect as deferring it. It is held first to
+  [the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked),
+  by `research.py choice` with `at` reading `edit`: one that passes is taken and listed.
 - ⛔ **A fix that changes a planned line or a written scenario** is settled as the implementing role
   settles one, by [`test-change.md`](../../implement/references/test-change.md), before it is
   pushed, and `research.py changed` exits 0 on the fix commit.
@@ -128,8 +130,10 @@ level down.
 before the review ends. Where the project gives critics areas, the areas are read again too, by
 [`areas.md`](areas.md).
 
-⛔ **Then the `Evidence` section is rendered again and written back to the change**, by step 8b, before
-this review ends: the one on the change names the commit before the fix.
+⛔ **Then each listed choice is read again at the new head**, by [`diff.md`](diff.md), and **the
+`Evidence` and `Choices taken without asking` sections are rendered again and written back to the
+change**, by step 8b, before this review ends: the ones on the change answer the commit before the
+fix.
 
 A fix invalidates every observation made before it, because it changed the thing they were made
 against — which is why step 6 re-runs **from the top** rather than only over what the fix touched:

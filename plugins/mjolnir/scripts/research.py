@@ -74,6 +74,19 @@ Usage:
                                                    write onto the item every one that may be;
                                                    the headings are the item's own, needed
                                                    where the project maps none
+    research.py [--skills-root S] choice --item N --file F [--root R]
+                                                   hold one choice to the four lines, and keep it
+                                                   where every line holds
+    research.py [--skills-root S] choices --item N [--root R]
+                                                   every choice taken without asking
+    research.py [--skills-root S] drop-choice --item N --id D --why TEXT [--root R]
+                                                   take one off the list, with the reason
+    research.py [--skills-root S] read-choice --item N --id D --as holds|fails
+                                         [--line L --why TEXT] [--root R]
+                                                   keep the review's reading of one at this head
+    research.py [--skills-root S] answer-choice --item N --id D --option TEXT --given WORDS
+                                         --by WHO [--root R]
+                                                   keep what the person chose on one
 
 Exit status: 0 the answer was produced (for `decide`: workers run; for
 `agent`: every tool list holds; for `read`: the condition and all four documents
@@ -83,7 +96,7 @@ descends from the plan's; for `changed`: nothing waits for the person), 1 a requ
 found a change that waits, 2 the configuration, the tree, a document or a recorded
 answer could not be read, 3 `decide`: no worker
 runs, and the research is done in the role's own window, its documents kept all
-the same; `write-corrections`: the item's text changed since it was read, so
+the same; `choice`: the choice is the person's, and nothing was kept; `write-corrections`: the item's text changed since it was read, so
 nothing was written and the text is printed to be read. `write-corrections`
 exits 1 while a correction is still open, and on the run that closed one because
 the item no longer carries its old text.
@@ -109,7 +122,7 @@ from _read_only_commands import (  # noqa: E402
     INTERPRETERS, PLANNER_SCRIPTS, SCRIPTS, git_reason, script_reason,
 )
 from _research_store import (  # noqa: E402
-    CITATION, CORRECTIONS, FILES as FILES, FROZEN, REJECTED, ResearchError as ResearchError,
+    CHOICES, CITATION, CORRECTIONS, FILES as FILES, FROZEN, REJECTED, ResearchError as ResearchError,
     SUBDIR, Unreadable as Unreadable, _replace, draft, drop_draft, item_dir as item_dir,
 )
 
@@ -189,7 +202,7 @@ KINDS = ("plan", "research", "implementation", "tests")
 # What a new plan removes: the documents of the pass it replaces. ⛔ The rejected-set record is
 # never one of them, since the round it steers is the one that keeps a new plan.
 PASS_DOCUMENTS: tuple[str, ...] = ("research", "implementation", "tests")
-KEPT_ACROSS: tuple[str, ...] = (REJECTED, CORRECTIONS, FROZEN)
+KEPT_ACROSS: tuple[str, ...] = (REJECTED, CORRECTIONS, FROZEN, CHOICES)
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 WORKER_ID = re.compile(r"^w[1-9][0-9]*$")
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -872,7 +885,8 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
         cleared = [name for name in KEPT_ACROSS if name in removes]
         if cleared:
             raise ResearchError(f"keeping a new plan would remove the rejected-set record, the "
-                                f"record of corrections or the record of what stands ({', '.join(cleared)}), which the round "
+                                f"record of corrections, the record of what stands or the record of "
+                                f"choices ({', '.join(cleared)}), which the round "
                                 f"keeping that plan is steered by ({CITATION}).")
         _freeze(directory, item, None)
         for name in removes:
@@ -919,6 +933,11 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             raise ResearchError(f"the implementation plan {'; '.join(reasons)}: each step names "
                                 f"the files it writes and the check that shows it done, so an "
                                 f"executor at another level follows it ({CITATION}).")
+        left = _choices_left_out(directory, text)
+        if left:
+            raise ResearchError(f"the implementation plan names no {', '.join(left)}: each choice "
+                                f"taken without asking is named in the plan by its id, so the plan "
+                                f"is written with the option taken ({CITATION}).")
     if kind in ("implementation", "tests"):
         waiting = _standing_corrections(directory, root, handbacks)
         if waiting:
@@ -950,6 +969,15 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
     drop_draft(directory, source, last=kind == "tests")
     answer["path"] = path
     return answer
+
+
+def _choices_left_out(directory: str, plan: str) -> list[str]:
+    import choices
+
+    try:
+        return choices.unnamed(choices.load(os.path.join(directory, FILES[CHOICES])), plan)
+    except choices.Unreadable as error:
+        raise Unreadable(str(error)) from error
 
 
 def _named_only(shown: reader.Block) -> dict[str, object]:
@@ -1572,6 +1600,28 @@ def build_parser() -> argparse.ArgumentParser:
             for part in ("outcome", "acceptance"):
                 each.add_argument(f"--{part}", help=f"the heading of the item's {part} section, as "
                                   "you read it; left out where the item has none")
+    for name, about in (("choice", "hold one choice to the four lines, and keep it where all hold"),
+                        ("choices", "every choice taken without asking"),
+                        ("drop-choice", "take one choice off the list"),
+                        ("read-choice", "keep the review's reading of one at this head"),
+                        ("answer-choice", "keep what the person chose on one")):
+        each = sub.add_parser(name, help=about)
+        each.add_argument("--item", required=True)
+        each.add_argument("--root", default=".")
+        if name == "choice":
+            each.add_argument("--file", required=True)
+        if name in ("drop-choice", "read-choice", "answer-choice"):
+            each.add_argument("--id", required=True)
+        if name in ("drop-choice", "read-choice"):
+            each.add_argument("--why", required=name == "drop-choice")
+        if name == "read-choice":
+            each.add_argument("--as", required=True, dest="chosen", help="holds or fails")
+            each.add_argument("--line", help="the line that fails: subject, undecided, small, "
+                                             "complete")
+        if name == "answer-choice":
+            each.add_argument("--option", required=True, help="the option the person chose")
+            each.add_argument("--given", required=True, help="the person's words")
+            each.add_argument("--by", required=True, help="who answered")
     drafted = sub.add_parser("draft", help="keep a planner's draft in the store, and say where")
     drafted.add_argument("--item", required=True)
     drafted.add_argument("--name", required=True)
@@ -1609,6 +1659,55 @@ def _corrections(chosen: str, args: argparse.Namespace, resolved: reader.Config,
     if came.get("moved") is True:
         return 3
     return 1 if any(came.get(name) for name in ("ask", "write", "gone")) else 0
+
+
+def _choices(chosen: str, args: argparse.Namespace, item: str, root: str, directory: str) -> int:
+    import approach
+    import choices
+    import ledger
+
+    path, ident = os.path.join(directory, FILES[CHOICES]), _arg(args, "id") or ""
+    try:
+        if chosen == "choices":
+            entries = choices.standing(choices.load(path))
+            _print({"item": item, "choices": entries, "lines": choices.lines(entries)})
+            return 0
+        if chosen == "choice":
+            given: object = json.loads(_read_text(_arg(args, "file") or ""))
+            said = choices.take(path, item, given, rejected_options(load_record(directory)))
+            _print(said)
+            return 0 if said.get("kept") else 3
+        if chosen == "drop-choice":
+            _print(choices.drop(path, ident, _arg(args, "why") or ""))
+            return 0
+        head = ledger.head(root)
+        if chosen == "read-choice":
+            _print(choices.read_as(path, ident, _arg(args, "chosen") or "", head,
+                                   _arg(args, "line"), _arg(args, "why")))
+            return 0
+        by = _arg(args, "by") or ""
+        route = approach.names_the_route(by)
+        if route:
+            raise ResearchError(f"the answer is recorded as given by {by!r}, and `{route}` names the "
+                                f"route rather than a person ({choices.CITATION}).")
+        _print(choices.answer(path, ident, _arg(args, "option") or "", _arg(args, "given") or "",
+                              by, head))
+        return 0
+    except choices.ChoiceError as error:
+        raise ResearchError(str(error)) from error
+    except (choices.Unreadable, ledger.Unreadable) as error:
+        raise Unreadable(str(error)) from error
+
+
+def _hold_not_a_choice(directory: str, words: str) -> None:
+    import choices
+
+    try:
+        choices.refuse_as_answer(os.path.join(directory, FILES[CHOICES]), words)
+    except choices.ChoiceError as error:
+        raise ResearchError(str(error)) from error
+    except choices.Unreadable as error:
+        raise Unreadable(str(error)) from error
 
 
 def _changes(chosen: str, args: argparse.Namespace, resolved: reader.Config, item: str,
@@ -1652,10 +1751,11 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     chosen = _arg(args, "operation")
     if chosen == "form":
+        import choices
         import corrections
         import test_plan
 
-        _print({**FORM, "correction": corrections.FORM,
+        _print({**FORM, "correction": corrections.FORM, "choice": choices.FORM,
                 "condition": "written by `research.py condition` and by nothing else: the "
                              "item's criteria, numbered c1, c2, ...",
                 "tests": test_plan.FORM})
@@ -1710,6 +1810,7 @@ def main(argv: list[str]) -> int:
                 _print(outcome(directory, _read_text(_arg(args, "file") or ""), research,
                                reports))
             elif chosen == "answer":
+                _hold_not_a_choice(directory, _arg(args, "option") or "")
                 _print(keep_answer(directory, _arg(args, "option") or ""))
             else:
                 _print(rejected_read(directory))
@@ -1721,8 +1822,13 @@ def main(argv: list[str]) -> int:
             _print({"item": item, "directory": directory})
             return 0
         if chosen in ("draft", "write", "condition", "scenarios", "correction",
-                      "answer-correction", "write-corrections", "answer-change", "repair"):
+                      "answer-correction", "write-corrections", "answer-change", "repair", "choice",
+                      "drop-choice", "read-choice", "answer-choice"):
             _hold(root, item, chosen)
+        if chosen in ("answer-change", "answer-correction"):
+            _hold_not_a_choice(directory, _arg(args, "given") or "")
+        if chosen in ("choice", "choices", "drop-choice", "read-choice", "answer-choice"):
+            return _choices(chosen, args, item, root, directory)
         if chosen in ("changed", "ask-change", "answer-change", "repair"):
             return _changes(chosen, args, resolved, item, root, directory)
         if chosen in ("correction", "corrections", "answer-correction", "write-corrections"):
