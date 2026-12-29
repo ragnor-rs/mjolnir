@@ -553,6 +553,8 @@ def covered_by(one: reader.Block, shown: list[reader.Block], now: reader.Block, 
     same = {ident for ident, digest in judged_here.items() if each.get(ident) == digest}
     if not ledger.stale_by(one, now):
         return same
+    if one.get("worktree") != ledger.CLEAN_WORKTREE:
+        return set()
     return same - stale if (same & read_ones) - stale else set()
 
 
@@ -901,8 +903,7 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
     and only that pass is judged past the cap. A finding a critic names as
     contradicting a settled answer is kept as answered on any pass, whichever
     way the answer was kept, as the critic's reading of it. Findings read at an
-    earlier head confirm only as `_qa_dormant.later` admits: the kept pass, after
-    a commit that fixed a dormant finding it kept.
+    earlier head confirm only as `_qa_dormant.later` admits.
     """
     if findings.get("use") != "qa":
         raise QAError(f"the findings are the critic's {findings.get('use')!r} use; a bundle is "
@@ -929,14 +930,14 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
         if past:
             now = ledger.binding(root, config)
             over = _over(bundle, item_ledger, now, later)
-            again = next((one for one in passes_of(bundle) if one.get("wrote") == wrote
-                          and one.get("agent") == findings.get("agent")), {})
+            again = next((one for one in passes_of(bundle)
+                          if one.get("wrote") == wrote and _same_pass(one, findings, digest, wrote)), {})
             beside = [one for one, _ in over.standing if one is not again]
             elsewhere = {ident for one, covered in over.standing if one is not again
                          for ident in covered}
             stood = dormancy.later({**bundle, "confirmed": again}, findings, tally, root, now,
                                    dormancy.Over(judged, judged_each, over.shown, over.here,
-                                                 elsewhere))
+                                                 elsewhere, dormancy.refused_since(bundle, again)))
             bundle["confirmed"] = {**_signed({"findings": digest, **stood}, findings, wrote),
                                    **({"earlier": _alone(beside)} if beside else {})}
             save(path, bundle)
@@ -1003,9 +1004,14 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
                                if one is not same and one not in beside],
                               [one for one, _ in over.standing], bundle, now)
         each = over.each
-        if (over.owed and over.standing) or (same is not None and "judged" in same):
+        if same is not None and (over.owed or "judged" in same):
             mine = {ident for one, covered in over.standing if one is same for ident in covered}
-            each = {ident: held for ident, held in each.items() if ident in mine or ident in over.owed}
+            if not mine:
+                raise QAError(f"nothing this pass judged stands here as it judged it, and it judges no "
+                              f"more than it did, so a new pass is owed ({CITATION}).")
+            each = {ident: held for ident, held in each.items() if ident in mine}
+        elif over.owed and over.standing:
+            each = {ident: held for ident, held in each.items() if ident in over.owed}
         pass_record = _signed({"findings": digest, "bundle": judged(bundle), **now, "wrote": wrote,
                                "seen": dormancy.seen(view, wrote, carried_here or bool(bound)),
                                "judged": _judged_list(each)}, findings, wrote)
@@ -1054,9 +1060,9 @@ def _over(bundle: reader.Block, item_ledger: reader.Block | None, now: reader.Bl
 
 
 def _same_pass(one: reader.Block, findings: reader.Block, digest: str, wrote: str) -> bool:
-    if "agent" in one or "agent" in findings:
-        return one.get("agent") == findings.get("agent")
-    return one.get("findings") == digest or one.get("wrote") == wrote
+    if "agent" in one and "agent" in findings and one.get("agent") != findings.get("agent"):
+        return False
+    return one.get("findings") == digest or one.get("wrote", one.get("claims")) == wrote
 
 
 def _judged_list(each: dict[str, str]) -> list[reader.Value]:

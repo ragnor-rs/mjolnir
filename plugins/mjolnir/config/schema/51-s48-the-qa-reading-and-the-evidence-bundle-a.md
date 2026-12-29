@@ -36,7 +36,7 @@ running work stood up from that tree. Each one is kept with:
 | `artifact` | where one is named: a copy, kept in the store by its digest, of a file the run wrote outside the tree |
 | `state` | `passing` or `failing`, taken from the run |
 | `inputs` | what the run read, as § 44 keeps it |
-| `run_by` | `ledger`, where the reading was read off the ledger's run; absent where `take` ran it |
+| `run_by` | `ledger`, where the ledger's evidence is this same run, whichever of the two ran it; absent otherwise |
 
 ⛔ **A reading passes only where it exited zero, executed one case or more, and every skip says what
 it wanted.** § 16's executed count is the only evidence a run ran, so a command printing no
@@ -137,14 +137,15 @@ all of these hold, and `confirm` refuses naming the one that does not, which is 
 owed:
 
 - the findings are the document the pass was confirmed on, no probe edited, and no pass was refused
-  since;
+  since, unless one confirmed after that refusal stands beside it;
 - the tree carried nothing uncommitted, there and here;
 - every criterion the pass judged still holds here, or was read again by the same command, with the
   same state, an executed count no lower, and an artifact where there was one. One that another pass
   judged since is that pass's;
 - no finding reproduces here that the pass did not keep;
 - no firing finding the person carried is shown gone here, since its fix is one a critic reads;
-- at least one dormant finding it kept no longer reproduces, or no reading was taken again.
+- at least one dormant finding it kept no longer reproduces, or a reading it judged still holds and
+  none was taken again.
 
 A probe that timed out, that the shell could not run or that a signal ended shows nothing fixed, and
 its finding stays as it was kept. So does a probe that reads a kept artifact, which no fix changes,
@@ -177,17 +178,17 @@ holds a reading, since one kept after the critic read the work could be written 
 
 **A decision given against a finding is kept with `settle --finding`**, bound to that finding and to
 the last refused pass at the tree's head, the pass the person was shown. What holds it is that
-binding, as it holds a `carry` below, and not when it was given: `settle` refuses it where that
-pass did not count the finding. `confirm` over that same pass, while it is still the last refused,
-keeps the finding as answered with no further pass, and is the one pass judged past the cap. A
-decision to leave a dormant finding is bound to the pass confirmed at the tree's head that keeps
-it, with none refused since, and `confirm` over that pass keeps the finding as answered there and
-at the commits the pass is confirmed at later. No
-other pass is cleared by the binding. A critic that names the answer as one a finding contradicts
-is read as for any settled answer, on any pass. ⚠️ The answer comes after the route has read the
-finding it clears, so a merge policy admits no change whose pass keeps one. Without it, a person's
-ruling that a component's stated design prevails over a criterion's wording could be recorded only
-by further passes and a carry.
+binding, as it holds a `carry` below, and not when it was given: `settle` refuses it where that pass
+did not count the finding. `confirm` over that same pass, while it is still the last refused, keeps
+the finding as answered with no further pass, and is the one pass judged past the cap. A decision to
+leave a dormant finding is bound to the one pass that keeps it, confirmed at the tree's head or
+still holding there, with none refused since, and `confirm` over that pass keeps the finding as
+answered there and at the commits the pass is confirmed at later. No other pass is cleared by the
+binding. A critic that names the answer as one a finding contradicts is read as for any settled
+answer, on any pass. ⚠️ The answer comes after the route has read the finding it clears, so a merge
+policy admits no change whose pass keeps one. Without it, a person's ruling that a component's
+stated design prevails over a criterion's wording could be recorded only by further passes and a
+carry.
 
 ⛔ **A probe reproduces a finding against the running work or an artifact a reading kept**, never
 against the text of the command a reading ran or of the bundle. A probe that searches the reading's

@@ -27,6 +27,7 @@ class Over(NamedTuple):
     shown: list[reader.Block]
     here: set[str]
     elsewhere: set[str]
+    refused: bool
 
 
 def _ident(entry: reader.Block) -> str:
@@ -67,7 +68,10 @@ def refused_since(bundle: reader.Block, confirmed: reader.Block) -> bool:
     seen = confirmed.get("seen")
     if not isinstance(seen, int):
         return True
-    return any("answer" not in entry for entry in reader.as_blocks(bundle.get("passes"))[seen:])
+    judged_after = [one.get("seen") for one in every(reader.as_block(bundle.get("confirmed")))]
+    settled = max((count for count in judged_after if isinstance(count, int)), default=0)
+    return any("answer" not in entry
+               for entry in reader.as_blocks(bundle.get("passes"))[max(seen, settled):])
 
 
 def settled_against(bundle: reader.Block, finding: str, head: str, standing: list[str],
@@ -183,7 +187,7 @@ def _judged_again(bundle: reader.Block, confirmed: reader.Block, over: Over
     readings = {_ident(entry): reader.as_blocks(entry.get("readings"))
                 for entry in reader.as_blocks(bundle.get("criteria"))}
     held: list[reader.Value] = []
-    unmoved = True
+    unmoved, still_read = True, False
     for entry in reader.as_blocks(confirmed.get("judged")):
         ident, digest = _ident(entry), entry.get("digest")
         now_read = digests.get(ident)
@@ -206,10 +210,11 @@ def _judged_again(bundle: reader.Block, confirmed: reader.Block, over: Over
             apart = _unlike(f"criterion {ident}", before, reader.as_block(shown[ident]["latest"]))
             if apart:
                 return apart, [], False
+        still_read = still_read or "latest" in shown[ident]
         held.append({"id": ident, "digest": now_read})
     if not held:
         return "every criterion it judged was judged again by another pass", [], False
-    return "", held, unmoved
+    return "", held, unmoved and still_read
 
 
 def _touched(root: str, since: str, head: str) -> list[str]:
@@ -237,7 +242,7 @@ def later(bundle: reader.Block, findings: reader.Block, tally: reader.Block, roo
 
     if confirmed.get("wrote") != wrote:
         raise owed("it judged another state of the work, and it is not the pass the bundle keeps")
-    if refused_since(bundle, confirmed):
+    if over.refused:
         raise owed("a pass was refused since it was confirmed, so a new pass is owed")
     if (now.get("worktree") != ledger.CLEAN_WORKTREE
             or confirmed.get("worktree") != ledger.CLEAN_WORKTREE):

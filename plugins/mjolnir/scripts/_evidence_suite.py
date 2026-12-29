@@ -689,9 +689,76 @@ def _dormant_held(check: Check) -> None:
               and FLAG not in str(_asked(this, answer)["withdrawn"]), str(answer))
 
 
+def _not_admitted(check: Check) -> None:
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        first = _doc(this, "agent-1")
+        _confirm(this, first)
+        this.take("c2", "sh c2.sh again")
+        _confirm(this, first)
+        judged = reader.as_block(this.qa_answer().get("critic"))
+        check("⛔ a pass recorded again at its commit does not cover a reading taken after it",
+              judged.get("owed") == ["c2"], str(judged))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        head = this.change("other.txt", "--fast\n")
+        first = _doc(this, "agent-1", "--fast")
+        _confirm(this, {key: value for key, value in first.items() if key != "agent"})
+        named = _refusal(lambda: _confirm(this, first))
+        check("a pass recorded before its critic was named is recorded again with the name",
+              named.startswith("held"), named)
+        other = _refusal(lambda: _confirm(this, _doc(this, "agent-1")))
+        check("⛔ other findings under the same critic's name do not replace the ones that wait",
+              "would drop them" in other, other)
+        this.plant("other.txt", "nothing\n")
+        for ident, command in (("c1", C1), ("c2", C2)):
+            this.take(ident, command)
+        _refusal(lambda: _confirm(this, first))
+        this.back_to(head)
+        judged = reader.as_block(this.qa_answer().get("critic"))
+        check("⛔ a pass confirmed over uncommitted work holds nowhere else",
+              judged.get("confirmed") is False, str(judged))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _Project(where)
+        for ident in ("c1", "c2"):
+            qa.uncover(this.bundle, ITEM, ident, "nobody can read it", ledger.load(this.path, ITEM))
+        first = _doc(this, "agent-1")
+        _confirm(this, first)
+        this.change("a.txt", "broken\n")
+        carried = _refusal(lambda: _confirm(this, first))
+        check("⛔ a pass over reasons alone is not carried to a later commit by recording it again",
+              carried.startswith("refused"), carried)
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.change("other.txt", "--fast\n")
+        first = _doc(this, "agent-1", "--fast")
+        _confirm(this, first)
+        this.change("b.txt", "good\nand more\n")
+        this.take("c2", C2)
+        firing: reader.Block = {**_doc(this, "agent-2"), "findings": [{
+            "id": "f1", "claim": "b is wrong", "where": "b.txt", "firing": True,
+            "probe": {"command": "true", "expect_exit": 0}}]}
+        _refusal(lambda: _confirm(this, firing))
+        waits = _refusal(lambda: _confirm(this, first))
+        check("⛔ after a refused pass the earlier one is not confirmed again", "refused since" in waits,
+              waits)
+        this.change("b.txt", "good\nand yet more\n")
+        this.take("c2", C2)
+        _confirm(this, _doc(this, "agent-3"))
+        this.change("other.txt", "nothing\n")
+        stood = _refusal(lambda: _confirm(this, first))
+        check("until a pass confirmed after that refusal stands beside it",
+              stood.startswith("held") and FLAG not in str(
+                  _asked(this, this.qa_answer())["withdrawn"]), stood)
+
+
 def qa_cases(check: Check) -> None:
     _kept_apart(check)
     _dormant_held(check)
+    _not_admitted(check)
     print("\nOne run for the ledger and the reading, and both at a later commit:")
     with tempfile.TemporaryDirectory() as where:
         this = _Project(where)
