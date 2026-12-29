@@ -897,9 +897,9 @@ executes.
   `paths` for the whole event block. A manual run's event — `workflow_dispatch` on `github`,
   named by the host kind's own facts — is not a second filter: the host starts it on no change and
   it carries no path filter at all, so written bare beside a filtered event it leaves the
-  comparison to that event's filter. Any other event written bare beside a filtered one still
-  leaves the dimension unestablished, except in a workflow whose checks state what they watch: its
-  filters are the change filter's to compare.
+  comparison to that event's filter. A workflow whose checks
+  state what they watch has its filters compared as the change filter. In any other workflow a
+  bare event of another kind beside a filtered one leaves the dimension unestablished.
 - **A supersession group the file states on a job rather than on the workflow.** The host carries
   the key at both levels and this facet states one group for the whole workflow. Read at the
   workflow alone such a file comes back as stating *no* group, which reports a correct project
