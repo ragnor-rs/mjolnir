@@ -36,7 +36,10 @@ kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds
 This repository states a target for the whole file beside the one for a section, in each class of
 `documents.budget`. A document over it is split into an index and parts, by
 [`schema.md § 38 → A document's size`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states),
-or named in the baseline with its size.
+or named in the baseline with its size. The target for what every session loads is the person's: 100
+tokens for each skill or agent description, plus the hook's tables. A run inside a worktree reads a
+few tokens more than one in a checkout, since the hook adds a sentence naming the tree.
+`documents.copied_words` is 12, the length the copies in the skills and documents were measured with.
 
 Two runs, each answering one question. `Documents carrier` reads a project built for it and answers
 about the **carrier**: every arm reddens on its planted violation and every exemption stays green,

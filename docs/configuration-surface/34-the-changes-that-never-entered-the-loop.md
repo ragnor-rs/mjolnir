@@ -16,6 +16,13 @@ a generic branch-first instruction over it — a convention readable by a person
 shipped, the same shape `tree_dir` was extracted for. And the cost: a branch, the gate's jobs, a
 merge commit and a branch deletion for a one-line fix, during which the document stays wrong.
 
+This repository states `loop_exempt.classes: []`, and that is a measurement of its own history. At
+c06fcba7 the integration branch held 120 commits. 113 were squash merges carrying a pull request
+number, documentation changes, comment changes and one-line corrections among them, and the other 7
+are older than the loop. A class here would state an exemption the history does not take. The
+convention holds because this repository's prose is what every consuming project runs on: an edit
+to it changes behaviour for all of them.
+
 ### The axis is what a change is, and not its size
 
 A project can also send a release's tooling work — process scripts, measurement harnesses and

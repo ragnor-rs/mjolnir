@@ -159,12 +159,47 @@ role's prose performed and reported rather than a test asserting it.
   carries natively, and several are open at once with none marked current. So the ordering record
   is that grouping, and the order between the milestones is a stated sequence: GitHub orders
   milestones only by due date, and these carry none. What is takeable next is the milestones in
-  that order, then the dependency graph and the tier inside each. *A project that plans in no
+  that order, then the dependency graph and the tier inside each. A milestone is opened with
+  `close_out.py --create --in <value>`, which writes its place in `ordering.record.sequence` first,
+  and one that is renamed is renamed there too: while an open one is missing,
+  `close_out.py --queue` prints no issue of any milestone. *A project that
+  plans in no
   grouping* is therefore exercised by the suites' fixtures rather than by this repository. The
   keys are
   [`schema.md § 4.8`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s
   and
   [`§ 40`](../plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#the-order-between-groupings-and-what-a-pass-over-them-reports)'s.
+
+### Why a setting here has the value it has
+
+`.claude/mjolnir.yaml` holds settings and no comments. This table keeps the reasons that no other
+document states.
+
+| Setting | Reason |
+|---|---|
+| `work_item.priority` | A tier says that a project outside this one depends on the issue. No role can work that out, so the ordering person writes it and a role reports the tier it would suggest. An issue with no tier is unranked, not low |
+| `reversals`, one edge | An issue found undelivered after it landed is reopened. With two statuses, a claim given up and a rejected acceptance move an issue nowhere else |
+| `done`, with no `human_verification` | What ships is text and the scripts that hold it, so there is no running application for a person to drive. The host's own runs are the verification |
+| `checks_local: []` and `already_run.never_guard: []` | Each is empty because it was looked at: every check has a workflow, and none of them changes anything |
+| `commit.staging: explicit`, for each role | Every commit, the bookkeeping one included, reaches a pull request on an issue's branch |
+| `branch_model.mechanics: null` | A tree needs no dependency install, asset copy, port or container, and nothing is torn down |
+| `branch_model.regenerable` | The two ignored paths a tree gets by being worked in, each written again by the next run that needs it. `.claude/worktrees/` is ignored too and is left out on purpose: nothing writes a tree again, so a tree holding another is kept and reported |
+| `branch_model.exclusive_resources`, one entry | One full pass of the checks a push starts runs at a time on the machine, and the others wait in line: a pass takes half the processors and does not count the passes of other sessions. A check run by itself with `--check` takes no place, and neither does a self-test started directly. A pass its own command puts in the background with `&` gives its place back at once, so the harness's background option is used. Another project on the machine joins the line by stating the same `shared_as` |
+| The commands and patterns of that entry | The interpreter is written `./python3`, which matches it at any path, because `Names no other project` reads the bare word as a project's own value. The version named beside it is the one `.python-version` states. The spaces the patterns admit in a path stand where a command substitution was |
+| `context.artifacts.max_age_minutes: 60` | The person left the figure to the session (2026-12-21, #841) |
+| `environment.inherits` | Two paths every command needs, the temporary directory the day log is written under, and the two the harness gives a role: the plugin's location, and the directory for each user where the reply hook keeps its marker |
+| `spend_guard.deny`, `live_guard.session_tools`, `context_guard.unbounded` and `command_position.launchers`, each `[]` | Every command here is a gate over its own tree: none spends money, opens a session on another machine or prints without bound. With those lists empty, a launcher has no command to hide |
+| `already_run.operational_when`, left out | Nothing here can answer whether the host is able to run these jobs, so the host's own answer is the only one |
+| `context_guard.result_limit_chars`, left out | The long results here are the ones a role is told to read whole, so none is replaced by its head and tail |
+| `spend_guard.resume_bar_usd`, left out | A resume pays to write a prompt cache again and nothing else, which is not worth an interruption |
+| `release.development.next: given` | The next milestone may be a patch or a minor version, so no rule names it. With none handed in, the step stops and asks |
+| `release.announce.images` | Drawings and not recordings: a still image is read at a glance, and a person can look at it whole before it is public |
+| `built_check.points: []` | Issues are filed against the code as it stands and taken within the day, so every issue would pay for a reading of a case nobody has measured here |
+| `approach_ask.asked: never` | One person files, orders and merges, and reads the work at the merge question. A second stop would ask about a plan they wrote |
+| `qa_batch.asked: never` | There is no running work for a person to try, and its one author reads every landing at the merge question |
+| `try_it.target: none` | Nothing is deployed, so there is no target to start a change on |
+| `open_questions.mode: ask` | Requests come from the person running the session, who answers in the same sitting |
+| `practices.record`, outside `documents.files` | A script writes that file, and the governed documents are written by hand |
 
 ## What the loop carries here, derived
 
