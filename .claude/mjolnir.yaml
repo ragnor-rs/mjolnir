@@ -2726,6 +2726,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/66-a-session-kept-awake-and-resumed.md"
       may_name:
+        - "docs/configuration-surface.md"
         - "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
