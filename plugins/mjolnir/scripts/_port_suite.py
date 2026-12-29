@@ -3392,12 +3392,6 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         check("held: admitted on a typed yes to the one question, whether to file the named work",
               passed(agreed), agreed[1][-300:])
         shapes.write_transcript(store / "-p" / "session-a.jsonl", [
-            here, shapes.replied(f"Is it worth filing? I think so. {shapes.OBSERVED}"),
-            shapes.prompt("yes")])
-        agreed = create(asked="yes", title="An open session waits for a merge made on GitHub")
-        check("held: and to a question describing the work with a second verb, beside one the reply "
-              "answered", passed(agreed), agreed[1][-300:])
-        shapes.write_transcript(store / "-p" / "session-a.jsonl", [
             here, shapes.prompt(f"Good. {words}.")])
         abroad = create(asked=words, skills_root=other, cwd=other)
         check("⛔ and in another repository, on the same typed words", passed(abroad),
@@ -3406,15 +3400,20 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         check("where without them it is refused, the item held elsewhere still found",
               refused(unasked), unasked[1][-300:])
 
-        print("\n  a wording the check does not know, put to the person:")
+        print("\n  a request, and a message that says nothing of filing, put to the person:")
         example, address = _filing_into_the_repository()
         stated_at = other / config.CONFIG_PATH
         stated_at.parent.mkdir(parents=True)
         stated_at.write_text(Path(example).read_text(encoding="utf-8"), encoding="utf-8")
 
-        def file_as(asked: str, title: str = "Export drops rows") -> tuple[int, str]:
+        def file_as(asked: str, title: str = "Export drops rows", *more: str) -> tuple[int, str]:
             return create("session-a", asked, other, other, title, "--argument", "A body",
-                          "--grouping-value", "0.1.0", "--no-check-paths")
+                          "--grouping-value", "0.1.0", "--no-check-paths", *more)
+
+        def sent() -> bool:
+            was = reached.exists()
+            reached.unlink(missing_ok=True)
+            return was
 
         def transcript(*records: Mapping[str, object]) -> None:
             shapes.write_transcript(store / "-p" / "session-a.jsonl", [here, *records])
@@ -3426,35 +3425,53 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
                 return {}
             return _mapping((_mapping(parsed) or {}).get("question")) or {}
 
+        whether = shapes.replied("The export drops rows. Should I file it?")
         for asked in shapes.MISREAD:
-            transcript(shapes.prompt(asked))
-            put = file_as(asked)
-            its = printed(put)
-            read = found_work.read_its_question(its)
-            check(f"{asked!r}: exits {ASKS_FIRST} with a question naming the title and the tracker, "
-                  "and nothing reaches the host",
-                  put[0] == ASKS_FIRST and read is not None and read.title == "Export drops rows"
-                  and address in read.tracker and not reached.exists(), put[1][-400:])
-            transcript(shapes.prompt(asked), shapes.put_question(its),
-                       shapes.answered(its, found_work.LEAVE_IT))
-            turned = file_as(asked)
-            check("⛔ a no refuses the same command", turned[0] == 2 and not reached.exists(),
-                  turned[1][-300:])
-            transcript(shapes.prompt(asked), shapes.put_question(its),
-                       shapes.answered(its, found_work.FILE_IT))
-            elsewhere = file_as(asked, "Import hangs")
-            check("⛔ a yes given for one title asks again for another",
-                  elsewhere[0] == ASKS_FIRST and not reached.exists(), elsewhere[1][-300:])
-            agreed = file_as(asked)
-            check("and lets the same command reach the host, the answer printed",
-                  reached.exists() and '"asked_answer"' in agreed[1], agreed[1][-400:])
-            reached.unlink(missing_ok=True)
+            transcript(whether, shapes.prompt(asked))
+            given = file_as(asked)
+            check(f"{asked!r} reaches the host with no question", sent() and not printed(given),
+                  given[1][-400:])
 
-        beside = subprocess.run(
-            [sys.executable, os.path.abspath(port.__file__), "--invoke", "read_item", "--argument", "1",
-             found_work.ASKED_FLAG, words], capture_output=True, text=True, timeout=60, check=False)
-        check("the words are refused beside any other operation",
-              beside.returncode == 2 and found_work.ASKED_FLAG in beside.stderr, beside.stderr)
+        asked, first, second = shapes.SILENT[0], "Export drops rows", "Import hangs"
+        also = [found_work.ALSO_FLAG, second]
+        transcript(shapes.prompt(asked))
+        put = file_as(asked, first, *also)
+        its = printed(put)
+        read = found_work.read_its_question(its)
+        check(f"words saying nothing of filing exit {ASKS_FIRST} with one question naming both "
+              "titles and the tracker, and nothing reaches the host",
+              put[0] == ASKS_FIRST and read is not None and read.titles == (first, second)
+              and address in read.tracker and not sent(), put[1][-400:])
+        came = [shapes.prompt(asked), shapes.put_question(its)]
+        transcript(*came, shapes.answered(its, found_work.FILE_ALL), shapes.prompt("now the import"))
+        for title in (first, second):
+            agreed = file_as(asked, title)
+            check(f"after one yes and a message about other work {title!r} reaches the host, the "
+                  "answer printed", sent() and '"asked_answer"' in agreed[1], agreed[1][-400:])
+        third = file_as(asked, "The word list is slow")
+        check("⛔ and a third title is asked about", third[0] == ASKS_FIRST and not sent(),
+              third[1][-300:])
+        transcript(*came, shapes.answered(its, found_work.LEAVE_ALL))
+        for title in (first, second):
+            turned = file_as(asked, title)
+            check(f"⛔ a no refuses {title!r}", turned[0] == 2 and not sent(), turned[1][-300:])
+
+        transcript(shapes.prompt(asked))
+        its = printed(file_as(asked))
+        transcript(shapes.prompt(asked), shapes.put_question(its),
+                   shapes.answered(its, shapes.TYPED_ANSWER))
+        for title, passed_words in ((first, asked), (second, "file this bug too")):
+            typed = file_as(passed_words, title)
+            check(f"the answer issue 990 quotes, typed into the question, files {title!r} on "
+                  f"{passed_words!r}", sent() and not printed(typed), typed[1][-400:])
+
+        for flag, value in ((found_work.ASKED_FLAG, words), (found_work.ALSO_FLAG, second)):
+            beside = subprocess.run(
+                [sys.executable, os.path.abspath(port.__file__), "--invoke", "read_item",
+                 "--argument", "1", flag, value],
+                capture_output=True, text=True, timeout=60, check=False)
+            check(f"`{flag}` is refused beside any other operation",
+                  beside.returncode == 2 and flag in beside.stderr, beside.stderr)
 
 
 def _never_refused(*_args: object, **_kwargs: object) -> found_work.Verdict:

@@ -3668,6 +3668,8 @@ class Config:
         if not listed:
             return out
         here = {run["workflow"] for run in self.defined_runs()}
+        steps = {as_text(record[STEP]): record["workflow"] for record in self.mirrors()
+                 if record[STEP] is not None}
         smoke = block.get("smoke")
         tiers = as_blocks(self.get("test_tiers.tiers"))
         suites: list[Value] = []
@@ -3675,6 +3677,13 @@ class Config:
         for entry in listed:
             kind = next(iter(entry))
             value = as_text(entry[kind])
+            if kind == "check":
+                if value in steps:
+                    suites.extend(self._released(
+                        None, {"workflow": steps[value], "check": value}, False))
+                else:
+                    elsewhere.append(value)
+                continue
             held: list[tuple[int | None, Block]] = [
                 (index, tier) for index, tier in enumerate(tiers)
                 if (tier.get("tier") == value if kind == "tier"
@@ -3695,13 +3704,15 @@ class Config:
     def _released(self, index: int | None, entry: Block, smoke: bool) -> list[Value]:
         workflow, command = entry.get("workflow"), entry.get("command")
         named = as_block(entry.get("named"))
-        shown = (as_text(workflow) or as_text(command) or as_text(named.get("command"))
+        shown = (as_text(entry.get("check")) or as_text(workflow) or as_text(command)
+                 or as_text(named.get("command"))
                  or f"test_tiers.tiers[{index}]")
         out: Block = {
             "suite": index, "name": shown, "tier": entry.get("tier"), "smoke": smoke,
             "kind": RELEASE_END_TO_END if entry.get("tier") == END_TO_END_TIER
             else RELEASE_WORKFLOW if workflow else RELEASE_COMMAND,
-            "workflow": workflow, "command": command, "named": entry.get("named"),
+            "workflow": workflow, "check": entry.get("check"),
+            "command": command, "named": entry.get("named"),
             COMMAND_ROOT_REF: None, "runs": command, "runs_in": None, "invoke": None,
             "invalidate": None,
             "needs": list(as_list(entry.get("needs"))),
@@ -7014,6 +7025,13 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                 "nothing is a verdict nobody produces reported as one somebody "
                 "does.",
             )
+        if workflow is not None and workflow in _checks_by_group(data):
+            raise ConfigError(
+                f"{where}.workflow",
+                f"is {workflow!r}, whose job several checks share (§ 2). A suite's count is "
+                "read from its run's whole log, where the other checks print theirs, so give "
+                "the suite a workflow of its own (§ 31).",
+            )
         if command is not None and _normalised_command(command) not in commands:
             raise ConfigError(
                 f"{where}.command",
@@ -7148,7 +7166,15 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
 # The keys of § 56's `test_tiers.at_release`, each optional, at least one stated.
 AT_RELEASE_KEYS = ("full_suite", "no_tests", "smoke", "item_tests")
 BESIDE_THE_ABSENCE = ("full_suite", "no_tests")
-FULL_SUITE_ENTRY_KEYS = ("workflow", "command", "tier")
+FULL_SUITE_ENTRY_KEYS = ("workflow", "check", "command", "tier")
+
+
+def _checks_by_group(data: Block) -> dict[str, list[str]]:
+    groups: dict[str, list[str]] = {}
+    for record in mirrored_runs(data):
+        if record[STEP] is not None:
+            groups.setdefault(as_text(record["workflow"]), []).append(as_text(record[STEP]))
+    return groups
 
 
 def _machine_run(tiers: list[Value]) -> list[tuple[int, Block]]:
@@ -7198,6 +7224,8 @@ def _validate_full_suite(data: Block, block: Block, tiers: list[Value],
     commands = {_normalised_command(as_text(entry.get("command")))
                 for entry in as_blocks(_get(data, "checks_local"))}
     suites = _machine_run(tiers)
+    groups = _checks_by_group(data)
+    steps = {name for names in groups.values() for name in names}
     covered: dict[int, str] = {}
     named: dict[tuple[str, str], str] = {}
     for position, entry in enumerate(listed):
@@ -7228,7 +7256,28 @@ def _validate_full_suite(data: Block, block: Block, tiers: list[Value],
                     f"is {value!r}, which no § 31 suite is classified under, so the "
                     "entry names a suite nothing runs (§ 56).",
                 )
+        elif kind == "check":
+            if value not in steps:
+                raise ConfigError(
+                    at,
+                    f"is {value!r}, and no `host.checks` member states it as its `{STEP}`, so "
+                    "the entry names a check nothing runs (§ 56)."
+                    + (" A workflow of that name is stated: list it as `workflow`."
+                       if value in workflows else ""),
+                )
+            key = (kind, value)
+            if key in named:
+                raise ConfigError(at, f"is {value!r}, which {named[key]} already lists (§ 56).")
+            named[key] = where
+            holding = []
         else:
+            if kind == "workflow" and value in groups:
+                raise ConfigError(
+                    at,
+                    f"is {value!r}, whose job several checks share, so its own result says "
+                    "nothing about each of them (§ 56). List them one by one as `check`: "
+                    f"{', '.join(repr(name) for name in groups[value])}.",
+                )
             known = value in workflows if kind == "workflow" \
                 else _normalised_command(value) in commands
             if not known:
@@ -11713,6 +11762,13 @@ def _performance_root_facet(data: Block, roots: dict[str, Block]) -> None:
                     f"is {workflow!r}, which no `host.checks` entry of its root names (§ 2). "
                     f"That root states {', '.join(repr(one) for one in own) or 'none'}.",
                 )
+            if workflow in _checks_by_group({**data, "host": host}):
+                raise ConfigError(
+                    f"{where}.workflow",
+                    f"is {workflow!r}, whose job several checks share (§ 2). The figure is read "
+                    "from its run's whole log and the run is red for any of them, so give the "
+                    "measurement a workflow of its own (§ 60).",
+                )
             continue
         command = _normalised_command(as_text(entry.get("command")))
         for record in mirrored_runs({**data, "host": host}):
@@ -11720,7 +11776,10 @@ def _performance_root_facet(data: Block, roots: dict[str, Block]) -> None:
                 raise ConfigError(
                     f"{where}.workflow",
                     f"is not stated, and the host run {record.get('workflow')!r} mirrors this "
-                    "command, so a local run of it is refused (§ 18). Name that workflow (§ 60).",
+                    "command, so a local run of it is refused (§ 18). "
+                    + ("Name that workflow (§ 60)." if record.get(STEP) is None else
+                       "It is a step of a shared job there, so give it a workflow of its own "
+                       "and name that (§ 60)."),
                 )
 
 
@@ -13479,6 +13538,7 @@ PARTS = "parts"
 RUN_CHECKS_LOCALLY = "host.run_checks_locally"
 LOCAL_ENVIRONMENT = "host.local_environment"
 NOT_LOCALLY = "not_locally"
+STEP = "step"
 # § 33's own reference into § 1's roots: which repository a target's act is in.
 # ⚠️ Not `COMMAND_ROOT_REF`'s neighbour by accident -- the two sit together
 # because an entry states both and they name different things, which is § 1's
@@ -13860,6 +13920,8 @@ def mirrored_runs(data: Block) -> list[Block]:
                     "mirrored_by": mirrored["mirrored_by"],
                     "workflow": run["workflow"],
                     "job": mirrored["job"],
+                    STEP: mirrored[STEP],
+                    "check": mirrored[STEP] or run["workflow"],
                     "triggers": run["triggers"],
                     "paths": {"workflow": run["paths"], "job": mirrored["paths"]},
                     NOT_LOCALLY: mirrored[NOT_LOCALLY],
@@ -13929,7 +13991,27 @@ def defined_runs(data: Block) -> list[Block]:
                 "reports nothing.",
             )
         out.append(run)
+    _hold_check_names(out, keyed)
     return out
+
+
+def _hold_check_names(runs: list[Block], workflows: dict[str, int]) -> None:
+    named: dict[str, str] = {name: f"host.checks[{index}].workflow"
+                             for name, index in workflows.items()}
+    for run in runs:
+        for position, command in enumerate(as_blocks(run["commands"])):
+            step = command[STEP]
+            if step is None:
+                continue
+            at = f"{run['where']}.jobs[{position}].{STEP}"
+            first = named.setdefault(as_text(step), at)
+            if first != at:
+                raise ConfigError(
+                    at,
+                    f"is {step!r}, which {first} states as well. § 2 uses a check's name "
+                    "once in all of `host.checks`, since a reply or a release list naming "
+                    "it could not say which of the two it means.",
+                )
 
 
 def _entry_run(entry: Block, index: int, roots: dict[str, Block]) -> Block:
@@ -13999,7 +14081,8 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
     workflow = _entry_workflow(entry, where)
 
     def record(command: str, root: Value, at: str, mirrored_by: str, job: str | None,
-               filters: Block | None, parts: list[str], left_out: str | None) -> Block:
+               filters: Block | None, parts: list[str], left_out: str | None,
+               step: str | None = None) -> Block:
         # ⛔ § 1's one resolution, called rather than reproduced: the join of a
         # form and a command is stated once, and a second join written here
         # would be the per-consumer reading this facet exists to delete.
@@ -14026,6 +14109,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             "runs_in": resolved["path"],
             "mirrored_by": mirrored_by,
             "job": job,
+            STEP: step,
             "paths": filters,
             NOT_LOCALLY: left_out,
         }
@@ -14107,6 +14191,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             "this key nor `mirrors`. Written blank it reads as that absence while "
             "looking like a list somebody filled in.",
         )
+    shared = any(isinstance(job, dict) and STEP in job for job in jobs)
     for position, job in enumerate(jobs):
         at = f"{where}.jobs[{position}]"
         if not isinstance(job, dict):
@@ -14129,16 +14214,45 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
                 "is required (§ 2): a job mirroring no local command is left out "
                 "of the list rather than written into it with nothing to mirror.",
             )
+        step = _step(job, at, shared)
         yield record(
             _command(job["mirrors"], f"{at}.mirrors"),
             job.get(COMMAND_ROOT_REF),
             f"{at}.{COMMAND_ROOT_REF}",
-            f"the `{name}` job of the `{workflow}` workflow",
+            f"the `{name}` job of the `{workflow}` workflow" if step is None
+            else f"the `{step}` check, a step of the `{workflow}` workflow",
             name,
             _path_filter(job, f"{at}.paths"),
             _parts(job, f"{at}.{PARTS}"),
             _not_locally(job, at),
+            step,
         )
+
+
+def _step(job: Block, at: str, shared: bool) -> str | None:
+    if STEP not in job:
+        if shared:
+            raise ConfigError(
+                f"{at}.{STEP}",
+                "is required (§ 2): another member of this workflow states one, so its checks "
+                "are read by their steps, and one without a step would be named by the workflow "
+                "and read by nobody. Name the step that runs this command.",
+            )
+        return None
+    step = job[STEP]
+    if not isinstance(step, str) or not step.strip() or step != step.strip():
+        raise ConfigError(
+            f"{at}.{STEP}",
+            f"is {step!r}; § 2 states it as the check's name, as the workflow file names "
+            "its step. A blank one names no check.",
+        )
+    if "paths" in job:
+        raise ConfigError(
+            f"{at}.paths",
+            f"is stated beside `{STEP}`, and the host filters a workflow or a job and never a "
+            "step (§ 2), so the filter would state a run that does not happen.",
+        )
+    return step
 
 
 def _not_locally(node: Block, where: str) -> str | None:

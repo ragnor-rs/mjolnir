@@ -41,11 +41,19 @@ class Asked:
 
 
 @dataclass
+class _Shared:
+    newest: reader.Block | None = None
+    stopped: Exception | None = None
+    read: scenarios.Read = field(default_factory=scenarios.Read)
+
+
+@dataclass
 class Taking:
     this: scenarios.Pass
     head: str
     asked: Asked = field(default_factory=Asked)
     standing: list[reader.Block] = field(default_factory=list)
+    shared: dict[str, _Shared] = field(default_factory=dict)
 
 
 class _Waits(Exception):
@@ -224,21 +232,44 @@ def _touched(root: str, head: str) -> list[str]:
     return [one for one in listed.stdout.split("\0") if one]
 
 
+def _newest(taking: Taking, workflow: str) -> reader.Block:
+    listed = _listed(taking, workflow)
+    return max(listed, key=performance._made_at) if listed else _started(taking, workflow)
+
+
+def _shared_run(taking: Taking, workflow: str) -> _Shared:
+    held = taking.shared.get(workflow)
+    if held is None:
+        held = taking.shared[workflow] = _Shared()
+        try:
+            held.newest = _newest(taking, workflow)
+        except (scenarios.Halt, scenarios.Unread, _Waits) as stopped:
+            held.stopped = stopped
+    if held.stopped is not None:
+        raise held.stopped
+    return held
+
+
 def _on_the_host(taking: Taking, suite: reader.Block) -> reader.Block:
     this, workflow = taking.this, reader.as_text(suite.get("workflow"))
     end_to_end = suite.get("kind") == reader.RELEASE_END_TO_END
     target = _target_of(taking, suite)
     if target is not None:
         scenarios._hold_the_target(this, suite, target)
-    listed = _listed(taking, workflow)
-    newest = max(listed, key=performance._made_at) if listed else _started(taking, workflow)
-    ended = scenarios.ended_run(this, workflow, taking.head, newest)
+    check = reader.as_text(suite.get("check")) or None
+    if check is None:
+        ended = scenarios.ended_run(this, workflow, taking.head, _newest(taking, workflow))
+    else:
+        held = _shared_run(taking, workflow)
+        ended = scenarios.ended_run(this, workflow, taking.head, held.newest or {}, check,
+                                    held.read)
     if target is not None:
         scenarios._serves(this, target, taking.head)
     count, skipped = ended.counted
     more: reader.Block = {"run": ended.run, "event": ended.event, "executed": count,
                           "skipped": [*skipped],
-                          "where": f"the host's run {ended.run} of the workflow {workflow}"}
+                          "where": f"the host's run {ended.run} of the workflow {workflow}"
+                                   + (f", its check {check}" if check else "")}
     if ended.green and 0 in ended.counts:
         return _said(NOTHING, f"run {ended.run}: a job of it executed nothing, and a run that "
                      "executed nothing is not a pass", **{**more, "executed": 0})
@@ -328,7 +359,8 @@ def take(taking: Taking, suites: list[reader.Block], keep: Keep) -> tuple[list[r
             try:
                 kept(place, _taken(taking, suites[place]))
             except _Waits as waits:
-                waiting.append(str(waits))
+                if str(waits) not in waiting:
+                    waiting.append(str(waits))
                 if costs[place] is not None:
                     waiting_paid.append(_name(suites[place]))
                 kept(place, _unstarted(taking, suites[place], f"it waits for the go to {waits}"))

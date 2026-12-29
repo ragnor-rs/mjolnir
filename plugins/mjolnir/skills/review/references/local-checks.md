@@ -51,8 +51,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --command <the command> \
 
 Three of the four answers read as *run it here* and none of them as covered, so a command this role
 declines to run locally is one the first call reported mirrored *and* the second reported
-`reached`. ⛔ **`reached` is still not green** — how the run concluded is § 2's four preconditions',
-cited at the head of this step and never folded into this answer. Which commands those are is
+`reached`. `mirrors` prints the check's own name under `checks`, and that check's result is the one
+read where it shares a job with others. ⛔ **`reached` is still not green** — how the run concluded
+is § 2's four preconditions', cited at the head of this step and never folded into this answer.
+Which commands those are is
 [`§ 17`](../../../config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s to
 state, along with what each pass proves, what defeats a cached one, what it needs first and when its
 verdict is the one to read; whether they are this role's to run at all is read from the

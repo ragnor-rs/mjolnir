@@ -12,9 +12,15 @@ This repository tested the opposite arm. A second gate arrived with #19; stating
 commands in `host.checks` with the other parked in a comment was rejected in review, and the sweep
 became a workflow of its own, its two commands never joined with `&&` — a conjunction improvised
 inside one string being the shape the facet already refuses for its triggers. Avoiding the shape
-cost one workflow file and one extra checkout, cheap enough that a second job sharing a workflow
-name should need a reason. Having never had to nest, this repository cannot say whether nesting is
-right.
+cost one workflow file and one extra checkout, which was cheap for two checks.
+
+It was not cheap for a hundred. On one push to `main`, setup took 842 s of machine time against
+1,204 s of testing, and 66 of the checks tested for 5 s or less. So a check may also be a named step
+of a job it shares
+([`schema.md § 2 → Several checks in one job`](../../plugins/mjolnir/config/schema/05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)).
+Several jobs in one workflow would have saved nothing, since each job gets a machine of its own.
+What sharing a job puts at risk is the result: a job has one, so every reader has to take the step's
+result instead, and a check that was skipped in a green job must not read as passed.
 
 While the gap was open, the reader accepted a `mirrors` holding a *list* of commands — deliberately,
 so that the refusal of a done check the host already runs would compare against whatever an entry
