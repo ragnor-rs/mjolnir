@@ -134,6 +134,9 @@ class Change:
     def section(self, *items: str, no_item: bool = False) -> str:
         return qa.section(*qa.proven_at(self.resolved(), [*items], self.root, no_item))
 
+    def sections(self, *items: str, no_item: bool = False) -> dict[str, str]:
+        return qa.sections(*qa.proven_at(self.resolved(), [*items], self.root, no_item))
+
     def asked(self, body: str, *items: str, no_item: bool = False) -> tuple[bool, str]:
         answers, proven = qa.proven_at(self.resolved(), [*items], self.root, no_item)
         verdict = qa.ask(answers, proven, body, self.head(), self.head(), True)
@@ -324,7 +327,7 @@ def self_test() -> int:
               rows_of(three.section(), "c")[0][4] == "9", three.section())
 
         print("The merge offer, after a push:")
-        body = qa.into("# A change\n", three.section())
+        body = qa.write_into("# A change\n", three.sections())
         check("with every owed result shown at the head, it is put", three.asked(body)[0],
               three.asked(body))
         edited = body.replace("| 9 |", "| 10 |", 1)
@@ -341,7 +344,7 @@ def self_test() -> int:
         put, why = three.asked(body)
         check("⛔ with the results taken again and the section not, it is still withheld",
               not put and "is not what the kept records render" in why, why)
-        body = qa.into(body, three.section())
+        body = qa.write_into(body, three.sections())
         check("with both done at the new commit it is put", three.asked(body)[0], three.asked(body))
         calls: list[list[str]] = []
 
@@ -369,7 +372,7 @@ def self_test() -> int:
               and not any(writes & set(args) for args in calls), calls)
         three.tests()
         three.flows(status=1)
-        put, why = three.asked(qa.into(body, three.section()))
+        put, why = three.asked(qa.write_into(body, three.sections()))
         check("⛔ a failed result withholds it, however the section is rendered",
               not put and "failed at" in why, why)
 

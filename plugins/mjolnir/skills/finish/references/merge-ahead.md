@@ -34,5 +34,6 @@ for each design decision the change's body carries to the merge ask with no side
 
 **The reply after exit 0** says that the merge was made on the approval given in advance, quotes the
 words and says when they were typed. It carries what the question would have carried: the change's
-address, the item, the runs, each design decision, each criterion held or unread, each entry of
-`notes`, and what the merge policy did not find proven, where the project states one.
+address, the item, the runs, each design decision, every line printed under `choices`, each
+criterion held or unread, each entry of `notes`, and what the merge policy did not find proven,
+where the project states one.
