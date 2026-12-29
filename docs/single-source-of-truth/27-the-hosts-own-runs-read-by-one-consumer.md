@@ -35,6 +35,15 @@ successor*. Each is planted, and the refusal leaves the function with the four r
 value. Which run to read and what it concluded stay two questions with two vocabularies, for the
 reason the facet declines to reuse `reached` one key over.
 
+**One check of a shared job is read by its own step**
+([§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)). The caller hands over how
+many steps carry the check's name, whether that step ran, whether it passed and why it did not run,
+and gets one of the same four readings, or none where the host does not say. A step that did not run
+is *never started*, with its reason, and never green. A job's own reading is then taken from its
+checks: failed where one failed, never started where none failed and one did not run, unread where
+one is unread, and green only where every one is green. The suite plants each row, since a host
+calls a job green over a step that was skipped.
+
 **It also answers where the project's jobs run**
 ([§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run)), so that an installer writing
 a generated workflow reads the label, the budget and the supersession group from one place and

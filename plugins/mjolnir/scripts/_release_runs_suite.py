@@ -384,6 +384,104 @@ def _hold_the_results(world: Made, check: Check, refuses_the_cut: Refuses) -> No
           [one.run(shared)["holds"], one.run(shared)["holds"]] == [False, False])
 
 
+ONE, TWO = "One check", "Two check"
+
+
+class _SharedHost(planted_world._Host):
+    def __init__(self, one: str | None = host_checks.GREEN, two: str | None = host_checks.GREEN,
+                 run: str = host_checks.GREEN, lines: list[tuple[str, str]] | None = None) -> None:
+        super().__init__(reading=run)
+        self.checks = {ONE: one, TWO: two}
+        self.lines = lines if lines is not None else [(ONE, "executed 3"), (TWO, "executed 5")]
+
+    def __call__(self, operation: str, arguments: list[str], root: str | None) -> reader.Block:
+        answer = super().__call__(operation, arguments, root)
+        if operation == "conclusion":
+            return {**answer, "checks": [
+                {"check": name, "reading": reading, "because": f"{name} was skipped"}
+                for name, reading in self.checks.items()]}
+        if operation == "log":
+            text = "\n".join(f"a job\t{step}\t{planted_world.STAMP} {line}"
+                             for step, line in self.lines)
+            return {"text": text, "lines": len(self.lines), "of": len(self.lines)}
+        return answer
+
+
+def _hold_the_shared_job(pushed: Callable[[], _World], check: Check,
+                         refuses_the_cut: Refuses) -> None:
+    print("Checks that share one job of a workflow:")
+    listed: reader.Block = {"full_suite": [{"check": ONE}, {"check": TWO}]}
+
+    def shared(one: _World) -> reader.Config:
+        stated = one.project(None)
+        data = reader.as_block(reader.as_value(copy.deepcopy(stated.data)))
+        reader.as_block(data["test_tiers"])["at_release"] = listed
+        for entry in reader.as_blocks(reader.as_block(data["host"])["checks"]):
+            if entry.get("workflow") == WORKFLOW:
+                entry.pop("mirrors")
+                entry["jobs"] = [{"job": "a-job", "step": name, "mirrors": f"run {name}"}
+                                 for name in (ONE, TWO)]
+        return reader._resolve(data, one.root, one.facts, False)
+
+    def counted(answer: reader.Block) -> list[reader.Value]:
+        return [suite.get("executed") for suite in reader.as_blocks(answer.get("suites"))]
+
+    one, host = pushed(), _SharedHost()
+    answer = one.run(shared(one), host)
+    check("each check passes by its own name and count, the run and its log read once",
+          answer["holds"] is True and counted(answer) == [3, 5]
+          and (host.did("runs_for_ref"), host.did("conclusion"), host.did("log")) == (1, 1, 1),
+          (answer, host.asked))
+    for label, host, state, said in (
+        ("a check skipped in a green run", _SharedHost(two=host_checks.NEVER_STARTED),
+         "not_run", "was skipped"),
+        ("a check that failed", _SharedHost(two=host_checks.FAILED, run=host_checks.FAILED),
+         "failed", "it failed"),
+        ("a check that executed nothing",
+         _SharedHost(lines=[(ONE, "executed 3"), (TWO, "executed 0")]),
+         "executed_nothing", "executed nothing"),
+        ("a check with no reading", _SharedHost(two=None), "not_established", "no result"),
+    ):
+        one = pushed()
+        project = shared(one)
+        answer = one.run(project, host)
+        check(f"{label} reads as {state}, the other as passed",
+              state_of(answer, TWO) == state and state_of(answer, ONE) == "passed", answer)
+        refuses_the_cut(one, project, label, TWO, said)
+    one = pushed()
+    answer = one.run(shared(one), _SharedHost(
+        lines=[(ONE, "executed 3"), (TWO, "executed 5"), ("UNKNOWN STEP", "a stray line")]))
+    check("a line the log gives to no step leaves every count unread, and says so",
+          answer["holds"] is True and counted(answer) == [None, None]
+          and all("to no step" in reader.as_text(suite.get("uncounted"))
+                  for suite in reader.as_blocks(answer["suites"])), answer)
+    one = pushed()
+    answer = one.run(shared(one), _SharedHost(
+        lines=[(ONE, "executed 3"), ("UNKNOWN STEP", "executed 0")]))
+    check("and `executed 0` on such a line establishes no check",
+          [state_of(answer, name) for name in (ONE, TWO)] == ["not_established"] * 2, answer)
+    one = pushed()
+    answer = one.run(shared(one), _SharedHost(
+        lines=[(ONE, "executed 3"), (TWO, "executed 0"), ("UNKNOWN STEP", "a stray line")]))
+    check("nor does a stray line hide a check's own `executed 0`",
+          state_of(answer, TWO) == "executed_nothing" and answer["holds"] is False, answer)
+    one = pushed()
+    unlisted = _SharedHost()
+    unlisted.listed = False
+    unstarted = one.run(shared(one), unlisted)
+    after_two = unlisted.did("runs_for_ref")
+    one, alone = pushed(), _SharedHost()
+    alone.listed = False
+    only = shared(one)
+    reader.as_block(reader.as_block(only.data["test_tiers"])["at_release"])["full_suite"] = [
+        {"check": ONE}]
+    one.run(only, alone)
+    check("a run the host never makes is waited for once, and no check of it passes",
+          "passed" not in [state_of(unstarted, name) for name in (ONE, TWO)]
+          and unstarted["holds"] is False and after_two == alone.did("runs_for_ref") > 0,
+          (unstarted, after_two, alone.did("runs_for_ref")))
+
+
 def _hold_the_host(world: Made, check: Check, refuses_the_cut: Refuses) -> None:
     print("A suite that is a host workflow:")
     listed: reader.Block = {"full_suite": [{"workflow": WORKFLOW}]}
@@ -420,6 +518,8 @@ def _hold_the_host(world: Made, check: Check, refuses_the_cut: Refuses) -> None:
         answer = one.run(project, host)
         check(f"{label} reads as {state}", state_of(answer, WORKFLOW) == state, answer)
         refuses_the_cut(one, project, label, WORKFLOW, said)
+
+    _hold_the_shared_job(pushed, check, refuses_the_cut)
 
     class _AtOneCommit(planted_world._Host):
         green_at = ""

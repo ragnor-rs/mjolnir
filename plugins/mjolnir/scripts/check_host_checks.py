@@ -245,6 +245,8 @@ class Definition:
         self.triggers: set[Trigger] | Unknown = UNKNOWN
         self.paths: FilterReading = UNKNOWN
         self.jobs: set[str] | Unknown = UNKNOWN
+        self.steps: dict[str, list[reader.Block]] = {}
+        self.shown: dict[str, str] = {}
         # § 2's runner dimension, read per job rather than per file: a label is
         # a job's key and a workflow may spread its jobs across runners, so a
         # single value here would answer about whichever job came first.
@@ -368,6 +370,9 @@ def read_definition(
         found.jobs = {str(job) for job in jobs}
         for job, body in jobs.items():
             _runner_of(str(job), body, found)
+            if isinstance(body, dict):
+                found.steps[str(job)] = reader.as_blocks(body.get("steps"))
+                found.shown[str(job)] = reader.as_text(body.get("name")) or str(job)
     else:
         found.unstatable.append("states no `jobs:` block this reader can walk")
 
@@ -988,6 +993,90 @@ def check_every_job_an_entry_names_is_its_workflows_own(subject: Subject) -> lis
     return problems
 
 
+def shown_job_name(code_root: str, kind: str, workflow: str, job: str) -> str:
+    where = DEFINITIONS.get(kind)
+    directory = os.path.join(code_root, where.directory) if where is not None else ""
+    if where is None or not os.path.isdir(directory):
+        return job
+    for name in sorted(os.listdir(directory)):
+        if not name.endswith(where.extensions):
+            continue
+        try:
+            with open(os.path.join(directory, name), encoding="utf-8") as handle:
+                found = read_definition(handle.read(), name, where)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if found.name == workflow:
+            return found.shown.get(job, job)
+    return job
+
+
+def step_condition(ready: str) -> str:
+    return f"${{{{ !cancelled() && steps.{ready}.outcome == 'success' }}}}"
+
+
+def _condition(text: reader.Value) -> str:
+    inside = " ".join(str(text).split())
+    if inside.startswith(AN_EXPRESSION) and inside.endswith("}}"):
+        inside = inside[len(AN_EXPRESSION):-2]
+    return "".join(inside.split())
+
+
+def _shared_job_problems(where: str, found: Definition, job: str, names: list[str]) -> list[str]:
+    steps = found.steps.get(job, [])
+    shown = f"the `{job}` job of {found.path}"
+    held = [reader.as_text(step.get("name")).strip() for step in steps]
+    everywhere = [reader.as_text(step.get("name")).strip()
+                  for each in found.steps.values() for step in each]
+    problems = [f"{where} states the `{name}` check, and {shown} has no step of that name, so "
+                "nothing runs it (§ 2)." for name in names if name not in held]
+    problems += [f"{where} states the `{name}` check, and {everywhere.count(name)} steps of "
+                 f"{found.path} carry that name, so its result cannot be told apart (§ 2)."
+                 for name in names if name in held and everywhere.count(name) > 1]
+    first = next((position for position, name in enumerate(held) if name in names), None)
+    if first is None:
+        return problems
+    ready = reader.as_text(steps[first - 1].get("id")).strip() if first else ""
+    if not ready:
+        problems.append(f"{shown} has no setup step with an `id` right before its first check, so "
+                        "no check can state that the setup succeeded (§ 2).")
+    for name, step in zip(held[first:], steps[first:]):
+        if name not in names:
+            if "run" in step:
+                problems.append(f"{shown} runs {name or step['run']!r} beside its checks, and "
+                                f"{where} does not state it, so its result is read by nobody (§ 2).")
+            continue
+        if ready and _condition(step.get("if")) != _condition(step_condition(ready)):
+            problems.append(f"{shown} runs the `{name}` check under `if: {step.get('if')}`. An "
+                            "earlier check's failure or a failed setup is then read wrongly; the "
+                            f"one form is `if: {step_condition(ready)}` (§ 2).")
+        if "continue-on-error" in step:
+            problems.append(f"{shown} states `continue-on-error` on the `{name}` check, under "
+                            "which the host reports a failure as a success (§ 2).")
+    return problems
+
+
+def check_every_shared_jobs_steps_are_the_stated_checks(subject: Subject) -> list[str]:
+    if subject.definitions is UNKNOWN:
+        return []
+    named = _named(subject)
+    problems: list[str] = []
+    for run in subject.checks:
+        found = named.get(reader.as_text(run["workflow"]))
+        if found is None or found.jobs is UNKNOWN or run["jobs"] is None:
+            continue
+        grouped: dict[str, list[str]] = {}
+        for job in reader.as_blocks(run["jobs"]):
+            if reader.STEP in job:
+                grouped.setdefault(reader.as_text(job.get("job")), []).append(
+                    reader.as_text(job[reader.STEP]))
+        for job_id, names in grouped.items():
+            if job_id in found.jobs:
+                problems += _shared_job_problems(
+                    reader.as_text(run["where"]), found, job_id, names)
+    return problems
+
+
 def check_every_jobs_runner_is_the_stated_label(subject: Subject) -> list[str]:
     """Every job's `runs-on`, held to `host.runner.label` where one is stated (§ 2)."""
     if subject.definitions is UNKNOWN or subject.runner is None:
@@ -1092,6 +1181,8 @@ CHECKS = [
      check_every_entrys_paths_are_its_workflows_own),
     ("every job an entry names is its workflow's own",
      check_every_job_an_entry_names_is_its_workflows_own),
+    ("every step of a shared job is a stated check, in the one form",
+     check_every_shared_jobs_steps_are_the_stated_checks),
     ("every job runs where the project says its jobs run",
      check_every_jobs_runner_is_the_stated_label),
     ("every job carries the stated budget",
@@ -1661,7 +1752,63 @@ def _plant_other_paths_beside_workflow_dispatch(subject: Subject) -> Subject:
     return _filtered_beside_workflow_dispatch(["docs/**"])(subject)
 
 
+A_GROUP = """\
+name: Group
+on:
+  pull_request:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: a-checkout
+      - name: Set the tools up
+        id: ready
+        run: a-setup-command
+      - name: First check
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: the-first-check
+      - name: Second check
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: the-second-check
+"""
+A_CHECKS_CONDITION = "        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}\n"
+
+
+def _states_a_group(subject: Subject) -> Subject:
+    _texts(subject)[os.path.join(".github", "workflows", "group.yml")] = A_GROUP
+    subject.entries.append({"workflow": "Group", "triggers": "pull_request -> *", "jobs": [
+        {"job": "checks", reader.STEP: "First check", "mirrors": "the-first-check"},
+        {"job": "checks", reader.STEP: "Second check", "mirrors": "the-second-check"}]})
+    return subject
+
+
+def _a_group_with(old: str, new: str) -> Callable[[Subject], Subject]:
+    return lambda subject: _edit("group.yml", old, new)(_states_a_group(subject))
+
+
+def _plant_a_step_the_entry_leaves_out(subject: Subject) -> Subject:
+    _states_a_group(subject)
+    reader.as_list(reader.as_block(subject.entries[-1])["jobs"]).pop()
+    return subject
+
+
+SHARED = "every step of a shared job is a stated check, in the one form"
+
 VIOLATIONS = [
+    (SHARED, "a stated check whose step the file renamed",
+     _a_group_with("name: Second check", "name: Another check")),
+    (SHARED, "a step running a command no member states", _plant_a_step_the_entry_leaves_out),
+    (SHARED, "two steps under one check's name",
+     _a_group_with("name: Second check", "name: First check")),
+    (SHARED, "a check with no condition, which an earlier failure stops",
+     _a_group_with(A_CHECKS_CONDITION, "")),
+    (SHARED, "a check that runs after a failed setup",
+     _a_group_with(A_CHECKS_CONDITION, "        if: ${{ !cancelled() }}\n")),
+    (SHARED, "a check that runs in a cancelled run",
+     _a_group_with("!cancelled()", "always()")),
+    (SHARED, "a check whose failure the host reports as a success",
+     _a_group_with(A_CHECKS_CONDITION, A_CHECKS_CONDITION + "        continue-on-error: true\n")),
+    (SHARED, "a setup no check can name", _a_group_with("        id: ready\n", "")),
     ("every entry names a workflow the host defines", "a workflow renamed with the facet left alone",
      _plant_a_renamed_workflow),
     ("every entry names a workflow the host defines", "an entry naming no definition",
@@ -2053,6 +2200,10 @@ def _plant_a_per_pull_request_group_spaced_otherwise(subject: Subject) -> Subjec
 
 
 EXEMPTIONS = [
+    ("a job two checks share, each a step in the one form", _states_a_group),
+    ("a check's condition with its expression spaced otherwise",
+     _a_group_with("${{ !cancelled() && steps.ready.outcome == 'success' }}",
+                   "${{!cancelled()&&steps.ready.outcome=='success'}}")),
     ("a trigger list in another order", _plant_reordered_triggers),
     ("a type clause in another order", _plant_reordered_types),
     ("an entry mirroring nothing", _plant_an_entry_mirroring_nothing),

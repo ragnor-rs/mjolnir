@@ -1,9 +1,10 @@
 # Finish: the evidence that withdrew the ask, step 8
 
 Exit 1 withdraws the ask, and the reply names every reason `withdrawn` carries. A stale reading,
-and a QA pass that is stale or was never recorded, are the reviewing role's to take, so this role
-enters that role on the change. A section that only differs from the render is rendered again with
-`qa.py render --into` and written back to the change, and this step is run again.
+a QA pass that is stale or was never recorded, and a dormant finding that pass keeps are the
+reviewing role's to take or to fix, so this role enters that role on the change. A section that
+only differs from the render is rendered again with `qa.py render --into` and written back to the
+change, and this step is run again.
 
 A reason naming a unit suite or an end-to-end scenario is a test result the change owes that is
 failed, missing or taken at another commit, by [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). The command it names is run on the head

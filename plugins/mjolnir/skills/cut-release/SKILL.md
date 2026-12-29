@@ -162,6 +162,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" apply \
   --skills-root <the skills root> --version <the version> [--item <each item the batch carries>]
 ```
 
+Where the write lands as a change of its own, its worktree is claimed first and released once it has
+landed, by [`§ 10`](../../config/schema/13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes).
+
 ⛔ **One call, and every file or none.** The carrier re-establishes the plan, composes each file's
 new text, and only then writes — so a plan that stopped wrote nothing, and the reply reports the
 files it named as written.
@@ -255,7 +258,9 @@ Where the project states
 [`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by)'s `development`
 block, the files move on once the release is tagged, so the code developed after it does not
 report itself as the release. ⛔ **After the tag, never before it**: a tag made after the step
-names a development version as the release.
+names a development version as the release. Where it lands as a change of its own, that change is
+claimed first and released once it has landed, by
+[`§ 10`](../../config/schema/13-s10-branch-model.md#a-change-with-no-issue-and-the-claim-it-takes).
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" develop \

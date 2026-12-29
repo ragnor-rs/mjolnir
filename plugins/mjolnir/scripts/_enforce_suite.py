@@ -25,6 +25,7 @@ if str(HERE) not in sys.path:
 
 import _exclusive as exclusive  # noqa: E402
 import _leases as lease_files  # noqa: E402
+import _merge_ahead_suite  # noqa: E402
 import _merge_offer_suite  # noqa: E402
 import _offer as offers  # noqa: E402
 import _open_change_suite  # noqa: E402
@@ -65,6 +66,7 @@ from enforce import (  # noqa: E402
     ADMIN_OVERRIDE, ALREADY_GREEN_HERE, ALREADY_RUN, BARE_CITATION, BEHIND, BEHIND_CITATION,
     BEHIND_EVENTS, BEHIND_PREFIX, BEHIND_TIMEOUT, CALL_FINISHED, CREATE_CITATION, ClaimCarrier,
     Configuration, DIRECTION_CITATION, ESCAPE_KINDS, FILING_CITATION, GUARDED_TOOL, GitResult,
+    HAND_MADE_CITATION,
     HELD_NOTHING_CADENCE_CITATION, HISTORY_CITATION, LEVEL, LOCAL_PASS_CITATION,
     LOCAL_TESTS_CARRIER, MERGE_MODE_POLICY, NOTHING_CAN_RUN, NOTHING_HAS_RUN, OPERATIONAL,
     OVERRIDE_ALLOWED, PROMPT_ANSWERER, RELEASE_EVENTS, RELEASE_RUNS_CARRIER, SCENARIOS_CARRIER,
@@ -72,7 +74,7 @@ from enforce import (  # noqa: E402
     UNRECORDED_DENY, UNRECORDED_PROMPT, WAIT_REST, WORKTREE_KIND, _already_run_reading,
     _at_its_cadence, _claim, _dumps, _handed_path, _in_line, _launched_locally, _only_launched,
     _process_recorded, _this_change, behind_answer, behind_of, change_is_conflicted,
-    create_change_guard, guard_answer, held_report, hook, host_merge_method, launched_process,
+    create_change_guard, guard_answer, hand_made_tree_guard, held_report, hook, host_merge_method, launched_process,
     linear_flags, main, merge_guard, prompts_for, record_process, release_answer, release_shared,
     unread_merge_guard, wait_for,
 )
@@ -1969,6 +1971,184 @@ answer = enforce.guard_answer(
     config=planted._a_config([suite._a_shared()], root=where), now=1000.0)
 print("refused" if "hookSpecificOutput" in answer else "admitted")
 """
+
+
+def _hold_hand_made_trees(check: Check, fresh: Callable[[str], Path]) -> None:
+    import claim  # noqa: PLC0415
+    import holder  # noqa: PLC0415
+
+    where = fresh("hand-made-trees")
+    where.mkdir(parents=True, exist_ok=True)
+    main_at = Path(_a_published_base(where, branch="main-work")[2]).resolve()
+    _in(main_at, "checkout", "--quiet", "main")
+    trees = main_at / "trees" / "items"
+    commit = "git commit -m 'a message'"
+
+    def project(root: Path = main_at, kind: str = WORKTREE_KIND,
+                tree_dir: str = "trees/items") -> _Loaded:
+        loaded = _a_config_at_kind(kind, str(root))
+        as_block(loaded.data["branch_model"])["tree_dir"] = tree_dir
+        as_block(loaded.data["host"])["landing"] = {"protected": ["kept/*"]}
+        loaded.data["loop_exempt"] = {"classes": [], "destination": "a-docs-branch"}
+        return loaded
+
+    def asked(cwd: Path, command: str = commit, stated: _Loaded | None = None) -> Block:
+        return guard_answer(_call(command, cwd=str(cwd)), config=stated or project(), now=1000.0,
+                            store=fresh("hand-made"), host=_a_host(listed=()))
+
+    def refused(answer: Block) -> bool:
+        inside = as_block(answer.get("hookSpecificOutput"))
+        return inside.get("permissionDecision") == "deny" and HAND_MADE_CITATION in _said(answer)
+
+    def by_hand(leaf: str, branch: str, *more: str) -> Path:
+        _in(main_at, "worktree", "add", "--quiet", str(trees / leaf), "-b", branch, *more)
+        return trees / leaf
+
+    old = by_hand("by-hand", "chore/by-hand")
+    _a_commit(old, "earlier.txt")
+    (old / "base.txt").write_text("changed\n", encoding="utf-8")
+    (old / "new.txt").write_text("untracked\n", encoding="utf-8")
+    (old / "deep").mkdir()
+    (old / "deep" / "new.txt").write_text("trailing \n", encoding="utf-8")
+    (old / "picture.bin").write_bytes(bytes(range(256)))
+    _in(old, "add", "base.txt")
+    before = _in(old, "status", "--porcelain")
+
+    def hold_refused(when: str) -> None:
+        for label, cwd, command in (
+                ("from inside it", old, commit),
+                ("by its path from the shared checkout", main_at,
+                 f"git -C {shlex.quote(str(old))} commit -m 'a message'"),
+                ("after a `cd` into it", main_at,
+                 f"cd {shlex.quote(str(old))} && git add -A && {commit}")):
+            answered = asked(cwd, command)
+            check(f"⛔ {when}, a commit {label} is refused, naming the claim command",
+                  refused(answered) and "claim.py take --no-item" in _said(answered)
+                  and "makes a new worktree" in _said(answered), _said(answered)[:300])
+        check(f"⛔ {when}, the edits are as they were",
+              _in(old, "status", "--porcelain") == before)
+
+    hold_refused("in a worktree made by hand")
+    _in(old, "push", "--quiet", "origin", "chore/by-hand")
+    hold_refused("once its branch is pushed")
+    adrift = by_hand("adrift", "chore/adrift")
+    _in(adrift, "checkout", "--quiet", "--detach")
+    check("⛔ a commit on a detached HEAD in one is refused", refused(asked(adrift)))
+    kept_arm = hand_made_tree_guard
+
+    def no_arm(*_args: object) -> Block:
+        return {}
+
+    setattr(enforce, "hand_made_tree_guard", no_arm)
+    try:
+        unarmed = asked(old)
+    finally:
+        setattr(enforce, "hand_made_tree_guard", kept_arm)
+    check("with the refusal planted away that commit goes ahead", unarmed == {}, _said(unarmed))
+    check("a command with no commit in it is free there", asked(old, "git status") == {})
+    elsewhere_root = project()
+    elsewhere_root.skills_root = str(where / "settings")
+    check("⛔ the claim command carries the project's own skills root",
+          f"--skills-root {shlex.quote(str(where / 'settings'))} "
+          in _said(asked(old, stated=elsewhere_root)))
+    check("⛔ and says how a version's branch is named as its base",
+          "--grouping-value" in _said(asked(old)))
+
+    unmade = shlex.quote(str(trees / "unmade"))
+    for label, command in (
+            ("made and entered", f"git worktree add {unmade} -b chore/unmade && cd {unmade} && "
+                                 f"git add -A && {commit}"),
+            ("made by a relative path", "git worktree add -b chore/unmade trees/items/unmade && "
+                                        "git -C trees/items/unmade commit -m m"),
+            ("made with its HEAD detached", f"git worktree add --detach {unmade} && "
+                                            f"git -C {unmade} commit -m m")):
+        answered = asked(main_at, command)
+        check(f"⛔ a commit in the call that makes the worktree is refused, {label}",
+              refused(answered) and "Nothing of it ran" in _said(answered)
+              and "claim.py take --no-item" in _said(answered), _said(answered)[:300])
+    for label, command in (
+            ("on a protected branch", f"git worktree add {unmade} -b kept/two && cd {unmade} && "
+                                      f"{commit}"),
+            ("outside the project's tree directory",
+             f"git worktree add {shlex.quote(str(where / 'aside'))} -b chore/aside && "
+             f"git -C {shlex.quote(str(where / 'aside'))} commit -m m"),
+            ("in a worktree the call claims", f"python3 claim.py take --no-item --branch "
+                                              f"chore/unmade --tree {unmade} && cd {unmade} && "
+                                              f"{commit}")):
+        check(f"and one {label} is free", asked(main_at, command) == {},
+              _said(asked(main_at, command)))
+
+    told = [line.strip().replace("<branch>", "chore/carried").replace("<name>", "carried")
+            for line in _said(asked(old)).splitlines() if line.startswith("  ")]
+    environment = {**os.environ, holder.SESSION_ENV: "a-session-1009"}
+    ran = [subprocess.run(line, shell=True, cwd=str(main_at), env=environment,
+                          capture_output=True, text=True, check=False) for line in told]
+    new = trees / "carried"
+    shifted = [line.replace("carried", "shifted") for line in told]
+    settings = {**environment, "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "diff.noprefix",
+                "GIT_CONFIG_VALUE_0": "true", "GIT_CONFIG_KEY_1": "apply.whitespace",
+                "GIT_CONFIG_VALUE_1": "error"}
+    moved = [subprocess.run(line, shell=True, cwd=str(main_at), env=settings,
+                            capture_output=True, text=True, check=False) for line in shifted]
+    check("⛔ they carry the edits whatever form the person's git settings give a diff",
+          all(one.returncode == 0 for one in moved)
+          and (trees / "shifted" / "deep" / "new.txt").is_file(),
+          "; ".join(one.stderr.strip() for one in moved))
+    check("⛔ the commands the refusal gives, run as printed, all succeed",
+          len(ran) == 4 and all(one.returncode == 0 for one in ran),
+          "; ".join(one.stderr.strip() for one in ran))
+    check("⛔ and the new worktree holds the edit, the untracked file, the binary file and the "
+          "commit already made",
+          all((new / name).is_file() and (new / name).read_bytes() == (old / name).read_bytes()
+              for name in ("base.txt", "new.txt", "picture.bin", "earlier.txt")))
+    check("⛔ where a commit is free, the change having no issue", asked(new) == {},
+          _said(asked(new)))
+
+    numbered, unnamed = trees / "7-x", trees / "unnamed"
+    claim.take(str(main_at), "feature/7-x", str(numbered), item="7", session="a-session",
+               skills_root=str(main_at))
+    claim.take(str(main_at), "chore/unnamed", str(unnamed), no_item=True, session="",
+               skills_root=str(main_at))
+    check("a commit in a worktree claimed for an issue is free", asked(numbered) == {})
+    check("⛔ and in one claimed by a session with no readable identity, which has no holder",
+          holder.record_path(unnamed) is not None
+          and not (holder.record_path(unnamed) or unnamed).exists() and asked(unnamed) == {},
+          _said(asked(unnamed)))
+    _in(main_at, "checkout", "--quiet", "main-work")
+    _in(main_at, "worktree", "add", "--quiet", str(trees / "base"), "main")
+    for label, tree in (("the integration branch", trees / "base"),
+                        ("a protected branch", by_hand("kept", "kept/one")),
+                        ("the branch exempt changes go to", by_hand("docs", "a-docs-branch"))):
+        check(f"a commit on {label} in a worktree nobody claimed is free", asked(tree) == {},
+              _said(asked(tree)))
+    helper = main_at / ".claude" / "worktrees" / "agent-one"
+    _in(main_at, "worktree", "add", "--quiet", str(helper), "-b", "a-helper")
+    check("a commit in a worktree the harness made for a helper is free", asked(helper) == {})
+    check("⛔ and so where the project keeps its own worktrees in the same place",
+          asked(helper, stated=project(tree_dir=".claude/worktrees")) == {})
+    attempt = trees / "7-x.attempts" / "1"
+    _in(main_at, "worktree", "add", "--quiet", str(attempt), "-b", "an-attempt")
+    check("a commit in an attempt's tree is free", asked(attempt) == {})
+    elsewhere = where / "elsewhere"
+    elsewhere.mkdir()
+    other = Path(_a_published_base(elsewhere)[2])
+    check("a commit in another repository's worktree is free",
+          asked(old, stated=project(root=other)) == {})
+    check("and in a project that does not use worktrees",
+          asked(old, stated=project(kind="in_place")) == {})
+
+    record = holder.record_path(old)
+    if record is None:
+        check("the fixture's record is where it is read", False)
+        return
+    record.write_text("{", encoding="utf-8")
+    check("⛔ a commit where the holder record does not parse goes ahead", asked(old) == {})
+    record.unlink()
+    record.symlink_to(record.name)
+    answered = asked(old)
+    check("⛔ and where whether there is one cannot be read, which the answer says",
+          "hookSpecificOutput" not in answered and "was not held" in _said(answered),
+          _said(answered))
 
 
 def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
@@ -5381,7 +5561,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("an exempt change committed to § 30's stated destination is free",
               shared_call("git commit -m 'a message'", project=destined,
                           branch="a-docs-branch") == {})
-        check("a commit on an unclaimed branch in a linked tree is free",
+        check("a commit on an unclaimed branch in a linked tree outside the tree directory is free",
               shared_call("git commit -m 'a message'", shared=False) == {})
         check("a commit where the checkout could not be read proceeds, being undoable",
               shared_call("git commit -m 'a message'", shared=None) == {})
@@ -6453,6 +6633,79 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              jobs=[{"name": "a-job", "status": "in_progress",
                                     "steps": []}])))
 
+        out.append("")
+        out.append("A check that is a step of a shared job is read on that step:")
+        one_job = _a_project([{
+            "workflow": "A workflow", "triggers": "pull_request -> *", "jobs": [
+                {"job": "a-job", "step": "One check", "mirrors": "a-mirrored-command"},
+                {"job": "a-job", "step": "Another check", "mirrors": "a-second-command"}]}])
+
+        def in_a_group(ended: str | None, red: bool = False, status: str = "completed",
+                       named: str = "One check", times: int = 1) -> str:
+            its_step: Block = {"name": named, "status": "completed", "conclusion": ended}
+            steps: list[Value] = [
+                {"name": "A setup step", "status": "completed", "conclusion": "success"},
+                *([its_step] * times),
+                {"name": "Another check", "status": "completed",
+                 "conclusion": "failure" if red else "success"}]
+            answer = already(
+                "a-mirrored-command", project=one_job,
+                runs=[_a_run(status=status, conclusion=("failure" if red else "success")
+                             if status == "completed" else None)],
+                jobs=[{"name": "A job shown otherwise", "status": status, "steps": steps}])
+            said = reason(answer) if denied(answer) else message_of(answer)
+            return f"{'refused' if denied(answer) else 'let go'}: {said}"
+
+        beside_a_red = in_a_group("success", red=True)
+        check("the refusal names the check and gives its own result, the group being red",
+              beside_a_red.startswith("refused") and "`One check`" in beside_a_red
+              and "reports success" in beside_a_red, beside_a_red[:300])
+        its_own = in_a_group("failure", red=True)
+        check("and a check that failed is refused with that result",
+              its_own.startswith("refused") and "reports failure" in its_own, its_own[:300])
+        for unended in ("skipped", "cancelled"):
+            unrun = in_a_group(unended)
+            check(f"a check that was {unended} in a green group lets the local run go on",
+                  unrun.startswith("let go") and unended in unrun, unrun[:300])
+            while_going = in_a_group(unended, status="in_progress")
+            check(f"and so does one already {unended} while the run goes on",
+                  while_going.startswith("let go") and unended in while_going,
+                  while_going[:300])
+        doubled = in_a_group("success", times=2)
+        check("a check two steps carry the name of is not established",
+              doubled.startswith("let go") and "2 steps" in doubled, doubled[:300])
+        absent = in_a_group("success", named="A renamed check")
+        check("and so does one the run has no step for", absent.startswith("let go"), absent[:300])
+        going = in_a_group(None, status="in_progress")
+        check("a check the host is still to run is refused",
+              going.startswith("refused") and "in progress" in going, going[:300])
+
+        full = already("a-mirrored-command",
+                       runs=[_a_run(workflow=f"Run {number}") for number in range(100)])
+        check("a full listing without the workflow is not established, and is not *no run*",
+              not denied(full) and "is not known" in message_of(full), message_of(full)[:300])
+
+        with tempfile.TemporaryDirectory() as shown_in:
+            os.makedirs(os.path.join(shown_in, ".github", "workflows"))
+            with open(os.path.join(shown_in, ".github", "workflows", "a.yml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write("name: A workflow\non:\n  pull_request:\njobs:\n  a-job:\n"
+                             "    name: A job shown otherwise\n    runs-on: a-runner\n")
+            import check_host_checks  # noqa: PLC0415
+
+            check("a job is looked up under the name its file shows it by",
+                  check_host_checks.shown_job_name(shown_in, "github", "A workflow", "a-job")
+                  == "A job shown otherwise"
+                  and check_host_checks.shown_job_name(shown_in, "github", "Another", "a-job")
+                  == "a-job")
+        how_it_stands = enforce._how_the_run_stands(
+            _a_run(), {"job": "a-job", "mirrored_by": "a job"}, "o/r", "/",
+            run=_a_host_making(jobs=[{"name": "A job shown otherwise", "status": "completed",
+                                      "steps": [{"name": "a-step"}]}]),
+            shown="A job shown otherwise")
+        check("and its run is found under that name", how_it_stands == (None, None),
+              repr(how_it_stands))
+
         launching = _a_project(A_MIRRORED_RUN)
         launching.data["command_position"] = {"launchers": [
             {"command": "a-shell", "string_flags": ["-c"], "operands": "command"}]}
@@ -7064,6 +7317,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append(f"The checks a push starts, run here before it ({LOCAL_PASS_CITATION}):")
         _hold_the_local_pass(check, fresh, reason)
+        out.append("")
+        out.append("A commit in a worktree made by hand, with no claim recorded, is refused (§ 7):")
+        _hold_hand_made_trees(check, fresh)
 
         # ⛔ The same merge typed after a `cd` into the project, which a guard
         # reading the event's directory alone holds to nothing (§ 7): that
@@ -7680,6 +7936,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("The merge offer and its recorder (merge_offer.py):")
     if _merge_offer_suite.self_test() != 0:
         failures.append("merge_offer.py's own self-test")
+    print()
+    print("The approval given in advance and its record (merge_ahead.py):")
+    if _merge_ahead_suite.self_test() != 0:
+        failures.append("merge_ahead.py's own self-test")
     print()
     if failures:
         print(f"FAILED: {len(failures)} — " + "; ".join(failures))

@@ -94,7 +94,7 @@ the invocation rule under § 7: procedure, stated inside the axis it would other
 
 | Property | Required | Not |
 |---|---|---|
-| Opening | The position statement the next subsection fixes, then the item's goal in a sentence or two, then the finding or the outcome in the first sentence after it | Preamble, or restating the request |
+| Opening | The position statement the next subsection fixes, then the item's goal in a sentence or two, both left out where that subsection says a reply opens without them, then the finding or the outcome in the first sentence after it | Preamble, or restating the request |
 | Structure | Headed sections, lists, tables where the content enumerates | Continuous prose carrying enumerable facts |
 | Register | Reference and technical, as a textbook states a result | Narrative, dramatic, or persuasive |
 | Length | The position, the goal, the outcome and anything the person must decide, read without scrolling; what else the role owes below them, on the change or on the item | Padding, a decision placed under the detail, or compression into fragments and arrow chains |
@@ -160,11 +160,19 @@ The wrapping below is the one property held mechanically, as a column, not a jud
 
 **Every reply a role writes opens with the position statement: these lines, in this order, each
 written as its name, a colon and its content, before the outcome sentence and before anything
-else.** ⛔ One reply opens without it: the restoring role's, where the session holds no item, by
-[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). A person whose
+else.** ⛔ Two replies open without it: the restoring role's, where the session holds no item, by
+[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept),
+and the answer to a side question, stated below. A person whose
 turn ran several legs reads the first lines of the reply it ends on to learn where the item is on
 the route. A pass that runs several legs on a bare *start* can write every table each role owes and
 still not say which leg the item is in, and the person has to ask.
+
+**A side question is one the person types, which the reply answers without moving the item on.**
+Its turn writes nothing to the tree, the tracker or the host, and no step of the item begins, ends
+or starts to wait in it. A question about where the item stands is one too. A turn no person typed,
+such as one a background task's end starts, never is. Its answer leaves out the lines and the goal
+with them, and carrying them is not wrong. A reply that moves the item on carries both, whatever was
+asked. No check judges which of the two a reply is.
 
 **The lines are written for a reader who was not in the session.** Lines that name the item and its
 leg and carry neither a status nor an address leave that reader asking for them. So they carry the
@@ -183,6 +191,8 @@ its subject and what comes next on a line of its own.
 The lines are this table's and are stated nowhere else. A role's own file cites this subsection and
 carries no copy of them, and the table is read out of this file at run time and handed to every
 session beside the register above, so a line edited here is the line every later reply opens with.
+While the session holds an item, the names of the lines are said to it again before it replies: when
+the person types, when a background task's end starts a turn, and after a compaction.
 
 **A step is said as the act itself, never as the route's own word for it.** *Claimed the item and
 cut its branch* is a step a reader outside the procedure recognises; the name
@@ -262,7 +272,7 @@ handed and refuses the words for a change that carries an item. ⚠️ Not held:
 address, or one the host did not answer for in time, goes through, and the session is told that the
 statement went unread. An issue that a body names in no closing reference is not seen. A text given
 to `check --file`, and a change an offer's facts name beside the one offered, are held to the words
-alone. The filing check's own question is the one it lets through unread, quoting a title and a
+alone. The filing check's own question is the one it lets through unread, quoting its titles and a
 message as they stand ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)).
 That is a reading of whether a referent is identified, not a judgement of the prose around it.
 

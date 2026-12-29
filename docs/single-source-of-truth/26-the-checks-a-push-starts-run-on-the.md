@@ -13,6 +13,11 @@ and a digest of the configuration, the same three a criterion's reading is bound
 written whole and then replaced, under a lock, and says *started* before a command is launched, so
 a killed pass is read as unfinished and never as passed.
 
+**A failure is named by its check.** Several checks may share one job, so the pass keeps the check's
+own name beside its workflow, and the report, `--check` and `excuse` speak of the check. The suite
+plants two failures in one job and reads two names back, and has `excuse` read a check's own step at
+the base commit, or its own workflow where the base is from before it shared a job.
+
 **One reader, two callers, asserted.** The push guard in `enforce.py` asks this module what the
 record says and derives nothing itself, and the suite of that guard asserts that nothing
 admitting a merge on the host's answer names the module. `proof.py` reads the record for the opening,
