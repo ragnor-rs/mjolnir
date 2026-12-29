@@ -361,7 +361,7 @@ def _hold_the_guard(check: Check, where: Path) -> None:
         hosted, f"python3 {HERE / 'land.py'} --change {CHANGE} --method squash --no-item",
         host=host_with([written], HEAD), transcript=shown)}
     refused = json.dumps(shut, ensure_ascii=False)
-    check("⛔ and where a person merges on the host it refuses the merge under that record",
+    check("⛔ and under `person_on_host` it refuses the merge, that record or not",
           '"deny"' in refused and merge_policy.PERSON_ON_HOST in refused, refused)
     check("an ordinary record is read as before, with no transcript",
           held([ordinary], transcript="") == {} and held([], transcript=shown) != {}, "")
