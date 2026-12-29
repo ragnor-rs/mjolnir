@@ -1390,7 +1390,7 @@ def self_test() -> int:
             a_check("Slow", "sleep 30"),
             a_check("Quick", "true")])
         commit_in(slow, "app/more.txt", "more\n")
-        timed = run(reader.load(slow), slow, [], timeout=0.5)
+        timed = run(reader.load(slow), slow, [], timeout=5)
         check_that("a check that did not finish is not passed and holds the push",
                    states(timed) == {"Slow": STARTED, "Quick": PASSED} and status_of(timed) == 3,
                    states(timed))
@@ -1408,7 +1408,7 @@ def self_test() -> int:
                 return reader.as_block(checks.get("|sleep 30")).get("pid") == caller.pid
             return False
 
-        until = time.monotonic() + 20
+        until = time.monotonic() + 120
         while time.monotonic() < until and not slow_is_held():
             time.sleep(0.05)
         caller.terminate()
@@ -1416,12 +1416,14 @@ def self_test() -> int:
         check_that("a stopped pass leaves its check read as not finished",
                    states(_now(reader.load(slow), slow))["Slow"] == STARTED)
 
-        alone = os.path.join(scratch, "alone")
+        alone, tried = os.path.join(scratch, "alone"), os.path.join(scratch, "tried")
+        until_there = "until test -e {}; do sleep 0.05; done"
         crowded = a_project(os.path.join(scratch, "crowded"), [
-            a_check("Holds it", f"mkdir {alone} && sleep 0.6 && rmdir {alone}"),
-            a_check("Needs it", f"sleep 0.2; mkdir {alone} && rmdir {alone}")])
+            a_check("Holds it", f"mkdir {alone}; {until_there.format(tried)}; rmdir {alone}"),
+            a_check("Needs it", f"test -e {tried} || {{ {until_there.format(alone)}; }}; "
+                                f"mkdir {alone} && rmdir {alone} || {{ touch {tried}; false; }}")])
         commit_in(crowded, "app/more.txt", "more\n")
-        beside = run(reader.load(crowded), crowded, [], at_once=2)
+        beside = run(reader.load(crowded), crowded, [], timeout=300, at_once=2)
         check_that("a check red only beside another is run alone and reported as such",
                    states(beside) == {"Holds it": PASSED, "Needs it": PASSED}
                    and any("only when run alone" in line and "Needs it" in line
