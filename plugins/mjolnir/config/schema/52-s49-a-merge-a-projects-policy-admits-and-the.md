@@ -38,8 +38,8 @@ named:
 | reading | admits where | read from |
 |---|---|---|
 | `tier`, read only where tiers are stated | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
-| `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it holds at the tree's state now ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) with no finding its QA pass carries to the merge ask, keeps dormant or keeps answered by a decision given after the first edit, every test result the change owes has passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and the tree stands at the change's head on the host | the change's closing references, `qa.py`'s reading and `proof.py`'s |
-| `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at the pass's head, answering in its `qa` use with what the pass records | the record below |
+| `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it holds at the tree's state now ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) with no finding a QA pass it rests on carries to the merge ask, keeps dormant or keeps answered by a decision given after the first edit, every test result the change owes has passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and the tree stands at the change's head on the host | the change's closing references, `qa.py`'s reading and `proof.py`'s |
+| `critic` | each QA pass the bundle rests on names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at that pass's head, answering in its `qa` use with what the pass records | the record below |
 | `end_to_end`, read only where the project has an end-to-end suite | each criterion of the item has its scenarios passed at the change's head on the host, or a written reason for having none, by [the subsection below](#the-end-to-end-reading-and-when-a-reading-does-not-apply) | the scenarios' [record](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened), read through [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) |
 | `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, or a `performance` check the host answers, the change loosens no performance target ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask)), `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head with a job that passed, every check reported there finished and none failed, and each check that is [a step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step) reads green by its own name | the host's checks at the head, and `settle`'s answer where checks share a job |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
@@ -141,16 +141,16 @@ critic's and the test critics' passes are not read here.
 
 ### The record the policy writes
 
-Where every reading that applies admits, the carrier writes
-[§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s `merge_now` record through § 7's own writer:
-verdict `approved`, at the head the readings were taken at, `answered by` the policy's name —
-`policy merge.mode auto_when_proven`, never a person — and the answer naming the tier or that none
-was read, the bundle's digest, the critic's agent, and each end-to-end run it relied on with its
-commit and its place, or that the project has no such suite. Where the project reads a radius,
-it names the radius and what that left out. A criterion standing on a written
-reason is named by its id. The finishing role then merges without asking, and the guard holds
-the record as § 7 states. Where any reading does not admit, nothing is written and the finishing
-role asks, quoting the reasons the carrier printed.
+Where every reading that applies admits, the carrier writes [§
+7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s `merge_now` record through § 7's
+own writer: verdict `approved`, at the head the readings were taken at, `answered by` the policy's
+name — `policy merge.mode auto_when_proven`, never a person — and the answer naming the tier or that
+none was read, the bundle's digest with each criterion held from an earlier commit, the critics'
+agents, and each end-to-end run it relied on with its commit and its place, or that the project has
+no such suite. Where the project reads a radius, it names the radius and what that left out. A
+criterion standing on a written reason is named by its id. The finishing role then merges without
+asking, and the guard holds the record as § 7 states. Where any reading does not admit, nothing is
+written and the finishing role asks, quoting the reasons the carrier printed.
 
 ⚠️ What is compared is the head when the readings were taken and when the guard reads it, as § 7
 states for every approval: a push landing between the guard's read and the host's merge is not seen.

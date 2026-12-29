@@ -37,9 +37,10 @@ Usage:
                                                    register the criterion's test and observe its red
     ledger.py [--skills-root S] confirm --item N --criterion ID --findings F [--root R]
                                                    record the test critic's pass over that test
-    ledger.py [--skills-root S] record --item N --criterion ID [--root R]
+    ledger.py [--skills-root S] record --item N --criterion ID [--self-contained]
+                                      [--input PATH]... [--key KEY]... [--root R]
                                                    run the confirmed test, or the check, in R and
-                                                   record the evidence
+                                                   record the evidence, with what the run read
     ledger.py [--skills-root S] uncover --item N --criterion ID --reason TEXT [--root R]
                                                    stand a criterion with no test form as uncovered
     ledger.py [--skills-root S] iterate --item N [--root R]
@@ -51,7 +52,7 @@ Usage:
     ledger.py writer [--file F]                    hold the test writer's tool list: no tool that reads
 
 Exit status: 0 the answer was produced (for `read`: every criterion passing on
-fresh evidence or uncovered with a reason; for `record`: the test exited zero;
+evidence that holds or uncovered with a reason; for `record`: the test exited zero;
 for `test`: a red was observed; for `writer`: the tool list holds; for `grade`:
 every criterion holds in the tree), 1 a request
 was refused, or `read` or `record` found a criterion open, 2 the configuration,
@@ -80,6 +81,10 @@ if HERE not in sys.path:
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import critic  # noqa: E402
 import surface  # noqa: E402
+from _evidence_inputs import (  # noqa: E402
+    INPUTS_FORM, Later as Later, Stated as Stated, handed_search as handed_search,
+    malformed, observe,
+)
 from _record_store import (  # noqa: E402
     BOUND as BOUND, CITATION, CLEAN_WORKTREE as CLEAN_WORKTREE, DIGEST as DIGEST,
     LedgerError as LedgerError, OUTPUT_LINES as OUTPUT_LINES, RECORDS as RECORDS, SHA as SHA,
@@ -88,6 +93,9 @@ from _record_store import (  # noqa: E402
     file_digests as file_digests, head as head, item_file, record_store as record_store,
     repository_key as repository_key, stale_by as stale_by, text_digest as text_digest,
     top as top, worktree_digest as worktree_digest,
+)
+from _test_results import (  # noqa: E402
+    ENVIRONMENT_KEYS, QAError, RUN_KEYS, counts, handed, passes, ran as ran_as, refuse_live,
 )
 
 FORMAT = 2
@@ -116,6 +124,9 @@ HOLDING = (PASSING, UNCOVERED)
 # `reading` is a person's, standing uncovered with the reason.
 TEST_FORM, CHECK_FORM, READING_FORM = "test", "check", "reading"
 FORMS = (TEST_FORM, CHECK_FORM, READING_FORM)
+
+TIMED_OUT = 124
+REACHES_OUT = "the command reaches an environment outside the tree"
 
 CRITERION_ID = re.compile(r"^c[1-9][0-9]*$")
 
@@ -163,13 +174,22 @@ FORM: reader.Block = {
         "commands": "the test's or the check's command, verbatim, with its exit status and its "
                     "output's tail",
         "taken": "when, UTC",
+        "inputs": {"optional": "what the run read, which lets passing evidence hold at a later "
+                               "commit; without it any commit makes the evidence stale",
+                   **INPUTS_FORM},
+        "run": "{environment, executed, skipped, report}: present where the command ran in the "
+               "environment a QA reading runs in, so one run serves both (§ 48)",
+        "withheld": "{inherited, status, executed, output}: that environment's run where it did "
+                    "not show a pass, so the evidence is a run in the role's own",
     },
     "readings": {
         STATED: "opened, or a test registered and not yet run under its confirmation",
         FAILING: "the latest evidence is fresh and the confirmed test, or the check, exited "
                  "non-zero",
-        PASSING: "the latest evidence is fresh and the confirmed test, or the check, exited zero",
-        STALE: "evidence bound to a state other than the one the reading is taken at",
+        PASSING: "the confirmed test, or the check, exited zero, at this state or at an earlier "
+                 "commit since which none of its inputs changed; the latter carries `held_at`",
+        STALE: "evidence bound to another state, where an input changed (`changed`), its inputs "
+               "are not known (`inputs_unknown`), or it is failing",
         UNCOVERED: "no test form, with the written reason",
     },
 }
@@ -179,7 +199,9 @@ CRITERION_KEYS = {"id", "text", "state", "form", "reason", "test", "check", "bri
                   "evidence"}
 CHECK_KEYS = {"command", "source"}
 DORMANT_KEYS = {"id", "claim", "dormancy"}
-EVIDENCE_KEYS = {"criterion", "text", *BOUND, "files", "commands", "taken"}
+EVIDENCE_KEYS = {"criterion", "text", *BOUND, "files", "commands", "taken",
+                 "inputs", "run", "withheld"}
+WITHHELD_KEYS = {"inherited", "status", "executed", "output"}
 COMMAND_KEYS = {"command", "status", "output"}
 TEST_KEYS = {"files", "command", "red", "confirmed"}
 FILE_KEYS = {"path", "digest"}
@@ -249,7 +271,32 @@ def _evidence(value: reader.Value, where: str, ident: str, text: str) -> reader.
         _text(entry.get("command"), f"{where}'s command {index + 1}")
         if not _count(entry.get("status")):
             raise LedgerError(f"{where}'s command {index + 1} carries no exit status ({CITATION}).")
+    if "inputs" in value:
+        problem = malformed(value.get("inputs"))
+        if problem:
+            raise LedgerError(f"{where}'s evidence `inputs` {problem} ({CITATION}).")
+    if "run" in value:
+        _run_of(value.get("run"), where)
+    if "withheld" in value:
+        withheld = value.get("withheld")
+        if not isinstance(withheld, dict) or set(withheld) != WITHHELD_KEYS \
+                or not _count(withheld.get("status")):
+            raise LedgerError(f"{where}'s evidence `withheld` does not carry "
+                              f"{sorted(WITHHELD_KEYS)} ({CITATION}).")
     return value
+
+
+def _run_of(value: reader.Value, where: str) -> None:
+    if not isinstance(value, dict) or set(value) != RUN_KEYS:
+        raise LedgerError(f"{where}'s evidence `run` does not carry {sorted(RUN_KEYS)} "
+                          f"({CITATION}).")
+    environment = value.get("environment")
+    if not isinstance(environment, dict) or set(environment) != ENVIRONMENT_KEYS:
+        raise LedgerError(f"{where}'s evidence `run` names no environment it ran in ({CITATION}).")
+    report = reader.as_texts(value.get("report"))
+    if counts("\n".join(report)) != (value.get("executed"), value.get("skipped")):
+        raise LedgerError(f"{where}'s evidence `run` states counts its § 16 lines do not "
+                          f"({CITATION}).")
 
 
 def _files(value: reader.Value, where: str) -> list[reader.Block]:
@@ -539,6 +586,118 @@ def run_evidence(root: str, config: str, commands: list[str],
             f"about no one state of it; nothing was recorded ({CITATION})."
         )
     return {**before, "commands": ran, "taken": _now()}
+
+
+def _shell(root: str, command: str, environ: dict[str, str] | None, extra: dict[str, str],
+           timeout: float | None) -> tuple[int, bytes]:
+    try:
+        done = subprocess.run(command, shell=True, cwd=root, capture_output=True,
+                              env={**(os.environ if environ is None else environ), **extra},
+                              timeout=timeout, check=False)
+        return done.returncode, done.stdout + done.stderr
+    except subprocess.TimeoutExpired as expired:
+        return TIMED_OUT, (expired.stdout or b"") + (expired.stderr or b"") + b"\n(timed out)"
+
+
+def observed_evidence(root: str, resolved: reader.Config, command: str,
+                      files: list[reader.Value], stated: Stated, shell: dict[str, str] | None,
+                      search: str | None, timeout: float | None) -> reader.Block:
+    _text(command, "a command")
+    config = config_digest(resolved)
+    before = binding(root, config)
+    tests = [reader.as_text(reader.as_block(held).get("path")) for held in files]
+    (status, raw), inputs = observe(
+        root, resolved, command, tests, before["worktree"] == CLEAN_WORKTREE, stated, search,
+        lambda extra: _shell(root, command, shell, extra, timeout))
+    moved = stale_by(before, binding(root, config))
+    if moved:
+        raise LedgerError(
+            f"the tree's {', '.join(moved)} changed while the command ran, so the evidence is "
+            f"about no one state of it; nothing was recorded ({CITATION})."
+        )
+    evidence: reader.Block = {
+        **before, "commands": [{"command": command, "status": status, "output": _tail(raw)}],
+        "taken": _now(), "inputs": inputs}
+    if shell is not None:
+        evidence["run"] = ran_as(top(root), shell, raw.decode("utf-8", "replace"))
+    return evidence
+
+
+def _evidence_for(root: str, config: str, resolved: reader.Config | None, command: str,
+                  files: list[reader.Value], stated: Stated, timeout: float | None,
+                  prior: reader.Block) -> reader.Block:
+    if resolved is None:
+        return run_evidence(root, config, [command], timeout)
+    search = os.environ.get("PATH")
+    try:
+        refuse_live(resolved, command)
+    except QAError:
+        evidence = observed_evidence(root, resolved, command, files, stated, None, search, timeout)
+        return {**evidence, "inputs": {"unknown": REACHES_OUT}}
+    shell = handed(resolved, dict(os.environ))
+    withheld = reader.as_block(prior.get("withheld"))
+    asked = [one.get("command") for one in reader.as_blocks(prior.get("commands"))]
+    first: reader.Block | None = None
+    if asked != [command] or withheld.get("inherited") != sorted(shell):
+        first = observed_evidence(root, resolved, command, files, stated, shell,
+                                  handed_search(resolved, search), timeout)
+        ran = reader.as_block(first.get("run"))
+        count = ran.get("executed")
+        shown = isinstance(count, int) and count > 0 and not ran.get("skipped")
+        if set(shell) == set(os.environ) or _statuses(first) == [TIMED_OUT] \
+                or (_statuses(first) == [0] and shown):
+            return first
+        withheld = {"inherited": [*sorted(shell)], "status": _statuses(first)[0],
+                    "executed": count,
+                    "output": reader.as_blocks(first.get("commands"))[0].get("output")}
+    own = observed_evidence(root, resolved, command, files, stated, None, search, timeout)
+    if first is not None and _statuses(first) == _statuses(own) == [0] and _same_cases(first, own):
+        return first
+    return {**own, "withheld": withheld}
+
+
+def _same_cases(first: reader.Block, own: reader.Block) -> bool:
+    ran = reader.as_block(first.get("run"))
+    count, skipped = counts(reader.as_text(reader.as_blocks(own.get("commands"))[0].get("output")))
+    return count is not None and count > 0 and (count, skipped) == (ran.get("executed"),
+                                                                    ran.get("skipped"))
+
+
+def readable_by(entry: reader.Block, root: str) -> tuple[str, list[reader.Value]] | None:
+    if entry.get("form") == CHECK_FORM:
+        return reader.as_text(reader.as_block(entry.get("check")).get("command")), []
+    test = reader.as_block(entry.get("test"))
+    if not isinstance(test.get("confirmed"), dict):
+        return None
+    try:
+        held = _registered(entry, root, reader.as_text(entry.get("id")))
+    except LedgerError:
+        return None
+    return reader.as_text(held.get("command")), reader.as_list(held.get("files"))
+
+
+def one_run(entry: reader.Block, command: str, now: reader.Block, shell: dict[str, str]
+            ) -> reader.Block | None:
+    evidence = reader.as_block(entry.get("evidence"))
+    ran = reader.as_block(evidence.get("run"))
+    commands = [held.get("command") for held in reader.as_blocks(evidence.get("commands"))]
+    count = ran.get("executed")
+    if entry.get("state") != PASSING or commands != [command] or stale_by(evidence, now) \
+            or reader.as_block(ran.get("environment")).get("inherited") != sorted(shell) \
+            or not passes(0, count if isinstance(count, int) else None,
+                          reader.as_list(ran.get("skipped"))):
+        return None
+    return evidence
+
+
+def write_passing(ledger: reader.Block, ident: str, evidence: reader.Block,
+                  files: list[reader.Value]) -> None:
+    entry = _criterion(ledger, ident)
+    entry.pop("reason", None)
+    entry["evidence"] = {"criterion": ident, "text": text_digest(reader.as_text(entry.get("text"))),
+                         **evidence, "files": files}
+    entry["state"] = PASSING
+    validate(ledger)
 
 
 def missed(findings: reader.Block) -> list[reader.Value]:
@@ -881,7 +1040,8 @@ def confirm(path: str, item: str, ident: str, root: str, findings: reader.Block)
 
 
 def record(path: str, item: str, ident: str, root: str, config: str,
-           timeout: float | None = None) -> reader.Block:
+           timeout: float | None = None, resolved: reader.Config | None = None,
+           stated: Stated = Stated()) -> reader.Block:
     """Run the criterion's confirmed test, and record what it exited as the criterion's state.
 
     ⛔ Refused where the criterion has no test, where its test was never
@@ -894,14 +1054,16 @@ def record(path: str, item: str, ident: str, root: str, config: str,
     """
     held = _criterion(load(path, item), ident)
     if held.get("form") == CHECK_FORM:
-        return _record_check(path, item, ident, root, config, held, timeout)
+        return _record_check(path, item, ident, root, config, held, timeout, resolved, stated)
     test = _registered(held, root, ident)
     if not isinstance(test.get("confirmed"), dict):
         raise LedgerError(
             f"criterion {ident}'s test was never confirmed; a criterion moves to failing or "
             f"passing only on a test a test critic confirmed (`confirm`, {CITATION})."
         )
-    evidence = run_evidence(root, config, [reader.as_text(test.get("command"))], timeout)
+    evidence = _evidence_for(root, config, resolved, reader.as_text(test.get("command")),
+                             reader.as_list(test.get("files")), stated, timeout,
+                             reader.as_block(held.get("evidence")))
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
@@ -918,11 +1080,13 @@ def record(path: str, item: str, ident: str, root: str, config: str,
 
 
 def _record_check(path: str, item: str, ident: str, root: str, config: str,
-                  held: reader.Block, timeout: float | None) -> reader.Block:
+                  held: reader.Block, timeout: float | None, resolved: reader.Config | None,
+                  stated: Stated) -> reader.Block:
     """Run the criterion's check and record what it exited as the criterion's state."""
     check = reader.as_block(held.get("check"))
     command = reader.as_text(check.get("command"))
-    evidence = run_evidence(root, config, [command], timeout)
+    evidence = _evidence_for(root, config, resolved, command, [], stated, timeout,
+                             reader.as_block(held.get("evidence")))
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
@@ -1086,7 +1250,7 @@ def grade(ledger: reader.Block, root: str, config: str,
             "of": len(rows), "ungraded": ungraded}
 
 
-def read(ledger: reader.Block, now: reader.Block) -> reader.Block:
+def read(ledger: reader.Block, now: reader.Block, later: Later | None = None) -> reader.Block:
     """Every criterion's reading at the binding `now`, and whether the ledger holds."""
     readings: list[reader.Value] = []
     open_ids: list[reader.Value] = []
@@ -1102,8 +1266,20 @@ def read(ledger: reader.Block, now: reader.Block) -> reader.Block:
             moved = stale_by(evidence, now)
             reading["reading"] = STALE if moved else state
             reading["taken_at"] = evidence.get("head")
-            if moved:
+            if moved and later is not None and state == PASSING:
+                standing = later.standing(evidence, now)
+                if standing.holds:
+                    reading["reading"] = PASSING
+                    reading["held_at"] = now.get("head")
+                elif standing.unknown:
+                    reading["inputs_unknown"] = standing.unknown
+                else:
+                    reading["changed"] = [*standing.changed]
+            if reading["reading"] == STALE:
                 reading["moved"] = [*moved]
+            withheld = reader.as_block(evidence.get("withheld"))
+            if withheld:
+                reading["withheld"] = {part: withheld.get(part) for part in ("status", "executed")}
         else:
             reading["reading"] = state
         if state == UNCOVERED:
@@ -1145,6 +1321,23 @@ def _print(answer: reader.Block) -> None:
 
 # The subcommands that write the ledger, each refused to a session not holding the item's claim.
 WRITES = ("init", "classify", "brief", "test", "confirm", "record", "uncover", "iterate")
+
+
+def add_stated(command: argparse.ArgumentParser) -> None:
+    command.add_argument("--self-contained", action="store_true",
+                         help="state that the command starts everything it drives and builds it "
+                              "from the tree, keeping nothing from an earlier run and cloning no "
+                              "file; without it the evidence holds at this commit alone")
+    command.add_argument("--input", action="append", default=None,
+                         help="a file the run depends on beyond what it is seen to read")
+    command.add_argument("--key", action="append", default=None,
+                         help="a configuration key the run depends on beyond those the carrier "
+                              "applies")
+
+
+def stated_of(args: argparse.Namespace) -> Stated:
+    whole: object = getattr(args, "self_contained", False)
+    return Stated(whole is True, tuple(_args(args, "input")), tuple(_args(args, "key")))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1195,6 +1388,8 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "confirm":
             command.add_argument("--findings", required=True,
                                  help="the test critic's findings file, its probes run")
+        if name == "record":
+            add_stated(command)
         if name in ("test", "record", "grade"):
             command.add_argument("--timeout", type=float, default=None)
         if name == "uncover":
@@ -1302,7 +1497,7 @@ def main(argv: list[str]) -> int:
             _print(register_test(path, item, ident, root, files, command, red))
             return 0
         if chosen == "record":
-            entry = record(path, item, ident, root, config, limit)
+            entry = record(path, item, ident, root, config, limit, resolved, stated_of(args))
             _print(entry)
             return 0 if entry["state"] == PASSING else 1
         if chosen == "grade":
@@ -1310,7 +1505,8 @@ def main(argv: list[str]) -> int:
             _print(graded)
             return 0 if graded["held"] == graded["of"] else 1
         held = load(path, item)
-        answer = read(held, binding(root, config))
+        answer = read(held, binding(root, config),
+                      Later(root, resolved, os.environ.get("PATH")))
         if planned is not None:
             disagrees = test_plan.ledger_disagreements(planned, held)
             answer["disagrees"] = [*disagrees]

@@ -205,15 +205,20 @@ def _reported(entry: Block, counted: int, leases: Held) -> str:
 
 
 def _who_holds(entry: Block, store: Path, session: str, now: float) -> str:
-    """The projects holding a shared resource and the ones in line ahead of this session."""
+    """The sessions holding a shared resource and the ones in line ahead, each with its project."""
     if not _sharing(entry):
         return ""
-    held = [_named_apart(entry, lease) for _path, lease in live_leases(store, now)
+
+    def named(record: Block) -> str:
+        return f"session {record.get('session')} of {_named_apart(entry, record)}"
+
+    held = [named(lease) for _path, lease in live_leases(store, now)
             if lease.get("resource") == _resource(entry)]
     line = _tickets(entry, store, now)
-    ahead = [_named_apart(entry, ticket)
+    ahead = [named(ticket)
              for _path, ticket in line[:_ahead(line, session, _whose(entry))]]
-    said = [f"{verb} {', '.join(f'{names.count(one)} from {one}' for one in sorted(set(names)))}"
+    said = [f"{verb} " + ", ".join(f"{names.count(one)} from {one}"
+                                   for one in sorted(set(names), key=names.index))
             for verb, names in (("its leases are", held), ("in line ahead are", ahead)) if names]
     return f" ({'; '.join(said)})" if said else ""
 
@@ -284,8 +289,8 @@ def _rewrite(path: Path, lease: Block) -> None:
 
 def _process_ended(lease: Block, table: Table | None, started: Started) -> tuple[bool, str]:
     """(whether every process recorded on this lease has ended, or why not known)."""
-    processes = as_list(lease.get("processes"))
-    if lease.get("unidentified") or not processes:
+    processes = [*as_list(lease.get("processes")), *as_list(lease.get("begun_since"))]
+    if lease.get("unidentified") or not (processes or "begun_since" in lease):
         return False, "the process it started was not identified"
     if table is None:
         return False, "the processes here could not be read"
@@ -350,7 +355,7 @@ def end_background(stated: list[Block], store: Path, now: float, root: str | Pat
         if mode not in ("process", "probe"):
             continue
         if mode == "process":
-            if table is None and not read and lease.get("processes"):
+            if table is None and not read and (lease.get("processes") or "begun_since" in lease):
                 table, read = process_table(), True
             ended, why = _process_ended(lease, table, started)
         elif shared and lease.get("project_id") != _whose(entry):

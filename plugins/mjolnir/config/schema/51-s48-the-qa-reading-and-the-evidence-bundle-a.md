@@ -35,6 +35,8 @@ running work stood up from that tree. Each one is kept with:
 | `executed`, `skipped` | the count those lines state in [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form, and each skip with what it wanted |
 | `artifact` | where one is named: a copy, kept in the store by its digest, of a file the run wrote outside the tree |
 | `state` | `passing` or `failing`, taken from the run |
+| `inputs` | what the run read, as § 44 keeps it |
+| `run_by` | `ledger`, where the ledger's evidence is this same run, whichever of the two ran it; absent otherwise |
 
 ⛔ **A reading passes only where it exited zero, executed one case or more, and every skip says what
 it wanted.** § 16's executed count is the only evidence a run ran, so a command printing no
@@ -46,9 +48,11 @@ the count itself, one case per behaviour it exercised. A count stated twice sett
 reads as none. ⚠️ What that holds is the shape, never authorship, as § 44 states for the ledger: an
 edit that rewrites the lines and the count together is a consistent bundle.
 
-⛔ **A criterion reads its latest reading, and only at the state of the tree that reading was taken
-at.** A reading at an earlier head, tree or configuration is **refused**: it is reported as stale
-and named, and it never reads `passing`. A criterion reworded in the ledger since its reading reads
+⛔ **A criterion reads its latest reading, at the state of the tree that reading was taken at, or at
+a later commit that changed none of its inputs**, by
+[§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are).
+Any other earlier reading is **refused**: it is reported as stale with what changed, and it never
+reads `passing`. A criterion reworded in the ledger since its reading reads
 stale for the same reason. Evidence over a tree that changed while the command ran is refused and
 nothing is kept, which is § 44's rule. So is an artifact written inside the tree, since writing it
 moved the tree, and an artifact the run did not write: a file holding the same bytes before the run
@@ -58,6 +62,24 @@ changed in the store unseats the reading that kept it.
 ⛔ **A criterion stands as uncovered only with a written reason**, both when it is recorded and when
 a bundle edited by hand is read. A criterion the ledger already stands as uncovered carries the
 ledger's reason here, and a bundle naming a criterion the ledger does not hold is refused.
+
+### One run for the ledger and the reading
+
+⛔ **One run of a criterion's test serves both records.** `take` with the command of the criterion's
+confirmed test or check, at the state the ledger's passing evidence was taken at, runs nothing: the
+reading is read off that run and says so. Where the ledger holds no such run, `take` runs the
+command and a passing run is written to the ledger as its evidence too, both or neither. What the
+role states on such a reading holds for both records. ⛔ A reading that is the ledger's run is stale
+once the ledger holds no passing evidence of that command. A failing run is never read off, and
+neither is one for a reading that names an artifact, or a file with `--input` that the run is not
+shown to have read as it is now.
+
+`ledger.py record` runs a command in the environment a reading runs in, and keeps that run where it
+shows a pass: it exited zero, executed a case and skipped none. Where it does not, and a variable
+was withheld, the command is run once in the role's own environment, and that run is the evidence
+unless both passed the same cases. ⛔ What the first run showed is kept beside it as `withheld`, and
+`ledger.py read` names it, since a red that a second run does not repeat may be chance and not the
+environment. The next record of that command goes to the role's own environment at once.
 
 ### Nothing is driven against a live environment
 
@@ -86,10 +108,20 @@ states, and `qa.py confirm` records a pass only where it is the `qa` use, read a
 stands at, with every probe run at the tree's state now and none of them counted firing, over a
 bundle holding at least one reading or reason. Where the findings name the critic's `agent`
 ([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)), the pass carries it and that digest of
-what the critic wrote. The pass is bound to § 44's binding and to a digest of the readings it
-judged, so a commit made after it unseats it, and so does a reading taken or a criterion uncovered
-after it at the same head: the critic never saw either. The one commit it can be confirmed past is
-the fix of a dormant finding it kept, below.
+what the critic wrote. The pass is bound to § 44's binding and names each criterion it judged with a
+digest of that reading or reason. A reading taken or a criterion uncovered after it is one the
+critic never saw, so the pass does not cover it, except after the fix of a dormant finding it kept,
+below.
+
+⛔ **A pass holds while every reading it judged holds.** At a later commit it covers each criterion
+whose reading holds there, with no critic dispatched. Where some went stale, the bundle is not
+confirmed, `qa.py read` lists those criteria as `owed`, and the next pass judges them alone once
+their readings are taken again. `confirm` keeps the earlier pass beside it for the criteria it still
+covers, with its own agent, commit and findings, and each finding it kept is still named to the
+person. A written reason holds at a later commit only while a reading the same pass judged holds,
+and one the ledger stands uncovered after the pass is owed the next one. A pass recorded again over
+the same findings judges no more than it did. The critic is handed each reading's inputs, and judges
+whether a command stated self-contained is.
 
 ⛔ **A dormant finding that reproduced does not refuse the pass, and it is fixed in this change
 before the merge all the same**, by [*Nothing is deferred*](03-the-loop.md#nothing-is-deferred). It
@@ -98,19 +130,22 @@ a pass waiting on none never comes. The merge ask is not put while one is kept, 
 the person decided to leave it. ⛔ No role offers leaving it as an option: that decision is the
 person's, given unasked, and a fix that needs one is a stop that puts that finding to them.
 
-**The fix owes no new critic pass.** It goes in a commit of its own, the readings are taken again,
-`critic.py reproduce` runs over the same findings file, and `qa.py confirm` over it again keeps the
-finding as fixed. ⛔ The pass is confirmed past the commit its critic read only where all of these
-hold, and `confirm` refuses naming the one that does not, which is when a new pass is owed:
+**The fix owes no new critic pass.** It goes in a commit of its own, each reading that went stale is
+taken again, `critic.py reproduce` runs over the same findings file, and `qa.py confirm` over it
+again keeps the finding as fixed. ⛔ The pass is confirmed past the commit its critic read only where
+all of these hold, and `confirm` refuses naming the one that does not, which is when a new pass is
+owed:
 
 - the findings are the document the pass was confirmed on, no probe edited, and no pass was refused
-  since;
+  since, unless one confirmed after that refusal stands beside it;
 - the tree carried nothing uncommitted, there and here;
-- every criterion was read again here by the same command, with the same state, an executed count no
-  lower, and an artifact where there was one;
+- every criterion the pass judged still holds here, or was read again by the same command, with the
+  same state, an executed count no lower, and an artifact where there was one. One that another pass
+  judged since is that pass's;
 - no finding reproduces here that the pass did not keep;
 - no firing finding the person carried is shown gone here, since its fix is one a critic reads;
-- at least one dormant finding it kept no longer reproduces.
+- at least one dormant finding it kept no longer reproduces, or a reading it judged still holds and
+  none was taken again.
 
 A probe that timed out, that the shell could not run or that a signal ended shows nothing fixed, and
 its finding stays as it was kept. So does a probe that reads a kept artifact, which no fix changes,
@@ -118,10 +153,13 @@ so the probe of a dormant finding reads the work itself.
 
 ⚠️ Whether the commit holds only the fix is the role's to keep true. So the pass keeps the commit
 the critic read and the paths changed since, and the `Evidence` section and the merge ask name both
-beside each finding fixed. ⛔ Another critic's pass at the same state is not confirmed in
-place of one that keeps a dormant finding neither fixed nor left. ⚠️ `ask` reads the pass confirmed
-now and no other: a dormant finding of a pass that refused, or of one a new pass at a later state
-replaced, is fixed all the same, and that is the role's to keep true.
+beside each finding fixed. ⛔ Another critic's pass at the same state is not confirmed in place of
+one that keeps a dormant finding neither fixed nor left, nor in place of one that still
+holds here, unless a pass was refused since. Where several passes stand beside each other, each is
+confirmed again over its own findings file and covers only what it judged, and `settle` names the
+pass with `--pass` where two keep a finding of one id. ⚠️ `ask` reads the passes that hold now and no
+other: a dormant finding of a pass that refused, or of one a new pass at a later state replaced, is
+fixed all the same, and that is the role's to keep true.
 
 A finding that names a settled answer it contradicts does not refuse the pass either. It is kept as
 answered, with that answer's record, and it is not acted on. Each finding kept is named in the
@@ -140,17 +178,17 @@ holds a reading, since one kept after the critic read the work could be written 
 
 **A decision given against a finding is kept with `settle --finding`**, bound to that finding and to
 the last refused pass at the tree's head, the pass the person was shown. What holds it is that
-binding, as it holds a `carry` below, and not when it was given: `settle` refuses it where that
-pass did not count the finding. `confirm` over that same pass, while it is still the last refused,
-keeps the finding as answered with no further pass, and is the one pass judged past the cap. A
-decision to leave a dormant finding is bound to the pass confirmed at the tree's head that keeps
-it, with none refused since, and `confirm` over that pass keeps the finding as answered there and
-at the commits the pass is confirmed at later. No
-other pass is cleared by the binding. A critic that names the answer as one a finding contradicts
-is read as for any settled answer, on any pass. ⚠️ The answer comes after the route has read the
-finding it clears, so a merge policy admits no change whose pass keeps one. Without it, a person's
-ruling that a component's stated design prevails over a criterion's wording could be recorded only
-by further passes and a carry.
+binding, as it holds a `carry` below, and not when it was given: `settle` refuses it where that pass
+did not count the finding. `confirm` over that same pass, while it is still the last refused, keeps
+the finding as answered with no further pass, and is the one pass judged past the cap. A decision to
+leave a dormant finding is bound to the one pass that keeps it, confirmed at the tree's head or
+still holding there, with none refused since, and `confirm` over that pass keeps the finding as
+answered there and at the commits the pass is confirmed at later. No other pass is cleared by the
+binding. A critic that names the answer as one a finding contradicts is read as for any settled
+answer, on any pass. ⚠️ The answer comes after the route has read the finding it clears, so a merge
+policy admits no change whose pass keeps one. Without it, a person's ruling that a component's
+stated design prevails over a criterion's wording could be recorded only by further passes and a
+carry.
 
 ⛔ **A probe reproduces a finding against the running work or an artifact a reading kept**, never
 against the text of the command a reading ran or of the bundle. A probe that searches the reading's
@@ -173,8 +211,8 @@ QA finding is one of § 2's fix cycles on the pass, so a loop that fixes at ever
 there, and a loop that only reads again is bounded here.
 
 ⛔ **The bundle holds only where every criterion of the ledger reads `passing` at the tree's state
-now or `uncovered` with a reason, under a QA critic's pass confirmed at that same state.** A
-criterion with no reading is open.
+now or `uncovered` with a reason, each covered by a QA critic's pass that holds there.** A criterion
+with no reading is open.
 
 ### Where the bundle is kept
 
@@ -188,21 +226,25 @@ committed into the tree it describes would move the head it is bound to.
 
 The bundle is outside every tree, so the person deciding the merge reads it in the change's body.
 Every body carries an `Evidence` section, rendered for each change. It opens on the commit and
-whether every test result the change owes passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and then shows each line of the
-item's test plan with its test and the run that held it: the result, the count executed, the
+whether every test result the change owes passed there ([§
+7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and then shows each line
+of the item's test plan with its test and the run that held it: the result, the count executed, the
 commit and where it ran. The unit suites follow in the same columns. A line the plan leaves to a
 person shows the person, and one with a reason shows it. Where no plan is kept, the section says
-why. Where the item ties its criteria to tests, the section shows those too, and the merge ask
-holds them, by [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them). Like the open-items section, its heading is procedure's and no key states
-it. ⛔ **The section is rendered from the kept records, the ledger and the bundle, and never
-written by hand.** Where the item keeps a ledger, it has one row per criterion of the ledger, in
-its order, with the ledger's wording, the reading at the tree's state now, the command, the
-executed count and the artifact, or the reason a criterion stands uncovered. Its first line names
-the head it was read at, whether the QA critic's pass is confirmed there and past which commit the
-critic read, and whether the bundle holds. A list below it names each finding that pass kept:
-dormant, answered, carried by the person, or fixed since, with the paths changed since the critic
-read. ⛔ No result is shown with two values: a reading of a test the test records hold too shows
-the result and the count those records keep, and one they contradict is stale. The list of
+why. Where the item ties its criteria to tests, the section shows those too, and the merge ask holds
+them, by [§
+55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them).
+Like the open-items section, its heading is procedure's and no key states it. ⛔ **The section is
+rendered from the kept records, the ledger and the bundle, and never written by hand.** Where the
+item keeps a ledger, it has one row per criterion of the ledger, in its order, with the ledger's
+wording, the reading at the tree's state now, the command, the executed count and the artifact, or
+the reason a criterion stands uncovered. Its first line names the head it was read at, whether the
+QA critic's pass is confirmed there and past which commit the critic read, whether the bundle holds,
+and each criterion whose evidence is held from an earlier commit, with that commit. The merge ask
+quotes that line. A list below it names each finding that pass, and each earlier one beside it,
+kept: dormant, answered, carried by the person, or fixed since, with the paths changed since the
+critic read. ⛔ No result is shown with two values: a reading of a test the test records hold too
+shows the result and the count those records keep, and one they contradict is stale. The list of
 criteria is the ledger's, so the section is no second statement of them.
 
 **A second section, `Choices taken without asking`, is rendered beside it by the same command.** It
@@ -216,11 +258,10 @@ it put over a dormant finding still to be fixed. The cases are below, the last t
 a ledger, and § 55 adds two where the item ties its criteria to tests (a tie that does not hold, and
 a named test's latest run taken at another state):
 
-- a criterion's latest reading taken at an earlier head, tree or configuration;
-- a QA critic's pass that is not confirmed at the tree's state now over the readings it judged:
-  none recorded, one taken before the head, tree or configuration moved, and one followed by a
-  reading it never saw;
-- a dormant finding that pass keeps, neither fixed nor left by the person;
+- a criterion's latest reading that is stale at the tree's state now;
+- a criterion no QA critic's pass covers at the tree's state now: none recorded, one whose reading
+  went stale, and one followed by a reading it never saw;
+- a dormant finding any such pass keeps, neither fixed nor left by the person;
 - a tree standing anywhere but the head the host reports for the change, or carrying anything
   beyond that head;
 - a test result the change owes that has not passed at that head, by

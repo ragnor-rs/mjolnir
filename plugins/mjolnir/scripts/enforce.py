@@ -50,6 +50,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import calendar
 import contextlib
 import fnmatch
 import functools
@@ -468,12 +469,24 @@ def _forget_unstated(config: Reading, now: float) -> None:
 # --- whether background work has ended --------------------------------------
 
 
+LISTED_START_SLACK = 2.0
+
+
 def _unquoted(text: str) -> str:
     return re.sub(r"[\s'\"\\]", "", text)
 
 
 def _pid_of(process: list[Value]) -> float:
     return _number(process[0])
+
+
+def _descent(table: Table, me: int) -> set[int]:
+    line: set[int] = set()
+    pid = me
+    while pid in table and pid not in line:
+        line.add(pid)
+        pid = table[pid][0]
+    return line
 
 
 def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int,
@@ -486,11 +499,7 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
     command again on its way into a shell. `None` where none matches, or more than
     `expected`.
     """
-    line: set[int] = set()
-    pid = me
-    while pid in table and pid not in line:
-        line.add(pid)
-        pid = table[pid][0]
+    line = _descent(table, me)
     wanted = _unquoted(command)
     found: list[list[Value]] = []
     for pid, (parent, listed, arguments) in table.items():
@@ -503,6 +512,42 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
     return found[which] if which < len(found) <= expected else None
 
 
+def _begun_at(listed: str) -> float | None:
+    try:
+        return float(calendar.timegm(time.strptime(listed, "%a %b %d %H:%M:%S %Y")))
+    except ValueError:
+        return None
+
+
+def _harness(table: Table, me: int) -> int:
+    pid = table[me][0] if me in table else me
+    passed = {me}
+    while pid in table and pid not in passed and Path(__file__).name in table[pid][2]:
+        passed.add(pid)
+        pid = table[pid][0]
+    return pid
+
+
+def begun_since(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int, taken: float,
+                started: Started = _started) -> list[list[Value]] | None:
+    line, harness = _descent(table, me), _harness(table, me)
+    wanted = _unquoted(command)
+    found: list[list[Value]] = []
+    for pid, (parent, listed, arguments) in table.items():
+        carries = wanted in _unquoted(arguments)
+        if pid in line or not (carries or parent == harness):
+            continue
+        one: list[Value] = [pid, started(pid, listed)]
+        if tuple(one) in recorded:
+            continue
+        if carries and parent in line:
+            return None
+        begun = _begun_at(listed)
+        if begun is None or begun >= taken - LISTED_START_SLACK:
+            found.append(one)
+    return found
+
+
 def _launches(held: Held, entry: Block, session: str, command: str,
               call: str) -> tuple[Held, int, int]:
     def alike(lease: Block) -> bool:
@@ -512,7 +557,7 @@ def _launches(held: Held, entry: Block, session: str, command: str,
 
     waiting = sorted(((path, lease) for path, lease in held
                       if alike(lease) and lease.get("background")
-                      and not lease.get("processes")),
+                      and not lease.get("processes") and "begun_since" not in lease),
                      key=_oldest_first)
     mine = _of_call([one for one in waiting if not one[1].get("unidentified")], session, command,
                     call, lambda: _whose(entry))
@@ -558,7 +603,13 @@ def record_process(stated: list[Block], store: Path, session: str, cwd: str, com
             command, read, recorded, os.getpid() if me is None else me, started, expected, which
         )
         for path, lease in launched:
-            if found is None:
+            since = None if found is not None or read is None else begun_since(
+                command, read, recorded, os.getpid() if me is None else me,
+                _number(lease.get("taken")), started)
+            if since is not None:
+                lease["begun_since"] = [*as_list(lease.get("begun_since")), *since]
+                lease["space"] = _process_space()
+            elif found is None:
                 # ⛔ Kept on the lease: a tree's place may cover work that was
                 # identified too, and its end is not this one's.
                 lease["unidentified"] = True

@@ -517,13 +517,18 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
             why.append("no QA critic's pass at this state"
                        + (f" (moved: {', '.join(str(m) for m in moved)})" if moved else ""))
         return {"admits": False, "why": "the bundle does not hold: " + "; ".join(why or ["unread"])}
+    import qa  # noqa: PLC0415
+
     confirmed = reader.as_block(bundle.get("confirmed"))
-    carried = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(confirmed.get("carried"))]
+    passes = qa.passes_of(bundle)
+    carried = [reader.as_text(entry.get("id")) for one in passes
+               for entry in reader.as_blocks(one.get("carried"))]
     if carried:
         return {"admits": False,
                 "why": f"the QA critic's pass carries open findings {', '.join(carried)} the person "
                        f"sent to the merge ask at the pass cap (§ 48), so the merge is asked"}
-    undecided = [reader.as_text(entry.get("id")) for entry in dormancy.undecided(confirmed)]
+    undecided = [reader.as_text(entry.get("id")) for one in passes
+                 for entry in dormancy.undecided(one)]
     if undecided:
         return {"admits": False,
                 "why": f"the QA critic's pass keeps dormant findings {', '.join(undecided)}, neither "
@@ -533,7 +538,7 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
     after = {reader.as_text(entry.get("id")) for entry in reader.as_blocks(bundle.get("settled"))
              if "finding" in entry}
     decided_after = [reader.as_text(entry.get("id"))
-                     for entry in reader.as_blocks(confirmed.get("answered"))
+                     for one in passes for entry in reader.as_blocks(one.get("answered"))
                      if reader.as_text(entry.get("settled")) in after]
     if decided_after:
         return {"admits": False,
@@ -541,15 +546,30 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
                        f"a decision the person gave after the first edit (§ 48), so the merge is "
                        f"asked"}
     digest = reader.as_text(confirmed.get("bundle"))
-    return {"admits": True, "bundle": digest, "head": reader.as_text(confirmed.get("head"))}
+    held: list[reader.Value] = [f"{', '.join(idents)} from {commit[:12]}"
+                                for commit, idents in qa.held_from(answer)]
+    return {"admits": True, "bundle": digest, "head": reader.as_text(confirmed.get("head")),
+            **({"held_from": held} if held else {})}
 
 
 def critic_reading(bundle: reader.Block, store: str, repository: str) -> Reading:
-    """Whether the QA pass names an agent the harness recorded ending as a critic, at its head."""
-    confirmed = reader.as_block(bundle.get("confirmed"))
-    agent = reader.as_text(confirmed.get("agent"))
-    if not confirmed:
+    """Whether each QA pass the bundle rests on names an agent the harness recorded ending as a
+    critic, at that pass's head."""
+    import qa  # noqa: PLC0415
+
+    agents: list[str] = []
+    for confirmed in qa.passes_of(bundle):
+        one = _pass_reading(confirmed, store, repository)
+        if one.get("admits") is not True:
+            return one
+        agents.append(reader.as_text(one.get("agent")))
+    if not agents:
         return {"admits": False, "why": "the bundle carries no QA critic's pass"}
+    return {"admits": True, "agent": ", ".join(agents)}
+
+
+def _pass_reading(confirmed: reader.Block, store: str, repository: str) -> Reading:
+    agent = reader.as_text(confirmed.get("agent"))
     if not critic.AGENT_ID.fullmatch(agent):
         return {"admits": False,
                 "why": "the QA pass names no agent, so nothing shows a critic wrote it rather than "
@@ -765,6 +785,9 @@ def record_answer(decision: reader.Block) -> str:
     tier = ("tier not read, none is stated" if tier_read.get("applies") is False
             else f"tier {reader.as_text(tier_read.get('tier'))}")
     bundle = reader.as_text(reader.as_block(readings.get("bundle")).get("bundle"))
+    held = reader.as_texts(reader.as_block(readings.get("bundle")).get("held_from"))
+    if held:
+        bundle += f" (evidence held from an earlier commit: {'; '.join(held)})"
     agent = reader.as_text(reader.as_block(readings.get("critic")).get("agent"))
     scenarios = reader.as_block(readings.get(END_TO_END))
     if scenarios.get("applies") is False:
@@ -1018,7 +1041,8 @@ def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
         bundle = qa.load(qa.path_for(resolved, root, item), item)
         now = ledger.binding(root, ledger.config_digest(resolved))
         carried, proven = qa.proof_at(resolved, [*items], root, False)
-        answer = qa.reconciled(qa.read(bundle, item_ledger, now), proven)
+        answer = qa.reconciled(qa.read(bundle, item_ledger, now, ledger.Later(
+            root, resolved, os.environ.get("PATH"))), proven)
         shown = ItemState(answer, bundle, tree_head, store, repository,
                           unproven=proven.refusals, declined=proven.declined(),
                           notes=proven.notes, items=tuple(carried), choices=proven.choices,

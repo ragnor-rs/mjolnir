@@ -280,14 +280,14 @@ host:
     - workflow: "End-to-end register"
       mirrors: "python3 plugins/mjolnir/scripts/check_e2e_register.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading again, on the capacity half: `exclusive_resources` below is `[]`, so the
-    # lease arm installs nothing here and this run holds the carrier's suite rather than a verdict
-    # about this tree. The merge half *is* live here, and it is live in every session once this
-    # lands — which is why the run asserts both fail directions and not only the refusal.
+    # ⚠️ Both halves are live in this repository: the capacity half over the one entry of
+    # `exclusive_resources` below, and the merge half in every session. This run still holds the
+    # carrier's suite, on planted projects, rather than a verdict about this tree, and it asserts
+    # both fail directions and not only the refusal.
     - workflow: "Enforcement"
       mirrors: "python3 plugins/mjolnir/scripts/_enforce_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading as the entry above: `executed` below is `none`, so this run holds the
+    # ⚠️ Not live in this repository: `executed` below is `none`, so this run holds the
     # carrier's own suite rather than a verdict about this tree. No tier here stands a dependency
     # up for a run, which is the only tier § 16 is about.
     - workflow: "Executed count"
@@ -877,9 +877,35 @@ branch_model:
   regenerable:
     - "__pycache__"
     - ".DS_Store"
-  # Nothing contends. The only check this project runs is a python script with no daemon, no
-  # service and no machine-wide lock, so no lease is taken and none is synthesised.
-  exclusive_resources: []
+  # One full pass of the checks a push starts runs at a time on the machine, and the others wait in
+  # line: a pass takes half the processors and does not count the passes of other sessions. A
+  # single check run with `--check` takes no place, and neither does a self-test started directly.
+  # A pass the command itself puts in the background, with `&`, gives its place back at once: use the
+  # harness's own background option. Another project on the machine joins the line by stating the
+  # same `shared_as`. The interpreter is written as `./python3`, which matches it at any path,
+  # because `Names no other project` reads the bare word as a project's own value. The spaces the
+  # patterns admit in a path stand where a command substitution was. The version named beside it is
+  # the one `.python-version` states.
+  exclusive_resources:
+    - name: "the full pass of the local checks"
+      cap: 1
+      subject: call
+      claimed_by:
+        - command: "./python3"
+          args_match: &a_full_pass '^(-\S+ )*(\S*/)?( /(\S*/)?)*local_checks\.py( --skills-root([= ]\S*( (/\S*)?)?)?)? run( |$)'
+        - command: "./python3.14"
+          args_match: *a_full_pass
+      never_claims:
+        - command: "./python3"
+          args_match: &one_check '^(-\S+ )*(\S*/)?( /(\S*/)?)*local_checks\.py( .*)? run( .*)? --check( |=)'
+        - command: "./python3.14"
+          args_match: *one_check
+      probe: null
+      background_end: process
+      wait_up_to: 1800
+      wait_holds_for: 120
+      shared_as: "local-checks"
+      ttl: 2400
 context:
   artifacts:
     # ⚠️ Measured rather than chosen: the one artifact concurrent sessions here coordinate
@@ -1955,6 +1981,7 @@ documents:
     - document: "docs/configuration-surface/56-the-merge-policy-a-proven-change-merges.md"
       may_name:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
       derived_from: []
     - document: "docs/configuration-surface/57-the-evidence-a-person-is-shown-one-list-of.md"
@@ -2559,6 +2586,7 @@ documents:
     - document: "docs/single-source-of-truth/34-what-a-changes-tests-showed-and-the-four.md"
       may_name:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/35-the-documents-that-describe-a-product-read.md"
@@ -3832,6 +3860,7 @@ documents:
     - document: "plugins/mjolnir/skills/review/references/ledger-readings.md"
       may_name:
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
+        - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
@@ -4825,6 +4854,7 @@ documents:
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"

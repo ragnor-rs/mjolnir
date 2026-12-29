@@ -3,8 +3,9 @@ name: Criteria ledger
 # The carrier that keeps an item's acceptance criteria as a ledger a loop, a critic and a merge can
 # read. What a gate can hold about it is every arm that needs no item of anybody's: every criterion
 # opens stated, evidence read at any state but the one § 44 binds it to reads stale rather than
-# passing, a criterion reaches failing only over a test whose red was observed and which a test
-# critic confirmed and passing only over that same test, the shipped test writer holds no tool that
+# passing unless it passed and no later commit changed an input of it, a criterion reaches failing
+# only over a test whose red was observed and which a test critic confirmed and passing only over
+# that same test, the shipped test writer holds no tool that
 # reads, an uncovered criterion with no written reason is refused, a ledger edited out of the
 # format is refused when read, and the iteration count survives a fresh process, is never reset by
 # reopening and loses nothing to a concurrent count.
