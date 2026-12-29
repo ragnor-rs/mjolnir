@@ -163,7 +163,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
 - **Asked without the wait first.** It is one pass, and a change whose runs already concluded
   is answered without a wait.
 - **`ended: settled`** ⇒ every reached workflow has a run and every run concluded; the readings
-  are under `runs`.
+  are under `runs`. ⛔ Each check under `failed` and `not_run` is named in the reply and on the
+  change by its own name, never by the job it shares, and one under `not_run` is not green.
 - **`ended: timed_out` or `not_waited`** ⇒ the reached workflows with no run are named under
   `missing`, and are precondition 2 unanswered. ⛔ Never green over the runs that were listed.
 - **A merge reading other than `not_conflicting`** is reported as that reading, with nothing

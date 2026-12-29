@@ -63,6 +63,12 @@ and that is read on the workflow's own jobs, not inferred from a conclusion word
 rule out of the host's cancellation vocabulary. A run cancelled in the queue is routine where an
 account's runners take one job at a time, and refusing on one refuses the only check there was.
 
+**A command that is [a step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)
+is answered by that step**, found by its name in the run's own jobs, and the refusal names the check
+and its result, not the job's: another check's failure turns the job red and says nothing about this
+one. A step that was skipped, cancelled or is not there answered nothing, so the command proceeds. A
+listing that came back full without the workflow in it is *unestablished* and never *no run*.
+
 **With the setting off, and no run for the code in hand, whether one will exist is read on the
 change.** A tree
 carrying edits, a commit not pushed, a change not opened and a pushed commit whose run the host has
@@ -95,7 +101,7 @@ not read as absent: both are a run that exists for this commit, which is the que
 
 | Answer | What it is | What it does |
 |---|---|---|
-| **already run** | a run mirroring this command exists for this commit, executed steps and is operational; or, with the setting on, the check is already green here on exactly this content | refuses, naming the workflow, the run and what unblocks it, or the result kept here |
+| **already run** | a run mirroring this command exists for this commit, executed steps and is operational; or, with the setting on, the check is already green here on exactly this content | refuses, naming the check, the run and what unblocks it, or the result kept here |
 | **the host's to run** | with the setting off, no run of it exists for the code in hand yet, and a workflow mirroring it reaches the change the tree is pushed as | refuses, naming the workflow and the remedy: commit, push, and read the run through `settle` |
 | **nothing has run** | no run of it answers about this code, and none will — a trigger that does not fire on the change, a path filter that legitimately excludes it, a run that started no step, or a job the run never executed | proceeds: the local verdict is the only one there is |
 | **nothing can run** | the change is conflicted, so the host produces no run for it at all | proceeds, **and says so rather than reporting the answer above**: the remedy is to resolve the conflict, and a reader told *no checks, go ahead* is sent to run a suite whose result cannot land |
@@ -162,8 +168,10 @@ A passed result keeps the count its output printed in
 form, or that it printed none. A push reads no count. [What a change opens
 on](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened) does, for a unit suite.
 
-**While fixing, the check that failed is run alone**, with `--check <workflow>`, on the edited tree
-if that is quicker, and the exit status is then that check's alone. **The full pass is then taken
+**While fixing, the check that failed is run alone**, with `--check <check>`, on the edited tree
+if that is quicker, and the exit status is then that check's alone. A check is named by its own
+name, a step of a shared job by the step's, and a shared job's workflow picks every check of it.
+**The full pass is then taken
 once, over the commit that will be pushed**: it runs only what has no green result there. Where the
 tree carries edits that are not part of the push, `--in-a-clean-tree` takes the pass in a temporary
 clone of the commit, and not in a second worktree: a check may read the branch it is on, and git
@@ -179,8 +187,9 @@ reached that way is reported as one. A check is stopped at `host.runner.budget_m
 minutes where none is stated. Whatever a check started in the background is ended with it, as the
 host's machine is thrown away.
 
-**`excuse --check <workflow>` answers a failure the machine causes.** It runs the check at the
-commit the change is based on and reads the host's run of that commit. What it answers holds for
+**`excuse --check <check>` answers a failure the machine causes.** It runs the check at the
+commit the change is based on and reads the host's result of that one check there, not of the job
+it shares. What it answers holds for
 that commit until an edit, and a later pass there does not take the check again.
 
 | At the base commit, here | At the base commit, on the host | What it says |

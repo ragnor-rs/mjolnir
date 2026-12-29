@@ -1240,3 +1240,29 @@ issue 965: shared code moves to lower modules; the import check counts an import
 as an edge
 
 Looked up at: https://docs.python.org/3/faq/programming.html
+
+## A GitHub Actions step that must run after an earlier failure uses !cancelled(), never always()
+
+Applies to: several checks as steps of one GitHub Actions job
+
+issue 1002: each check of a shared job runs under !cancelled() and only where the last setup step
+succeeded
+
+Looked up at: https://docs.github.com/en/actions/reference/workflows-and-actions/expressions
+
+## A skipped GitHub Actions job reports success, so a reader that needs a pass reads the skip itself
+
+Applies to: reading GitHub job and check results before a merge or a release
+
+issue 1002: the wait, automatic merge and the release read a skipped check as not run
+
+Looked up at:
+https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions
+
+## A step whose result is read never carries continue-on-error: its conclusion reads success
+
+Applies to: steps of a GitHub Actions job whose own result is read
+
+issue 1002: check_host_checks.py refuses a stated step with continue-on-error
+
+Looked up at: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts

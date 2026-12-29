@@ -376,6 +376,12 @@ ANSWERED_BY: dict[str, Answer] = {
         HOST_CLIENT,
         "each job's own id, read out of the same definition",
     ),
+    "host.checks.jobs.step": ask(
+        "Is this check one named step of a job that other checks share, and what is that step's "
+        "name? Its result is then read and reported under that name. Short checks can share one "
+        "job, so one machine is set up for all of them. Leave it out where the job runs one "
+        "command alone.",
+    ),
     "host.checks.jobs.command_root": ask(
         "Which command root does this job's mirrored command run in?",
     ),
@@ -1522,6 +1528,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "Which of the host's workflows runs one of this project's test suites (§ 56)? No release "
         "is cut until every suite listed has passed on the commit being released, so list each "
         "one, wherever it runs.",
+    ),
+    "test_tiers.at_release.full_suite.check": ask(
+        "Which check that shares a job with others runs one of this project's test suites (§ 56)? "
+        "Name the check and not its workflow: each check of a shared job is listed on its own.",
     ),
     "test_tiers.at_release.full_suite.command": ask(
         "Which local command runs one of this project's test suites (§ 56)? List it here where no "
@@ -3354,10 +3364,13 @@ def _definitions(skills_root: str, detected: dict[str, Value]) -> Reading:
         jobs: Value = None
         if isinstance(stated_jobs, (set, frozenset)):
             jobs = [job for job in sorted(str(one) for one in _members(stated_jobs))]
+        steps: Block = {job: [name for one in listed if (name := config.as_text(one.get("name")))]
+                        for job, listed in definition.steps.items()}
         found.append({
             "workflow": workflow,
             "triggers": triggers,
             "jobs": jobs,
+            "steps": steps,
             "definition": os.path.relpath(path, skills_root),
         })
         workflows.append(workflow)
@@ -5243,6 +5256,19 @@ def proposed_full_suite(proposal: Block) -> tuple[list[Value], list[str]]:
     mirrored: set[str] = set()
     for check in config.as_blocks(_at(proposal, "host.checks")):
         name = spelled(check.get("workflow"))
+        shared = [one for one in config.as_blocks(check.get("jobs")) if spelled(one.get(config.STEP))]
+        if shared:
+            for one in shared:
+                own, step = spelled(one.get("mirrors")), spelled(one.get(config.STEP))
+                mirrored.add(own)
+                if own in commands:
+                    continue
+                if _tests(step, own):
+                    listed.append({"check": one.get(config.STEP)})
+                    commands.add(own)
+                else:
+                    left_out.append(f"`{step}`")
+            continue
         runs = {spelled(one.get("mirrors")) for one in [check, *config.as_blocks(check.get("jobs"))]
                 if spelled(one.get("mirrors"))}
         mirrored |= runs
@@ -5965,6 +5991,9 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
             "set the entry's `paths` to the ones its definition states",
         "every job an entry names is its workflow's own":
             "rename or remove the job the entry names, to match the definition",
+        "every step of a shared job is a stated check, in the one form":
+            "give each such step a `host.checks` job whose `step` is the step's own name, "
+            "and the step the condition the finding prints",
         "every job runs where the project says its jobs run":
             "set the job's runner to `host.runner.label`, or change that key",
         "every job carries the stated budget":
