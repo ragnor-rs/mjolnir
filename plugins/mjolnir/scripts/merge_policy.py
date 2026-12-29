@@ -340,11 +340,6 @@ def _replaced(entry: reader.Block, by: reader.Block) -> bool:
 
 def current_checks(rollup: list[reader.Block],
                    events_of: Callable[[str], dict[str, str]]) -> list[reader.Block]:
-    """The checks at the head, without each finished job a later run of the same event replaced.
-
-    ⛔ A job that was skipped replaces nothing: it looked at no code. A run whose event the host
-    did not state replaces nothing and is replaced by nothing.
-    """
     jobs: dict[tuple[str, str], list[reader.Block]] = {}
     for entry in rollup:
         if "context" not in entry:
@@ -1038,15 +1033,19 @@ def _documents_wrong(resolved: reader.Config, root: str, items: list[str], head:
         return [str(error)]
 
 
-def _reading_of(resolved: reader.Config, root: str, item: str,
-                proven: proof.Proof) -> reader.Block:
+def _beside(resolved: reader.Config, root: str, item: str, carried: list[str],
+            proven: proof.Proof) -> tuple[reader.Block, ...]:
     import qa  # noqa: PLC0415
 
-    kept = qa.ledgers(resolved, root, [item], proven)
-    return kept[0] if kept else {
-        "item": item, "holds": False,
-        "why": f"item {item} keeps no criteria ledger, and the evidence is read per criterion of "
-               "one"}
+    besides = [other for other in carried if other != item]
+    if not besides:
+        return ()
+    kept = {reader.as_text(one.get("item")): one
+            for one in qa.ledgers(resolved, root, carried, proven)}
+    return tuple(kept.get(other) or {
+        "item": other, "holds": False,
+        "why": f"item {other} keeps no criteria ledger, and the evidence is read per criterion of "
+               "one"} for other in besides)
 
 
 def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
@@ -1076,8 +1075,7 @@ def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
                           notes=proven.notes, items=tuple(carried),
                           documents=functools.partial(_documents_wrong, resolved, root, carried,
                                                       tree_head),
-                          others=tuple(_reading_of(resolved, root, one, proven)
-                                       for one in carried if one != item))
+                          others=_beside(resolved, root, item, carried, proven))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
     if not has_suite(resolved):

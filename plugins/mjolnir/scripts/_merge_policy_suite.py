@@ -648,7 +648,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check_that(f"⛔ a workflow reading the description, {name}, falls back, naming it",
                        not_shown.get("admits") is False and "Body gate" in why(not_shown, "done")
                        and wanted in why(not_shown, "done"), why(not_shown, "done"))
-        pushed = gated(green_run, a_gate_run(3, "failure", 7, "push"))
+        pushed = gated(green_run, a_gate_run(3, "failure", 3, "push"))
         check_that("⛔ a red run a push started is not replaced by a change's own green one",
                    pushed.get("admits") is False and "failed" in why(pushed, "done"),
                    why(pushed, "done"))
@@ -1083,6 +1083,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("⛔ an item whose documents nobody read is named, and one read is not (§ 62)",
                    len(nobody) == 1 and "§ 62" in nobody[0] and reads is not None
                    and reads(base) == [], str(nobody))
+        with_second = _item_state(flowing, flow_repo, "7", "8").others
+        check_that("⛔ each other item the change carries is read beside the first",
+                   [reader.as_text(one.get("why"))[:36] for one in with_second]
+                   == ["item 8 keeps no criteria ledger, and"], str(with_second))
         moved_on = _item_state(flowing, flow_repo, "7")
         at_old = end_to_end_reading(moved_on.tied, moved_on.tree_head)
         check_that("and the same run does not admit once the head moved",

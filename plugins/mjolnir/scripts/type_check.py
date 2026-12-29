@@ -80,10 +80,7 @@ def on_a_change(triggers: reader.Value) -> bool:
 
 
 def _hosted(resolved: reader.Config) -> dict[str, tuple[str, str]]:
-    """Each command a host run mirrors, normalised, mapped to the workflow and the job running it.
-
-    Where two workflows run one command, the one a change starts answers (§ 2).
-    """
+    """Each command a host run mirrors, normalised, mapped to the workflow and job that run it."""
     out: dict[str, tuple[str, str]] = {}
     listed = reader.mirrored_runs(resolved.data)
     first = [one for one in listed if on_a_change(one.get("triggers"))]
