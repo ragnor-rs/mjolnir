@@ -5,7 +5,11 @@ and [the names sweep](06-the-second-sweep-naming-no-other-project.md#the-second-
 configuration reader `plugins/mjolnir/scripts/config.py`, whose own checks are its work item's;
 the day-log carrier `plugins/mjolnir/scripts/day_log.py`, whose are likewise its own and which this
 document records nowhere else; the prose-width sweep; the reply hook; and the port contract
-recorded here. Each carries its own workflow and its own `host.checks` entry.
+recorded here. Each is a check of its own in `host.checks`.
+
+The `Day log` check does not hold a measured day. That needs a transcript store, a commit history
+and a day log with entries in it, and a runner has none of them. Whether the script reproduces a
+project's own total is read by hand, in that project and against its own evidence.
 
 `plugins/mjolnir/scripts/_port_suite.py --self-test` runs in the `Port contract` workflow. It is
 not a document check; it holds a claim about the tree that a reviewer would otherwise be the only

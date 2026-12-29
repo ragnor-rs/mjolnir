@@ -72,3 +72,5 @@ then grades it is grading itself. The rule is [`schema.md §
   filesystem"). A hook catches the report rather than a write tool, because a writing critic would
   undo the containment above. Every report crosses `SubagentHandback` in auto mode or the subagent's
   stop otherwise (<https://code.claude.com/docs/en/hooks>).
+  The suite plants the payloads it reads. Whether the harness delivers the replaced message to the
+  dispatching role is read on a live run, and the suite does not hold it.
