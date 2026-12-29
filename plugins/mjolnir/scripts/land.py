@@ -322,12 +322,33 @@ def private_refusal(args: _Arguments, landing: Landing) -> str:
                               holder.identity())
 
 
+def choice_refusal(landing: Landing, root: str) -> str:
+    if landing["item"] is None:
+        return ""
+    import choices  # noqa: PLC0415
+
+    top = next((str(one) for one in (Path(root).resolve(), *Path(root).resolve().parents)
+                if (one / config.CONFIG_PATH).is_file()), None)
+    if top is None:
+        return ""
+    try:
+        held = choices.of_items(config.load(top), top, [str(landing["item"])])
+    except (choices.Unreadable, config.ConfigError) as error:
+        return f"the choices a role took for this item could not be read: {error}"
+    return "; ".join(why for why in map(choices.undecided, held) if why)
+
+
 def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
     """Make the landing and say what follows it in the finishing role."""
     private = private_refusal(args, landing)
     if private:
         return {"landed": False, "exit": REFUSED, "refused": private, "item": landing["item"],
                 "next": ["nothing was asked of the host: take what is refused out of the text"]}
+    undecided = choice_refusal(landing, str(landing["root"] or os.getcwd()))
+    if undecided:
+        return {"landed": False, "exit": REFUSED, "refused": undecided, "item": landing["item"],
+                "next": ["nothing was asked of the host: the choice is answered or the work done "
+                         "again first, by the finishing role's step 8"]}
     report = host_merge(args, landing, run) if landing["slug"] else local_merge(args, landing, run)
     report["item"] = landing["item"]
     item = landing["item"]

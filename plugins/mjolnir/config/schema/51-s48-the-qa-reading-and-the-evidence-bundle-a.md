@@ -247,6 +247,12 @@ critic read. ⛔ No result is shown with two values: a reading of a test the tes
 shows the result and the count those records keep, and one they contradict is stale. The list of
 criteria is the ledger's, so the section is no second statement of them.
 
+**A second section, `Choices taken without asking`, is rendered beside it by the same command.** It
+lists each choice [a role took without asking](03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+on the items the change carries: the option taken and why, every other option with its cost, the
+four answers, and what undoing it takes. One the review read as the person's opens on that. A change
+with none says so. It is compared with its render exactly as the `Evidence` section is.
+
 ⛔ **The finishing role's merge ask is not put where the bundle predates the change's head.** Nor is
 it put over a dormant finding still to be fixed. The cases are below, the last three with or without
 a ledger, and § 55 adds two where the item ties its criteria to tests (a tie that does not hold, and
@@ -260,7 +266,7 @@ a named test's latest run taken at another state):
   beyond that head;
 - a test result the change owes that has not passed at that head, by
   [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened);
-- a body whose section is not what the kept records render now.
+- a body one of whose two sections is not what the kept records render now.
 
 The last case is how the section and the ledger cannot disagree. The section runs from its heading
 to the next heading at its own level or above, so text under a subheading inside it is part of the
@@ -272,6 +278,11 @@ Rendering again does not cure a stale bundle: the render shows the readings as s
 taken again at the head. An open, failing or uncovered criterion withdraws nothing by itself. It is
 shown in the section, and the person reads it there; a test result it rests on that the change owes
 is held by the case above.
+
+⛔ **Nor is it put while a listed choice stands unread or unnamed.** The ask is withdrawn where the
+text of the question, given with `--facts`, leaves out a listed choice, where the review has not
+read one at the change's head, and where the person picked another option and the head has not moved
+since. A choice the review read as the person's withdraws nothing: the ask puts it as a decision.
 
 ⛔ **Nor is it put while a check the merge waits on is unanswered at the change's head.** A done
 check a person answers standing before `merged`, and a configured try-it target's run, hold the ask
@@ -302,11 +313,12 @@ confirmed pass keeps. `confirm` records the QA
 critic's pass, at a later commit too where only a dormant finding was fixed, or the refused pass it
 counts against the cap, and `at-cap` records the person's
 answer at the cap. `read` reports every criterion's evidence
-at the tree's state now and exits zero only where the bundle holds. `render` prints the body's
-section, or writes it into a body file in place of the one there, before the open-items section
-where there is none. `ask` reads a body, the change's head and its address, `--change`, and exits
-zero only where the merge ask may be put, printing under `disclosed` each finding the pass kept and
-under `offer` whether it is put as the merge offer.
+at the tree's state now and exits zero only where the bundle holds. `render` prints the body's two
+sections, or writes each into a body file in place of the one there, before the open-items section
+where there is none. `ask` reads a body, the text of the question, `--facts`, the change's head and
+its address, `--change`, and exits zero only where the merge ask may be put, printing under
+`disclosed` each finding the pass kept, under `choices` one line for each choice a role took without
+asking, and under `offer` whether it is put as the merge offer.
 The address is required, and a host that does not answer for the change exits 2: an unread done
 check is no pass. `path` says where the bundle is kept and `form` prints the format. Whether a
 reading exercises the behaviour its criterion names, whether a criterion is about behaviour and so

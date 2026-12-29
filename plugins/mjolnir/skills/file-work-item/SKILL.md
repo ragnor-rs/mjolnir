@@ -121,8 +121,9 @@ into a commitment nobody made.
 
 **Which grouping the item goes into is read through one command, never decided here.**
 [`§ 4.8`](../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) states the
-order: a value given on the request wins, then the project's stated map from another facet, and
-otherwise the grouping is asked for.
+order: a value given on the request wins, then the project's stated default, which is a map from
+another facet or the first open grouping in its stated order, and otherwise the grouping is asked
+for.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --grouping-default [--grouping <name>] \
@@ -513,7 +514,8 @@ It carries:
 - **the item's audience and its register reading**, or that **no item audience is configured**,
   never that the body was found in register;
 - **the grouping each item went into, and where it came from**: given on the request, the
-  project's map with the rule it named, or asked for and answered;
+  project's map with the rule it named, the first open one in the stated order with the reason, or
+  asked for and answered;
 - **every fallback taken**, naming the operation and what it did instead;
 - anything barred by policy, and anything that could not be established.
 

@@ -141,7 +141,9 @@ contradicts the item*.
 The condition is restated into the reply and never into the tree. A copy of it in a comment or a
 file is a second statement free to disagree with the item.
 
-Nothing is carved out of it for later, a question this role cannot settle is **asked** before the
+Nothing is carved out of it for later. A question this role cannot settle is held first to
+[the test § The loop states](../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked):
+one that passes is taken and recorded, and one that does not is **asked** before the
 first edit, and no bullet becomes a follow-up item: steps 6 and 7 hold the condition and the work
 found beside it whole.
 
@@ -222,6 +224,9 @@ Put it through the ingestion step, then:
 - ⛔ **any entry under `corrections`** ⇒ read
   [`references/issue-correction.md`](references/issue-correction.md) and correct the item by it,
   before either plan is kept;
+- **each entry under `choices`** ⇒ not asked. It is a choice the planner took by
+  [the test § The loop states](../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked),
+  kept by `research.py choice` and read with the plan;
 - **each entry under `questions`** ⇒ put it to the person through the harness's question tool,
   with its options, before any edit, as a design question carrying the option that rejects them
   all
@@ -404,11 +409,14 @@ each reported with the bullet it is about:
 
 - **a bullet nobody can answer yet** — a reading nothing in this project can take, a dependency
   outside it, a fact a person holds. Named, with what would answer it;
-- **a bullet whose answer is a decision**, met before the first edit: a design question, with the
-  option rejecting every proposal — ⛔ read [`references/deeper-round.md`](references/deeper-round.md)
+- **a bullet whose answer is a decision**, before the first edit or after it: held first to
+  [the test § The loop states](../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked),
+  by `research.py choice --item <the item> --file <the choice> --root <work-root>`, its `at` reading
+  `design` or `edit`. Exit 0 ⇒ it is taken, and this is no stop. Exit 3 before the first edit ⇒ a
+  design question, with the option rejecting every proposal — ⛔ read [`references/deeper-round.md`](references/deeper-round.md)
   when the person chooses it — by
-  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). ⛔ After it, no stop: settled, or carried to the merge ask and handed
-  over named, by [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). ⛔ Exit 3 after it, no stop: carried to the merge ask with no side picked and handed
+  over named, unless what was read already settles it, by [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
 - **a condition answered in part** — not a hand-over and not a question: the remaining bullets are
   this pass's work, and a reply offering the rest as a scope is the defect that section names.
 
@@ -471,6 +479,8 @@ The reply carries:
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
 - what happens next — the finishing role entered on the condition answered, or the stop and what it
   wants;
+- each choice taken without asking, as `research.py choices` lists it: what was chosen, the option
+  taken and the others;
 - each decision settled after the first edit or carried to the merge ask, with its readings.
 
 ## What this carrier is

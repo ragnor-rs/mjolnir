@@ -856,9 +856,11 @@ def self_test() -> int:
         check_that("a session-scope option citing a worker's report is admitted",
                    kept_session.get("ends") == "options", str(kept_session))
 
+    import _choices_suite
     import _frozen_suite
     import _test_plan_suite
 
+    _choices_suite.cases(check_that)
     _test_plan_suite.cases(check_that)
     _frozen_suite.cases(check_that)
     import corrections
@@ -946,6 +948,11 @@ def self_test() -> int:
             ("correction --item 7 --file x", PLANNER, True), ("corrections --item 7", PLANNER, True),
             ("corrections --item 7", WORKER, True), ("correction --item 7 --file x", WORKER, False),
             ("answer-correction --item 7 --id c1", PLANNER, False),
+            ("choice --item 7 --file x", PLANNER, True), ("choices --item 7", PLANNER, True),
+            ("drop-choice --item 7 --id d1", PLANNER, True), ("choices --item 7", WORKER, True),
+            ("choice --item 7 --file x", WORKER, False),
+            ("read-choice --item 7 --id d1", PLANNER, False),
+            ("answer-choice --item 7 --id d1", PLANNER, False),
             ("write-corrections --item 7", PLANNER, False)):
         why = refusal(planner_may + operation, here, agent=who)
         check_that(f"{'' if admitted_to else '⛔ '}`{operation.split()[0]}` is "

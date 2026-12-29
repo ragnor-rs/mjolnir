@@ -74,7 +74,7 @@ def _write_section(args: _Arguments, resolved: config.Config) -> None:
     import qa  # noqa: PLC0415
 
     body = Path(str(args.body_file))
-    body.write_text(qa.into(body.read_text(), qa.section(*qa.proven_at(
+    body.write_text(qa.write_into(body.read_text(), qa.sections(*qa.proven_at(
         resolved, args.item, str(args.repo_root), args.no_item))))
 
 
@@ -102,7 +102,7 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
             branch = claim.git(one.root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
             claim.git(one.root, "push", "--quiet", "origin", branch)
             if body is None:
-                body = qa.into("A summary.\n", one.section(no_item="--no-item" in more))
+                body = qa.write_into("A summary.\n", one.sections(no_item="--no-item" in more))
             file.write_text(body)
             if "--no-item" not in more:
                 one.documents("main")
@@ -168,7 +168,7 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
         code, said, asked = attempt(one, tracker=fake)
         check("with each passed at the published commit, it opens",
               code == OPENED and asked == 2, said)
-        by_hand = qa.into("A summary.\n", one.section()).replace("| 5 |", "| 50 |", 1)
+        by_hand = qa.write_into("A summary.\n", one.sections()).replace("| 5 |", "| 50 |", 1)
         code, said, asked = attempt(one, body=by_hand, tracker=fake)
         check("⛔ a figure of the section changed by hand is refused",
               code == REFUSED and asked == 0 and "written by hand" in said, said)
@@ -178,6 +178,21 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
         code, said, _asked = attempt(one, "--no-item", body="A summary.\n", tracker=fake)
         check("⛔ stated to have no issue, on the branch of one that keeps a plan, is refused",
               code == REFUSED and "issue 1's" in said, said)
+
+        import _choices_suite as taken  # noqa: PLC0415
+        import choices  # noqa: PLC0415
+
+        kept = choices.path_of(config.load(one.root), one.root, "1")
+        choices.take(kept, "1", taken.a_choice())
+        choices.take(kept, "1", taken.a_choice(choice="Where the helper is kept"))
+        whole = qa.write_into("A summary.\n", one.sections())
+        rows = whole.splitlines()
+        at = next(place for place, row in enumerate(rows) if row.startswith("- **d2"))
+        code, said, asked = attempt(one, body="\n".join(rows[:at]) + "\n", tracker=fake)
+        check("⛔ a body with one listed choice removed is refused before it opens, naming the choice",
+              code == REFUSED and asked == 0 and "d2: Where the helper is kept" in said, said)
+        code, said, _asked = attempt(one, body=whole, tracker=fake)
+        check("and with each of them listed it opens", code == OPENED, said)
 
         two = a_change("two", planted.AFFECTED)
         two.plan(planted.a_line(readings=[{"who": "the designer", "at": "the spacing"}]),
@@ -216,8 +231,8 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
         code, said, _asked = attempt(wide, tracker=fake)
         check("and opens once they passed", code == OPENED, said)
 
-        def lets_through(_args: _Arguments, _resolved: config.Config) -> str:
-            return one.section()
+        def lets_through(_args: _Arguments, _resolved: config.Config) -> dict[str, str]:
+            return one.sections()
 
         one.write("affected.sh", "exit 1\n")
         one.commit()
@@ -338,12 +353,14 @@ def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
             check("⛔ planted: with the comparison left out, that edit would have opened",
                   caught and opens()[0], "")
 
+        def shown(*_args: object) -> dict[str, str]:
+            return {"Evidence": "what the tests showed"}
+
         def made(skills_root: str) -> tuple[bool, str]:
             args.skills_root = skills_root
-            body.write_text(qa.into("A summary.\n", "what the tests showed"))
+            body.write_text(qa.write_into("A summary.\n", {"Evidence": "what the tests showed"}))
             try:
-                with unittest.mock.patch.object(open_change, "hold_what_was_shown",
-                                                return_value="what the tests showed"):
+                with unittest.mock.patch.object(open_change, "hold_what_was_shown", shown):
                     return True, "\n".join(prepared(args, tracker)[2])
             except Refused as error:
                 return False, str(error)

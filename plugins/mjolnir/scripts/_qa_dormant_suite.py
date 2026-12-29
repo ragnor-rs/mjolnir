@@ -98,7 +98,7 @@ class Work:
         answer = qa.current(self.resolved, self.root, "7")
         answers = [] if answer is None else [answer]
         proven = qa.proven_at(self.resolved, ["7"], self.root, False)[1]
-        body = qa.into("## Summary\n\nx\n", qa.section(answers, proven))
+        body = qa.write_into("## Summary\n\nx\n", qa.sections(answers, proven))
         clean = ledger.worktree_digest(self.root) == ledger.CLEAN_WORKTREE
         return {**qa.ask(answers, proven, body, self.head(), self.head(), clean), "body": body}
 

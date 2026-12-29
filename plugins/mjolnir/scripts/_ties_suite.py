@@ -327,7 +327,8 @@ def self_test() -> int:
         check_that("and an item tying nothing on a judged change shows each criterion the "
                    "requirement refuses",
                    "criterion c1 names no scenario and no reason" in rendered, rendered)
-        body = qa.into("## Summary\n\nx\n", rendered)
+        body = qa.write_into("## Summary\n\nx\n",
+                            qa.sections(*qa.proven_at(resolved, [item], root, False)))
         head = ledger.head(root)
         verdict = qa.ask(*qa.proven_at(resolved, [item], root, False), body, head, head, True)
         check_that("and the merge ask is withdrawn while a tie does not hold",

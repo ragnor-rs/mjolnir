@@ -881,7 +881,9 @@ def _rendered(this: _Project, answer: reader.Block) -> str:
 
 def _asked(this: _Project, answer: reader.Block) -> reader.Block:
     head = ledger.head(this.root)
-    return qa.ask([answer], _proven(this), qa.into("", _rendered(this, answer)), head, head, True)
+    proven = _proven(this)
+    return qa.ask([answer], proven, qa.write_into("", qa.sections([answer], proven)), head, head,
+                  True)
 
 
 def self_test() -> int:

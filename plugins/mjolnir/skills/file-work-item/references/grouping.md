@@ -19,6 +19,12 @@ where the value goes in `create_item`.
   the report names the rule and any `fallback` the answer carries. `none_open` ⇒ nothing is filed,
   and the reply says a grouping has to be created first. `ask` ⇒ asked for as below, with every
   open grouping the answer lists.
+- **`order`** ⇒ the project works its groupings one after another, and the item goes into the first
+  open one. Which one that is comes from the same `port.py --default-of` command as above. `order`
+  back ⇒ its `value` goes into the grouping's place in `create_item` (below) with no question, and
+  the report says which one and why, in the words of the answer's `report`. `none_open` ⇒ as above.
+  `ask` ⇒ asked for as below, with the reason and every open grouping the answer lists; ⛔ never the
+  next one in the order.
 - **A value the person asked for that the tracker does not hold** ⇒ it is opened before anything is
   filed into it, with its place in the order recorded first, by
   [`§ 40`](../../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#a-new-grouping-and-the-place-recorded-before-it-is-open):

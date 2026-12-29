@@ -45,6 +45,13 @@ named:
 | `settings` | the change states each setting the policy judges by as its base states it now: `merge`, `contract.scope`, `qa_passes`, `done`, `host.kind`, `host.repo`, `host.checks`, `type_check`, `e2e_register`, `test_tiers`, `levels.radius` and `product_documents`, those of each code root included | the project's configuration at the change's head, at its merge base, at the base branch as the clone last fetched it, and in the working tree, which has to state what the head does. A configuration kept in another repository is held to the branch it lands on there |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
 
+**A choice [a role took without asking](03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+does not hold a merge the policy admits.** The `bundle` reading falls back only where the review has
+not read a listed choice at this head, where it read one as the person's, or where the person picked
+another option at this head. `decide` and `admit` print one line for each listed choice, and the
+reply that reports the landing carries those lines, since nobody was asked about the merge. A change
+with none prints nothing about them.
+
 ⛔ **The host's checks are read whatever `done` states.** The setting admits only what the gate has
 read passing at the head, so a `done` list naming no `gate_green`, or none at all, does not make the
 gate's verdict unnecessary. ⚠️ A workflow whose path filter keeps it off a change is still expected:
