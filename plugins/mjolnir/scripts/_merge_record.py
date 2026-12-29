@@ -83,6 +83,8 @@ TRY_IT_CHECK = "human_verification"
 # for the policy's.
 POLICY_CITATION = "schema § 49 → A merge a project's policy admits, and the record it writes"
 POLICY_BY = "policy merge.mode auto_when_proven"
+AHEAD_CITATION = "schema § The loop → An approval the person gives in advance"
+AHEAD_BY = "the person running the session, in advance"
 
 # A change named the way the record is keyed. ⛔ The repository is part of the
 # address and not context: a bare number names a different change in every
@@ -249,7 +251,7 @@ def _plan_held(runner: HostRun, slug: str, number: str) -> tuple[str, int] | Non
 
 def write_record(address: str, question: str, given: str, by: str, at: str,
                  head: str = "", run: HostRun | None = None, *,
-                 verdict: str = "", policy: bool = False) -> tuple[str, int]:
+                 verdict: str = "", policy: bool = False, ahead: bool = False) -> tuple[str, int]:
     """Write a recorded answer onto a change, and say where it went.
 
     ⛔ A question outside the surface's own vocabulary is refused rather than
@@ -262,6 +264,13 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
             f"Refused: `{POLICY_BY}` is the name the merge policy's own record carries, and "
             f"only its carrier writes it ({POLICY_CITATION}). ⛔ Nothing was written: an "
             "answer recorded here names whoever gave it.",
+            2,
+        )
+    if by.strip() == AHEAD_BY and not ahead:
+        return (
+            f"Refused: `{AHEAD_BY}` is the name the record of an approval given in advance "
+            f"carries, and only `merge_ahead.py admit` writes it, off the words the person typed "
+            f"({AHEAD_CITATION}). ⛔ Nothing was written.",
             2,
         )
     known = questions()
@@ -351,7 +360,7 @@ def write_offer(address: str, checked: str, merged: str, given: str, by: str, at
                 note: str = "", run: HostRun | None = None) -> tuple[str, int]:
     found = CHANGE_ADDRESS.match(address.strip())
     known = verdicts()
-    if not found or not COMMIT.match(head) or not by.strip() or by.strip() == POLICY_BY:
+    if not found or not COMMIT.match(head) or not by.strip() or by.strip() in (POLICY_BY, AHEAD_BY):
         return ("Refused: the offer's answer is recorded on a change keyed `<owner>/<repository>"
                 f"#<number>`, at the whole commit it named, by the person who answered "
                 f"({DONE_CITATION}). Nothing was written.", 2)

@@ -101,6 +101,7 @@ written down, here or anywhere: a count in prose is a copy, and goes stale green
 - [Beside the claim: the sweep that removes a tree whose branch has landed](single-source-of-truth/12-beside-the-claim-the-sweep-that-removes-a.md)
   - What this check deliberately does not hold
 - [The rules loaded rather than checked](single-source-of-truth/13-the-rules-loaded-rather-than-checked.md)
+  - The lines said again before a reply
   - What it deliberately does not do
 - [The reply defers nothing: held in the session, not on the gate](single-source-of-truth/14-the-reply-defers-nothing-held-in-the.md)
   - What the record says, measured 2026-10-20

@@ -16,7 +16,7 @@ another, or in none.
 
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
-| `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
+| `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the session's transcript where that record rests on an approval given in advance, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
 | `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, a finished call or subagent its own alone and backgrounded ones excepted; a background launch's process is recorded on its lease |
 | `release` again, at two of those (`Stop`, and a `PostToolUse` whose call merged) | the tree the event names, the head the remote reports for the base, and the base's commits against this branch by patch | **computed** | reports `level`, `behind` with its figure, or `unestablished` — and refuses nothing, there being no call in hand at either point |
 | `record` | nothing | — | writes the answer a guard reads onto the change |
@@ -79,6 +79,22 @@ An ordinary `Bash` call pays for the interpreter's start and the configuration r
 does not add to, the facet already being walked by that read. A call that matches a mirrored command
 costs 0.8 to 1.0 seconds on this repository, nearly all of it the host round trip, and only the
 calls this guard exists for pay it.
+
+**A commit in a hand-made worktree is held on two files.** The rule is
+[schema § 7 → A commit in a worktree made by hand](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it).
+Its plants are real worktrees of a real clone. On the red side: a commit from inside the worktree,
+by its path, after a `cd` into it, on a detached HEAD, in the very call that makes the worktree, and
+each of the first three again once the branch is pushed, with the edits read before and after. On
+the green side: a worktree claimed for an issue, one claimed for none, one claimed with no session
+identity, a held branch, the exempt destination, a helper's worktree, an attempt's, another
+repository, another branch model, and a record that does not parse or cannot be looked at. A call
+that makes a worktree on a held branch, elsewhere, or through the claim is green too. The commands
+the refusal prints are run as printed, once under git's defaults and once under settings that change
+a diff's form, and the new worktree is read for an edit, an untracked file, a binary file and an
+earlier commit. The refusal is planted away on every run, which lets the commit through. Its own
+processor time was measured on this repository's configuration, 55 rounds of each side in turn: a
+call with no commit in it is 0.05ms before and after, a commit in a claimed worktree 23ms before and
+after, and a commit it refuses 50ms against 23ms.
 
 **The base-reading arm also reaches the network, and refuses nothing.** Its rule is
 [schema § 7 → A branch that has fallen behind its base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),

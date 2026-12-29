@@ -111,6 +111,15 @@ jscpd and mdsmith keep them out
 
 Looked up at: https://jscpd.dev/guides/how-detection-works
 
+## An approval given in advance ends with its session and at one word, and each act is recorded
+
+Applies to: an approval a person gives in advance for several later actions
+
+issue 994: words approving merges in advance hold for their session alone, the merge guard reads
+them again at each merge, and each record says that it was given in advance
+
+Looked up at: https://air-governance-framework.finos.org/mitigations/mi-24_human-in-the-loop-action-approval-gate.html
+
 ## An order between undated GitHub milestones is stated outside the tracker
 
 issue 640: GitHub orders milestones only by due date or completeness; this repository's are undated,
@@ -244,6 +253,22 @@ issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and
 Looked up at:
 https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
 
+## A prompt-submit hook exits 0 on its own failure, since exit code 2 rejects the prompt
+
+Applies to: a Claude Code UserPromptSubmit hook
+
+issue 998: the header reminder prints nothing and exits 0 whatever it could not read
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A SessionStart hook with the matcher compact restores context a compaction removed
+
+Applies to: text a session must still hold after its window is compacted
+
+issue 998: the header reminder is registered there beside the prompt-submit event
+
+Looked up at: https://code.claude.com/docs/en/hooks-guide
+
 ## A hook's network read is bounded below the hook's timeout, and a read cut short reads unread
 
 issue 700: the session-start sweep and the Stop hook's goal arm reading an item's route from the
@@ -365,6 +390,15 @@ issue 874: the end-to-end reading holds each recorded run's head to the change's
 
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
+
+## A review stands over a later commit that only fixes its minor remarks, and what stands is said
+
+Applies to: a review or a critic's pass followed by a commit that fixes only what it noted
+
+issue 1016: a QA pass stands after the fix of a dormant finding it kept, and the merge ask names the
+commit the critic read and the paths changed since
+
+Looked up at: https://google.github.io/eng-practices/review/reviewer/speed.html
 
 ## The tests a release rests on are run again on the code being released, not taken from elsewhere
 
@@ -820,16 +854,16 @@ Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A confirming question asks one thing, in one positive sentence, and names what it is about
 
-issue 896: found_work.py reads a typed yes as a filing request only after a reply that left one
-question open, to file named work; that only the next prompt counts is this design's own rule
+issue 896: the filing check's question names each title and the tracker and asks one thing; a typed
+yes counts only straight after a reply that asked whether to file
 
 Looked up at: https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confirm
 
 ## A confirmation whose wording leaves the person's aim in doubt is asked again, not acted on whole
 
-issue 904: found_work.py files nothing on a typed yes where the question it answers still has two
-readings, and has the person asked again, about one title; issue 908 does the same for any typed
-wording it does not know
+issue 990: found_work.py asks again over a message that says nothing of filing or refuses it in
+part. It departs where a message mentions filing and does not refuse it, which files when quoted:
+the person ruled so on 2026-12-28, after being asked four times for one plain request
 
 Looked up at: https://www.microsoft.com/en-us/haxtoolkit/guideline/scope-services-when-in-doubt/
 
@@ -849,8 +883,9 @@ Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A person's approval covers the exact action it was shown for, and a changed field voids it
 
-issue 908: a yes to the filing check's question admits one title on one tracker; the source wants
-each approval used once, while this one lasts until the person types again, for a create that failed
+issue 990: a yes to the filing check's question admits the titles it lists on one tracker and no
+other. It departs from the source, which wants each approval used once: this one lasts until the
+person calls the filing off, which they accepted on the issue
 
 Looked up at: https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html
 

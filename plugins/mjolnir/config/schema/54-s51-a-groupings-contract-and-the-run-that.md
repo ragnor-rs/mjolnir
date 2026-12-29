@@ -132,7 +132,8 @@ asks its own go: [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-t
 [§ 34](37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)'s release, and
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s
 acceptance. The run ends with the grouping's QA reported and those acts named as the person's.
-Every merge ask stays the person's too, or the policy's, where
+Every merge ask stays the person's too, answered at the ask or
+[in advance](03-the-loop.md#an-approval-the-person-gives-in-advance), or the policy's, where
 [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) admits a merge without one.
 `milestone.py plan` lays the three acts out as the person's, carried by nobody in the run, and the
 suite fails on a workflow script that names any of their skills.

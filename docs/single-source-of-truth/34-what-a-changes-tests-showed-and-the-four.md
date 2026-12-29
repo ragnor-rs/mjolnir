@@ -10,6 +10,11 @@ That the opening is refused before any host or tracker call is held by `_open_ch
 --self-test`, over stand-ins that fail the case when they are called. A suite of each reddens
 where the refusal is taken out, or where a shown result no longer comes from its record.
 
+A dormant finding the QA critic's pass keeps holds the merge ask and the merge policy too, by
+[schema § 48](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass).
+`_qa_dormant.py` reads it, and its cases are in `_qa_dormant_suite.py`, which
+`_qa_suite.py --self-test` runs.
+
 ### What this check deliberately does not hold
 
 - **That a record is true.** The records are files on this machine, and one edited by hand is read
