@@ -1,4 +1,4 @@
-name: Enforcement
+name: Enforcement checks
 
 # The enforcement half of the procedure runs where a role runs: a guard reads a record and refuses
 # an act, and a sweep gives back a place a call was holding. So what a gate can hold is the carrier
@@ -28,8 +28,8 @@ on:
 permissions: {}
 
 jobs:
-  enforcement:
-    name: Enforcement
+  enforcement-checks:
+    name: Enforcement checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,11 +45,23 @@ jobs:
       # Pinned, because the interpreter setup-python installs carries no PyYAML and the
       # configuration reader this check runs on needs it.
       - name: Install PyYAML
+        id: ready
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
 
-      # One step, one command, planted violations beside the assertions they belong to — each
-      # needs a configuration and a store of its own synthesised for it, so a first phase would
-      # build all of them twice. ⚠️ The same string `host.checks` states this run mirrors, held
-      # together by eye and not by a check, since nothing here reads a workflow file. That is #49.
-      - name: Assert every exit path is covered, both fail directions hold, and the carrier calls this
+      # Each step is a check of its own, one command each, and none stops the next. Planted
+      # violations stand beside the assertions they belong to: each needs a configuration and a store
+      # of its own synthesised for it, so a first phase would build all of them twice.
+      - name: Enforcement
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_enforce_suite.py --self-test
+
+      - name: Open change
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_open_change_suite.py --self-test
+
+      - name: Merge offer
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_merge_offer_suite.py --self-test

@@ -1,7 +1,10 @@
 ## The enforcement half: a guard that refuses, and a place that comes back
 
-`plugins/mjolnir/scripts/_enforce_suite.py --self-test` runs in the `Enforcement` workflow, with no
-credential and no network. The rules are
+`plugins/mjolnir/scripts/_enforce_suite.py --self-test` runs as the `Enforcement` check, a step of the
+`Enforcement checks` workflow, with no credential and no network. It runs the cases of `land.py` and
+of the approval given in advance too. The two other commands of the finishing role that the guard
+admits have checks beside it: `Open change`, by `_open_change_suite.py --self-test`, and
+`Merge offer`, by `_merge_offer_suite.py --self-test`. The rules are
 [schema § 7 → What a hook refuses, and the record it reads](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads),
 [schema § 7 → Which direction a guard fails in](../../plugins/mjolnir/config/schema/10-s7-carrier.md#which-direction-a-guard-fails-in),
 [schema § 7 → A lease on an exclusive resource](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)

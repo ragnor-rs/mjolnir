@@ -1,8 +1,16 @@
 ## Beside them: the claim on a work item
 
-`plugins/mjolnir/scripts/_claim_suite.py --self-test` runs in the `Claim carrier` workflow, with no
-credential and no network. A reviewer could not hold its claim at all: what is asserted is that an
-operation *races* correctly.
+Four checks hold it, the steps of the `Claim checks` workflow, with no credential and no network:
+
+| Check | Command, under `plugins/mjolnir/scripts/` | Its cases |
+|---|---|---|
+| `Claim carrier` | `_claim_suite.py --self-test` | taking a claim, its name, its base, and the item it is for |
+| `Claim in flight` | `_claim_suite_flight.py --self-test` | the session that holds a claim, and the unfinished item that stops its next start |
+| `Claim release` | `_claim_suite_release.py --self-test` | giving a claim back, and what a project's own commands answer before its tree is removed |
+| `Claim trees` | `_claim_suite_trees.py --self-test` | what still stands in a tree or belongs to one, whose claim it is, and whether its work has landed |
+
+Each passes alone and in any order. A reviewer could not hold its claim at all: what is asserted is
+that an operation *races* correctly.
 
 The rule is
 [schema § 10 → The claim on a work item](../../plugins/mjolnir/config/schema/13-s10-branch-model.md#the-claim-on-a-work-item),

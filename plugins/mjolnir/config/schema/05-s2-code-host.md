@@ -88,6 +88,10 @@ it because a body spells a heading however it likes. A workflow name is held aga
 definitions character for character, so two entries differing only in case name two workflows a
 repository may really both define.
 
+**A workflow that changes its name takes a new file.** GitHub lists a run under the name its default
+branch holds for that file, so on a change that renames a workflow in place the new name reads as a
+check with no run until the change has landed.
+
 An entry states one mirrored command, or the jobs that mirror several. The second form is the
 subsection below; a second command written in a comment beside the facet is a fact the surface
 does not hold under either of them.
@@ -104,7 +108,8 @@ its own, or a named step of a job it shares with others**, by
 [the subsection on shared jobs below](#several-checks-in-one-job-each-a-named-step). A workflow of
 its own costs a machine, a checkout and an installation per command. A shared job pays for those
 once, and is allowed because each result can still be read by the check's own name. A long check
-keeps a workflow of its own: in a shared job the others would wait for it.
+keeps a workflow of its own: in a shared job the others would wait for it. The parts a long check is
+split into may share one job of their own, since they wait only for each other.
 
 **Absence of signal is not an answer.** A conflicted pull request produces zero runs; a
 billing-suspended run fails in seconds having started no steps; a path-filtered workflow

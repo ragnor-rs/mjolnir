@@ -20,7 +20,9 @@ the release list and on the run's page. Where it is found depends on how long it
 - **a longer check has a workflow of its own**, with a single job of the same name. So have
   `Nothing deferred`, which starts on more events and holds a token scope the others do not need,
   `Strict typing`, which installs other packages, and `Adapter suites`, whose log a test tier's
-  count is read from.
+  count is read from;
+- **a check split by subject keeps one workflow**: its parts are named steps of a single job, each
+  with a time limit and a result of its own. `Claim checks` and `Enforcement checks` are the two.
 
 A second script, `tools/check_no_project_names.py`, holds that this repository names no other
 project, and that nothing carrying procedure carries a value. It runs in its own
@@ -56,7 +58,7 @@ recorded in
 
 `plugins/mjolnir/scripts/enforce.py` refuses an act in the session on the strength of a record
 somebody else wrote, and holds a place on what a project says contends. What runs on the gate is
-its assertion suite, in an `Enforcement` workflow with its own `host.checks` entry; it is recorded
+its assertion suite, in an `Enforcement` check with its own `host.checks` entry; it is recorded
 in [its own section](single-source-of-truth/24-the-enforcement-half-a-guard-that-refuses.md#the-enforcement-half-a-guard-that-refuses-and-a-place-that-comes-back).
 
 `plugins/mjolnir/scripts/spend.py` reads where a command *is* in a call and holds the ones a

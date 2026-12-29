@@ -86,12 +86,12 @@ edited to open another file and a new file in no list each turn it red and be na
 repository's own `affected.command`. The self-tests it chooses from are the ones `host.checks`
 mirrors, so it carries no list of them, and which script imports which is read from the source,
 imports inside a function included. A script's test files, `_<name>_suite.py` and its parts, count as
-its self-test, so an edit to one of them alone selects that one. It asserts, over planted trees,
-which self-tests a change reaches, that a planted defect turns the run red, and that another Python
-version, or a Python lacking a package the scripts need, stops the run with nothing reported as
-failed. Its `--one` runs a single self-test for a QA reading and prints how many cases it printed,
-and the suite holds its answers to the reader that judges such a reading: a green self-test passes,
-and a red one, or one that printed no case, fails.
+its self-test, so an edit to one of them alone selects that one, and each test file that imports it.
+It asserts, over planted trees, which self-tests a change reaches, that a planted defect turns the
+run red, and that another Python version, or a Python lacking a package the scripts need, stops the
+run with nothing reported as failed. Its `--one` runs a single self-test for a QA reading and prints
+how many cases it printed, and the suite holds its answers to the reader that judges such a reading:
+a green self-test passes, and a red one, or one that printed no case, fails.
 
 ### What these checks deliberately do not hold
 
