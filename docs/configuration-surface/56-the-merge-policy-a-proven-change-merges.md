@@ -43,9 +43,9 @@ agents press merge*). The rule is
   answer and the agent's transcript carries the answer is unmeasured, and no live run here has shown
   either.
 - **Each QA pass the bundle rests on is held to its own agent's record**, at the same section. A
-  bundle can rest on an earlier pass beside the newest one
+  bundle can rest on several passes, each taken at its own commit
   ([§ 48](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)),
-  so holding the newest alone would admit an earlier pass the session wrote itself.
+  so holding the newest alone would admit any other one the session wrote itself.
 - **Unmeasured is not zero, and unreported is not green**, at the same section. The host lists a
   binary file, and a rename whose content changed, as no line changed, so a line bound would have
   admitted either at any size, and nothing in the listing tells a pure rename from them; and a
