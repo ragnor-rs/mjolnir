@@ -78,7 +78,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
 
 - **It exits 0** ⇒ push. That is also the answer where the project turned the setting off.
 - **It exits 1** ⇒ the output names each failed check and what it printed. Fix it in this change,
-  run that check alone with `--check <workflow>`, whose exit is that check's alone, commit, and
+  run that check alone with `--check <check>`, whose exit is that check's alone, commit, and
   take the pass again.
 - **It exits 2** ⇒ something could not be read, named; the push would be refused on the same
   reading.
@@ -250,7 +250,7 @@ run where another tree's build is bound answers about code this branch does not 
 direction that passes. A step that was not run is written as not run.
 
 ⛔ **A check a `host.checks` workflow mirrors is answered by the host's run on the pushed commit,
-and its line quotes that run** — the workflow, the commit and the conclusion `settle` read. The
+and its line quotes that run** — the check, the commit and the reading `settle` gave it. The
 pass before the push and step 3's local tests are written beside those lines, as each was printed,
 and never in the place of one. Any other local line is written only for a command no workflow
 mirrors, or for a run

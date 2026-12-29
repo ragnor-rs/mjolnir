@@ -452,6 +452,13 @@ TWO_REACHING: config.Block = {"host.checks": [
     {"workflow": SECOND_WORKFLOW, "mirrors": "a-suite-command",
      "triggers": ["pull_request -> *"]},
 ]}
+A_GROUP_REACHING: config.Block = {"host.checks": [
+    {"workflow": A_WORKFLOW, "triggers": ["pull_request -> *"], "jobs": [
+        {"job": "checks", "step": name, "mirrors": f"a-command {name}"}
+        for name in ("One", "Two", "Three")]},
+    {"workflow": SECOND_WORKFLOW, "mirrors": "a-suite-command",
+     "triggers": ["pull_request -> *"]},
+]}
 GRAPHQL = "api graphql"
 A_CURSOR = "a-cursor"
 
@@ -1573,7 +1580,7 @@ def self_test() -> int:
         # This is the worse half of the paging defect above: a listing cut short
         # reports precondition 2 unmet for a run that exists, while a job list cut
         # short answers precondition **3** with a number that is simply wrong —
-        # the one direction `_steps` keeps `None` to avoid. ⚠️ And it is the
+        # the one direction `_executed` keeps `None` to avoid. ⚠️ And it is the
         # reachable half: a matrix expands to a job per combination, so one
         # workflow passes the cap without the repository being large.
         across = _port(_Host(_answers({**_pages(
@@ -1992,6 +1999,81 @@ def self_test() -> int:
             == [shown for shown in cut.asked if f"actions/runs/{A_RUN}/jobs" in shown],
             f"answered {counted!r}, asked {cut.asked!r}",
         )
+        def in_a_group(setup: str, *ended: str | None, whole: str = "SUCCESS") -> dict[str, object]:
+            named = [("Set up", setup), *zip(("One", "Two", "Three"), ended)]
+            steps: list[config.Block] = [
+                {"name": name, "status": "COMPLETED", "conclusion": word}
+                for name, word in named if word is not None]
+            listing = _listing(_suite(A_RUN, A_WORKFLOW, conclusion=whole, steps=steps),
+                               _suite(SECOND_RUN, SECOND_WORKFLOW))
+            return answer(_port(_Host(_settling(listing)), A_GROUP_REACHING).invoke(
+                "settle", A_COMMIT, A_CHANGE))
+
+        def named_in(read: dict[str, object], key: str) -> list[object]:
+            return [_member(one, "check") for one in _as_list(read.get(key))]
+
+        def the_group(read: dict[str, object]) -> object:
+            return next(_member(one, "reading") for one in _as_list(read.get("runs"))
+                        if _member(one, "run") == A_RUN)
+
+        green = in_a_group("SUCCESS", "SUCCESS", "SUCCESS", "SUCCESS")
+        check("a group whose every check passed is green and names nothing",
+              the_group(green) == host_checks.GREEN
+              and named_in(green, "failed") == [] and named_in(green, "not_run") == [],
+              f"answered {green!r}")
+        one_red = in_a_group("SUCCESS", "SUCCESS", "FAILURE", "SUCCESS", whole="FAILURE")
+        group = next(one for one in _as_list(one_red.get("runs")) if _member(one, "run") == A_RUN)
+        check("one failed check among passed ones is failed and each other one passed, by name",
+              [(_member(one, "check"), _member(one, "reading"))
+               for one in _as_list(_member(group, "checks"))]
+              == [("One", host_checks.GREEN), ("Two", host_checks.FAILED),
+                  ("Three", host_checks.GREEN)] and named_in(one_red, "failed") == ["Two"],
+              f"answered {one_red!r}")
+        two_red = in_a_group("SUCCESS", "FAILURE", "SUCCESS", "FAILURE", whole="FAILURE")
+        check("two failures in one group give two names",
+              named_in(two_red, "failed") == ["One", "Three"], f"answered {two_red!r}")
+        for word, last in (("skipped", "SKIPPED"), ("cancelled", "CANCELLED"), ("no step", None)):
+            unrun = in_a_group("SUCCESS", "SUCCESS", "SUCCESS", last)
+            unsaid = _as_list(unrun.get("not_run"))
+            check(f"a check that is {word} in a group the host calls green is not run, with why",
+                  the_group(unrun) == host_checks.NEVER_STARTED
+                  and named_in(unrun, "not_run") == ["Three"]
+                  and word in str(_member(unsaid[0], "because")), f"answered {unrun!r}")
+        unset = in_a_group("FAILURE", "SKIPPED", "SKIPPED", "SKIPPED", whole="FAILURE")
+        check("a failed setup leaves every check not run, none failed, and names the setup step",
+              named_in(unset, "not_run") == ["One", "Two", "Three"]
+              and named_in(unset, "failed") == []
+              and all("`Set up`" in str(_member(one, "because"))
+                      for one in _as_list(unset.get("not_run"))), f"answered {unset!r}")
+        queued_out = answer(_port(_Host(_settling(_listing(
+            _suite(A_RUN, A_WORKFLOW, conclusion="CANCELLED", steps=[]),
+            _suite(SECOND_RUN, SECOND_WORKFLOW)))), A_GROUP_REACHING).invoke(
+                "settle", A_COMMIT, A_CHANGE))
+        check("a group whose job never got a machine names each of its checks, and not the group",
+              the_group(queued_out) is None
+              and named_in(queued_out, "not_run") == ["One", "Two", "Three"],
+              f"answered {queued_out!r}")
+        odd = in_a_group("SUCCESS", "SUCCESS", "SUCCESS", "NEUTRAL")
+        check("a check whose result the host does not say is not established, and never green",
+              the_group(odd) is None and named_in(odd, "not_run") == ["Three"],
+              f"answered {odd!r}")
+        alone = answer(_port(_Host(_settling(_listing(
+            _suite(A_RUN, A_WORKFLOW, conclusion="FAILURE"),
+            _suite(SECOND_RUN, SECOND_WORKFLOW)))), TWO_REACHING).invoke(
+                "settle", A_COMMIT, A_CHANGE))
+        check("a workflow of one check is named by its own name",
+              named_in(alone, "failed") == [A_WORKFLOW], f"answered {alone!r}")
+        single = answer(_port(_Host(_answers({
+            f"actions/runs/{A_RUN}/jobs": _jobs([
+                {"name": "One", "conclusion": PASSED}, {"name": "Two", "conclusion": SKIPPED},
+                {"name": "Three", "conclusion": PASSED}]),
+        })), A_GROUP_REACHING).invoke("conclusion", A_RUN))
+        check("and one run read alone carries its checks too",
+              single["reading"] == host_checks.NEVER_STARTED
+              and [_member(one, "reading") for one in _as_list(single["checks"])]
+              == [host_checks.GREEN, host_checks.NEVER_STARTED, host_checks.GREEN],
+              f"answered {single!r}")
+
         # f1: a run that never concludes ends the wait at the bound as timed
         # out, never as a failed call -- and every pass is paced.
         clock.now, clock.paused = 0.0, []

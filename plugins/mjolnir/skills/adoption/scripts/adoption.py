@@ -781,7 +781,7 @@ def local_checks_lines(loaded: config.Config) -> list[str]:
                 "host alone"]
     told = loaded.local_environment()
     checks: list[tuple[str, str | None, str | None]] = [
-        (str(record["workflow"]), config.as_text(record["runs"]),
+        (str(record["check"]), config.as_text(record["runs"]),
          local_checks.left_out(loaded, record)) for record in loaded.mirrors()]
     checks += [(str(run["workflow"]), None, str(
         run.get(config.NOT_LOCALLY) or "the project states no local command for it"))

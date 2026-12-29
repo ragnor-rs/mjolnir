@@ -13,6 +13,11 @@ head is asked about instead. Where `settle` is unavailable, the fallback the por
 the listing through `runs_for_ref`, compared against what `covers` reports reached, then each run
 through `conclusion` — a reached workflow with no run being precondition 2 unanswered.
 
+⛔ A check that failed, or has no result, is named by its own name, from `failed` and `not_run`, and
+never by the job it shares with others. Each one under `failed` is a finding of its own, and one
+under `not_run` is precondition 3 unanswered, with the reason beside it: where that names a setup
+step, the setup is what is fixed.
+
 How a reached run concluded is the port's and is read at the head of step 8 — not read again later
 in it, and never off the conclusion word, which arrives the same on two of the four readings.
 

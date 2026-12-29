@@ -25,7 +25,7 @@ from _test_results import FAILING, PASSING, QAError, _cell, handed, refuse_live 
 from qa import (  # noqa: E402
     CARRY, DEFAULT_PASSES, KEEP, LOCAL, Malformed, SECTION, SUBDIR, UNCOVERED, Unreadable, _body,
     answer_at_cap, ask, at_cap, confirm, current, done_held, into, latest, load, main,
-    passes_cap, path_for, proven_at, read, section, settle, take, uncover, validate,
+    passes_cap, path_for, proven_at, read, save, section, settle, take, uncover, validate,
 )
 import _planted_hosts as planted_hosts  # noqa: E402
 
@@ -370,9 +370,11 @@ def self_test() -> int:
                    "dormant finding f2" in nine_section and "answered finding f3" in nine_section
                    and record_nine in nine_section, nine_section)
         nine_ask = put(nine_now, with_both("## Summary\n\nx\n", nine_section), head, head, True)
-        check_that("the merge ask carries each kept finding under `disclosed`",
-                   nine_ask["put"] is True and len(reader.as_list(nine_ask["disclosed"])) == 2,
-                   str(nine_ask))
+        check_that("⛔ the merge ask is withdrawn for the dormant finding alone, and carries each "
+                   "kept finding under `disclosed`",
+                   nine_ask["put"] is False and len(reader.as_list(nine_ask["withdrawn"])) == 1
+                   and "f2" in str(nine_ask["withdrawn"])
+                   and len(reader.as_list(nine_ask["disclosed"])) == 2, str(nine_ask))
         ok, detail = refused(lambda: confirm(path_nine, "9", repo, config,
                                              qa_pass(firing_one(2))), "refused pass 2 of 3")
         check_that("a refused pass names its count against the cap", ok, detail)
@@ -397,6 +399,11 @@ def self_test() -> int:
         ok, detail = refused(lambda: confirm(path_nine, "9", repo, config,
                                              qa_pass(firing_one(7))), "stop and ask the person")
         check_that("⛔ the person's carry confirms no pass but the one they were shown", ok, detail)
+        ok, detail = refused(lambda: confirm(path_nine, "9", repo, config, shown), "would drop them")
+        check_that("⛔ nor does it drop the dormant finding an earlier pass keeps at this state", ok,
+                   detail)
+        dropped = load(path_nine, "9")
+        save(path_nine, {key: part for key, part in dropped.items() if key != "confirmed"})
         carried_pass = confirm(path_nine, "9", repo, config, shown)
         check_that("the person's carry confirms the pass they were shown, its firing findings "
                    "kept as carried",
@@ -904,6 +911,10 @@ def self_test() -> int:
     import _proof_suite  # noqa: PLC0415
 
     failures += _proof_suite.self_test()
+    print("\nA dormant finding the QA critic's pass kept (_qa_dormant.py):")
+    import _qa_dormant_suite  # noqa: PLC0415
+
+    failures += _qa_dormant_suite.self_test()
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0
 

@@ -678,19 +678,33 @@ def self_test() -> int:
                    repr(only(record)))
         time.sleep(max(0.0, 5.5 - (time.monotonic() - begun)))
         check_that("and what it started is ended with it", not os.path.exists(f"{seen}.late"))
-        started_at, late = os.path.join(scratch, "started"), os.path.join(scratch, "late")
+        started_at = os.path.join(scratch, "started")
         carrier = subprocess.Popen([sys.executable, "-c", (
             "import sys; sys.path.insert(0, sys.argv[1]); import local_tests; "
             "local_tests._launch(sys.argv[2], sys.argv[3], {}, None)"), HERE,
-            f"touch '{started_at}'; sleep 2; touch '{late}'", scratch])
+            f"echo $$ > '{started_at}.part'; mv '{started_at}.part' '{started_at}'; exec sleep 600",
+            scratch])
         waited = time.monotonic()
-        while not os.path.exists(started_at) and time.monotonic() - waited < 20:
+        while not os.path.exists(started_at) and time.monotonic() - waited < 120:
             time.sleep(0.05)
         carrier.terminate()
         carrier.wait()
-        time.sleep(2.5)
-        check_that("a carrier ended from outside ends the suite it started",
-                   os.path.exists(started_at) and not os.path.exists(late))
+        left: int | None = None
+        if os.path.exists(started_at):
+            with open(started_at, encoding="utf-8") as handle:
+                left = int(handle.read())
+        waited = time.monotonic()
+        gone = False
+        while left is not None and not gone and time.monotonic() - waited < 60:
+            try:
+                os.kill(left, 0)
+                time.sleep(0.05)
+            except ProcessLookupError:
+                gone = True
+        check_that("a carrier ended from outside ends the suite it started", gone,
+                   f"process {left} still runs" if left is not None else "the suite never started")
+        if left is not None and not gone:
+            os.kill(left, signal.SIGKILL)
         write("affected.sh", "echo executed 2\n")
 
         write("a\nbroken name", "x\n")

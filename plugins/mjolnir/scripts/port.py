@@ -191,12 +191,22 @@ def main(argv: list[str]) -> int:
         found_work.ASKED_FLAG,
         metavar="WORDS",
         help="the person's own typed words asking for a `create_item` filing, quoted as "
-        "they typed them, whether or not their wording is plainly a request. Required where this "
-        "session holds an item or has landed one, since work found then belongs to that item "
-        "(§ Nothing is deferred), and held to the session's transcript. Words not plainly a "
-        f"request file nothing: the call exits {ASKS_FIRST} and prints `question`, the question "
-        "tool's input to put to the person as it stands, and the same call run again reads their "
-        "answer. Any other operation refuses it",
+        "they typed them, in a prompt or in an answer of their own to a question. Required where "
+        "this session holds an item or has landed one, since work found then belongs to that item "
+        "(§ Nothing is deferred), and held to the session's transcript. Words out of a message that "
+        "speaks of filing and does not refuse it file, until the person calls the filing off. Any "
+        f"other message of theirs files nothing: the call exits {ASKS_FIRST} and prints `question`, "
+        "the question tool's input to put to the person as it stands, and the same call run again "
+        "reads their answer. Any other operation refuses it",
+    )
+    parser.add_argument(
+        found_work.ALSO_FLAG,
+        metavar="TITLE",
+        action="append",
+        default=_none_yet(),
+        help="the title of another item of the same request, repeated for each one. Read only where "
+        "the person has to be asked, so that one question lists every title of the request and one "
+        "answer covers them. Any other operation refuses it",
     )
     parser.add_argument(
         "--covers",
@@ -415,6 +425,14 @@ def main(argv: list[str]) -> int:
         print(
             f"Refused: `{found_work.ASKED_FLAG}` quotes what admits a filing, so it is "
             "asked for with `--invoke create_item` and nothing else reads it.",
+            file=sys.stderr,
+        )
+        return 2
+    also_titles: list[str] = args.also_title
+    if also_titles and invoked != "create_item":
+        print(
+            f"Refused: `{found_work.ALSO_FLAG}` names the other items of a filing, so it is asked "
+            "for with `--invoke create_item` and nothing else reads it.",
             file=sys.stderr,
         )
         return 2
@@ -921,6 +939,7 @@ def main(argv: list[str]) -> int:
                         asked_words, title=arguments[0] if arguments else "",
                         tracker=lambda: tracker_named(answering_port()),
                         session=holder.identity(), cwd=os.getcwd(), skills_root=skills_root,
+                        also=tuple(also_titles),
                     )
                 if filing.refusal:
                     print(f"Refused: {filing.refusal}.", file=sys.stderr)

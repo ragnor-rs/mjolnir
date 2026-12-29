@@ -23,7 +23,9 @@ notes.
 
 ⛔ **Under this item, in this pass.** [*Nothing is
 deferred*](../../../config/schema/03-the-loop.md#nothing-is-deferred) rules it: a finding is fixed in this change,
-firing or dormant, and whatever outcome it could be argued to belong to. ⛔ **This role never
+firing or dormant, and whatever outcome it could be argued to belong to. A dormant finding the QA
+critic's pass kept is fixed in a commit of its own, and only the person's own decision leaves one,
+by [`§ 48`](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass). ⛔ **This role never
 enters the filing role for a finding of its own**, and no exception admits one. A change can merge
 carrying its own list of open items, which is why the completeness statement is read back by a gate
 rather than asserted here.
@@ -85,7 +87,7 @@ it in the background and go on when it ends:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> --skills-root <skills-root>
 ```
 
-Where a check fails, fix it and run it by itself with `--check <workflow>` before the next commit.
+Where a check fails, fix it and run it by itself with `--check <check>` before the next commit.
 Its exits are those [the opening role reads](../../finish/references/open-the-change.md#the-tests-the-change-affects-and-then-the-checks-this-push-starts). What `local_checks.py report` says is quoted in this
 pass's reply.
 

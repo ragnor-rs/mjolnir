@@ -17,6 +17,11 @@ text of a merge ask, that leaves one out is refused, and so is a merge over one 
 read at the head. The landing command reads them too, and the same cases hold that it asks nothing
 of the host while one waits for the person's answer, or for the work to be done as they chose.
 
+A dormant finding the QA critic's pass keeps holds the merge ask and the merge policy too, by
+[schema § 48](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass).
+`_qa_dormant.py` reads it, and its cases are in `_qa_dormant_suite.py`, which
+`_qa_suite.py --self-test` runs.
+
 ### What this check deliberately does not hold
 
 - **That a record is true.** The records are files on this machine, and one edited by hand is read
