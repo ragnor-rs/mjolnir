@@ -568,8 +568,12 @@ def check_no_previous_pass_clause(change: Change) -> list[str]:
     return problems
 
 
+def _same_length(found: re.Match[str]) -> str:
+    return "x" * (found.end() - found.start())
+
+
 def _blank(pattern: re.Pattern[str], text: str) -> str:
-    return pattern.sub(lambda found: "x" * len(found.group(0)), text)
+    return pattern.sub(_same_length, text)
 
 
 def _document_paragraphs(text: str) -> Iterator[list[tuple[int, str]]]:
