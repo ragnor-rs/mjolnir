@@ -96,7 +96,9 @@ SCRIPTS = {
                 "subprocess.run([sys.executable, 'child.py'], check=True)\n" + COUNTS,
     "helper.py": "HELPER = 1\n", "child.py": "open('deep.txt').read()\n",
     "lists.py": "import os, sys\nassert os.listdir('folder')\n" + COUNTS
-                + "if os.path.exists(sys.argv[1] + '.opens'):\n    open('page.md').read()\n",
+                + "if os.path.exists(sys.argv[1] + '.fails'):\n"
+                  "    os.unlink(sys.argv[1] + '.fails')\n    sys.exit(1)\n"
+                  "if os.path.exists(sys.argv[1] + '.opens'):\n    open('page.md').read()\n",
     "bare.py": "import subprocess, sys\n"
                "subprocess.run([sys.executable, 'child.py'], check=True, env={})\n" + COUNTS,
     "shell.py": "import subprocess, sys\nsubprocess.run(['cat', 'page.md'], check=True)\n" + COUNTS,
@@ -222,9 +224,23 @@ def reuse_cases(check: local_checks.Check, scratch: str) -> None:
           "report names the file",
           ran["Lists"] == 1 and _in(answer, local_checks.FAILED) == ["Lists"] and len(lines) == 1
           and "Lists opened files" in lines[0] and "it: page.md. " in lines[0], (ran, lines))
+    local_checks.write_in(scratch, "ran-Lists.fails", "once\n")
+    local_checks.commit_in(root, "notes.txt", "failing beside another\n")
+    answer = local_checks.run(reader.load(root), root, ["Lists", "Bare"], at_once=2)
+    check("one that failed beside another check and passes alone is held to its list too",
+          not os.path.exists(marker("Lists") + ".fails")
+          and _in(answer, local_checks.FAILED) == ["Lists"]
+          and any("start it: page.md. " in line for line in local_checks.report(answer)),
+          local_checks.report(answer))
     os.unlink(marker("Lists") + ".opens")
+    local_checks.write_in(scratch, "ran-Lists.fails", "once\n")
+    local_checks.commit_in(root, "notes.txt", "failing beside another, and opening nothing\n")
+    answer = local_checks.run(reader.load(root), root, ["Lists", "Bare"], at_once=2)
+    check("and one that opens nothing outside it passes",
+          "Lists" in _in(answer, local_checks.PASSED)
+          and not os.path.exists(marker("Lists") + ".fails"), local_checks.report(answer))
     answer, ran = pass_at("notes.txt")
-    check("and once it opens none it runs again and passes", ran["Lists"] == 1
+    check("a result that passed only alone does not stand at a later commit", ran["Lists"] == 1
           and "Lists" in _in(answer, local_checks.PASSED), ran)
     _answer, ran = pass_at("listed.txt")
     check("a changed file of its list that it did not open runs it again",

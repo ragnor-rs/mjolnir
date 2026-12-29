@@ -9,7 +9,8 @@ check was seen to open while it ran.
     its own, and each file the check opens;
   * `imports`: each module they reach first that has a test of its own, and each script the check
     runs;
-  * a file `watched_by_all` holds is in no list;
+  * a file `watched_by_all` holds is in no list, but for the check's own script where nothing else
+    is left to name;
   * a folder a check reads whole, and files of one name it reads in every folder, are written as a
     pattern;
   * a check that opens most of the repository gets no list, so it always runs.
@@ -276,7 +277,7 @@ def made(repository: Repository, check: Check, watched: "Watched | str | None") 
     imports = kept(before.imports)
     away = repository.held([*paths, *imports]) | for_all
     imports = sorted({*imports, *((reached.imports | set(seen.ran)) - away)})
-    return Lists(paths, imports)
+    return Lists(paths or [check.script], imports)
 
 
 def _word(value: str) -> str:
@@ -769,6 +770,13 @@ def _cases(check: local_checks.Check, root: str) -> None:
     check("a file that makes a change large and is not watched by all turns it red", status == 1
           and said == ["docs/page.md: makes a change large, and `watched_by_all` lacks it."], said)
     write(root)
+
+    repository = Repository(root)
+    repository.watched_by_all = ["tools/**"]
+    alone = next(one for one in repository.checks if one.name == "Other")
+    found = made(repository, alone._replace(lists=None), Watched([], []))
+    check("a check whose every file is watched by all lists its own script, so no list is empty",
+          found is not None and (found.paths, found.imports) == (["tools/other.py"], []), found)
 
     edit(reader.CONFIG_PATH, "        paths:\n", f"        paths:\n          - {reader.CONFIG_PATH}\n")
     listed = [name for name in CHECKS if (held := lists(name)) is not None

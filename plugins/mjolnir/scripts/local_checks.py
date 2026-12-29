@@ -593,6 +593,7 @@ class Sweep:
         self.unmoved = unmoved
         self.running: list[Launched] = []
         self.reuse: reusing.Reuse | None = None
+        self.stands_later = True
 
     def _commands(self, besides: Launched | None = None) -> list[str]:
         return [one.command for one in self.running if one is not besides]
@@ -656,6 +657,8 @@ class Sweep:
         if outside:
             reusing.give_up(self.directory, one.check)
             return {**result, "state": FAILED, "outside": [*outside]}
+        if not self.stands_later:
+            return result
         why = self.reuse.keep(one.check, one.at, seen, result)
         return {**result, "unwatched": why} if why is not None else result
 
@@ -815,7 +818,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     width = at_once or _at_once()
 
     def keep(key: str, result: reader.Block | None) -> None:
-        if result is not None:
+        if result is not None and "again" not in result:
             each.append(result.get("seconds"))
         if result is not None and "whole" in result:
             log = f"{path[:-len('.json')]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}.log"
@@ -870,7 +873,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                           if first[reader.as_text(check["key"])][0]
                           and first[reader.as_text(check["key"])][1].get("state") == FAILED
                           and "outside" not in first[reader.as_text(check["key"])][1]]
-                sweep.reuse = None
+                sweep.stands_later = False
                 for check in beside:
                     key = reader.as_text(check["key"])
                     _beside, second = sweep.take([check], 1)[key]
@@ -1120,7 +1123,8 @@ def _passes_of(record: reader.Block) -> list[reader.Block]:
     taken = reader.as_blocks(record.get("passes"))
     checks = [reader.as_block(one) for one in reader.as_block(record.get("checks")).values()]
     spent = [one["seconds"] for one in checks if "reused" not in one and "seconds" in one]
-    summed = round(sum(one for one in spent if isinstance(one, (int, float))), 1)
+    summed = (None if any("again" in one for one in checks) else
+              round(sum(one for one in spent if isinstance(one, (int, float))), 1))
     return [{"head": record.get("head"), "taken": one.get("taken"), "ran": one.get("ran"),
              "reused": one.get("reused", 0), "left_out": one.get("left_out", 0),
              "check_seconds": one.get("check_seconds", summed if len(taken) == 1 else None),
@@ -1397,6 +1401,10 @@ def figures_cases(check_that: Check, scratch: str) -> None:
     for radius in ("small", "medium", "large"):
         keep(f"app/{radius}.txt", {}, {**before, "check_seconds": 3.0, "radius": radius,
                                        "left_out": 7, "reused": 1, "ran": 1})
+    repeated: reader.Block = {"checks": {"a": {"seconds": 1.0, "again": True}},
+                              "passes": [before]}
+    check_that("a pass kept without its seconds, one check of which ran twice, gives none",
+               _passes_of(repeated)[0]["check_seconds"] is None, _passes_of(repeated))
     broke: reader.Block = {"check": "Sound", "commit": "c"}
     write_in(directory, BREAKS, json.dumps(broke) + "\ncut short")
     write_in(directory, f"{'0' * 40}-{'0' * 12}.json", "not a record")
@@ -1863,14 +1871,23 @@ def self_test() -> int:
         crowded = a_project(os.path.join(scratch, "crowded"), [
             a_check("Holds it", f"mkdir {alone}; until [ -e {met} ]; do sleep 0.05; done; "
                                 f"rmdir {alone}"),
-            a_check("Needs it", f"until [ -e {met} ] || [ -e {alone} ]; do sleep 0.05; done; "
-                                f"mkdir {alone} && rmdir {alone} || {{ touch {met}; exit 1; }}")])
+            a_check("Needs it", f"if [ -e {met} ]; then sleep 1; exit 0; fi; "
+                                f"until [ -e {alone} ]; do sleep 0.05; done; "
+                                f"touch {met}; exit 1")])
         commit_in(crowded, "app/more.txt", "more\n")
         beside = run(reader.load(crowded), crowded, [], at_once=2, timeout=120)
         check_that("a check red only beside another is run alone and reported as such",
                    states(beside) == {"Holds it": PASSED, "Needs it": PASSED}
                    and any("only when run alone" in line and "Needs it" in line
                            for line in report(beside)), report(beside))
+        took = {name: one["seconds"] for one in reader.as_blocks(beside["checks"])
+                for name in reader.as_texts(one["names"])}
+        summed = reader.as_block(beside["pass"])["check_seconds"]
+        check_that("and its second run is counted once among the seconds of the checks",
+                   all(isinstance(one, float) for one in (summed, *took.values()))
+                   and float(str(summed)) <= (
+                       float(str(took["Needs it"])) + 2 * float(str(took["Holds it"])) + 0.4),
+                   (summed, took))
 
         times = os.path.join(scratch, "times")
         os.makedirs(times)
