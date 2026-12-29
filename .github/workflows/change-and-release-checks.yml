@@ -28,72 +28,90 @@ jobs:
 
       - name: Batch QA carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/qa_batch.py --self-test
 
       - name: Try-it carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/try_it.py --self-test
 
       - name: Type check carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/type_check.py --self-test
 
       - name: Merge policy
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_merge_policy_suite.py --self-test
 
       - name: Documents carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/documents.py --self-test
 
       - name: Host checks consumer
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/host_checks.py --self-test
 
       - name: Host checks drift
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/check_host_checks.py --self-test
 
       - name: Deploy background run
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/deploy_run.py --self-test
 
       - name: Live data carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/live_data.py --self-test
 
       - name: Deploy tree carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/deploy_tree.py --self-test
 
       - name: Deploy targets carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/deploy_targets.py --self-test
 
       - name: Live data record
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/check_live_data_record.py --self-test
 
       - name: Prose width
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 tools/check_prose_width.py --self-test
 
       - name: Release carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_release_suite.py --self-test
 
       - name: Release branch carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_release_branch_suite.py --self-test
 
       - name: Release images
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 tools/release_images.py --self-test
 
       - name: Title form
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/title_form.py --self-test
 
       - name: Verify carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/verify.py --self-test

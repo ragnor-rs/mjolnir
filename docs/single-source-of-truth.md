@@ -15,10 +15,12 @@ the release list and on the run's page. Where it is found depends on how long it
 - **a check that tests for about 5 seconds or less is a named step of one of four shared
   workflows**: `Checks without packages`, `Work item checks`, `Session and guard checks` and
   `Change and release checks`. A new short check joins the group of its subject, or the first one
-  where it needs no package;
+  where it needs no package. Its step states a time limit of its own, so a check that hangs is
+  stopped and the ones after it still run;
 - **a longer check has a workflow of its own**, with a single job of the same name. So have
   `Nothing deferred`, which starts on more events and holds a token scope the others do not need,
-  and `Strict typing` and `Adapter suites`, whose runs are read whole.
+  `Strict typing`, which installs other packages, and `Adapter suites`, whose log a test tier's
+  count is read from.
 
 A second script, `tools/check_no_project_names.py`, holds that this repository names no other
 project, and that nothing carrying procedure carries a value. It runs in its own
@@ -37,7 +39,8 @@ states. It has its own `Prose width` check and `host.checks` entry, and is recor
 `tools/check_no_audit_trail.py` holds that no artifact a change writes carries a record of the pass
 that wrote it. It has its own `No audit trail` check and `host.checks` entry, and is recorded in
 [its own section](single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds).
-Like the gate above, its scope is a **diff** rather than a tree, and it has no `push` arm.
+Like the gate above, its scope is a **diff** rather than a tree, so on a push it runs its planted
+cases alone.
 
 `tools/check_typing.py` holds every tracked Python module to strict static typing with no dynamic
 typing admitted and no module skipped. It has its own `Strict typing`

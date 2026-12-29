@@ -415,8 +415,8 @@ host:
         - job: "session-and-guard-checks"
           step: "Context guard"
           mirrors: "python3 plugins/mjolnir/scripts/context.py --self-test"
-        # ⚠️ No command in this repository opens one on another machine, so `live_guard` below is
-        # `[]` and this run holds the carrier's own suite rather than a verdict about this tree.
+        # ⚠️ No command in this repository opens a session on another machine, so `live_guard` below
+        # is `[]` and this run holds the carrier's own suite rather than a verdict about this tree.
         - job: "session-and-guard-checks"
           step: "Live guard"
           mirrors: "python3 plugins/mjolnir/scripts/live.py --self-test"

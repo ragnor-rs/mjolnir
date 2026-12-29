@@ -1736,6 +1736,30 @@ def _the_steps(text: str) -> tuple[str, dict[str, str]]:
     return title, steps
 
 
+def _the_bounded_steps(text: str) -> tuple[str, set[str]]:
+    name = ""
+    bounded: set[str] = set()
+    for line in text.splitlines():
+        if re.match(r"\s+- ", line):
+            name = ""
+        named = re.match(r"""\s+(?:- )?name:\s*["']?(.*?)["']?\s*$""", line)
+        if named:
+            name = _named(named, 1)
+        elif name and re.match(r"\s+timeout-minutes:\s*[1-9]\d*\s*$", line):
+            bounded.add(name)
+    return _the_steps(text)[0], bounded
+
+
+def check_a_shared_jobs_step_states_a_time_limit(tree: Tree) -> list[str]:
+    bounded = dict(_the_bounded_steps(tree.text[path]) for path in tree.workflows)
+    return [
+        f"{OWN_CONFIG}: `{name}` is a step of the `{workflow}` workflow and states no "
+        "`timeout-minutes:` there, so where it hangs the checks after it never run."
+        for workflow, checks in the_release_list(tree.text.get(OWN_CONFIG, "")).shared.items()
+        for name in checks if name not in bounded.get(workflow, set())
+    ]
+
+
 def check_a_shared_jobs_step_runs_its_stated_command(tree: Tree) -> list[str]:
     defined: dict[str, dict[str, str]] = {}
     for path in tree.workflows:
@@ -1821,6 +1845,8 @@ CHECKS = [
      check_every_split_documents_index_lists_its_parts),
     ("a shared job's step runs its stated command",
      check_a_shared_jobs_step_runs_its_stated_command),
+    ("a shared job's step states a time limit",
+     check_a_shared_jobs_step_states_a_time_limit),
 ]
 
 
@@ -2988,7 +3014,8 @@ def _plant_a_release_suite_no_push_starts(tree: Tree) -> Tree:
 
 
 def _plant_a_shared_job(tree: Tree, *listed: str, ran: str = "python3 a_second.py",
-                        first: bool = False, command_first: bool = False) -> Tree:
+                        first: bool = False, command_first: bool = False,
+                        limit: str = "        timeout-minutes: 5\n") -> Tree:
     def member(name: str, command: str) -> str:
         said = [f'          step: "{name}"\n', f'          mirrors: "{command}"\n']
         return "        - job: a-job\n" + "".join(reversed(said) if command_first else said)
@@ -3007,8 +3034,9 @@ def _plant_a_shared_job(tree: Tree, *listed: str, ran: str = "python3 a_second.p
     tree.text[path] = (
         "name: A planted group\njobs:\n  a-job:\n    name: A planted group\n    steps:\n"
         "      - uses: a-checkout\n        id: ready\n"
-        "      - name: A first step\n        if: a-condition\n        run: python3 a_first.py\n"
-        f"      - name: A second step\n        if: a-condition\n        run: {ran}\n")
+        "      - name: A first step\n        if: a-condition\n        timeout-minutes: 5\n"
+        "        run: python3 a_first.py\n"
+        f"      - name: A second step\n        if: a-condition\n{limit}        run: {ran}\n")
     return tree
 
 
@@ -3039,6 +3067,10 @@ def _plant_a_shared_step_running_another_command(tree: Tree) -> Tree:
     return _plant_a_shared_job(tree, *BOTH_STEPS, ran="python3 another.py")
 
 
+def _plant_a_shared_step_with_no_time_limit(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, *BOTH_STEPS, limit="")
+
+
 def _plant_no_check_a_push_starts(tree: Tree) -> Tree:
     tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace("push -> ", "tag -> ")
     return tree
@@ -3051,6 +3083,8 @@ VIOLATIONS = [
      _plant_a_listed_shared_check_no_push_starts),
     ("a shared job's step runs its stated command", "a step running another command",
      _plant_a_shared_step_running_another_command),
+    ("a shared job's step states a time limit", "a step that states none",
+     _plant_a_shared_step_with_no_time_limit),
     ("the release suite lists every check a push starts", "a suite commented out of the list",
      _plant_a_suite_the_release_leaves_out),
     ("the release suite lists every check a push starts", "a new check the list does not carry",
@@ -3193,6 +3227,8 @@ EXEMPTIONS = [
     ("the release suite lists every check a push starts", "a shared job stating its start first",
      _plant_a_listed_shared_job_stating_its_start_first),
     ("a shared job's step runs its stated command", "each step running its own command",
+     _plant_a_listed_shared_job),
+    ("a shared job's step states a time limit", "each step stating its own limit",
      _plant_a_listed_shared_job),
     ("a shared job's step runs its stated command", "each command stated before its step",
      _plant_a_shared_job_stating_its_commands_first),

@@ -26,64 +26,80 @@ jobs:
 
       - name: Adoption check
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/skills/adoption/scripts/adoption.py --self-test
 
       - name: Window reading
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/window.py --self-test
 
       - name: Session start
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/session_start.py --self-test
 
       - name: Session figures
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/session_figures.py --self-test
 
       - name: Compaction snapshot
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/compaction.py --self-test
 
       - name: Save owed
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/save_owed.py --self-test
 
       - name: Rules files
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/rules_files.py --self-test
 
       - name: Inventory carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/inventory.py --self-test
 
       - name: Context guard
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/context.py --self-test
 
       - name: Live guard
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/live.py --self-test
 
       - name: Stop log
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/stop_log.py --self-test
 
       - name: Published texts
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 tools/public_texts.py --self-test
 
       - name: Tree entry
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/entering.py --self-test
 
       - name: Role levels
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/levels.py --self-test
 
       - name: Save artifact
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/_save_suite.py --self-test
 
       - name: Spend guard
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/spend.py --self-test

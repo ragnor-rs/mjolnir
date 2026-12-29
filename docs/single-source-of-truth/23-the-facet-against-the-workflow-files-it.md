@@ -122,9 +122,9 @@ shipped reader takes 41 ms at a thousand.
 - **The command an entry mirrors.** The mapping from a run to the command it duplicates is
   configured and never inferred
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)), so comparing `mirrors` against a
-  step's `run:` is the one dimension this check may not add. A workflow file
-  of one check says so in a comment beside the step. For a check of a shared job this
+  step's `run:` is the one dimension this check may not add. For a check of a shared job this
   repository's own `tools/check_single_source.py` compares the two, since here they are one string.
+  For a workflow of one check nothing does.
 - **Whether a workflow does what its name says.** The names, triggers, filters, job ids, runner
   labels, budgets and concurrency groups are compared, and the names and conditions of the steps
   several checks share; what a step runs is not compared.
