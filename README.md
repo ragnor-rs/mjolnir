@@ -3,7 +3,7 @@
 ### Run your whole development process from one place — without a copy of it in any repository.
 
 [![Single source of truth](https://github.com/ragnor-rs/mjolnir/actions/workflows/single-source-of-truth.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/single-source-of-truth.yml) [![Nothing deferred](https://github.com/ragnor-rs/mjolnir/actions/workflows/nothing-deferred.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/nothing-deferred.yml)
-[![Prose width](https://github.com/ragnor-rs/mjolnir/actions/workflows/prose-width.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/prose-width.yml) [![No audit trail](https://github.com/ragnor-rs/mjolnir/actions/workflows/no-audit-trail.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/no-audit-trail.yml)
+[![Change and release checks](https://github.com/ragnor-rs/mjolnir/actions/workflows/change-and-release-checks.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/change-and-release-checks.yml) [![Checks without packages](https://github.com/ragnor-rs/mjolnir/actions/workflows/checks-without-packages.yml/badge.svg)](https://github.com/ragnor-rs/mjolnir/actions/workflows/checks-without-packages.yml)
 
 Copied into several projects, a development process drifts: a fix made in one never reaches the
 others. mjolnir keeps the process in one Claude Code plugin and reads what differs per project from

@@ -1,6 +1,6 @@
 ## Prose line width: held on the gate for files, and nowhere for bodies
 
-`tools/check_prose_width.py --self-test` runs in the `Prose width` workflow, with no credential
+`tools/check_prose_width.py --self-test` runs in the `Prose width` check, with no credential
 and no network. The rule is
 [schema § 8 → Prose line width](../../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width); the check
 is narrower than the rule in one direction, listed below.

@@ -1,6 +1,6 @@
 ## The rules files a session is handed whole, and the split of one over its ceiling
 
-`plugins/mjolnir/scripts/rules_files.py --self-test` runs in the `Rules files` workflow, over trees
+`plugins/mjolnir/scripts/rules_files.py --self-test` runs in the `Rules files` check, over trees
 the suite plants. It holds each reading
 [`schema.md § 38 → A rules file over its ceiling`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back)
 states:

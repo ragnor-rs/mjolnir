@@ -2,7 +2,7 @@
 
 `plugins/mjolnir/scripts/_release_suite.py --self-test` holds `release.py` to
 [schema § 34](../../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)
-and runs in the `Release carrier` workflow, with no credential and no network.
+and runs in the `Release carrier` check, with no credential and no network.
 
 **The module performs the edit.** A role that knew a build file's syntax would be a role per stack,
 so the version patterns, the replacements and the file list are a project's and the editing is this

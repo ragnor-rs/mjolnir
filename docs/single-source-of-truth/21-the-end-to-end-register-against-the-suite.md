@@ -1,13 +1,13 @@
 ## The end-to-end register against the suite, and the change against both
 
 `plugins/mjolnir/scripts/check_e2e_register.py --self-test` runs in the `End-to-end register`
-workflow, with no credential and no network. The rule is
+check, with no credential and no network. The rule is
 [schema § 15](../../plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded).
 
 It has no subject in this repository: this project states `e2e_register.carrier: none`, nothing
 here is deployed, and there is no suite for a register to describe. Pointed at a project in that
 position it says it has no subject and exits with neither green nor red — a check that holds
-nothing may not report green. The workflow runs the carrier's own assertion suite.
+nothing may not report green. The check runs the carrier's own assertion suite.
 
 The entry in `host.checks` mirrors the carrier's own `--self-test`; which entry a stated absence
 admits is
@@ -84,12 +84,12 @@ nothing to hold
   covered. The register beside them is read from the **working tree**, which is the one
   asymmetry in what this check reads: a local run on a dirty tree answers about a register edit
   the host has not seen. [§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s
-  first precondition is what covers that, and the run in the workflow has nothing uncommitted by
+  first precondition is what covers that, and the run on the host has nothing uncommitted by
   construction.
 - **Whether the written reason is a good one.** Any non-blank line under the exemptions heading is
   an entry. What this buys is that the gap is written where the next reader meets it; whether it
   should have been accepted is the reviewer's, and the run prints every entry so that it can be.
-- **Whether `host.checks` names this workflow.** Held, by the `Host checks drift` gate
+- **Whether `host.checks` names this check.** Held, by the `Host checks drift` gate
   [recorded under its own heading](23-the-facet-against-the-workflow-files-it.md#the-facet-against-the-workflow-files-it-describes) rather than by this one
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)).
   What stays unheld there is the **command**: the mapping from a run to the command it mirrors is

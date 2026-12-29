@@ -29,3 +29,6 @@ after the paid run has started. The rule is
   otherwise spend on every reading.
 - **A need with no stated way is unestablished, as before.** The key is optional, and a project
   that states none behaves exactly as it did.
+- **The suite reads no real target.** `needs.py --self-test` builds its repositories and its
+  identity commands. A reading against a deployed target, and a real preflight, are live readings,
+  and no run of the suite takes one.

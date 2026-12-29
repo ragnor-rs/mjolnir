@@ -2,7 +2,7 @@
 
 `plugins/mjolnir/scripts/deploy_targets.py --self-test` holds
 [schema § 33 → Several targets in one run](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#several-targets-in-one-run-and-the-one-advance-they-share)
-and runs in the `Deploy targets carrier` workflow, with no credential and no network. Its
+and runs in the `Deploy targets carrier` check, with no credential and no network. Its
 configurations are stated in memory and resolved by the one reader, so every refusal a run of one
 makes — an unknown name, a target `not_implemented`, a choice the target does not declare or a value
 it does not allow — reaches the plan through `Config.deploy_target` rather than a copy.

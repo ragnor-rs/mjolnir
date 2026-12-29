@@ -27,7 +27,7 @@ The suite's cases are real repositories with a bare remote on disk. A check is s
 started by a marker file it would have written, and checks sharing one place to be apart by the
 times they wrote.
 
-`tools/local_python.py --self-test` runs in the `Local Python` workflow. It is this repository's
+`tools/local_python.py --self-test` runs in the `Local Python` check. It is this repository's
 own `host.local_environment`: it reads the interpreter's version out of `.python-version` and the
 packages out of the workflows' own install lines, so a version stays stated where the host reads
 it, and keeps one built environment per set of them. It asserts, over planted repositories, that

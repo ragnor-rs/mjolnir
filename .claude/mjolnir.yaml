@@ -46,128 +46,22 @@ host:
   # form could not state, so the schema now declares a list. `paths` is omitted throughout —
   # none of these workflows filters.
   #
-  # Every entry is a workflow of its own rather than a job of another, per § 2. They are listed
-  # in the order their files sort under .github/workflows/, so that reading the directory and
-  # reading this list give the same sequence; and each workflow's name is the same string as
-  # its single job's name, so there is no key here that can be got wrong.
-  #
   # ⛔ Every name, trigger and filter below is held to the file that defines it by the `Host
   # checks drift` entry's own run, in both directions: an entry naming no definition and a
-  # definition no entry names are each reported. ⚠️ Neither the sort order nor the
-  # name-equals-job-name habit is held by it — both are properties of this file rather than
-  # rules of the surface, so they stay conventions a reader keeps.
+  # definition no entry names are each reported. ⚠️ That a workflow's
+  # name equals its job's name is not held by it: it stays a convention a reader keeps.
   checks:
     - workflow: "Adapter suites"
       mirrors: "python3 plugins/mjolnir/scripts/adapter_suites.py"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What this run holds is everything about the adoption check that needs no adoption target:
-    # the two closed vocabularies and their disjointness, the loop's size agreeing with the
-    # surface, that every carrier this toolkit ships declares its own class in its own file, and
-    # all three verdicts out of one path — each stood up on the suite's own trees, since a
-    # property asserted against the live targets would pass or fail for reasons outside this
-    # repository. ⛔ The targets themselves are never named here: they arrive on an invocation,
-    # so no run can measure them and this gate holds the check rather than the migration.
-    - workflow: "Adoption check"
-      mirrors: "python3 plugins/mjolnir/skills/adoption/scripts/adoption.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What this run holds is the rule the `commit-msg` rail carries and not whether any clone has
-    # one installed: the hook fires on a developer's machine, and neither route survives a clone, so
-    # what reports an absent rail is the install step's own per-route answer read in the repository.
-    - workflow: "Attribution rail"
-      mirrors: "python3 plugins/mjolnir/scripts/strip_attribution.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Batch carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/batch.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What this run holds is the one arm no other suite can reach: § 28's layer resolved for
-    # one client, the shape of a rate the tracked file never held, and that what the carrier
-    # prints carries neither that rate nor the money it produces. ⛔ The projects it assembles a
-    # period over are its own, stood up per arm — nobody is billed for this repository, so the
-    # facet here is `carrier: none` and the suite's fixtures are the only billing projects there
-    # are.
-    - workflow: "Billing carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/billing.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Body sections"
-      mirrors: "python3 plugins/mjolnir/scripts/check_body_sections.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Boundary"
       mirrors: "python3 plugins/mjolnir/scripts/_boundary_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ `built_check` below names no point, so no role here hands the carrier a finding. What
-    # this run holds is every shape § 42 refuses, planted against a repository the suite builds.
-    - workflow: "Built check carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/built.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Held criteria carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/held.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ `fit_check` below runs at filing, but what this run holds is every shape § 52 refuses,
-    # planted against a tree the suite builds, and never a verdict on a real request.
-    - workflow: "Fit check carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ `practices` below states a record and no source, so what this run holds is every shape
-    # § 59 refuses, planted against a tree and a store the suite builds, and never a real note.
-    - workflow: "Practices carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/practices.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ `qa_batch` below asks nobody, so what this run holds is every shape § 58 refuses, planted
-    # against a scratch repository and a tracker the suite fakes.
-    - workflow: "Batch QA carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/qa_batch.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Window reading"
-      mirrors: "python3 plugins/mjolnir/scripts/window.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Session start"
-      mirrors: "python3 plugins/mjolnir/scripts/session_start.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Session figures"
-      mirrors: "python3 plugins/mjolnir/scripts/session_figures.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Compaction snapshot"
-      mirrors: "python3 plugins/mjolnir/scripts/compaction.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Save owed"
-      mirrors: "python3 plugins/mjolnir/scripts/save_owed.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Local checks"
       mirrors: "python3 plugins/mjolnir/scripts/local_checks.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Local Python"
-      mirrors: "python3 tools/local_python.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Affected tests"
       mirrors: "python3 tools/affected_tests.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Rules files"
-      mirrors: "python3 plugins/mjolnir/scripts/rules_files.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Hand-back carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/handback.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
-    # planted against a scratch repository and a stack the suite fakes with a marker file.
-    - workflow: "Try-it carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/try_it.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ `approach_ask` below is at its default, so no leg here asks. What this run holds is every
-    # shape § 43 refuses, against a tracker the suite fakes.
-    - workflow: "Approach ask carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/approach.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 54's carrier. ⚠️ This repository's own checker is answered by `Strict typing`, so no
-    # entry here is run locally. What this run holds is every verdict planted against a checker the
-    # suite stands in for, and never a real checker's judgement.
-    - workflow: "Type check carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/type_check.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 54's inventory. What this run holds is every verdict planted against a tree and a checker
-    # the suite stands in for. Whether a real checker's error lines are read was measured by hand,
-    # on this repository with mypy installed, and is not held here.
-    - workflow: "Inventory carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/inventory.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 44's carrier. ⚠️ No role here opens a ledger yet. What this run holds is every shape § 44
     # refuses, every stale reading, that a state is read only off a test whose red was observed and
@@ -176,28 +70,11 @@ host:
     - workflow: "Criteria ledger"
       mirrors: "python3 plugins/mjolnir/scripts/_ledger_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 45's carrier. What this run holds is the shipped critic's read-only tool list, every
-    # refused definition and finding, and that only a reproduced finding counts.
-    - workflow: "Critic carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/critic.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 47's carrier. What this run holds is the read-only command list a research worker's shell
-    # is held to, each shipped worker definition's tool list, and the order the research
-    # documents are kept in.
-    - workflow: "Research carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/_research_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 48's carrier. What this run holds is that a reading passes only on an executed count, that
     # a reading from an earlier head or a reasonless uncovered criterion is refused, and that a
     # reading cannot be pointed at a deploy target.
     - workflow: "QA carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_qa_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 55's carrier. What this run holds is that a named test the suites do not hold is refused, a
-    # judged change's criterion names a scenario or a reason, each suite runs exactly the tests an
-    # item names, and a run that executed nothing or ran at another head never reads passing.
-    - workflow: "Ties carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/_ties_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 56's carrier. What this run holds is that a release needs the project's full test suite passed
     # at its own commit, or the stated absence of tests, and that a suite not passing, not run, or
@@ -205,96 +82,26 @@ host:
     - workflow: "Release runs carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_release_runs_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 49's carrier. What this run holds is that a change outside every tier a project states, over
-    # a bundle that does not hold, with no recorded critic, or with a scenario not passed at its
-    # head falls back to the ask, and that the guard allows the policy's record only under the
-    # setting and at its head.
-    - workflow: "Merge policy"
-      mirrors: "python3 plugins/mjolnir/scripts/_merge_policy_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 50's carrier. What this run holds is whether a pipeline runs, the stages in their order,
-    # what each leg is told, the workflow's arguments, the goal's mapping and the records' reading.
-    - workflow: "Pipeline carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/orchestrate.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 51's carrier. What this run holds is whether a grouping runs as a set, the contract and its
-    # agreement, which items a link may start within its width, the link's script, the grouping's
-    # QA reading, and that deploy, release and acceptance stay the person's.
-    - workflow: "Milestone carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/milestone.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 31's needs carrier. What this run holds is that a deploy need is established only where the
-    # commit a target serves contains the change's head, that a failing preflight leaves its need
-    # unestablished, and that a refused suite runs no preflight.
-    - workflow: "Needs carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/needs.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Claim carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_claim_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 40's carrier. ⚠️ What a gate can hold about it is every reading that needs no tracker:
-    # both record carriers are driven over a fake, so the two quiet readings — a grouping having
-    # no order between its places, and a pass that writes where it should not — are asserted as
-    # facts about the calls rather than as the absence of a crash.
-    - workflow: "Close-out carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/_close_out_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Config reader"
       mirrors: "python3 plugins/mjolnir/scripts/_config_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ Like the two guards below it, what this run holds is the carrier's own suite: no command
-    # of this project is named as unbounded and no result limit is stated, so pointed at this tree
-    # no *shell call* of this project's reaches a decision and the ones the suite judges are the
-    # ones it plants. ⛔ The read arm is the exception and is live here, `reread` below stating
-    # `refuse`: a read this session already made is refused in this repository like any other.
-    - workflow: "Context guard"
-      mirrors: "python3 plugins/mjolnir/scripts/context.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What this run holds is the bookkeeping corpus and the stream derivations, which is
-    # what a gate can hold: whether the deduction still catches every form, whether it
-    # discounts an instruction, and whether a sub-window's minutes survive. ⛔ What it cannot
-    # hold is a measured day — that needs a store and a history, and the acceptance for it is
-    # each project's own total reproduced by hand.
-    - workflow: "Day log"
-      mirrors: "python3 plugins/mjolnir/scripts/_day_log_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⛔ Two entries and not one, and the division is which question each answers. This one reads
-    # *this* tree: `documents` below is a carried list, so the run goes red when a document here
-    # gains an edge no row allows, loses one a row states, or arrives with no row at all. ⚠️ Most
-    # of what this repository ships is prose, so a facet held only through its carrier's suite
-    # would be a facet nothing had ever run over real text.
+    # ⛔ Two checks and not one, this and `Documents carrier`, and the division is which question
+    # each answers. This one reads *this* tree: `documents` below is a carried list, so the run goes
+    # red when a document here gains an edge no row allows, loses one a row states, or arrives with
+    # no row at all. ⚠️ Most of what this repository ships is prose, so a facet held only through
+    # its carrier's suite would be a facet nothing had ever run over real text.
     - workflow: "Documents"
       mirrors: "python3 plugins/mjolnir/scripts/documents.py"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ And this one reads a project built for it, answering about the **carrier**: every arm
-    # reddens on its planted violation and every exemption stays green. It is the answer an
-    # adopter whose `documents.carrier` is `none` can still get, which is why it is separate from
-    # the entry above rather than folded into it.
-    - workflow: "Documents carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/documents.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What this run holds is the carrier's own suite and not a verdict about this tree:
-    # `e2e_register` below is `none`, so pointed at this project the check says it has no
-    # subject and exits without one. The entry is here because the carrier ships from this
-    # repository and nothing else would ever assert it.
-    - workflow: "End-to-end register"
-      mirrors: "python3 plugins/mjolnir/scripts/check_e2e_register.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading again, on the capacity half: `exclusive_resources` below is `[]`, so the
-    # lease arm installs nothing here and this run holds the carrier's suite rather than a verdict
-    # about this tree. The merge half *is* live here, and it is live in every session once this
-    # lands — which is why the run asserts both fail directions and not only the refusal.
+    # ⚠️ On the capacity half, `exclusive_resources` below is `[]`, so the lease arm installs
+    # nothing here and this run holds the carrier's suite rather than a verdict about this tree. The
+    # merge half *is* live here, and it is live in every session once this lands — which is why the
+    # run asserts both fail directions and not only the refusal.
     - workflow: "Enforcement"
       mirrors: "python3 plugins/mjolnir/scripts/_enforce_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading as the entry above: `executed` below is `none`, so this run holds the
-    # carrier's own suite rather than a verdict about this tree. No tier here stands a dependency
-    # up for a run, which is the only tier § 16 is about.
-    - workflow: "Executed count"
-      mirrors: "python3 plugins/mjolnir/scripts/executed.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Figures carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/figures.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Performance carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_performance_suite.py --self-test"
@@ -302,49 +109,13 @@ host:
     - workflow: "Coverage carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_covers_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Filing window"
-      mirrors: "python3 plugins/mjolnir/scripts/file_window.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The one entry of this list whose own run reads the list. Its suite answers from planted
-    # configurations rather than from this one, so the circularity is confined to a single
-    # assertion — that every entry here states a trigger the consumer can parse, which is the
-    # state in which every consumer would report no answer about a run this project really makes.
-    - workflow: "Host checks consumer"
-      mirrors: "python3 plugins/mjolnir/scripts/host_checks.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The entry beside it, and the other half of that circularity: this run holds every entry
-    # of this facet, its own included, against the files under .github/workflows/. A rename of
-    # the workflow above or of the file defining it reddens this run rather than passing it.
-    - workflow: "Host checks drift"
-      mirrors: "python3 plugins/mjolnir/scripts/check_host_checks.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ What this run holds is the step's own suite and not a verdict about this tree: the step
-    # reports what its registry states and writes nothing this project has not asked for. The
-    # entry is here because the step ships from this repository and nothing else would ever assert
-    # it — and because one arm of that suite inserts an entry into a copy of THIS file, which is
-    # the only hand-written configuration in reach of a test. ⛔ No reading of what the registry
-    # currently holds is written here: that is one line of the module, and a copy of it in this
-    # comment goes stale the day an artifact is registered.
-    # ⚠️ What this run holds is the two arms the role rests on — a given total distributed so the
-    # parts sum back to it with no store asked, and no total answered by an offer and a stop — over
-    # repositories and day logs the suite stands up itself. ⛔ This project maps no
-    # `hours_breakdown` carrier, so there is no real period here for a run to read.
-    - workflow: "Hours breakdown carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/hours_breakdown.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ This project states no `work_item.template.declared` and no `tracker.duplicate`, so pointed
-    # at this tree the module answers that nothing is declared and nothing is appended. This run
-    # holds both readings against planted declarations, bodies and appended sections, which is the
-    # only place they can be held.
-    - workflow: "Item sections"
-      mirrors: "python3 plugins/mjolnir/scripts/item_sections.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ This project states no deploy target, so there is no background run here to follow.
-    # This run holds the start, the hand-over, the bounded wait and the three readings against
-    # planted commands, which is the only place they can be held.
-    - workflow: "Deploy background run"
-      mirrors: "python3 plugins/mjolnir/scripts/deploy_run.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    # reports what its registry states and writes nothing this project has not asked for. The entry
+    # is here because the step ships from this repository and nothing else would ever assert it —
+    # and because one arm of that suite inserts an entry into a copy of THIS file, which is the only
+    # hand-written configuration in reach of a test. ⛔ No reading of what the registry currently
+    # holds is written here: that is one line of the module, and a copy of it in this comment goes
+    # stale the day an artifact is registered.
     - workflow: "Installer"
       mirrors: "python3 plugins/mjolnir/scripts/install.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -355,45 +126,14 @@ host:
     - workflow: "Landed trees"
       mirrors: "python3 plugins/mjolnir/scripts/_prune_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading as the two entries above, on the guard that holds a session: no command
-    # in this repository opens one on another machine, so `live_guard` below is `[]` and this run
-    # holds the carrier's own suite rather than a verdict about this tree.
-    # ⚠️ And the same reading again on both halves of § 35: this repository states `deploy: []`, so
-    # no target here carries a live data step. The carrier's run holds its own suite against
-    # planted trees and planted commands; the record check's holds a repository the suite builds
-    # and makes one change in, because its in-memory arms say nothing about the diff.
-    - workflow: "Live data carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/live_data.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ And on § 33's tree conditions: no target here states one, so this run holds the carrier's
-    # readings against repositories its suite builds.
-    - workflow: "Deploy tree carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/deploy_tree.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ And on § 33's run over several targets: no target here states one, so this run holds the
-    # carrier's plan and verdict against configurations its suite states.
-    - workflow: "Deploy targets carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/deploy_targets.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Live data record"
-      mirrors: "python3 plugins/mjolnir/scripts/check_live_data_record.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Live guard"
-      mirrors: "python3 plugins/mjolnir/scripts/live.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Names no other project"
       mirrors: "python3 tools/check_no_project_names.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What a push runs of this entry and the next is stated with each check, in
-    # docs/single-source-of-truth.md.
-    - workflow: "No audit trail"
-      mirrors: "python3 tools/check_no_audit_trail.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The entry the type clause was added to the surface for, and the one place in this file
-    # a clause is written at all: an entry carries one exactly where its workflow states a
-    # `types:` key, so the clause's absence above is a reading of those files and not an
-    # omission here. ⛔ No count of the entries on either side is carried, for the reason no
-    # count of this file's readers is: it would be wrong by the next workflow.
+    # ⚠️ The entry the type clause was added to the surface for, and the one place in this file a
+    # clause is written at all: an entry carries one exactly where its workflow states a `types:`
+    # key, so the clause's absence elsewhere is a reading of those files and not an omission here. ⛔
+    # No count of the entries on either side is carried, for the reason no count of this file's
+    # readers is: it would be wrong by the next workflow.
     - workflow: "Nothing deferred"
       mirrors: "python3 tools/check_nothing_deferred.py --self-test"
       triggers:
@@ -405,30 +145,11 @@ host:
     - workflow: "Port contract"
       mirrors: "python3 plugins/mjolnir/scripts/_port_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Prose width"
-      mirrors: "python3 tools/check_prose_width.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ What this run holds is the carrier's own suite against planted trees, and never this
-    # repository's version files, which `release` below states.
-    - workflow: "Release carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/_release_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # A version's own branch: created, cut from, and its fixes brought back (§ 34), held against a
-    # bare remote and clones of the suite's own making.
-    - workflow: "Release branch carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/_release_branch_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Announce carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_announce_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Release images"
-      mirrors: "python3 tools/release_images.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Reply defers nothing"
       mirrors: "python3 plugins/mjolnir/scripts/check_reply_defers_nothing.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Stop log"
-      mirrors: "python3 plugins/mjolnir/scripts/stop_log.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Local tests carrier"
       mirrors: "python3 plugins/mjolnir/scripts/local_tests.py --self-test"
@@ -438,9 +159,6 @@ host:
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Product documents carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_product_documents_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Artifacts table"
-      mirrors: "python3 tools/check_artifacts.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Imports"
       mirrors: "python3 tools/check_imports.py --self-test"
@@ -454,37 +172,13 @@ host:
     - workflow: "Private leads"
       mirrors: "python3 plugins/mjolnir/scripts/_leads_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Published texts"
-      mirrors: "python3 tools/public_texts.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Rules loaded"
-      mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Tree entry"
-      mirrors: "python3 plugins/mjolnir/scripts/entering.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Claim holder"
       mirrors: "python3 plugins/mjolnir/scripts/_holder_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Plan first"
       mirrors: "python3 plugins/mjolnir/scripts/plan_first.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Yielding label"
-      mirrors: "python3 plugins/mjolnir/scripts/yields.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Named work"
-      mirrors: "python3 plugins/mjolnir/scripts/named_work.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Found work"
-      mirrors: "python3 plugins/mjolnir/scripts/_found_work_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Role levels"
-      mirrors: "python3 plugins/mjolnir/scripts/levels.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Save artifact"
-      mirrors: "python3 plugins/mjolnir/scripts/_save_suite.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The counterpart carrier of the entry above, and the one whose suite asserts a **negative**:
+    # ⚠️ The counterpart carrier of `Save artifact`, and the one whose suite asserts a **negative**:
     # that every reading it takes creates and removes nothing, with one exception named rather than
     # smoothed over — reading a working tree through git may refresh git's own index, which is git's
     # cache and not the reading's output. ⛔ Not a superlative: the install entry's suite asserts a
@@ -499,43 +193,361 @@ host:
     - workflow: "Single source of truth"
       mirrors: "python3 tools/check_single_source.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ `spec_corpus` below reads this repository's own surface at a milestone's release branch,
-    # and at `main` where the milestone has none, so the corpus a filing pass reads here is real.
-    # ⛔ One entry and not two, unlike the documents pair above: what a self-test can hold is the
-    # three outcomes against repositories the suite builds — a branch per version, a dirty tree on
-    # a third branch, and a single-branch clone, which is the only place the unread arm exists at
-    # all — and none of those is this repository's remote.
-    - workflow: "Spec corpus"
-      mirrors: "python3 plugins/mjolnir/scripts/spec_corpus.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    - workflow: "Spend guard"
-      mirrors: "python3 plugins/mjolnir/scripts/spend.py --self-test"
-      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Surface reader"
       mirrors: "python3 plugins/mjolnir/scripts/surface.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Strict typing"
       mirrors: "python3 tools/check_typing.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading as the entries above whose facet this project does not state:
-    # `host.pull_request_title` is absent below, so pointed at this tree the module answers that
-    # there is no form and the installer writes no gate. This run holds the derivation against
-    # planted forms, which is the only place it can be held, this project stating no form.
-    - workflow: "Title form"
-      mirrors: "python3 plugins/mjolnir/scripts/title_form.py --self-test"
+    - workflow: "Checks without packages"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading again, and the strongest case of it: `verify.carrier: none` below, so
-    # pointed at this tree the carrier answers that nothing here is judged on an environment and
-    # exits with no subject. ⛔ What this run holds is the two arms no configuration can supply —
-    # that a reading taken before the commit a target serves is refused, and that a role is refused
-    # the `accepted` write however it asks — each planted against a tree of the suite's own.
-    - workflow: "Verify carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/verify.py --self-test"
+      jobs:
+        # ⚠️ What this run holds is the rule the `commit-msg` rail carries and not whether any clone
+        # has one installed: the hook fires on a developer's machine, and neither route survives a
+        # clone, so what reports an absent rail is the install step's own per-route answer read in
+        # the repository.
+        - job: "checks-without-packages"
+          step: "Attribution rail"
+          mirrors: "python3 plugins/mjolnir/scripts/strip_attribution.py --self-test"
+        - job: "checks-without-packages"
+          step: "Body sections"
+          mirrors: "python3 plugins/mjolnir/scripts/check_body_sections.py --self-test"
+        - job: "checks-without-packages"
+          step: "Local Python"
+          mirrors: "python3 tools/local_python.py --self-test"
+        # ⚠️ What this run holds is the carrier's own suite and not a verdict about this tree:
+        # `e2e_register` below is `none`, so pointed at this project the check says it has no
+        # subject and exits without one. The entry is here because the carrier ships from this
+        # repository and nothing else would ever assert it.
+        - job: "checks-without-packages"
+          step: "End-to-end register"
+          mirrors: "python3 plugins/mjolnir/scripts/check_e2e_register.py --self-test"
+        # ⚠️ The same reading as the entry above: `executed` below is `none`, so this run holds the
+        # carrier's own suite rather than a verdict about this tree. No tier here stands a
+        # dependency up for a run, which is the only tier § 16 is about.
+        - job: "checks-without-packages"
+          step: "Executed count"
+          mirrors: "python3 plugins/mjolnir/scripts/executed.py --self-test"
+        - job: "checks-without-packages"
+          step: "Figures carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/figures.py --self-test"
+        # ⚠️ What a push runs of this check and of `Nothing deferred` is stated with each check, in
+        # docs/single-source-of-truth.md.
+        - job: "checks-without-packages"
+          step: "No audit trail"
+          mirrors: "python3 tools/check_no_audit_trail.py --self-test"
+        - job: "checks-without-packages"
+          step: "Artifacts table"
+          mirrors: "python3 tools/check_artifacts.py --self-test"
+        - job: "checks-without-packages"
+          step: "Rules loaded"
+          mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
+        # ⚠️ `spec_corpus` below reads this repository's own surface at a milestone's release
+        # branch, and at `main` where the milestone has none, so the corpus a filing pass reads here
+        # is real. ⛔ One check and not two, unlike `Documents` and `Documents carrier`: what a
+        # self-test can hold is the three outcomes against repositories the suite builds — a branch
+        # per version, a dirty tree on a third branch, and a single-branch clone, which is the only
+        # place the unread arm exists at all — and none of those is this repository's remote.
+        - job: "checks-without-packages"
+          step: "Spec corpus"
+          mirrors: "python3 plugins/mjolnir/scripts/spec_corpus.py --self-test"
+    - workflow: "Work item checks"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+      jobs:
+        - job: "work-item-checks"
+          step: "Batch carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/batch.py --self-test"
+        # ⚠️ What this run holds is the one arm no other suite can reach: § 28's layer resolved for
+        # one client, the shape of a rate the tracked file never held, and that what the carrier
+        # prints carries neither that rate nor the money it produces. ⛔ The projects it assembles a
+        # period over are its own, stood up per arm — nobody is billed for this repository, so the
+        # facet here is `carrier: none` and the suite's fixtures are the only billing projects there
+        # are.
+        - job: "work-item-checks"
+          step: "Billing carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/billing.py --self-test"
+        # ⚠️ `built_check` below names no point, so no role here hands the carrier a finding. What
+        # this run holds is every shape § 42 refuses, planted against a repository the suite builds.
+        - job: "work-item-checks"
+          step: "Built check carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/built.py --self-test"
+        - job: "work-item-checks"
+          step: "Held criteria carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/held.py --self-test"
+        # ⚠️ `fit_check` below runs at filing, but what this run holds is every shape § 52 refuses,
+        # planted against a tree the suite builds, and never a verdict on a real request.
+        - job: "work-item-checks"
+          step: "Fit check carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/fit.py --self-test"
+        # ⚠️ `practices` below states a record and no source, so what this run holds is every shape
+        # § 59 refuses, planted against a tree and a store the suite builds, and never a real note.
+        - job: "work-item-checks"
+          step: "Practices carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/practices.py --self-test"
+        - job: "work-item-checks"
+          step: "Hand-back carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/handback.py --self-test"
+        # ⚠️ `approach_ask` below is at its default, so no leg here asks. What this run holds is
+        # every shape § 43 refuses, against a tracker the suite fakes.
+        - job: "work-item-checks"
+          step: "Approach ask carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/approach.py --self-test"
+        # § 45's carrier. What this run holds is the shipped critic's read-only tool list, every
+        # refused definition and finding, and that only a reproduced finding counts.
+        - job: "work-item-checks"
+          step: "Critic carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/critic.py --self-test"
+        # § 47's carrier. What this run holds is the read-only command list a research worker's
+        # shell is held to, each shipped worker definition's tool list, and the order the research
+        # documents are kept in.
+        - job: "work-item-checks"
+          step: "Research carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/_research_suite.py --self-test"
+        # § 55's carrier. What this run holds is that a named test the suites do not hold is
+        # refused, a judged change's criterion names a scenario or a reason, each suite runs exactly
+        # the tests an item names, and a run that executed nothing or ran at another head never
+        # reads passing.
+        - job: "work-item-checks"
+          step: "Ties carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/_ties_suite.py --self-test"
+        # § 50's carrier. What this run holds is whether a pipeline runs, the stages in their order,
+        # what each leg is told, the workflow's arguments, the goal's mapping and the records'
+        # reading.
+        - job: "work-item-checks"
+          step: "Pipeline carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/orchestrate.py --self-test"
+        # § 51's carrier. What this run holds is whether a grouping runs as a set, the contract and
+        # its agreement, which items a link may start within its width, the link's script, the
+        # grouping's QA reading, and that deploy, release and acceptance stay the person's.
+        - job: "work-item-checks"
+          step: "Milestone carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/milestone.py --self-test"
+        # § 31's needs carrier. What this run holds is that a deploy need is established only where
+        # the commit a target serves contains the change's head, that a failing preflight leaves its
+        # need unestablished, and that a refused suite runs no preflight.
+        - job: "work-item-checks"
+          step: "Needs carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/needs.py --self-test"
+        # § 40's carrier. ⚠️ What a gate can hold about it is every reading that needs no tracker:
+        # both record carriers are driven over a fake, so the two quiet readings — a grouping having
+        # no order between its places, and a pass that writes where it should not — are asserted as
+        # facts about the calls rather than as the absence of a crash.
+        - job: "work-item-checks"
+          step: "Close-out carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/_close_out_suite.py --self-test"
+        # ⚠️ What this run holds is the bookkeeping corpus and the stream derivations, which is what
+        # a gate can hold: whether the deduction still catches every form, whether it discounts an
+        # instruction, and whether a sub-window's minutes survive. ⛔ What it cannot hold is a
+        # measured day — that needs a store and a history, and the acceptance for it is each
+        # project's own total reproduced by hand.
+        - job: "work-item-checks"
+          step: "Day log"
+          mirrors: "python3 plugins/mjolnir/scripts/_day_log_suite.py --self-test"
+        - job: "work-item-checks"
+          step: "Filing window"
+          mirrors: "python3 plugins/mjolnir/scripts/file_window.py --self-test"
+        # ⚠️ What this run holds is the two arms the role rests on — a given total distributed so
+        # the parts sum back to it with no store asked, and no total answered by an offer and a stop
+        # — over repositories and day logs the suite stands up itself. ⛔ This project maps no
+        # `hours_breakdown` carrier, so there is no real period here for a run to read.
+        - job: "work-item-checks"
+          step: "Hours breakdown carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/hours_breakdown.py --self-test"
+        # ⚠️ This project states no `work_item.template.declared` and no `tracker.duplicate`, so
+        # pointed at this tree the module answers that nothing is declared and nothing is appended.
+        # This run holds both readings against planted declarations, bodies and appended sections,
+        # which is the only place they can be held.
+        - job: "work-item-checks"
+          step: "Item sections"
+          mirrors: "python3 plugins/mjolnir/scripts/item_sections.py --self-test"
+        - job: "work-item-checks"
+          step: "Yielding label"
+          mirrors: "python3 plugins/mjolnir/scripts/yields.py --self-test"
+        - job: "work-item-checks"
+          step: "Named work"
+          mirrors: "python3 plugins/mjolnir/scripts/named_work.py --self-test"
+        - job: "work-item-checks"
+          step: "Found work"
+          mirrors: "python3 plugins/mjolnir/scripts/_found_work_suite.py --self-test"
+    - workflow: "Session and guard checks"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+      jobs:
+        # ⚠️ What this run holds is everything about the adoption check that needs no adoption
+        # target: the two closed vocabularies and their disjointness, the loop's size agreeing with
+        # the surface, that every carrier this toolkit ships declares its own class in its own file,
+        # and all three verdicts out of one path — each stood up on the suite's own trees, since a
+        # property asserted against the live targets would pass or fail for reasons outside this
+        # repository. ⛔ The targets themselves are never named here: they arrive on an invocation,
+        # so no run can measure them and this gate holds the check rather than the migration.
+        - job: "session-and-guard-checks"
+          step: "Adoption check"
+          mirrors: "python3 plugins/mjolnir/skills/adoption/scripts/adoption.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Window reading"
+          mirrors: "python3 plugins/mjolnir/scripts/window.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Session start"
+          mirrors: "python3 plugins/mjolnir/scripts/session_start.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Session figures"
+          mirrors: "python3 plugins/mjolnir/scripts/session_figures.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Compaction snapshot"
+          mirrors: "python3 plugins/mjolnir/scripts/compaction.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Save owed"
+          mirrors: "python3 plugins/mjolnir/scripts/save_owed.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Rules files"
+          mirrors: "python3 plugins/mjolnir/scripts/rules_files.py --self-test"
+        # § 54's inventory. What this run holds is every verdict planted against a tree and a
+        # checker the suite stands in for. Whether a real checker's error lines are read was
+        # measured by hand, on this repository with mypy installed, and is not held here.
+        - job: "session-and-guard-checks"
+          step: "Inventory carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/inventory.py --self-test"
+        # ⚠️ Like `Live guard` and `Spend guard`, what this run holds is the carrier's own suite: no
+        # command of this project is named as unbounded and no result limit is stated, so pointed at
+        # this tree no *shell call* of this project's reaches a decision and the ones the suite
+        # judges are the ones it plants. ⛔ The read arm is the exception and is live here, `reread`
+        # below stating `refuse`: a read this session already made is refused in this repository
+        # like any other.
+        - job: "session-and-guard-checks"
+          step: "Context guard"
+          mirrors: "python3 plugins/mjolnir/scripts/context.py --self-test"
+        # ⚠️ No command in this repository opens one on another machine, so `live_guard` below is
+        # `[]` and this run holds the carrier's own suite rather than a verdict about this tree.
+        - job: "session-and-guard-checks"
+          step: "Live guard"
+          mirrors: "python3 plugins/mjolnir/scripts/live.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Stop log"
+          mirrors: "python3 plugins/mjolnir/scripts/stop_log.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Published texts"
+          mirrors: "python3 tools/public_texts.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Tree entry"
+          mirrors: "python3 plugins/mjolnir/scripts/entering.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Role levels"
+          mirrors: "python3 plugins/mjolnir/scripts/levels.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Save artifact"
+          mirrors: "python3 plugins/mjolnir/scripts/_save_suite.py --self-test"
+        - job: "session-and-guard-checks"
+          step: "Spend guard"
+          mirrors: "python3 plugins/mjolnir/scripts/spend.py --self-test"
+    - workflow: "Change and release checks"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+      jobs:
+        # ⚠️ `qa_batch` below asks nobody, so what this run holds is every shape § 58 refuses,
+        # planted against a scratch repository and a tracker the suite fakes.
+        - job: "change-and-release-checks"
+          step: "Batch QA carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/qa_batch.py --self-test"
+        # ⚠️ `try_it` below names no target, so what this run holds is every shape § 53 refuses,
+        # planted against a scratch repository and a stack the suite fakes with a marker file.
+        - job: "change-and-release-checks"
+          step: "Try-it carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/try_it.py --self-test"
+        # § 54's carrier. ⚠️ This repository's own checker is answered by `Strict typing`, so no
+        # entry here is run locally. What this run holds is every verdict planted against a checker
+        # the suite stands in for, and never a real checker's judgement.
+        - job: "change-and-release-checks"
+          step: "Type check carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/type_check.py --self-test"
+        # § 49's carrier. What this run holds is that a change outside every tier a project states,
+        # over a bundle that does not hold, with no recorded critic, or with a scenario not passed
+        # at its head falls back to the ask, and that the guard allows the policy's record only
+        # under the setting and at its head.
+        - job: "change-and-release-checks"
+          step: "Merge policy"
+          mirrors: "python3 plugins/mjolnir/scripts/_merge_policy_suite.py --self-test"
+        # ⚠️ This one reads a project built for it, answering about the **carrier**: every arm
+        # reddens on its planted violation and every exemption stays green. It is the answer an
+        # adopter whose `documents.carrier` is `none` can still get, which is why it is separate
+        # from `Documents` rather than folded into it.
+        - job: "change-and-release-checks"
+          step: "Documents carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/documents.py --self-test"
+        # ⚠️ The one entry of this list whose own run reads the list. Its suite answers from planted
+        # configurations rather than from this one, so the circularity is confined to a single
+        # assertion — that every entry here states a trigger the consumer can parse, which is the
+        # state in which every consumer would report no answer about a run this project really
+        # makes.
+        - job: "change-and-release-checks"
+          step: "Host checks consumer"
+          mirrors: "python3 plugins/mjolnir/scripts/host_checks.py --self-test"
+        # ⚠️ The other half of the circularity `Host checks consumer` states: this run holds every
+        # entry of this facet, its own included, against the files under .github/workflows/. A
+        # rename of a workflow or a step reddens this run rather than passing it.
+        - job: "change-and-release-checks"
+          step: "Host checks drift"
+          mirrors: "python3 plugins/mjolnir/scripts/check_host_checks.py --self-test"
+        # ⚠️ This project states no deploy target, so there is no background run here to follow.
+        # This run holds the start, the hand-over, the bounded wait and the three readings against
+        # planted commands, which is the only place they can be held.
+        - job: "change-and-release-checks"
+          step: "Deploy background run"
+          mirrors: "python3 plugins/mjolnir/scripts/deploy_run.py --self-test"
+        # ⚠️ Both halves of § 35, this check and `Live data record`: this repository states `deploy:
+        # []`, so no target here carries a live data step. The carrier's run holds its own suite
+        # against planted trees and planted commands; the record check's holds a repository the
+        # suite builds and makes one change in, because its in-memory arms say nothing about the
+        # diff.
+        - job: "change-and-release-checks"
+          step: "Live data carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/live_data.py --self-test"
+        # ⚠️ On § 33's tree conditions: no target here states one, so this run holds the carrier's
+        # readings against repositories its suite builds.
+        - job: "change-and-release-checks"
+          step: "Deploy tree carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/deploy_tree.py --self-test"
+        # ⚠️ On § 33's run over several targets: no target here states one, so this run holds the
+        # carrier's plan and verdict against configurations its suite states.
+        - job: "change-and-release-checks"
+          step: "Deploy targets carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/deploy_targets.py --self-test"
+        - job: "change-and-release-checks"
+          step: "Live data record"
+          mirrors: "python3 plugins/mjolnir/scripts/check_live_data_record.py --self-test"
+        - job: "change-and-release-checks"
+          step: "Prose width"
+          mirrors: "python3 tools/check_prose_width.py --self-test"
+        # ⚠️ What this run holds is the carrier's own suite against planted trees, and never this
+        # repository's version files, which `release` below states.
+        - job: "change-and-release-checks"
+          step: "Release carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/_release_suite.py --self-test"
+        # A version's own branch: created, cut from, and its fixes brought back (§ 34), held against
+        # a bare remote and clones of the suite's own making.
+        - job: "change-and-release-checks"
+          step: "Release branch carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/_release_branch_suite.py --self-test"
+        - job: "change-and-release-checks"
+          step: "Release images"
+          mirrors: "python3 tools/release_images.py --self-test"
+        # ⚠️ This project does not state this facet: `host.pull_request_title` is absent below, so
+        # pointed at this tree the module answers that there is no form and the installer writes no
+        # gate. This run holds the derivation against planted forms, which is the only place it can
+        # be held, this project stating no form.
+        - job: "change-and-release-checks"
+          step: "Title form"
+          mirrors: "python3 plugins/mjolnir/scripts/title_form.py --self-test"
+        # ⚠️ The strongest case of a facet this project does not state: `verify.carrier: none`
+        # below, so pointed at this tree the carrier answers that nothing here is judged on an
+        # environment and exits with no subject. ⛔ What this run holds is the two arms no
+        # configuration can supply — that a reading taken before the commit a target serves is
+        # refused, and that a role is refused the `accepted` write however it asks — each planted
+        # against a tree of the suite's own.
+        - job: "change-and-release-checks"
+          step: "Verify carrier"
+          mirrors: "python3 plugins/mjolnir/scripts/verify.py --self-test"
   # ⛔ No `runner` here, and that absence is the statement § 2 makes it: every workflow above runs
   # on this host kind's own default, which the surface deliberately does not name, so there is
-  # nothing to write down. ⚠️ What it costs is stated rather than discovered — the drift run two
-  # entries up holds no label, budget or supersession group against any file under
+  # nothing to write down. ⚠️ What it costs is stated rather than discovered — the `Host checks
+  # drift` check holds no label, budget or supersession group against any file under
   # .github/workflows/ on this project, and says so at the end of a green run rather than letting
   # the green read as agreement. A project whose account carries its own runners writes the block
   # and gets all three held; this one has one job per workflow on a shared pool and no queue of
@@ -1095,105 +1107,105 @@ test_tiers:
   at_release:
     full_suite:
       - workflow: "Adapter suites"
-      - workflow: "Adoption check"
-      - workflow: "Attribution rail"
-      - workflow: "Batch carrier"
-      - workflow: "Billing carrier"
-      - workflow: "Body sections"
+      - check: "Adoption check"
+      - check: "Attribution rail"
+      - check: "Batch carrier"
+      - check: "Billing carrier"
+      - check: "Body sections"
       - workflow: "Boundary"
-      - workflow: "Built check carrier"
-      - workflow: "Held criteria carrier"
-      - workflow: "Fit check carrier"
-      - workflow: "Practices carrier"
-      - workflow: "Batch QA carrier"
-      - workflow: "Window reading"
-      - workflow: "Session start"
-      - workflow: "Session figures"
-      - workflow: "Compaction snapshot"
-      - workflow: "Save owed"
+      - check: "Built check carrier"
+      - check: "Held criteria carrier"
+      - check: "Fit check carrier"
+      - check: "Practices carrier"
+      - check: "Batch QA carrier"
+      - check: "Window reading"
+      - check: "Session start"
+      - check: "Session figures"
+      - check: "Compaction snapshot"
+      - check: "Save owed"
       - workflow: "Local checks"
-      - workflow: "Local Python"
+      - check: "Local Python"
       - workflow: "Affected tests"
-      - workflow: "Rules files"
-      - workflow: "Hand-back carrier"
-      - workflow: "Try-it carrier"
-      - workflow: "Approach ask carrier"
-      - workflow: "Type check carrier"
-      - workflow: "Inventory carrier"
+      - check: "Rules files"
+      - check: "Hand-back carrier"
+      - check: "Try-it carrier"
+      - check: "Approach ask carrier"
+      - check: "Type check carrier"
+      - check: "Inventory carrier"
       - workflow: "Criteria ledger"
-      - workflow: "Critic carrier"
-      - workflow: "Research carrier"
+      - check: "Critic carrier"
+      - check: "Research carrier"
       - workflow: "QA carrier"
-      - workflow: "Ties carrier"
+      - check: "Ties carrier"
       - workflow: "Release runs carrier"
-      - workflow: "Merge policy"
-      - workflow: "Pipeline carrier"
-      - workflow: "Milestone carrier"
-      - workflow: "Needs carrier"
+      - check: "Merge policy"
+      - check: "Pipeline carrier"
+      - check: "Milestone carrier"
+      - check: "Needs carrier"
       - workflow: "Claim carrier"
-      - workflow: "Close-out carrier"
+      - check: "Close-out carrier"
       - workflow: "Config reader"
-      - workflow: "Context guard"
-      - workflow: "Day log"
+      - check: "Context guard"
+      - check: "Day log"
       - workflow: "Documents"
-      - workflow: "Documents carrier"
-      - workflow: "End-to-end register"
+      - check: "Documents carrier"
+      - check: "End-to-end register"
       - workflow: "Enforcement"
-      - workflow: "Executed count"
-      - workflow: "Figures carrier"
+      - check: "Executed count"
+      - check: "Figures carrier"
       - workflow: "Performance carrier"
       - workflow: "Coverage carrier"
-      - workflow: "Filing window"
-      - workflow: "Host checks consumer"
-      - workflow: "Host checks drift"
-      - workflow: "Hours breakdown carrier"
-      - workflow: "Item sections"
-      - workflow: "Deploy background run"
+      - check: "Filing window"
+      - check: "Host checks consumer"
+      - check: "Host checks drift"
+      - check: "Hours breakdown carrier"
+      - check: "Item sections"
+      - check: "Deploy background run"
       - workflow: "Installer"
       - workflow: "Landed trees"
-      - workflow: "Live data carrier"
-      - workflow: "Deploy tree carrier"
-      - workflow: "Deploy targets carrier"
-      - workflow: "Live data record"
-      - workflow: "Live guard"
+      - check: "Live data carrier"
+      - check: "Deploy tree carrier"
+      - check: "Deploy targets carrier"
+      - check: "Live data record"
+      - check: "Live guard"
       - workflow: "Names no other project"
-      - workflow: "No audit trail"
+      - check: "No audit trail"
       - workflow: "Nothing deferred"
       - workflow: "Port contract"
-      - workflow: "Prose width"
-      - workflow: "Release carrier"
-      - workflow: "Release branch carrier"
+      - check: "Prose width"
+      - check: "Release carrier"
+      - check: "Release branch carrier"
       - workflow: "Announce carrier"
-      - workflow: "Release images"
+      - check: "Release images"
       - workflow: "Reply defers nothing"
-      - workflow: "Stop log"
+      - check: "Stop log"
       - workflow: "Local tests carrier"
       - workflow: "Scenarios carrier"
       - workflow: "Product documents carrier"
-      - workflow: "Artifacts table"
+      - check: "Artifacts table"
       - workflow: "Imports"
       - workflow: "Private leads"
-      - workflow: "Published texts"
+      - check: "Published texts"
       - workflow: "Run log"
       - workflow: "Records review"
-      - workflow: "Rules loaded"
-      - workflow: "Tree entry"
+      - check: "Rules loaded"
+      - check: "Tree entry"
       - workflow: "Claim holder"
       - workflow: "Plan first"
-      - workflow: "Yielding label"
-      - workflow: "Named work"
-      - workflow: "Found work"
-      - workflow: "Role levels"
-      - workflow: "Save artifact"
+      - check: "Yielding label"
+      - check: "Named work"
+      - check: "Found work"
+      - check: "Role levels"
+      - check: "Save artifact"
       - workflow: "Session restore"
       - workflow: "Setup questions"
       - workflow: "Single source of truth"
-      - workflow: "Spec corpus"
-      - workflow: "Spend guard"
+      - check: "Spec corpus"
+      - check: "Spend guard"
       - workflow: "Surface reader"
       - workflow: "Strict typing"
-      - workflow: "Title form"
-      - workflow: "Verify carrier"
+      - check: "Title form"
+      - check: "Verify carrier"
 
 spend_guard:
   # ⛔ Nothing here spends. Every command this repository runs is a gate over its own tree: no

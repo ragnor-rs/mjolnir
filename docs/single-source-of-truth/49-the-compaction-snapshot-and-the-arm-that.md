@@ -1,6 +1,6 @@
 ## The compaction snapshot, and the arm that never blocks
 
-`plugins/mjolnir/scripts/compaction.py --self-test` runs in the `Compaction snapshot` workflow,
+`plugins/mjolnir/scripts/compaction.py --self-test` runs in the `Compaction snapshot` check,
 with no credential and no network. The rule is
 [schema § 23 → When a save is owed](../../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names).
 

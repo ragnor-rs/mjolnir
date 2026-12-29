@@ -1,0 +1,113 @@
+name: Work item checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions: {}
+
+jobs:
+  work-item-checks:
+    name: Work item checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install PyYAML
+        id: ready
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Batch carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/batch.py --self-test
+
+      - name: Billing carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/billing.py --self-test
+
+      - name: Built check carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/built.py --self-test
+
+      - name: Held criteria carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/held.py --self-test
+
+      - name: Fit check carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/fit.py --self-test
+
+      - name: Practices carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/practices.py --self-test
+
+      - name: Hand-back carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/handback.py --self-test
+
+      - name: Approach ask carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/approach.py --self-test
+
+      - name: Critic carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/critic.py --self-test
+
+      - name: Research carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/_research_suite.py --self-test
+
+      - name: Ties carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/_ties_suite.py --self-test
+
+      - name: Pipeline carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/orchestrate.py --self-test
+
+      - name: Milestone carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/milestone.py --self-test
+
+      - name: Needs carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/needs.py --self-test
+
+      - name: Close-out carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/_close_out_suite.py --self-test
+
+      - name: Day log
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/_day_log_suite.py --self-test
+
+      - name: Filing window
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/file_window.py --self-test
+
+      - name: Hours breakdown carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/hours_breakdown.py --self-test
+
+      - name: Item sections
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/item_sections.py --self-test
+
+      - name: Yielding label
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/yields.py --self-test
+
+      - name: Named work
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/named_work.py --self-test
+
+      - name: Found work
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 plugins/mjolnir/scripts/_found_work_suite.py --self-test

@@ -2,7 +2,7 @@
 
 `plugins/mjolnir/scripts/check_live_data_record.py --self-test` holds
 [schema § 35 → A record of the store's state](../../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-record-of-the-stores-state-is-never-rewritten)
-and runs in the `Live data record` workflow, with no credential and no network.
+and runs in the `Live data record` check, with no credential and no network.
 
 **What it compares is one intersection**: the paths a live target's own listing command prints,
 against the paths this change modifies or deletes. The listing is the project's command and never a
@@ -29,7 +29,7 @@ every change the facet exists for. A planted listing command naming the path the
 that bound.
 
 **What is not held.** Whether a project's listing command answers the question the surface asks —
-*what is already applied* rather than *what is pending* — is unreadable here and is the adopter's
-to get right; a command answering the second would print this branch's own writes, and the filter
-above keeps that from refusing them. A shallow clone has no merge base to read, which the check
-reports as *unchecked* rather than as a clean diff, so the workflow fetches the whole history.
+*what is already applied* rather than *what is pending* — is unreadable here and is the adopter's to
+get right; a command answering the second would print this branch's own writes, and the filter above
+keeps that from refusing them. A shallow clone has no merge base to read, which the check reports as
+*unchecked* rather than as a clean diff, so the shared job it runs in fetches the whole history.

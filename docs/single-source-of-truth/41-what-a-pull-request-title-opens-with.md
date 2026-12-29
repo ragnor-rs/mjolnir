@@ -1,6 +1,6 @@
 ## What a pull request title opens with, derived once
 
-`plugins/mjolnir/scripts/title_form.py --self-test` runs in the `Title form` workflow, with no
+`plugins/mjolnir/scripts/title_form.py --self-test` runs in the `Title form` check, with no
 credential and no network. The rule is
 [schema § 2 → What a pull request title opens with](../../plugins/mjolnir/config/schema/05-s2-code-host.md#what-a-pull-request-title-opens-with)
 and the form has **two readers**: the finishing role **writes** a title and a generated host gate

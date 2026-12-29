@@ -1,6 +1,6 @@
 ## What a session starts with, and the switch nothing takes unasked
 
-`plugins/mjolnir/scripts/session_start.py --self-test` runs in the `Session start` workflow, with no
+`plugins/mjolnir/scripts/session_start.py --self-test` runs in the `Session start` check, with no
 credential and no network. The rule is
 [schema § What a session starts with](../../plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).
 The setup and adoption suites run the same fixtures through their own reports.

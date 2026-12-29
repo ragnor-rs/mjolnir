@@ -1,6 +1,6 @@
 ## An artifact states what is true now: held on the lines a change adds
 
-`tools/check_no_audit_trail.py --self-test` runs in the `No audit trail` workflow with no
+`tools/check_no_audit_trail.py --self-test` runs in the `No audit trail` check with no
 credential, but not with no network: the base derivation reads the remote's advertised default
 where the checkout records none, so a run whose base branch the host did not state can reach
 `ls-remote`. The rule is

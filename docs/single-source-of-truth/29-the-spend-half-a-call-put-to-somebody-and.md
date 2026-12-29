@@ -1,6 +1,6 @@
 ## The spend half: a call put to somebody, and the one price stated beforehand
 
-`plugins/mjolnir/scripts/spend.py --self-test` runs in the `Spend guard` workflow, with no
+`plugins/mjolnir/scripts/spend.py --self-test` runs in the `Spend guard` check, with no
 credential and no network. The rules are
 [schema § 19](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without),
 [schema § 19 → What an approval is per](../../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs),

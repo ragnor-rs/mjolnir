@@ -2,7 +2,7 @@
 
 `plugins/mjolnir/scripts/verify.py --self-test`, mirrored by the `Verify carrier` run that
 [`.claude/mjolnir.yaml`](../../.claude/mjolnir.yaml) states and
-[`.github/workflows/verify-carrier.yml`](../../.github/workflows/verify-carrier.yml) defines. The facet
+[`.github/workflows/change-and-release-checks.yml`](../../.github/workflows/change-and-release-checks.yml) defines. The facet
 is [`schema.md § 41`](../../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed),
 and each arm reddens on a planted violation of its own:
 | the arm | the plant it reddens on |

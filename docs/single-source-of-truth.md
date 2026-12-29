@@ -7,9 +7,18 @@ checks, which kind of check each one is, and what it deliberately does not check
 
 The check is `tools/check_single_source.py`, run by the `Single source of truth` workflow on every
 pull request and every push to the default branch, and stated in this repository's own
-`host.checks`. Every workflow here is named for the one claim it holds and carries a single job of
-the same name, so the name `host.checks` is keyed by and the name the host reports as a status
-context are the same string.
+`host.checks`.
+
+**A check is named for the one claim it holds, and has that name everywhere**: in `host.checks`, in
+the release list and on the run's page. Where it is found depends on how long it tests:
+
+- **a check that tests for about 5 seconds or less is a named step of one of four shared
+  workflows**: `Checks without packages`, `Work item checks`, `Session and guard checks` and
+  `Change and release checks`. A new short check joins the group of its subject, or the first one
+  where it needs no package;
+- **a longer check has a workflow of its own**, with a single job of the same name. So have
+  `Nothing deferred`, which starts on more events and holds a token scope the others do not need,
+  and `Strict typing` and `Adapter suites`, whose runs are read whole.
 
 A second script, `tools/check_no_project_names.py`, holds that this repository names no other
 project, and that nothing carrying procedure carries a value. It runs in its own
@@ -22,11 +31,11 @@ and is recorded in [its own section](single-source-of-truth/08-the-gate-on-the-c
 the one that reaches off the tree, and the one granted a token scope.
 
 `tools/check_prose_width.py` holds the documents to the line width this project's configuration
-states. It has its own `Prose width` workflow and `host.checks` entry, and is recorded in
+states. It has its own `Prose width` check and `host.checks` entry, and is recorded in
 [its own section](single-source-of-truth/17-prose-line-width-held-on-the-gate-for.md#prose-line-width-held-on-the-gate-for-files-and-nowhere-for-bodies).
 
 `tools/check_no_audit_trail.py` holds that no artifact a change writes carries a record of the pass
-that wrote it. It has its own `No audit trail` workflow and `host.checks` entry, and is recorded in
+that wrote it. It has its own `No audit trail` check and `host.checks` entry, and is recorded in
 [its own section](single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds).
 Like the gate above, its scope is a **diff** rather than a tree, and it has no `push` arm.
 
@@ -46,12 +55,12 @@ in [its own section](single-source-of-truth/24-the-enforcement-half-a-guard-that
 
 `plugins/mjolnir/scripts/spend.py` reads where a command *is* in a call and holds the ones a
 project's own list says cost money, and reports the one price the harness states before a turn
-runs. Its assertion suite runs in a `Spend guard` workflow with its own `host.checks` entry, and is
+runs. Its assertion suite runs in a `Spend guard` check with its own `host.checks` entry, and is
 recorded in
 [its own section](single-source-of-truth/29-the-spend-half-a-call-put-to-somebody-and.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand).
 
 `plugins/mjolnir/scripts/host_checks.py` is the one consumer of `host.checks`; its assertion suite
-runs in a `Host checks consumer` workflow with its own `host.checks` entry. It is recorded in
+runs in a `Host checks consumer` check with its own `host.checks` entry. It is recorded in
 [its own section](single-source-of-truth/27-the-hosts-own-runs-read-by-one-consumer.md#the-hosts-own-runs-read-by-one-consumer).
 
 `plugins/mjolnir/scripts/install.py` writes the toolkit's own artifacts into an adopting
