@@ -1,6 +1,6 @@
 ## The live half: a session put to somebody, and the names that clear one
 
-`plugins/mjolnir/scripts/live.py --self-test` runs in the `Live guard` workflow, with no credential
+`plugins/mjolnir/scripts/live.py --self-test` runs in the `Live guard` check, with no credential
 and no network. The rules are
 [schema § 21](../../plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#21-a-command-that-could-open-a-session-on-a-live-machine),
 [schema § 21 → Which verdict](../../plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md#which-verdict-and-who-would-answer-the-prompt),

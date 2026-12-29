@@ -2,7 +2,7 @@
 
 `plugins/mjolnir/scripts/deploy_tree.py --self-test` holds
 [schema § 33 → What the tree must be](../../plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-the-tree-must-be-for-the-deploy-and-for-the-advance)
-and runs in the `Deploy tree carrier` workflow, with no credential and no network.
+and runs in the `Deploy tree carrier` check, with no credential and no network.
 The reader's suite holds the list's shape — one plant per refusal, each red with the refusal removed
 — and this suite holds the readings.
 

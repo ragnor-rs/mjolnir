@@ -1,0 +1,75 @@
+name: Checks without packages
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks-without-packages:
+    name: Checks without packages
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history: `No audit trail` reads the lines a change adds against its merge base.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        id: ready
+        with:
+          python-version-file: .python-version
+
+      - name: Attribution rail
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/strip_attribution.py --self-test
+
+      - name: Body sections
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/check_body_sections.py --self-test
+
+      - name: Local Python
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 tools/local_python.py --self-test
+
+      - name: End-to-end register
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/check_e2e_register.py --self-test
+
+      - name: Executed count
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/executed.py --self-test
+
+      - name: Figures carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/figures.py --self-test
+
+      - name: No audit trail
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 tools/check_no_audit_trail.py --self-test
+
+      - name: Artifacts table
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 tools/check_artifacts.py --self-test
+
+      - name: Rules loaded
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/load_the_rules.py --self-test
+
+      - name: Spec corpus
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/spec_corpus.py --self-test

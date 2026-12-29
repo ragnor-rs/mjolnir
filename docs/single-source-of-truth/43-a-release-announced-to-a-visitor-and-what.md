@@ -9,7 +9,7 @@ fail each time. The block's shape is `_config_suite.py --self-test`'s. The quest
 `named_work.py` only as the one composed, so a changelog entry that names an item by its number can
 still be shown.
 
-`tools/release_images.py --self-test`, run as the `Release images` workflow, holds what this
+`tools/release_images.py --self-test`, run as the `Release images` check, holds what this
 repository announces its own releases with. Each image has to show an unbroken part of what its
 command printed and mark where it was cut. It may not change with what the machine has installed,
 and nothing is drawn where the output names a path of the machine. The version printed has to be

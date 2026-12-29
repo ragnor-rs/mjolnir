@@ -34,7 +34,7 @@ The register and documents checks an install writes are run through the pass too
 stated: green on a sound change, red on one nobody wrote down, and compared with the base the claim
 recorded in the tree and in a clean tree alike.
 
-`tools/local_python.py --self-test` runs in the `Local Python` workflow. It is this repository's
+`tools/local_python.py --self-test` runs in the `Local Python` check. It is this repository's
 own `host.local_environment`: it reads the interpreter's version out of `.python-version` and the
 packages out of the workflows' own install lines, so a version stays stated where the host reads
 it, and keeps one built environment per set of them. It asserts, over planted repositories, that

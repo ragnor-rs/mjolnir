@@ -30,3 +30,6 @@ established`](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-o
 - **A need with no stated way is unestablished**, and a suite that carries one is not launched. The
   key is optional. The one exception is `money`, which the person's go meets for a change's own
   scenarios and for a release's suites.
+- **The suite reads no real target.** `needs.py --self-test` builds its repositories and its
+  identity commands. A reading against a deployed target, and a real preflight, are live readings,
+  and no run of the suite takes one.

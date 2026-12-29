@@ -1,6 +1,6 @@
 ## The host's own runs, read by one consumer
 
-`plugins/mjolnir/scripts/host_checks.py --self-test` runs in the `Host checks consumer` workflow,
+`plugins/mjolnir/scripts/host_checks.py --self-test` runs in the `Host checks consumer` check,
 with no credential and no network. The rule is
 [schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host).
 

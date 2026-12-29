@@ -1,8 +1,7 @@
 name: Strict typing
 
 # The gate that holds every tracked Python module to strict static typing with no dynamic typing
-# admitted and no module skipped. One mirrored command, so one workflow, per § 2 of
-# plugins/mjolnir/config/schema.md — the rule its siblings here cite too.
+# admitted and no module skipped.
 #
 # ⛔ The flag set is in no line of this file: tools/check_typing.py carries it and switches mypy's
 # configuration file off, so nothing outside that script can loosen it. What the check holds and

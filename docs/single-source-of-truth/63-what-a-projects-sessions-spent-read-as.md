@@ -2,7 +2,7 @@
 
 `plugins/mjolnir/scripts/session_figures.py --self-test`, mirrored by the `Session figures` run
 that [`.claude/mjolnir.yaml`](../../.claude/mjolnir.yaml) states and
-[`.github/workflows/session-figures.yml`](../../.github/workflows/session-figures.yml) defines. The
+[`.github/workflows/session-and-guard-checks.yml`](../../.github/workflows/session-and-guard-checks.yml) defines. The
 rule it serves is
 [`schema.md § 11 → A token item is held until its after figure is read`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read).
 The suite plants its own transcripts and holds each figure to a value worked out by hand, a request

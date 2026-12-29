@@ -16,7 +16,7 @@ session reads, and no check in this tree reads one.
 
 Every hand-back made on `Stop`, by this check, `save_owed.py` or `window.py`, is recorded through
 `plugins/mjolnir/scripts/_hand_back_store.py` and read by `stop_log.py` beside it, whose own suite
-runs as the `Stop log` workflow and is stated in `host.checks`. What it keeps and what each arm's
+runs as the `Stop log` check and is stated in `host.checks`. What it keeps and what each arm's
 record says are
 [their own subsection](#what-each-arm-handed-back-and-whether-it-was-right).
 
