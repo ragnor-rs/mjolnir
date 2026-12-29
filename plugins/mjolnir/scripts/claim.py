@@ -2090,11 +2090,7 @@ def take(
     )
     if note and order_note:
         note = f"{note} Whether an earlier value is unbranched: {order_note}."
-    import awake  # noqa: PLC0415
-
-    kept = awake.start_for_claim(holder_of(session), str(tree))
-    return "\n".join([f"{said} {note}" if note else said, holding_line,
-                      *([f"awake: {kept}"] if kept else []), *split_lines])
+    return "\n".join([f"{said} {note}" if note else said, holding_line, *split_lines])
 
 
 def _give_back_cut(
@@ -2131,12 +2127,6 @@ def _give_back_cut(
 def _not_whole(left: list[str]) -> str:
     return "\n".join(["It was not given back whole. Clear what is left, then take the item again.",
                       *(f"- {one}." for one in left)])
-
-
-def holder_of(session: str | None) -> str:
-    import holder  # noqa: PLC0415
-
-    return holder.identity() if session is None else session
 
 
 def _require_no_item(item: str | None, branch: str | None, tree: str | None) -> None:
