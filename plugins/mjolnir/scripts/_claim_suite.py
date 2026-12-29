@@ -1218,8 +1218,8 @@ def _stated_command(verb: str) -> list[str]:
     surface = (HERE.parent / "config" / "schema" / "13-s10-branch-model.md").read_text(
         encoding="utf-8")
     section = surface.partition(f"### {NO_ITEM_CITATION.split('→ ')[1]}\n")[2].partition("\n### ")[0]
-    for block in re.findall(r"```bash\n(.*?)```", section, re.S):
-        words = shlex.split(block.replace("\\\n", " "))
+    for block in section.split("```bash\n")[1:]:
+        words = shlex.split(block.partition("```")[0].replace("\\\n", " "))
         if verb in words:
             return words[words.index(verb):]
     return []
