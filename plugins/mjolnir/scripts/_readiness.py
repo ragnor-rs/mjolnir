@@ -445,7 +445,11 @@ def _by_sequence(got: Current, tracker: Asks, grouping: Optional[str],
             standing = [tracker.standing(TERMINAL, one) for one in as_blocks(held.get("items"))]
         except config.ConfigError as error:
             return {**got, "why": f"the issues of {value} could not be read: {error}"}
-        if held.get("state") == "open" or any(not one.get("reached") and not one.get("closed") for one in standing):
+        works = held.get("state") == "open" or any(
+            not one.get("reached") and not one.get("closed") for one in standing)
+        if held.get("at_limit") and not works and not left:
+            return {**got, "why": f"the tracker cut its listing of the issues of {value}"}
+        if works or held.get("at_limit"):
             left.append(value)
     return {**got, "state": ORDER_READ, "open": left, "value": left[0] if left else None,
             "names": {one: one for one in left}, "why": "read"}
@@ -595,8 +599,6 @@ ROUTE_UNREAD = "a carrier, or not: its route could not be read"
 
 def router(configuration: Project, tracker: Asks,
            ) -> Callable[[Mapping[str, Value], Optional[str]], Optional[str]]:
-    # ⚠️ A listing need not carry an item's type -- GitHub's milestone listing does not -- so
-    # where a route reads a type that is not a label, the type is read off the item itself.
     by_type = configuration.get("work_item.type.carrier") != "label" and any(
         entry.get("type") is not None
         for entry in as_blocks(configuration.get("carrier_routes")))
@@ -613,7 +615,6 @@ def router(configuration: Project, tracker: Asks,
         try:
             route = configuration.route_for([*labels, kind])
         except config.ConfigError:
-            # ⛔ A route the reader refuses is still a route: the item is not the loop's.
             return "a route the reader refused"
         if not route.get("routed"):
             return None

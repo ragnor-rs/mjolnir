@@ -246,7 +246,7 @@ whose value the tracker reads released through § 3's `read_grouping_released`
 restated as owed. That
 marking is the role's, made against what it read; the carrier reads no step's outcome. A plan that
 could not be read is reported unread, never as no plan. With no plan recorded no line says so: the
-entry in its place is the item the ordering offers.
+entry in its place is the *Next work* row's.
 
 ⛔ **A plan whose work is all finished is spent, and is read as no plan.** A plan is spent where at
 least one step names an item, every step naming an item or a grouping value is finished by the rule
@@ -257,7 +257,7 @@ before or between finished work it does not hold the plan, the person's own orde
 ahead of work now done. Placed after the last step naming work it holds the plan current, being
 work the person still owes. An item that could not be read is not finished, so a plan resting on
 one is not spent, and nor is any plan where the grouping's values went unread. Over a spent plan
-the load's entry is the item the ordering offers, and one line names the spent plan with its date
+the load's entry is that same row's, and one line names the spent plan with its date
 and branch, each item with its status. A branch whose own plan is spent reads as having none, and
 never the main checkout's, which belongs to another branch.
 

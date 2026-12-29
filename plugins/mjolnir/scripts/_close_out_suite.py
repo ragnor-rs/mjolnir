@@ -578,6 +578,25 @@ def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
             check("⛔ a comment on a value of the order is never lost: the write is refused, quoting it",
                   "planted: why it is first" in refusal and handle.read() == commented, refusal)
 
+        hashed = os.path.join(tmp, "hashed")
+        os.makedirs(os.path.join(hashed, ".claude"))
+        named = os.path.join(hashed, ".claude", "mjolnir.yaml")
+        for written, wanted in (
+                ("record:\n    order: stated\n    sequence: ['Sprint #3']\n", ""),
+                ("record:\n    order: stated\n    sequence: ['Sprint #3'] # planted\n",
+                 "carries a comment"),
+                ("record: {order: stated, sequence: ['Sprint #3']}\n", "a shape this cannot edit")):
+            with open(named, "w", encoding="utf-8") as handle:
+                handle.write("ordering:\n  " + written)
+            refusal = ""
+            try:
+                close_out.record_place(hashed, ["Sprint #3", "Sprint #4"])
+            except close_out.Stop as stop:
+                refusal = str(stop)
+            check(f"a name holding a hash is no comment, and each refusal says why: {wanted or 'none'}",
+                  "comment" in refusal if wanted == "carries a comment" else
+                  wanted in refusal if wanted else "carries a comment" not in refusal, refusal)
+
         elsewhere = os.path.join(tmp, "elsewhere")
         bare = _project_at(elsewhere, store, order)
         with open(bare, encoding="utf-8") as handle:

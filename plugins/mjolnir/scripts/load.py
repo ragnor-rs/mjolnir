@@ -3156,7 +3156,10 @@ def offered_now(
     try:
         answered = tracker.items_in(grouping, value)
         missed = None if answered.performed else answered.detail
-        held = as_blocks(as_block(as_value(answered.result)).get("items"))
+        listing = as_block(as_value(answered.result))
+        held = as_blocks(listing.get("items"))
+        if missed is None and listing.get("at_limit"):
+            missed = "the tracker cut its listing of them"
     except config.ConfigError as error:
         missed, held = str(error), []
     if missed is not None:
@@ -4166,6 +4169,17 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         check("⛔ the next item is the current milestone's, whatever the ordering lists first",
               both_free["next"] is not None and both_free["next"]["item"] == "83"
               and "#81" not in " | ".join(both_free["lines"]), repr(both_free["lines"]))
+        in_milestones.cut = True
+        cut_short = brief(milestone_project, tracker=in_milestones, here=clone,
+                          changes=one_change, titles=titled, occupants=in_the_second,
+                          orderer=lambda _root: (["83"], "read"))
+        in_milestones.cut = False
+        check("⛔ a milestone whose listing the tracker cut is unread, never said to have "
+              "nothing free",
+              cut_short["next"] is not None and cut_short["next"]["item"] is None
+              and "cut its listing" in str(cut_short["next"]["unread"])
+              and "is free to start" not in " | ".join(cut_short["lines"]),
+              repr(cut_short["next"]))
         in_milestones.labels = {"83": [{"name": "theirs"}]}
         milestone_project.stated["carrier_routes"] = [{"label": "theirs"}]
         routed_away = brief(milestone_project, tracker=in_milestones, here=clone,

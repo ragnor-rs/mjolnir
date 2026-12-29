@@ -368,8 +368,8 @@ def current_step(
 
     The current step is the first that names an item or a grouping value: a step naming neither --
     *wait*, *then the release* -- chooses no work for a start to take. ⚠️ An identifier is an
-    item here only where the ordering offered it, claimed or not, or the tracker titles it: the
-    pattern alone also matches a change's number or a token such as an encoding's name. Where the
+    item here only where `offered` holds it: the pattern alone also matches a token such as an
+    encoding's name. Where the
     ordering was not read (`offered` None), every identifier counts. ⛔ A step naming items and no
     value, every one of them read done by `finished`, is finished and passed over (§ 12). ⛔ So is
     a step naming one value and no item where `released` reads that value released, under any
@@ -827,6 +827,7 @@ def _within(candidates: Sequence[str], members: Sequence[Member]) -> list[str]:
 
 class _Free(TypedDict):
     free: list[str]
+    labelled: dict[str, str]
     held: list[Stopped]
     unread: Optional[str]
     cut: bool
@@ -847,7 +848,7 @@ class _Work:
 
     def sift(self, items: Sequence[str], routed: Mapping[str, Optional[str]],
              most: Optional[int] = None) -> _Free:
-        got: _Free = {"free": [], "held": [], "unread": None, "cut": False}
+        got: _Free = {"free": [], "labelled": {}, "held": [], "unread": None, "cut": False}
         claims = self.ask.claims(self.root, [one for one in items if not routed.get(_bare(one))])
         open_ones = [one for one in items if not routed.get(_bare(one))
                      and claims.get(one, (UNREAD_CLAIM, ""))[0] == FREE]
@@ -872,6 +873,7 @@ class _Work:
                 got["free"].append(one)
             elif stops and len(only) == len(stops):
                 last.append(one)
+                got["labelled"][one] = "; ".join(stops)
             else:
                 held.append((one, "; ".join(stops) or f"what holds it went unread: {unread}"))
         named = at_once(self.name, [one for one, _why in held])
@@ -880,10 +882,15 @@ class _Work:
         got["free"].extend(last)
         return got
 
+    def unoffered(self, found: _Free, items: Sequence[str]) -> list[Stopped]:
+        return [{"item": _bare(one), "named": self.name(one), "why": "; ".join(
+            [*filter(None, [found["labelled"].get(one)]), "the ordering does not offer it"])}
+                for one in items]
+
     def in_milestone(self, value: str) -> _Free:
         members, why = self.members_of(value)
         if members is None:
-            return {"free": [], "held": [], "unread": why, "cut": False}
+            return {"free": [], "labelled": {}, "held": [], "unread": why, "cut": False}
         routed = {_bare(one["item"]): one["routed"] for one in members}
         unplaced = [one["item"] for one in members if one["unplaced"]]
         members = [one for one in members if not one["unplaced"]]
@@ -893,8 +900,7 @@ class _Work:
         rest = [one["item"] for one in members if one["open"] and _bare(one["item"]) not in seen]
         left = self.sift(rest, routed)
         got["held"].extend(left["held"])
-        got["held"].extend({"item": _bare(one), "named": self.name(one),
-                            "why": "the ordering does not offer it"} for one in left["free"])
+        got["held"].extend(self.unoffered(left, left["free"]))
         got["held"].extend({"item": _bare(one), "named": self.name(one),
                             "why": "its status could not be placed, so whether it is done is unread"}
                            for one in unplaced)
@@ -932,9 +938,8 @@ class _Work:
         got["held"].extend({"item": _bare(one), "named": self.name(one), "why": asks[_bare(one)]}
                            for one in items if _bare(one) in asks)
         if offered is not None:
-            got["held"].extend({"item": _bare(one), "named": self.name(one),
-                                "why": "the ordering does not offer it"}
-                               for one in got["free"] if _bare(one) not in offered)
+            got["held"].extend(self.unoffered(
+                got, [one for one in got["free"] if _bare(one) not in offered]))
             got["free"] = [one for one in got["free"] if _bare(one) in offered]
         return got
 
@@ -1008,9 +1013,10 @@ def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Curren
              values: list[str], read: Titler, done: Finished,
              released: Released) -> Optional[Decision]:
     ask, name = work.ask, work.name
+    prefix = f"{item_names.project_key(work.root)}-"
     real = [*(work.candidates or []),
             *(one for step in plan["steps"] for one in identifiers_in(step)
-              if read(one)[0] is not None)]
+              if one.isdigit() or one.startswith(prefix) or read(one)[0] is not None)]
     place, items, valued = current_step(plan["steps"], values, real, done, released)
     got["row"] = ROW_NEITHER
     if place is None:
@@ -1022,6 +1028,10 @@ def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Curren
         if found["free"]:
             got["row"], got["take_step"] = ROW_ISSUE, place
             taken = _takes(got, found, f"which step {place} of the plan names", name)
+            seen = {_bare(one) for one in found["free"]}
+            if current["state"] == starts.NO_ORDER:
+                taken["fall_through"].extend(
+                    one for one in work.anywhere()["free"] if _bare(one) not in seen)
             if current["value"] is not None:
                 others = work.in_milestone(current["value"])
                 if others["unread"] is not None:
@@ -1029,9 +1039,8 @@ def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Curren
                         f"No other issue is left to go on to if this one is refused: the issues of "
                         f"{_called(current, current['value'])}, the current milestone, could not be "
                         f"read: {others['unread']}.")
-                rest = others["free"]
-                seen = {_bare(one) for one in found["free"]}
-                taken["fall_through"].extend(one for one in rest if _bare(one) not in seen)
+                taken["fall_through"].extend(
+                    one for one in others["free"] if _bare(one) not in seen)
             return taken
         got["report"].extend([f"The start did not act on step {place} of the plan. Nothing it "
                               "names can be taken:", *_held_lines(found["held"])])
@@ -1667,6 +1676,26 @@ def _holds_no_order(decider: Decider) -> bool:
             and asks["take"] is None and "by its identifier" in _said(asks))
 
 
+def _holds_label_named(decider: Decider) -> bool:
+    got = decider(_world(queue=["5"], claimed={"5": "feature/5-x"},
+                         members={"0.2.0": _in("5", "14")}, yielding=["hands-on"]))
+    why = {one["item"]: one["why"] for one in got["held"]}
+    return (_ended(got) and "hands-on" in why["14"]
+            and "the ordering does not offer it" in why["14"])
+
+
+def _holds_step_unread(decider: Decider) -> bool:
+    got = decider(_world(_recorded("finish #99", "then #12")))
+    return (_takes_it(got, "5", ["12"]) and got["take_step"] is None
+            and "did not act on step 1" in _said(got) and "#99" in _said(got))
+
+
+def _holds_unordered_falls_through(decider: Decider) -> bool:
+    got = decider(_world(_recorded("then #12"), queue=["5", "12"],
+                         current=_order(state=starts.NO_ORDER)))
+    return _takes_it(got, "12", ["5"])
+
+
 def _holds_yielding_last(decider: Decider) -> bool:
     members = {"0.2.0": _in("14", "5")}
     both = decider(_world(queue=["14", "5"], members=members, yielding=["hands-on"]))
@@ -1833,6 +1862,10 @@ def _check_current(suite: _Suite, tmp: str) -> None:
     empty = starts.current_value(stated, unlisted)
     suite.ok("⛔ one that says an empty milestone is open keeps it current",
              empty["value"] == "0.2.0", repr(empty))
+    unlisted.by_value["0.2.0"] = {"items": [{"number": 1, "state": "closed"}], "at_limit": True}
+    short = starts.current_value(stated, unlisted)
+    suite.ok("⛔ one whose listing was cut with nothing open in it is unread, never passed over",
+             short["state"] == starts.ORDER_UNREAD and "0.2.0" in short["why"], repr(short))
     unlisted.by_value["0.2.0"] = {"items": [{"number": 1}]}
     unlisted.unplaceable = {1}
     unread = starts.current_value(stated, unlisted)
@@ -2065,6 +2098,11 @@ def self_test() -> int:
     suite.ok("no order between milestones takes the ordering's first free issue, and no ordering "
              "asks for one by its identifier", _holds_no_order(_real))
     suite.ok("an issue held only by a yielding label comes last", _holds_yielding_last(_real))
+    suite.ok("⛔ one the ordering leaves out too is named with its label", _holds_label_named(_real))
+    suite.ok("⛔ a step whose issue could not be read stays the current one and is said, never "
+             "passed over for a later step", _holds_step_unread(_real))
+    suite.ok("with no order between milestones an issue of the plan falls through to the "
+             "ordering's other free ones", _holds_unordered_falls_through(_real))
     _check_steps(suite)
     with tempfile.TemporaryDirectory() as tmp:
         _check_current(suite, tmp)

@@ -162,6 +162,13 @@ def _hold_race(check: Checker) -> None:
         time.sleep(0.2)
         return held
 
+    both_read = threading.Barrier(2)
+
+    def together(path: Path) -> dict[str, object] | None:
+        held = original(path)
+        both_read.wait(60)
+        return held
+
     def race(main: Path) -> list[str]:
         kinds: list[str] = []
         guard_list = threading.Lock()
@@ -187,7 +194,7 @@ def _hold_race(check: Checker) -> None:
                 setattr(module, "read_record", original)
                 record(tree, "session-a")
                 mark_ended("session-a", str(main))
-                setattr(module, "read_record", slow)
+                setattr(module, "read_record", together if planted else slow)
                 if planted:
                     setattr(module, "_locked", _no_lock)
                 kinds = race(main)

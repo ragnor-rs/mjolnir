@@ -1395,6 +1395,8 @@ def bootstrap(configuration: reader.Config, tracker: ports.Port, record: Record)
 
 PLACE_ASKED, NOT_OPENED = 5, 6
 
+QUOTED = re.compile(r"""(?<![^\s\[,])(?:'(?:[^']|'')*'|"(?:[^"\\]|\\.)*")""")
+COMMENT = re.compile(r"(?:^|\s)#")
 VERSION = re.compile(r"\d+(?:\.\d+)+")
 
 
@@ -1463,18 +1465,21 @@ def record_place(root: str, sequence: list[str]) -> str:
             standing = handle.read()
     except (OSError, UnicodeDecodeError) as error:
         raise Stop(f"{path} could not be read, so the order was not changed -- {error}") from error
+    shape = Stop(f"`{SEQUENCE}` in {path} is written in a shape this cannot edit. Add the grouping "
+                 "there by hand, then run this again.")
     if configure.stated_line(standing, SEQUENCE) is None:
+        if configure.states(standing, SEQUENCE):
+            raise shape
         raise Stop(f"`{SEQUENCE}` is not stated in {path}, so its place cannot be written there. "
                    f"It comes from {_supplier(root)}. Add the grouping there, then run this again.")
     answers: reader.Block = {"ordering": {"record": {"sequence": list(sequence)}}}
     text, _changed, unplaced = configure.edited(standing, answers)
     if unplaced:
-        raise Stop(f"`{SEQUENCE}` in {path} is written in a shape this cannot edit. Add the "
-                   "grouping there by hand, then run this again.")
+        raise shape
 
     kept = {line.strip() for line in text.splitlines()}
     lost = [line.strip() for line in standing.splitlines()
-            if "#" in line and line.strip() not in kept]
+            if COMMENT.search(QUOTED.sub("''", line)) and line.strip() not in kept]
     if lost:
         raise Stop(f"`{SEQUENCE}` in {path} carries a comment that writing the place would lose: "
                    f"{lost[0]}. Write the order there by hand as {', '.join(sequence)}, then run "
