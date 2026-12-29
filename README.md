@@ -18,8 +18,11 @@ a project not yet moved over keeps working on its own copy meanwhile.
 ```
 
 Then run `/mjolnir:setup`: it reads your remote and tracker, asks what it cannot read, and writes
-`.claude/mjolnir.yaml`. **Requirements:** Claude Code, Python 3.14 as `python3`, and PyYAML. An
-install takes the default branch; tagged versions are in [`CHANGELOG.md`](CHANGELOG.md). The optional
+`.claude/mjolnir.yaml`. **Requirements:** Claude Code, Python 3.14 as `python3`, and PyYAML, best
+installed from a wheel, which includes its C parser: without that parser
+[a few spellings are refused](plugins/mjolnir/config/schema/02-the-file-itself.md#the-file-itself),
+and the guards that read a refused file hold only merges. An install takes the default branch;
+tagged versions are in [`CHANGELOG.md`](CHANGELOG.md). The optional
 `mjolnir-orchestration@mjolnir` plugin runs an item's steps as one pipeline ([§ 50](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)).
 
 <!-- mjolnir:whats-new 0.2.1 -->
@@ -56,7 +59,9 @@ Changes now reach GitHub proven, and that asks more of a project:
 ```
 
 From `start` on the session implements the item, opens the pull request, reviews it and gets the
-checks green, then asks you to merge. Deploying and releasing are commands you run when you choose.
+checks green, then asks you to merge. Type `i approve merge. don't ask me` once, and that session
+merges each of its changes when every check is green, without asking again. Deploying and releasing
+are commands you run when you choose.
 Commands are namespaced, with no alias ([§ 7](plugins/mjolnir/config/schema/10-s7-carrier.md#invocation)).
 
 ## How the loop runs
@@ -112,7 +117,7 @@ Projects share the skills and differ only in their file; outside systems sit beh
 | Loop | [`/mjolnir:gate-work-item`](plugins/mjolnir/skills/gate-work-item/) | Runs your readiness checks before an item is committed to |
 | Loop | [`/mjolnir:start`](plugins/mjolnir/skills/start/) | Picks the next item, claims it and cuts its branch |
 | Loop | [`/mjolnir:implement`](plugins/mjolnir/skills/implement/) | Works the item until its acceptance check is met, and corrects the project's documents the change makes wrong |
-| Loop | [`/mjolnir:finish`](plugins/mjolnir/skills/finish/) | Commits, opens the pull request and merges after asking you |
+| Loop | [`/mjolnir:finish`](plugins/mjolnir/skills/finish/) | Commits, opens the pull request and merges after asking you, or on an approval you gave in advance |
 | Loop | [`/mjolnir:review`](plugins/mjolnir/skills/review/) | Reviews the open change, reads the project's documents against it again, fixes findings and gets checks green |
 | Loop | [`/mjolnir:deploy`](plugins/mjolnir/skills/deploy/) | Ships landed work to one or more of your targets and moves its items |
 | Loop | [`/mjolnir:accept`](plugins/mjolnir/skills/accept/) | Checks a deployed item against its criteria; the verdict is yours |
@@ -171,7 +176,8 @@ claude plugin install mjolnir-orchestration@mjolnir --scope user   # optional
 
 What those commands write, and which copy a session uses, is in
 [`docs/working-on-the-toolkit.md`](docs/working-on-the-toolkit.md). Every change here goes through
-the loop above, on [`.claude/mjolnir.yaml`](.claude/mjolnir.yaml).
+the loop above, on [`.claude/mjolnir.yaml`](.claude/mjolnir.yaml). Two self-tests,
+of the configuration reader and of the project-names check, fail where PyYAML has no C parser.
 
 ## Help and contributing
 

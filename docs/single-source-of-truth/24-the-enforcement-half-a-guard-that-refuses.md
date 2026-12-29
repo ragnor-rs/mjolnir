@@ -16,7 +16,7 @@ another, or in none.
 
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
-| `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
+| `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the session's transcript where that record rests on an approval given in advance, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
 | `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, a finished call or subagent its own alone and backgrounded ones excepted; a background launch's process is recorded on its lease |
 | `release` again, at two of those (`Stop`, and a `PostToolUse` whose call merged) | the tree the event names, the head the remote reports for the base, and the base's commits against this branch by patch | **computed** | reports `level`, `behind` with its figure, or `unestablished` — and refuses nothing, there being no call in hand at either point |
 | `record` | nothing | — | writes the answer a guard reads onto the change |
@@ -28,10 +28,15 @@ where `release` still gives back in silence a place the session took on a shared
 A project whose configuration does not *resolve* gets a different answer: there the call proceeds
 and the guard reports that it held nothing, the reversible direction of the fail rule beside it.
 The suite plants both — an absent file, and a file that is there and is not a block of keys.
-Measured on this repository, the answer costs about 34ms where a configuration is read and under a
-tenth of a millisecond where the predicate says there is none, while the call costs the same end to
-end either way, the interpreter's own start dominating both. A hook that answers nothing is not a
-hook that does not run.
+An answer taken from no configuration costs next to nothing beyond the interpreter's own start; one
+that reads a configuration also pays for parsing the file and the surface. A hook that answers
+nothing is not a hook that does not run.
+
+**PyYAML's C parser reads the configuration wherever it is installed.** The Python parser reads
+whatever the C one refuses, and everything where the C one is missing, so its answer and its message
+are the ones a refusal carries. Which spellings therefore load only where the C parser is, and what
+the guards do where such a file is refused, is
+[schema § The file itself](../../plugins/mjolnir/config/schema/02-the-file-itself.md#the-file-itself)'s.
 
 **The guard makes every refusal before any place is taken.** A call refused before it runs reaches
 no completion event, so a place it took is a place nothing releases: one denied build leaves its
@@ -63,10 +68,33 @@ None is made until the call has matched a mirrored command in command position, 
 the parsed words. The client's exit status is read as the answer nowhere: the client exits non-zero
 while runs are pending and also when one has failed.
 
-Measured on this repository: an ordinary `Bash` call costs about 145ms, against 74ms for the
-boundary hook beside it and 36ms of interpreter startup, a figure the arm did not move, the facet
-already being walked by the configuration read. A call that matches a mirrored command costs 0.8 to
-1.0 seconds, nearly all of it the host round trip, and only the calls this guard exists for pay it.
+A command that is a step of a shared job is answered by its own step, by name, and the refusal
+gives that check's result where another check turned the job red. The suite plants a check that
+passed in a red run, one that failed, one still to run, and, on the side that lets the call go on,
+one skipped, one cancelled and one the run has no step for, the first two also while the run is
+still going. A name two steps carry, and a listing of a hundred runs without the workflow, are
+planted as not established.
+
+An ordinary `Bash` call pays for the interpreter's start and the configuration read, which the arm
+does not add to, the facet already being walked by that read. A call that matches a mirrored command
+costs 0.8 to 1.0 seconds on this repository, nearly all of it the host round trip, and only the
+calls this guard exists for pay it.
+
+**A commit in a hand-made worktree is held on two files.** The rule is
+[schema § 7 → A commit in a worktree made by hand](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-commit-in-a-worktree-made-by-hand-with-no-claim-recorded-for-it).
+Its plants are real worktrees of a real clone. On the red side: a commit from inside the worktree,
+by its path, after a `cd` into it, on a detached HEAD, in the very call that makes the worktree, and
+each of the first three again once the branch is pushed, with the edits read before and after. On
+the green side: a worktree claimed for an issue, one claimed for none, one claimed with no session
+identity, a held branch, the exempt destination, a helper's worktree, an attempt's, another
+repository, another branch model, and a record that does not parse or cannot be looked at. A call
+that makes a worktree on a held branch, elsewhere, or through the claim is green too. The commands
+the refusal prints are run as printed, once under git's defaults and once under settings that change
+a diff's form, and the new worktree is read for an edit, an untracked file, a binary file and an
+earlier commit. The refusal is planted away on every run, which lets the commit through. Its own
+processor time was measured on this repository's configuration, 55 rounds of each side in turn: a
+call with no commit in it is 0.05ms before and after, a commit in a claimed worktree 23ms before and
+after, and a commit it refuses 50ms against 23ms.
 
 **The base-reading arm also reaches the network, and refuses nothing.** Its rule is
 [schema § 7 → A branch that has fallen behind its base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
@@ -81,13 +109,12 @@ commits.
 It runs at
 [schema § 7's](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at)
 two points, one of them the end of every turn, and its cost is the largest of any arm in this
-carrier. Measured on this repository over five runs of each: a turn ending in a tree with a remote
-is about 920ms at the median, of which about 645ms is the one remote read, against 94ms for a turn
-ending in a directory that is no work tree and about 140ms for a session ending or an ordinary call
-finishing in the same tree — neither being one of the two points — 38ms of it interpreter startup.
-The dominant term is somebody else's network. This tree's own tracking ref would cost nothing, but
-it reports *level* immediately after a merge has moved the base, which is the point the second of
-the two exists for.
+carrier. A turn ending in a tree with a remote pays for one remote read, about 645ms at the median
+of five runs on this repository. A turn ending in a directory that is no work tree does not, and
+neither does a session ending or an ordinary call finishing in the same tree, neither being one of
+the two points. The dominant term is somebody else's network. This tree's own tracking ref would
+cost nothing, but it reports *level* immediately after a merge has moved the base, which is the
+point the second of the two exists for.
 
 The arm cannot see a base that moves between the read and whatever its reader does next, which
 nothing bounds from inside a hook; the answer is about the moment it was taken. A branch whose own
@@ -192,8 +219,7 @@ Ordering the arm after the lease reddens only the ordering assertion while the r
 stayed green. An in-flight run is answered one level up before a job is ever read, so the
 in-flight break is caught only by the job-level plant beside it.
 
-On this repository, where nothing is exclusive, the arm answers an ordinary `Bash` call in about
-170ms against about 95ms for the boundary hook beside it and about 45ms of interpreter startup, the
-difference being the configuration read, which parses the surface. No cache stands between the arm
-and the reader: a stamp that said *nothing is exclusive here* would be a guard that a stale file
-can silently disable.
+On this repository, where nothing is exclusive, the arm answers an ordinary `Bash` call slower than
+the boundary hook beside it, the difference being the configuration read, which parses the surface.
+No cache stands between the arm and the reader: a stamp that said *nothing is exclusive here* would
+be a guard that a stale file can silently disable.

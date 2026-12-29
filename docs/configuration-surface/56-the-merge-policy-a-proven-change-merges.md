@@ -77,7 +77,7 @@ agents press merge*). The rule is
   [`schema.md § 49 → The end-to-end reading`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply).
   The bundle holds with such a criterion in it, because a person who reads the section sees the
   reason. Under the policy nobody reads it, so the reason would have stood for the proof.
-- **A change to the settings the policy judges by is asked about**, at
+- **A change to the settings the policy judges by is never admitted by it**, at
   [`schema.md § 49 → What the policy reads`](../../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#what-the-policy-reads).
   The configuration is read from the change's own tree, so a change could shorten its done list, or
   state that the project has no end-to-end suite, and be judged by what it had just written. The

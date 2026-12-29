@@ -58,7 +58,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Pull request: the change's own plan | the pull request | the finish role, ticked by the review role | the review role; `enforce.py` | opening the change, review | |
 | Pull request: open items | the pull request | the finish role | `enforce.py`; the `Nothing deferred` run | opening the change | |
 | Pull request: evidence | the pull request | `qa.py render` | `qa.py ask`; `open_change.py`; `qa_batch.py` | opening the change, review | |
-| Recorded answers | comments on the pull request | `enforce.py`, for the review and finish roles | `enforce.py`, as the merge guard | review, merge ask | |
+| Recorded answers | comments on the pull request | `enforce.py`, for the review and finish roles; `merge_ahead.py`, for a merge approved in advance | `enforce.py`, as the merge guard | review, merge ask | |
 | Findings and answers on a review thread | threads on the pull request | the review role | the review role on its next pass; the person; the `Nothing deferred` run | review | |
 | Result of a try-it check | a comment on the pull request | `try_it.py`, for the review role | the merge guard; the merge ask | review | |
 | Record of a pass | the pull request, or the item where none is open | the role that ran the pass | nobody | a pass that left something out of its reply | Kept: what a role owes is moved out of the reply and never dropped, by [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes). A pass that left nothing out writes none |
@@ -97,7 +97,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `release_suites.py` | takes a release's suites for `release_runs.py`, which keeps the record |
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
 | `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
-| `holder.py` | keeps which session holds a claim: the state of a process, not a text |
+| `holder.py` | keeps which session holds a claim, and which item the claim is on or that it has none: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_ledger_suite.py` | keeps ledgers and asserts where every record is kept, in planted repositories |
@@ -119,4 +119,6 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_merge_policy_suite.py` | keeps ledgers and evidence and has the policy read them, in planted repositories |
 | `_save_suite.py` | keeps saves, plans and memory entries, in planted repositories |
 | `_proof_suite.py` | asserts what `proof.py` answers, in a planted repository |
+| `_qa_dormant.py` | answers `qa.py` and `merge_policy.py` over the dormant findings a kept QA pass holds, and writes none |
+| `_qa_dormant_suite.py` | keeps evidence and QA passes, in planted repositories |
 | `configure.py` | names the store in the questions setup puts |

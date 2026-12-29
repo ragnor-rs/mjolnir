@@ -63,6 +63,7 @@ if _PLUGIN_SCRIPTS not in sys.path:
 
 import config as reader  # noqa: E402
 import yaml  # noqa: E402 -- a dependency `reader` already states and refuses without
+from _values import _parsed_yaml  # noqa: E402
 from config import Value  # noqa: E402
 
 # --- what plays which role -------------------------------------------------
@@ -658,8 +659,7 @@ def _joined_parts(word: str) -> list[str]:
 
 def _parsed(text: str) -> Value:
     """A YAML document as the configuration reader's own `Value`."""
-    loaded: object = yaml.safe_load(text)
-    return reader.as_value(loaded)
+    return reader.as_value(_parsed_yaml(text))
 
 
 def _dumped(value: Value) -> str:
@@ -2289,6 +2289,11 @@ def _plant_foreign_slug_in_install_command(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_a_tab_after_a_value(tree: Tree) -> Tree:
+    tree.text[OWN_CONFIG] += "\nplanted_flag: true\t# a note\n"
+    return tree
+
+
 def _plant_foreign_slug_as_config_value(tree: Tree) -> Tree:
     tree.text[OWN_CONFIG] += '\nhost:\n  repo: "planted-owner/planted-repo"\n'
     return tree
@@ -2964,6 +2969,8 @@ VIOLATIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
 # green side of it. Each entry names the exemption it holds, so tightening one
 # makes a named assertion fail rather than silently sweeping more of the tree.
 EXEMPTIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
+    ("no value is carried in the strict set", "a tab after a value, which the hooks load",
+     _plant_a_tab_after_a_value),
     # The one host excluded by name. ⚠️ Verified against the grammar without the
     # exclusion, which reads this plant's path as a slug and reddens.
     ("no other repository is named", "the code host's documentation address",

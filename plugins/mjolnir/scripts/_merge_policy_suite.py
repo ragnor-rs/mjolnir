@@ -17,10 +17,11 @@ if str(HERE) not in sys.path:
 import _merge_record as merge_record  # noqa: E402
 import config as reader  # noqa: E402
 import critic  # noqa: E402
+import host_checks  # noqa: E402
 from globs import glob as glob  # noqa: E402
 from merge_policy import (  # noqa: E402
     ASK, AUTO, CRITIC_TYPE, END_TO_END, GATE_GREEN, GITHUB, HUMAN, HostRun, ItemState, MERGED,
-    MODE_KEY, QA_USE, READINGS, Reading, Reads, _item_state, _moved_settings,
+    MODE_KEY, QA_USE, READINGS, Reading, Reads, Unreadable, _item_state, _moved_settings,
     critic_file, critic_ran, decide, done_reading, end_to_end_reading, ended_on, has_suite, hook,
     kept_answer, main, mode_of, record_answer, write,
 )
@@ -171,6 +172,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     section: str = "",
                     documents: Callable[[str], list[str]] | None = None,
                     declined: tuple[str, ...] = (), notes: tuple[str, ...] = (),
+                    settle: Callable[[str, str], reader.Block] | None = None,
                     type_check: reader.Block | None = None,
                     settings_moved: Callable[[str], str] = lambda _base: "",
                     others: tuple[reader.Block, ...] = ()) -> reader.Block:
@@ -179,7 +181,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
                 tied, ties_unread, no_ledger, unproven, items, section, documents,
                 declined, notes, others),
-                host or _a_host(), performance_why, type_check, settings_moved)
+                host or _a_host(), performance_why, settle, type_check, settings_moved)
 
         def why(decision: reader.Block, reading: str) -> str:
             return reader.as_text(reader.as_block(
@@ -408,6 +410,109 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a performance check nothing read the host for falls back to the ask",
                    unasked.get("admits") is False
                    and reader.PERFORMANCE_DONE in why(unasked, "done"), why(unasked, "done"))
+
+        for ended in ("SKIPPED", "NEUTRAL"):
+            idle = decided(host=_a_host(state={"statusCheckRollup": [
+                {"name": "One job", "workflowName": "Suite", "status": "COMPLETED",
+                 "conclusion": ended}]}))
+            check_that(f"a stated workflow whose every job ended {ended} is no pass, and is named",
+                       idle.get("admits") is False and "Suite" in why(idle, "done")
+                       and "not a pass" in why(idle, "done"), why(idle, "done"))
+        partly_ran = _a_host(state={"statusCheckRollup": [
+            {"name": name, "workflowName": "Suite", "status": "COMPLETED", "conclusion": ended}
+            for name, ended in (("build", "SUCCESS"), ("test", "SKIPPED"))]})
+
+        def by_jobs(**of_test: reader.Value) -> reader.Block:
+            stated: list[reader.Value] = [{"job": "build", "mirrors": "make build"},
+                                          {"job": "test", "mirrors": "make test", **of_test}]
+            return decided(host=partly_ran, config=_a_config(
+                host__checks=[{"workflow": "Suite", "jobs": stated}]))
+
+        owed = by_jobs()
+        check_that("a stated job that was skipped beside one that passed is no pass, and is named",
+                   owed.get("admits") is False and "`test` job of `Suite`" in why(owed, "done"),
+                   why(owed, "done"))
+        watched = by_jobs(paths=["docs/**"])
+        check_that("nor is one whose stated paths the change touches",
+                   watched.get("admits") is False and "`test`" in why(watched, "done"),
+                   why(watched, "done"))
+        check_that("and one whose stated paths the change leaves alone was never owed",
+                   by_jobs(paths=["another-tree/**"]).get("admits") is True)
+        partly = decided(host=_a_host(state={"statusCheckRollup": [
+            {"name": "One job", "workflowName": "Suite", "status": "COMPLETED",
+             "conclusion": "SUCCESS"},
+            {"name": "Another job", "workflowName": "Suite", "status": "COMPLETED",
+             "conclusion": "SKIPPED"}]}))
+        check_that("and one stating no jobs is a pass on a job that passed beside a skipped one",
+                   partly.get("admits") is True, str(partly.get("fell_back")))
+
+        members: list[reader.Value] = [
+            {"job": "a-job", "step": name, "mirrors": [f"run-{name}"]}
+            for name in ("First check", "Second check")]
+        in_one_job = _a_config(host__checks=[{"workflow": "Suite", "jobs": members}])
+        settled_at: list[tuple[str, str]] = []
+
+        def with_checks(*readings: reader.Block, workflow: str = "Suite", settled: bool = True,
+                        before: list[reader.Value] | None = None) -> reader.Block:
+            def settle(head: str, number: str) -> reader.Block:
+                settled_at.append((head, number))
+                runs: list[reader.Value] = [
+                    *(before or []), {"workflow": workflow, "reading": host_checks.GREEN,
+                                      "checks": [*readings]}]
+                return {"settled": settled, "unanswered": "the wait ran out", "runs": runs}
+            return decided(config=in_one_job, settle=settle)
+
+        on_a_push = _a_config(host__checks=[{"workflow": "Suite", "triggers": ["push -> **"],
+                                             "jobs": members}])
+        unasked_checks = decided(config=on_a_push)
+        check_that("checks sharing a job that a push starts are read as well",
+                   unasked_checks.get("admits") is False
+                   and "unread at the head" in why(unasked_checks, "done"),
+                   why(unasked_checks, "done"))
+
+        first: reader.Block = {"check": "First check", "reading": host_checks.GREEN}
+        both = with_checks(first, {"check": "Second check", "reading": host_checks.GREEN})
+        check_that("a shared job every check of which passed is admitted, read once at the head",
+                   both.get("admits") is True and settled_at == [(HEAD, "7")], str(both))
+        for reason in ("not run: skipped", "not run: cancelled"):
+            unrun = with_checks(first, {"check": "Second check", "because": reason,
+                                        "reading": host_checks.NEVER_STARTED})
+            check_that(f"a green job with a check that was {reason} falls back, and is named",
+                       unrun.get("admits") is False and "`Second check`" in why(unrun, "done")
+                       and reason in why(unrun, "done")
+                       and "First check" not in why(unrun, "done"), why(unrun, "done"))
+        for name, got in (
+            ("missing from the answer", with_checks(first)),
+            ("unread", with_checks(first, {"check": "Second check", "reading": None})),
+        ):
+            check_that(f"a check that is {name} falls back, and is named",
+                       got.get("admits") is False and "`Second check`" in why(got, "done"),
+                       why(got, "done"))
+        check_that("a shared job with no run at the head falls back",
+                   "no run" in why(with_checks(first, workflow="Another"), "done"))
+        check_that("runs that have not settled fall back",
+                   "the wait ran out" in why(with_checks(first, settled=False), "done"))
+        retired = with_checks(first, {"check": "Second check", "reading": host_checks.GREEN},
+                              before=[{"workflow": "Suite", "checks": [],
+                                       "reading": host_checks.SUPERSEDED}])
+        check_that("a run a later one replaced answers nothing",
+                   retired.get("admits") is True, str(retired.get("fell_back")))
+
+        def refused(head: str, number: str) -> reader.Block:
+            raise Unreadable("the host did not answer")
+
+        for name, got in (("the port refused", decided(config=in_one_job, settle=refused)),
+                          ("nothing read", decided(config=in_one_job))):
+            check_that(f"checks sharing a job that {name} fall back",
+                       got.get("admits") is False and "unread at the head" in why(got, "done"),
+                       why(got, "done"))
+
+        two_reasons = why(decided(config=in_one_job,
+                                  performance_why=lambda _base: "a target is missed"), "done")
+        check_that("checks sharing a job and a performance reading that both fall back are both "
+                   "named", "unread at the head" in two_reasons
+                   and "a target is missed" in two_reasons, two_reasons)
+
         based: list[str] = []
 
         def figures_say(said: str) -> reader.Block:
@@ -454,6 +559,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a pass carrying open findings to the merge ask falls back to the ask",
                    carried.get("admits") is False and "f2" in why(carried, "bundle"),
                    why(carried, "bundle"))
+        keeping_dormant = _a_bundle()
+        reader.as_block(keeping_dormant["confirmed"]).update(
+            {"dormant": [{"id": "f4", "claim": "the guide names a flag no script has",
+                          "dormancy": "nobody followed it yet"}]})
+        undecided = decided(bundle=keeping_dormant)
+        check_that("a pass keeping a dormant finding neither fixed nor left falls back to the ask",
+                   undecided.get("admits") is False and "f4" in why(undecided, "bundle"),
+                   why(undecided, "bundle"))
         decided_after = _a_bundle()
         decided_after["settled"] = [{"id": "s1", "answer": "the design prevails", "record": "r",
                                      "by": "the person", "finding": "f3", "head": HEAD,
@@ -586,7 +699,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                    ("the session runs", session_run, False)):
             loaded_config = reader.load_text(text, scratch)
             got = done_reading(loaded_config, {"statusCheckRollup": [
-                a_check("CI"), a_check("Typing")]}, None, type_check.decide(loaded_config))
+                a_check("CI"), a_check("Typing")]}, None, type_check=type_check.decide(loaded_config))
             check_that(f"a loaded configuration whose type check {name} "
                        + ("is admitted" if admits else "is put to the person"),
                        got.get("admits") is admits
@@ -598,7 +711,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             '      mirrors: "mypy --strict .claude/hooks ops/checks"\n'
             '      triggers: "push -> main"\n    - workflow: "Typing"\n', 1), scratch)
         by_change = done_reading(twice, {"statusCheckRollup": [a_check("CI"), a_check("Typing")]},
-                                 None, type_check.decide(twice))
+                                 None, type_check=type_check.decide(twice))
         check_that("of two workflows running the type check, the one a change starts answers",
                    by_change.get("admits") is True, str(by_change))
 
@@ -1027,6 +1140,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def noting(_resolved: Reads, _change: str, _held: ItemState, _host: HostRun,
                    _performance: Callable[[str], str] | None = None,
+                   _settle: Callable[[str, str], reader.Block] | None = None,
                    checked: reader.Block | None = None,
                    compared: Callable[[str], str] | None = None) -> reader.Block:
             if checked == type_check.decide(flowing):

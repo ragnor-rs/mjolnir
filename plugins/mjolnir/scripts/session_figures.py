@@ -62,12 +62,28 @@ What a figure is read over:
                 tokens divided by the issues landed in the range, counted at the tracker, are what
                 a range is compared on: this command reads no tracker
 
+What `openings` counts, one reply for each turn of a session that entered a role:
+    a turn      from a prompt the person typed or a background task's notification to the next one
+    a reply     the last request of the turn that carries text, by its own text
+    its start   the latest before the reply of a typed prompt, a notification and a compaction, one
+                inside the turn included
+    a header    the reply's first line, its markup taken off, is the first line name of the table a
+                reply opens with (`schema.md § 8`) and a colon
+    a group     `restoring_no_issue` where the restoring role is in force and the session held no
+                claim then, having taken none or given it up; `side_question` where the person typed it, it is no slash command
+                and every call of the turn only reads; `counted` for every other. ⚠️ The second is a
+                mechanical stand-in for the rule's own words, applied alike to every range, so two
+                ranges are compared on the pooled share of `counted` and never on one against the
+                rule
+
 Output tokens are not reported: the count the harness writes on a step is a placeholder.
 
 Usage:
     session_figures.py read --root DIR [--root DIR ...] --since TIME [--until TIME]
                             [--at-least N] [--store DIR]
                                 each `--root` a checkout of one project; a time carries its zone
+    session_figures.py openings     with the arguments of `read`: how many replies open with the
+                                header, by group and by what started the turn
     session_figures.py --self-test
 
 Exit status: 0 every transcript in range was read, 1 there is no figure, no session of the range
@@ -102,8 +118,10 @@ if str(HERE) not in sys.path:
 
 import config as reader  # noqa: E402 -- the path is set above
 import entering  # noqa: E402 -- the one walker of a transcript's tool calls
+import holder  # noqa: E402
 import levels  # noqa: E402 -- the effort words a record may carry
 import load  # noqa: E402 -- where the harness keeps a session
+import load_the_rules  # noqa: E402
 import _read_only_commands as read_only  # noqa: E402 -- the toolkit's and git's commands that write nothing
 from _hand_backs import SYNTHETIC  # noqa: E402
 import window  # noqa: E402 -- what a request is, and what its window sums
@@ -163,6 +181,17 @@ GIVES_THE_PATTERN = ("-e", "-f", "--expression", "--file", "--regexp")
 TYPED_ROLE = re.compile(r"<command-name>/?mjolnir:([a-z-]+)</command-name>")
 SKILLS = HERE.parent / "skills"
 PREFIX = "mjolnir:"
+RESTORES = "load"
+SLASH = "<command-name>"
+FENCED = re.compile(r"\s*(?:`{3,}|~{3,})")
+TAKES_A_CLAIM = re.compile(r"claim\.py\S*\s+take\b|holder\.py\S*\s+adopt\b")
+GIVES_A_CLAIM_UP = re.compile(r"claim\.py\S*\s+release\b|holder\.py\S*\s+hand-over\b")
+CLAIMED = re.compile(rf"^(?:claimed `|{re.escape(holder.TOOK_OVER)})", re.M)
+GIVEN_UP = re.compile(r"^(?:released\b|handed over:)", re.M)
+HOOK_TOLD = "hook_additional_context"
+TYPED, NOTIFICATION, COMPACTION = "typed", "notification", "compaction"
+STARTS = (TYPED, NOTIFICATION, COMPACTION)
+RESTORING, SIDE, COUNTED = "restoring_no_issue", "side_question", "counted"
 NO_SKILL = "none"
 NOT_LINKED = "not_linked"
 ASKS = "AskUserQuestion"
@@ -227,6 +256,15 @@ class Run:
 
 
 @dataclass
+class Reply:
+    request: str
+    started: str
+    group: str
+    claimed: bool
+    said: str
+
+
+@dataclass
 class ToolResult:
     """One tool result's size, and the request that made the call."""
 
@@ -250,6 +288,7 @@ class Transcript:
     role_runs: list[str] = field(default_factory=list)
     runs: list[Run] = field(default_factory=list)
     versions: set[str] = field(default_factory=set)
+    replies: list[Reply] = field(default_factory=list)
     agent: str | None = None
     started_by: str | None = None
     linked: str = NOT_LINKED
@@ -347,6 +386,13 @@ def _typed_role(record: reader.Block) -> str | None:
     return next((one[1] for one in found if one is not None), None)
 
 
+def header_name() -> str:
+    names = load_the_rules.line_names(load_the_rules.POSITION_PART.read_text(encoding="utf-8"))
+    if not names:
+        raise Refused("the table a reply opens with was not found")
+    return names[0]
+
+
 def shipped_skills(where: Path = SKILLS) -> list[str]:
     return sorted(one.parent.name for one in where.glob("*/SKILL.md"))
 
@@ -388,6 +434,89 @@ def attribute(kept: Sequence[dict[str, object]], requests: dict[str, Request],
                 waiting.append((called, request.id))
                 prompted = False
     return runs + [Run(skill, at, before) for skill, at in waiting]
+
+
+def _prompt_text(record: reader.Block) -> str:
+    said = reader.as_block(record.get("message")).get("content")
+    return said if isinstance(said, str) else " ".join(str(one.get("text") or "")
+                                                      for one in _parts(record))
+
+
+def opens_with_the_header(said: str, name: str) -> bool:
+    lines = [line for line in said.splitlines() if line.strip() and not FENCED.match(line)]
+    return bool(lines and re.match(rf"[\s>*_`#-]*{re.escape(name)}[*_`]*\s*:", lines[0]))
+
+
+def _answered_as(call: entering.Call, command: re.Pattern[str], said: re.Pattern[str]) -> bool:
+    return call.name == "Bash" and said.search(call.text) is not None \
+        and command.search(str(call.arguments.get("command") or "")) is not None
+
+
+def _took_over(record: reader.Block) -> bool:
+    told = reader.as_block(record.get("attachment"))
+    said = told.get("content")
+    return told.get("type") == HOOK_TOLD and any(
+        str(one).startswith(holder.TOOK_OVER)
+        for one in (said if isinstance(said, list) else [said]))
+
+
+def replies_in(kept: Sequence[dict[str, object]], requests: dict[str, Request],
+               calls: Sequence[entering.Call]) -> list[Reply]:
+    claims = {call.tool_use_id for call in calls
+              if _answered_as(call, TAKES_A_CLAIM, CLAIMED)}
+    given_up = {call.tool_use_id for call in calls
+                if _answered_as(call, GIVES_A_CLAIM_UP, GIVEN_UP)}
+    found: list[Reply] = []
+    started, typed, claimed, holds = "", False, False, False
+    turn: dict[str, str] = {}
+
+    def close() -> None:
+        spoken = [one for one, said in turn.items() if said.strip()]
+        if not spoken or not started:
+            return
+        last = spoken[-1]
+        if requests[last].skill == RESTORES and not at_hold[last]:
+            group = RESTORING
+        elif typed and at_start[last] == TYPED and all(
+                all(requests[one].calls.values()) for one in turn):
+            group = SIDE
+        else:
+            group = COUNTED
+        found.append(Reply(last, at_start[last], group, at_claim[last], turn[last]))
+
+    at_start: dict[str, str] = {}
+    at_claim: dict[str, bool] = {}
+    at_hold: dict[str, bool] = {}
+    for pairs in kept:
+        record = reader.as_block(reader.as_value(pairs))
+        if record.get("isCompactSummary") is True:
+            started = COMPACTION if started else ""
+            continue
+        prompt = entering.is_person_prompt(pairs)
+        if prompt or entering.is_notification(pairs):
+            close()
+            turn = {}
+            started = TYPED if prompt else NOTIFICATION
+            typed = prompt and SLASH not in _prompt_text(record)
+            continue
+        if _took_over(record):
+            claimed = holds = True
+            continue
+        identifier = str(reader.as_block(record.get("message")).get("id"))
+        if not window.is_request(record) or identifier not in requests:
+            continue
+        for part in _parts(record):
+            if part.get("type") == "text":
+                turn[identifier] = turn.get(identifier, "") + str(part.get("text") or "") + "\n"
+            if part.get("id") in claims:
+                claimed = holds = True
+            elif part.get("id") in given_up:
+                holds = False
+        turn.setdefault(identifier, "")
+        at_start[identifier], at_claim[identifier] = started, claimed
+        at_hold[identifier] = holds
+    close()
+    return found
 
 
 def _count_questions(requests: dict[str, Request], calls: Sequence[entering.Call],
@@ -600,6 +729,8 @@ def read_one(path: Path, until: datetime, agent: str | None = None) -> Transcrip
                         and str(call.arguments.get("skill") or "").startswith("mjolnir:")]
     found.runs = attribute(kept, requests, made)
     _count_questions(requests, made, calls)
+    if found.runs or found.role_runs:
+        found.replies = replies_in(kept, requests, made)
     return found
 
 
@@ -681,6 +812,7 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             one.alone = [each for each in one.alone if each in new]
             one.role_runs = [each for each in one.role_runs if each in new]
             one.runs = [each for each in one.runs if each.entered in new]
+            one.replies = [each for each in one.replies if each.request in new]
             chosen.copies.append(one)
         else:
             chosen.sessions.append(one)
@@ -908,6 +1040,45 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
     }
 
 
+def _opened(replies: Sequence[Reply], name: str) -> reader.Block:
+    opened = sum(opens_with_the_header(one.said, name) for one in replies)
+    return {"replies": len(replies), "with_header": opened,
+            "percent": _percent(opened, len(replies))}
+
+
+def openings(chosen: Selection, roots: int, since: datetime, until: datetime) -> reader.Block:
+    name = header_name()
+    read = [*chosen.sessions, *chosen.copies]
+    replies = [reply for one in read for reply in one.replies]
+    groups: reader.Block = {}
+    for group in (COUNTED, SIDE, RESTORING):
+        held = [one for one in replies if one.group == group]
+        row: reader.Block = {start: _opened([one for one in held if one.started == start], name)
+                             for start in STARTS}
+        groups[group] = {**_opened(held, name), "by_start": row}
+    counted = [one for one in replies if one.group == COUNTED]
+    unread: list[reader.Value] = []
+    for each in chosen.unread:
+        why: reader.Block = {"session": each.session, "why": each.unread}
+        unread.append(why)
+    pooled = _opened(counted, name)
+    return {
+        "roots": roots, "since": since.isoformat(), "until": until.isoformat(),
+        "sessions": len(chosen.sessions), "copies": len(chosen.copies),
+        "sessions_with_a_reply": sum(bool(one.replies) for one in read),
+        "all": {**_opened(replies, name), "by_start": {
+            start: _opened([one for one in replies if one.started == start], name)
+            for start in STARTS}},
+        "groups": groups,
+        "counted_by_claim": {
+            "claim_taken": _opened([one for one in counted if one.claimed], name),
+            "no_claim": _opened([one for one in counted if not one.claimed], name)},
+        "unread": unread,
+        "summary": f"{pooled['with_header']} of {pooled['replies']} counted replies open with the "
+                   f"header, {pooled['percent']} %; {len(unread)} unread",
+    }
+
+
 # --- the command ---------------------------------------------------------------
 
 
@@ -940,7 +1111,8 @@ def _read(args: _Arguments, now: datetime) -> int:
     if not args.at_least.isdecimal():
         raise Refused("`--at-least` is no count")
     chosen = select(args.root, since, until, args.store)
-    print(json.dumps(figures(chosen, len(args.root), since, until), indent=2))
+    print(json.dumps((openings if args.arm == "openings" else figures)(
+        chosen, len(args.root), since, until), indent=2))
     if len(chosen.sessions) < int(args.at_least):
         return TOO_FEW
     if not chosen.sessions and not chosen.copies:
@@ -956,16 +1128,17 @@ def main(argv: Sequence[str], now: datetime | None = None) -> int:
         parser = _Parser(description="Read a project's session transcripts and print numbers.")
         parser.add_argument("--self-test", action="store_true")
         sub = parser.add_subparsers(dest="arm")
-        reading = sub.add_parser("read")
-        reading.add_argument("--root", action="append", required=True)
-        reading.add_argument("--since", required=True)
-        reading.add_argument("--until")
-        reading.add_argument("--at-least", default="0")
-        reading.add_argument("--store")
+        for arm in ("read", "openings"):
+            reading = sub.add_parser(arm)
+            reading.add_argument("--root", action="append", required=True)
+            reading.add_argument("--since", required=True)
+            reading.add_argument("--until")
+            reading.add_argument("--at-least", default="0")
+            reading.add_argument("--store")
         args = parser.parse_args(argv, namespace=_Arguments())
         if args.self_test:
             return self_test()
-        if args.arm != "read":
+        if args.arm is None:
             raise Refused("no arm was named; --help prints the usage")
         return _read(args, now or datetime.now(timezone.utc))
     except Refused as refusal:
@@ -1198,6 +1371,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     failures += _skill_cases()
     failures += _agent_skill_cases()
+    failures += _opening_cases()
 
     print("\nrequests by the calls they make:")
     apart = fresh()
@@ -1542,6 +1716,132 @@ def _skill_cases() -> int:
           and reader.as_block(planted[OTHER])["requests"] == 5, repr(planted))
     check("and the table lists every skill this plugin ships", list(rows) == [
         *shipped_skills(), OTHER, NO_SKILL, NOT_LINKED] and "start" in rows, repr(list(rows)))
+    return failures
+
+
+def _notified(minute: int) -> reader.Block:
+    record = _said("<task-notification><task-id>t1</task-id></task-notification>", minute)
+    record["origin"] = {"kind": "task-notification"}
+    return record
+
+
+def _compacted(minute: int) -> reader.Block:
+    return {**_said("This session is being continued", minute), "isCompactSummary": True}
+
+
+def _opening_session(name: str) -> list[reader.Block]:
+    take = "python3 scripts/claim.py take --item 7"
+    return [
+        _said("<command-name>/mjolnir:load</command-name>", 0),
+        _asked("o1", 100, 1, _call("u1", "Bash", command="python3 scripts/load.py")),
+        _answered("u1", "none", 2),
+        _asked("o2", 100, 3, _text("Nothing is in flight.")),
+        _said("<command-name>/mjolnir:start</command-name>", 4),
+        _asked("o3", 100, 5, _text("Taking it."), _call("u2", "Bash", command=take)),
+        _answered("u2", "claimed `feature/7-probe`: published", 6),
+        _asked("o4", 100, 7, _text(f"{name}: \"a title\"\nmore")),
+        _notified(8),
+        _asked("o5", 100, 9, _text(f"- **{name}:** \"a title\"")),
+        _said("what does this file say?", 10),
+        _asked("o6", 100, 11, _call("u3", "Read", file_path="f")), _answered("u3", "it", 12),
+        _asked("o7", 100, 13, _text("It says so.")),
+        _said("fix it", 14),
+        _asked("o8", 100, 15, _call("u4", "Edit", file_path="f")), _answered("u4", "ok", 16),
+        _asked("o9", 100, 17, _text(f"**{name}**: \"a title\"")),
+        _notified(18),
+        _asked("p1", 100, 19, _call("u5", "Edit", file_path="f")), _answered("u5", "ok", 20),
+        _compacted(21),
+        _asked("p2", 100, 22, _text(f"```\n{name}: \"a title\"\n```")),
+        _notified(23),
+        _asked("p3", 100, 24, _text(f"{name} goes on, and {name}: comes late.")),
+    ]
+
+
+def _told_by_a_hook(said: str, minute: int) -> reader.Block:
+    content: list[reader.Value] = [said]
+    told: reader.Block = {"type": HOOK_TOLD, "hookEvent": "PreToolUse", "content": content}
+    return {"type": "attachment", "attachment": told,
+            "timestamp": (SINCE + timedelta(days=1, minutes=minute)).isoformat()}
+
+
+def _restoring_session(name: str) -> list[reader.Block]:
+    release = "python3 scripts/claim.py release --branch feature/7-probe"
+    return [
+        _said("<command-name>/mjolnir:load</command-name>", 0),
+        _asked("r1", 100, 1, _call("v1", "EnterWorktree", path="/w")),
+        _told_by_a_hook(f"{holder.TOOK_OVER} this session took over item 7's claim", 2),
+        _answered("v1", "entered", 3),
+        _asked("r2", 100, 4, _text(f"{name}: \"a title\"")),
+        _said("give it up", 5),
+        _asked("r3", 100, 6, _call("v2", "Bash", command=release)),
+        _answered("v2", "released `feature/7-probe`: no tree.", 7),
+        _asked("r4", 100, 8, _text(f"{name}: \"a title\"")),
+        _said("<command-name>/mjolnir:load</command-name>", 9),
+        _asked("r5", 100, 10, _text("Nothing is in flight.")),
+    ]
+
+
+def _opening_cases() -> int:
+    failures = 0
+
+    def check(label: str, held: bool, why: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if held else 'FAIL'} {label}" + (f" -- {why}" if why and not held else ""))
+        failures += not held
+
+    print("\nwhat a reply opens with:")
+    name = header_name()
+    store = _Store(Path(tempfile.mkdtemp()))
+    store.write(_named(1), *_opening_session(name))
+    store.write(_named(2), *_session_a())
+    command = ["openings", *store.command()[1:]]
+    code, out, err = _ran(command)
+    got = _printed(out)
+    groups = reader.as_block(got.get("groups"))
+
+    def row(of: reader.Value, *path: str) -> tuple[reader.Value, reader.Value]:
+        at = reader.as_block(of)
+        for one in path:
+            at = reader.as_block(at.get(one))
+        return at.get("with_header"), at.get("replies")
+
+    check("each reply is counted once, and a session that entered no role gives none",
+          code == READ_ALL and row(got, "all") == (4, 7)
+          and got["sessions_with_a_reply"] == 1, out + err)
+    check("restoring with no claim and a side question are counted apart",
+          row(groups, RESTORING) == (0, 1) and row(groups, SIDE) == (0, 1)
+          and row(groups, COUNTED) == (4, 5), out)
+    check("a typed prompt, a notification and a compaction inside a turn each start their own",
+          [row(groups, COUNTED, "by_start", one) for one in STARTS] == [(2, 2), (1, 2), (1, 1)],
+          out)
+    check("the claim splits the counted replies", row(got, "counted_by_claim", "claim_taken")
+          == (4, 5) and row(got, "counted_by_claim", "no_claim") == (0, 0), out)
+    forms = (f"{name}: x", f"- {name}: x", f"**{name}:** x", f"* **{name}**: x",
+             f"```\n{name}: x\n```", f"\n`{name}`: x")
+    others = (f"{name} x", f"The {name}: x", f"Done.\n{name}: x", "", f"{name}er: x")
+    check("a header is read plain, bulleted, bold and in a code block, and nowhere else",
+          all(opens_with_the_header(one, name) for one in forms)
+          and not any(opens_with_the_header(one, name) for one in others))
+    check("nothing a transcript says is printed", "a title" not in out and "file say" not in out)
+
+    again = _Store(Path(tempfile.mkdtemp()))
+    again.write(_named(3), *_restoring_session(name))
+    code, out, err = _ran(["openings", *again.command()[1:]])
+    groups = reader.as_block(_printed(out).get("groups"))
+    check("a claim taken over on entering its tree is held, and one given up is not",
+          code == READ_ALL and row(groups, COUNTED) == (1, 1)
+          and row(groups, RESTORING) == (1, 2), out + err)
+
+    part = load_the_rules.POSITION_PART
+    load_the_rules.POSITION_PART = again.store / "gone.md"
+    try:
+        figures_read, _, _ = _ran(again.command())
+        openings_read, _, _ = _ran(["openings", *again.command()[1:]])
+    finally:
+        load_the_rules.POSITION_PART = part
+    check("a table that cannot be read stops `openings` and not `read`",
+          figures_read == READ_ALL and openings_read == STOPPED,
+          f"{figures_read} {openings_read}")
     return failures
 
 
