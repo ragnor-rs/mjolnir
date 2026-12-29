@@ -464,6 +464,9 @@ The reply carries:
   list, that none is stated and what was searched;
 - what each reference this pass read adds to the reply;
 - which port fallback was taken, where one was;
+- where the person typed words about approving merges in advance, what
+  `merge_ahead.py read` prints of them in one or two lines, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#an-approval-the-person-gives-in-advance);
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
 - what happens next — the finishing role entered on the condition answered, or the stop and what it

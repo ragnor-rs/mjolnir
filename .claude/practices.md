@@ -111,6 +111,15 @@ jscpd and mdsmith keep them out
 
 Looked up at: https://jscpd.dev/guides/how-detection-works
 
+## An approval given in advance ends with its session and at one word, and each act is recorded
+
+Applies to: an approval a person gives in advance for several later actions
+
+issue 994: words approving merges in advance hold for their session alone, the merge guard reads
+them again at each merge, and each record says that it was given in advance
+
+Looked up at: https://air-governance-framework.finos.org/mitigations/mi-24_human-in-the-loop-action-approval-gate.html
+
 ## An order between undated GitHub milestones is stated outside the tracker
 
 issue 640: GitHub orders milestones only by due date or completeness; this repository's are undated,
@@ -243,6 +252,22 @@ issue 695: settle and conclusion read once a pass at LIST_SECONDS, serially, and
 
 Looked up at:
 https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+
+## A prompt-submit hook exits 0 on its own failure, since exit code 2 rejects the prompt
+
+Applies to: a Claude Code UserPromptSubmit hook
+
+issue 998: the header reminder prints nothing and exits 0 whatever it could not read
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A SessionStart hook with the matcher compact restores context a compaction removed
+
+Applies to: text a session must still hold after its window is compacted
+
+issue 998: the header reminder is registered there beside the prompt-submit event
+
+Looked up at: https://code.claude.com/docs/en/hooks-guide
 
 ## A hook's network read is bounded below the hook's timeout, and a read cut short reads unread
 

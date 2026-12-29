@@ -2238,7 +2238,9 @@ documents:
       derived_from: ["docs/configuration-surface.md"]
     - document: "docs/divergences-and-rulings/11-4-the-rulings-part-8.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/12-s9-day-log.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
@@ -2710,6 +2712,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/63-what-a-projects-sessions-spent-read-as.md"
       may_name:
+        - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/64-strict-typing.md"
@@ -3328,6 +3331,7 @@ documents:
         - "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
         - "plugins/mjolnir/skills/finish/references/item-move.md"
         - "plugins/mjolnir/skills/finish/references/local-checks.md"
+        - "plugins/mjolnir/skills/finish/references/merge-ahead.md"
         - "plugins/mjolnir/skills/finish/references/merge-ask.md"
         - "plugins/mjolnir/skills/finish/references/merge-policy.md"
         - "plugins/mjolnir/skills/finish/references/no-change.md"
@@ -3379,6 +3383,13 @@ documents:
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/merge-ahead.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/skills/finish/references/merge-ask.md"
+        - "plugins/mjolnir/skills/finish/references/person-on-host.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/merge-ask.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -3388,6 +3399,7 @@ documents:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+        - "plugins/mjolnir/skills/finish/references/merge-ahead.md"
         - "plugins/mjolnir/skills/finish/references/performance.md"
         - "plugins/mjolnir/skills/finish/references/person-on-host.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -3472,6 +3484,7 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/skills/finish/references/merge-ahead.md"
         - "plugins/mjolnir/skills/finish/references/teardown.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/run-readings.md"
@@ -5401,6 +5414,8 @@ levels:
       - "plugins/mjolnir/scripts/_guard_answers.py"
       - "plugins/mjolnir/scripts/_host_reads.py"
       - "plugins/mjolnir/scripts/_leases.py"
+      - "plugins/mjolnir/scripts/_merge_ahead.py"
+      - "plugins/mjolnir/scripts/_merge_ahead_suite.py"
       - "plugins/mjolnir/scripts/_merge_policy_suite.py"
       - "plugins/mjolnir/scripts/_merge_record.py"
       - "plugins/mjolnir/scripts/_planted_hosts.py"
@@ -5408,6 +5423,7 @@ levels:
       - "plugins/mjolnir/scripts/enforce.py"
       - "plugins/mjolnir/scripts/globs.py"
       - "plugins/mjolnir/scripts/land.py"
+      - "plugins/mjolnir/scripts/merge_ahead.py"
       - "plugins/mjolnir/scripts/merge_policy.py"
       - "plugins/mjolnir/scripts/performance.py"
       - "plugins/mjolnir/scripts/spend.py"

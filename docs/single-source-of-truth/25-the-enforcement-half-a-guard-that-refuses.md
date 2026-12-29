@@ -20,7 +20,13 @@
   and a pass that writes one without having asked has satisfied this check.
   [Schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)
   holds whether the question was put, because whether a person weighed what they were shown is not
-  a property a machine can establish.
+  a property a machine can establish. One record is held further: an approval given in advance is
+  read again in the merging session's own transcript, so words nobody typed there allow nothing.
+  `_merge_ahead_suite.py` holds that, and it runs inside `_enforce_suite.py --self-test`.
+- **Whether the words of an approval in advance were understood.** They are read by English
+  wordings. One the reader does not know is no approval and the merge is asked, and
+  `_merge_ahead_suite.py` holds a table of each reading. A wording that means something else than it
+  says is not caught.
 - **Whether the answerer is somebody other than the session.** This procedure's roles authenticate
   as the same credential a person reviews with, so a record the session wrote and a record a person
   wrote are indistinguishable on the host. The key the guard reads is the merge ask, which the
