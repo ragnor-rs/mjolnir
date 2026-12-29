@@ -36,13 +36,17 @@
 
    The brief carries the settled answers `qa.py read` prints. A firing finding that counted is
    step 5's to fix, and one of § 2's fix cycles, and every reading is then taken again: a fix moves
-   the head, and every reading taken before it is refused. ⛔ A dormant finding, and one naming a
-   settled answer, is kept on the pass and never chased
-   ([§ 48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)).
-   Where the person decides a counted finding in the conversation, keep their decision against it
-   with `qa.py settle --item <the item> --finding <its id> --answer "<their words>" --record
-   "<where they gave it>" --by "<who gave it>" --root <work-root>`, and run `confirm` again over
-   the same pass.
+   the head, and every reading taken before it is refused. ⛔ A dormant finding does not refuse the
+   pass, and it is still step 5's to fix before the merge
+   ([§ 48](../../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-qa-critics-pass)):
+   in a commit of its own, then the readings again, `critic.py reproduce` over the same findings
+   file and `confirm` over it again, with no new critic. Where `confirm` refuses there, it names why
+   a new pass is owed. One naming a settled answer is kept on the pass and not acted on.
+   Where the person decides a counted finding in the conversation, or to leave a dormant one, keep
+   their decision against it with `qa.py settle --item <the item> --finding <its id> --answer
+   "<their words>" --record "<where they gave it>" --by "<who gave it>" --root <work-root>`, and run
+   `confirm` again over the same pass. ⛔ Never offer to leave a dormant finding: where its fix needs
+   the person's decision, stop and put that finding to them.
    ⛔ Where `confirm` says the pass cap is reached, stop and ask the person, naming each open
    finding, whether to keep going or to carry them to the merge ask; record the answer with
    `qa.py at-cap --item <the item> --answer keep|carry --by <who answered> --root <work-root>`,

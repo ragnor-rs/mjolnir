@@ -31,6 +31,10 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
   could take named with what stopped it, and the fact that this pass wrote that record itself where
   the project maps no reviewing role; an ask nothing answered is reported as unanswered and the
   change as still open;
+- the first time after the person types an approval given in advance, what `merge_ahead.py read`
+  prints, in one or two lines: what it covers, what it needs and when it ends;
+- where the merge was made on such an approval, that it was, with the words, when they were typed
+  and the facts [`merge-ahead.md`](merge-ahead.md) lists;
 - ⛔ where the person merged without checking, that the check was not made and who waived it, in
   those words, and nowhere that a person verified or checked the change;
 - that this was the only verification question put to a person, said plainly, together with any

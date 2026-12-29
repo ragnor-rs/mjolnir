@@ -13,7 +13,8 @@
   Where the project states a baseline, the answer is
   [the ratchet's](../../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it), and its
   `baseline` block names each file added, kept after it passes, or failing unbaselined.
-  Exit 0 answers the check. Exit 4 means nothing run here is red and each workflow under `host`
-  still answers an entry: the check is answered once step 6 has read every one of them green, and
-  not before. Exit 1 means a checker is red or could not run, and ⛔ **the check is unanswered
-  either way**: the change does not read as done, and the reply carries the checker's own output.
+  Exit 0 answers the check. Exit 4 means nothing run here is red and each check under `host`
+  still answers an entry: the check is answered once step 6 has read every one of them green by its
+  name, and not before. Exit 1 means a checker is red or could not run, and ⛔ **the check is
+  unanswered either way**: the change does not read as done, and the reply carries the checker's own
+  output.

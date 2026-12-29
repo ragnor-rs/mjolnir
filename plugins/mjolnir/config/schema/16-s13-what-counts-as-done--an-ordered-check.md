@@ -119,9 +119,10 @@ a project configuring it here could turn a route's own thoroughness down. What b
 check a machine *cannot* answer about the work itself.
 
 **Nor is the merge ask a check on this list**: an entry here would let a configuration answer the
-one question that licenses the irreversible act. The one thing that may stand in the ask's place is
-[§ The loop's merge setting](03-the-loop.md#the-merge-ask-is-the-default), held to what that subsection states,
-and never an entry here.
+one question that licenses the irreversible act. What may stand in the ask's place is
+[§ The loop's merge setting](03-the-loop.md#the-merge-ask-is-the-default) or
+[an approval the person gives in advance](03-the-loop.md#an-approval-the-person-gives-in-advance), each held to
+what its subsection states, and never an entry here.
 
 ### In progress is not done, and a role that stops mid-list says what is left
 

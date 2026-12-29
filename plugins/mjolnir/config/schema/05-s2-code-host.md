@@ -95,9 +95,11 @@ property of the command and not of the workflow, so a `jobs` member carries its 
 subsection below.
 
 **Where a project does control its own workflows, each mirrored command takes a workflow of
-its own**, because the alternative is a configuration this facet cannot state. The cost is a
-checkout per command; what it buys is `checks` remaining the single statement of what the host
-runs, with nothing carried beside it.
+its own, or a named step of a job it shares with others**, by
+[the subsection on shared jobs below](#several-checks-in-one-job-each-a-named-step). A workflow of
+its own costs a machine, a checkout and an installation per command. A shared job pays for those
+once, and is allowed because each result can still be read by the check's own name. A long check
+keeps a workflow of its own: in a shared job the others would wait for it.
 
 **Absence of signal is not an answer.** A conflicted pull request produces zero runs; a
 billing-suspended run fails in seconds having started no steps; a path-filtered workflow
@@ -166,6 +168,7 @@ host:
       paths: ["…"]             # the filter on that block, in either sense; omitted where it carries none
       jobs:                    # stated instead of `mirrors`, never beside it
         - job: "<the job's id, as the workflow file spells it>"
+          step: "<the check's name, which is its step's>"  # only where the job is shared by checks
           mirrors: "<local command>"
           command_root: "<name>"   # § 1's root this job's command runs in
           parts: ["<local command>"]  # this job's command's own parts, as above
@@ -173,7 +176,8 @@ host:
           not_locally: "<why>" # why this job's command is not run on a session's machine
 ```
 
-**The form is for a project whose workflows are not the toolkit's to reshape.** Such a workflow runs
+**The form is for a project whose workflows are not the toolkit's to reshape, and for checks that
+share a job.** The first kind of workflow runs
 several jobs behind one name, sharing one checkout and one build. Against one `mirrors` per entry a
 consumer can answer only about the workflow: it cannot refuse a local run of one job while letting
 another through, and a change touching one subtree reads as covered on the strength of jobs that
@@ -191,14 +195,16 @@ beside a `jobs` list satisfies *states no command* and *states no second form* a
 
 **A job's name is scoped by the entry naming its workflow, and is never a key.** A job's id is
 unique within its own workflow file by the host's own grammar, and nothing looks a job up except
-inside the workflow whose entry names it. The only name anything is keyed on is the workflow's.
+inside the workflow whose entry names it. A run is keyed on the workflow's name and on no other; a
+check that is a step of a shared job is found by its workflow, its job and its step together.
 
 **`mirrors` is one command, and a list of them is refused.** Several behind one workflow name are
 its jobs, each stating the command its own run answers about — a list cannot say which job or which
 filter a given command belongs to. Configurations written with a list stop loading.
 
 Two members may name one job, where that job's steps mirror two local commands: the mapping runs
-from a command to the job mirroring it, and it is many-to-one in that direction.
+from a command to the job mirroring it, and it is many-to-one in that direction. Without a `step`
+the two share that job's one result.
 
 **`command_root` sits on the member and never on the entry**: the event block is the workflow's
 and no job's, while the directory a command runs in belongs to the command. **An entry stating
@@ -221,6 +227,50 @@ workflow it did not write.** A file of its own is removed as a file, and a later
 own artifact from the project's, while an appended job is a surgical edit to a file the project
 edits too. **Where the file it would write already exists, the installer stops and names it**,
 rather than appending to it or writing over it.
+
+### Several checks in one job, each a named step
+
+**A `jobs` member that states `step` is one check of a shared job, and the step's name is the
+check's name.** The host returns a result for each step, so the check keeps a result of its own
+while the job pays for one machine. Every reader names the check, and never the group alone.
+
+- **A check name is used once in the whole of `checks`**, the names of the workflows included. A
+  repeated one is refused, since a reply or a release list could not say which of the two it means.
+- **Every member of an entry states `step` once one of them does**, a job with one command
+  included. A member without one would be named by the workflow, whose result is red for another
+  check's failure.
+- **`paths` beside `step` is refused.** The host filters a workflow or a job and never a step, so a
+  filter written there would state a run that does not happen.
+- **A tier of [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) names no workflow that holds steps**: its count is read
+  from the whole log, where the other checks print theirs.
+
+**The step in the workflow file has one form**, and the comparison with the host's definitions
+holds each stated step to it:
+
+- it runs unless the run was cancelled, and only where the setup succeeded:
+  `if: ${{ !cancelled() && steps.ready.outcome == 'success' }}`, `ready` being the `id` of the last
+  setup step. An earlier check's failure then stops no later one, and after a failed setup no check
+  runs;
+- it states no `continue-on-error`, under which the host reports a failure as a success;
+- its name is on one step of the whole workflow, and each step that runs a command after the first
+  stated one of its job is itself stated.
+
+**Each check has one of the four readings
+[a run has](#reading-a-runs-answer-and-what-a-failure-is), whatever the job's own
+conclusion is**:
+
+| the check's step | its reading |
+|---|---|
+| ran and passed | green |
+| ran and failed | failed |
+| was skipped, as after a failed setup | never started, with the setup step that failed as the reason |
+| was cancelled | never started, with the cancellation as the reason |
+| is not in the run | never started, with that as the reason |
+| has a name two steps carry, or could not be read | not established, and reported as unread |
+
+A job that is green while one of its checks never started is therefore not a pass, and a reader
+that takes the job's conclusion for its checks is wrong in that case. A check that never started is
+reported as not run, with its reason.
 
 ### A command that runs other commands, and the parts its run answers for
 
@@ -347,7 +397,7 @@ change. The reading itself is the subsection below's.
 
 On a single-runner account the **number of jobs** a workflow splits into decides how long the queue
 is, so one workflow per mirrored command is not free there: each checkout is also a place in the
-line. This changes no rule, the alternative still being a configuration `checks` cannot state.
+line. Short checks that share a job take one place between them.
 
 **A stated label is held to the host's own definitions**, by
 [the comparison this section's last subsection states](#the-facet-against-the-hosts-own-definitions).
