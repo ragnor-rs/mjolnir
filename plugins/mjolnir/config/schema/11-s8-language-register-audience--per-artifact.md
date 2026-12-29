@@ -168,8 +168,8 @@ the route. A pass that runs several legs on a bare *start* can write every table
 still not say which leg the item is in, and the person has to ask.
 
 **A side question is one the person types, which the reply answers without moving the item on.**
-Its turn writes nothing to the tree, the tracker or the host, and no step of the item begins, ends or
-starts to wait in it. A question about where the item stands is one too. A turn no person typed,
+Its turn writes nothing to the tree, the tracker or the host, and no step of the item begins, ends
+or starts to wait in it. A question about where the item stands is one too. A turn no person typed,
 such as one a background task's end starts, never is. Its answer leaves out the lines and the goal
 with them, and carrying them is not wrong. A reply that moves the item on carries both, whatever was
 asked. No check judges which of the two a reply is.

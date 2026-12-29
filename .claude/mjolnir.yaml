@@ -2705,6 +2705,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/63-what-a-projects-sessions-spent-read-as.md"
       may_name:
+        - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/64-strict-typing.md"

@@ -1054,7 +1054,7 @@ def moments_missed(arm: Remind, carrier: str) -> list[str]:
     for event, matcher in REMINDER_EVENTS.items():
         words = [handler.get("args") for entry in _blocks(hooks.get(event))
                  if entry.get("matcher") == matcher for handler in _blocks(entry.get("hooks"))]
-        wanted = ["${CLAUDE_PLUGIN_ROOT}/scripts/" + Path(__file__).name, REMIND_FLAG]
+        wanted: Value = ["${CLAUDE_PLUGIN_ROOT}/scripts/" + Path(__file__).name, REMIND_FLAG]
         if words.count(wanted) != 1:
             missed.append(f"`{event}` registers the reminder {words.count(wanted)} time(s)")
     return missed
@@ -1080,7 +1080,8 @@ def reminders_not_due(arm: Remind) -> list[str]:
         given = _planted_clone(top / "given")
         kept = holder.record_path(top / "given" / "trees" / "7-probe") or top
         record = holder.read_record(kept) or {}
-        kept.write_text(json.dumps({**record, "handed_over": record.get("taken")}), "utf-8")
+        record["handed_over"] = record.get("taken")
+        kept.write_text(json.dumps(record), "utf-8")
         cases.append(("a claim handed over", _in(given, typed)))
         landed = _planted_clone(top / "landed")
         shutil.rmtree(landed / ".git" / "worktrees" / "7-probe")
@@ -1143,8 +1144,9 @@ def failures_that_block(arm: Remind, command_line: Callable[[list[str]], int]) -
 
 
 def _always(stream: IO[str], out: IO[str], part: Path) -> int:
-    print(json.dumps({"hookSpecificOutput": {"additionalContext": reminder(
-        line_names(POSITION_PART.read_text(encoding="utf-8")))}}), file=out)
+    said: Block = {"hookSpecificOutput": {"additionalContext": reminder(
+        line_names(POSITION_PART.read_text(encoding="utf-8")))}}
+    print(json.dumps(said), file=out)
     return 0
 
 
@@ -1176,7 +1178,8 @@ def _exits_two(stream: IO[str], out: IO[str], part: Path) -> int:
 def _answers_block(stream: IO[str], out: IO[str], part: Path) -> int:
     heard = io.StringIO()
     remind(stream, heard, part)
-    out.write(heard.getvalue() or json.dumps({"decision": "block"}))
+    blocked: Block = {"decision": "block"}
+    out.write(heard.getvalue() or json.dumps(blocked))
     return 0
 
 

@@ -53,9 +53,9 @@ prints its own scope's rules from the command line on, that the scopes together 
 once, and that a carrier missing any registration is red. The limit asserts delivery and is no size
 budget: a scope that outgrows it takes another registration, and no rule is shortened to fit.
 
-Of the two events that hand a table over, the second carries the tree-scoped rule alone: re-handing the
-register on every entry would re-send a rule the session has had since it opened. The matcher is
-as load-bearing as the event, the carrier being where a hook is registered
+Of the two events that hand a table over, the second carries the tree-scoped rule alone:
+re-handing the register on every entry would re-send a rule the session has had since it opened.
+The matcher is as load-bearing as the event, the carrier being where a hook is registered
 ([schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#7-carrier)): this same script under the `Bash`
 matcher would fire on every shell call in the session and still satisfy a check that asked only
 whether the event named this script, so the suite finds the entry **by its matcher** and requires
