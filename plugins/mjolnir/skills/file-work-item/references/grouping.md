@@ -25,6 +25,19 @@ where the value goes in `create_item`.
   the report says which one and why, in the words of the answer's `report`. `none_open` ⇒ as above.
   `ask` ⇒ asked for as below, with the reason and every open grouping the answer lists; ⛔ never the
   next one in the order.
+- **A value the person asked for that the tracker does not hold** ⇒ it is opened before anything is
+  filed into it, with its place in the order recorded first, by
+  [`§ 40`](../../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#a-new-grouping-and-the-place-recorded-before-it-is-open):
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/close_out.py" --create --in <the value>
+  ```
+
+  Exit 0 goes on. Exit 5 prints the question of where it goes, put to the person and answered with
+  `--before` or `--after`. Exits 2 and 6 opened nothing, 6 having written the place in this tree:
+  nothing is filed into it, and the reply carries what was printed. Where the refusal says that the
+  project's record is no grouping, or that the tracker cannot open one, the person opens it on the
+  tracker and says so, and the filing goes on then. The reply names an edit that still has to land.
 - **`ask`** ⇒ the grouping is asked for, with the answer's reason, before anything is written.
 - **`discoverable`** ⇒ the tracker names the current grouping, and it is read there, through
   [`§ 3`](../../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s

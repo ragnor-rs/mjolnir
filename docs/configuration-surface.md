@@ -48,6 +48,7 @@ it cites.
   - How many calls a request carries
   - The threshold the window is read against
   - What a session starts with, and what switches it off
+  - A computer that sleeps, and a connection that drops, each end a turn
 - [The window is a resource the loop spends, part 2](configuration-surface/19-the-window-is-a-resource-the-loop-spends.md)
   - What a resumed session is actually handed
   - Which toolkit text sessions fetch by hand, and what each cause was answered with

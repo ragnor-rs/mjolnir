@@ -154,6 +154,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The window a session spends, read while it fills
   - A token item is held until its after figure is read
   - A stop that leaves work no save covers
+  - A session at work is kept awake, and resumed after a lost connection
   - The store, and when an in-tree store is safe
 - 12. Ordering
   [15-s12-ordering.md](schema/15-s12-ordering.md)
@@ -342,6 +343,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The one directory, why it is marked, and what is not a key here
   - A directory that outlives a checkout, and the two ways one goes missing
   - An ordering that does not exist yet, and the one act that is the person's
+  - A new grouping, and the place recorded before it is open
   - What a pass may not do, whatever the carrier
 - 41. What a deployed item is judged against, and the readings a person is handed
   [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md)

@@ -1264,6 +1264,18 @@ def self_test() -> int:
     check("asking for every facet keeps every `unavailable` entry",
           every_facet["unavailable"] == whole_unavailable
           and every_facet[NOT_REQUESTED] == [])
+    with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
+        bare_text = handle.read()
+    both_text = bare_text.replace(
+        "\ncontext:\n", "\ncontext:\n  keep_awake: {min_charge: 20}\n  resume: {attempts: 5}\n")
+    for held_text, times in ((bare_text, 1), (both_text, 0)):
+        said_off = [str(entry) for entry in _must_list(
+            load_text(held_text, EXAMPLES).to_dict()["unavailable"])]
+        for key in ("context.keep_awake.min_charge", "context.resume.attempts"):
+            check(f"`{key}` is named as off {times} time(s) where it is "
+                  f"{'stated' if not times else 'absent'}",
+                  sum(f"`{key}` is not stated" in entry for entry in said_off) == times,
+                  repr(said_off))
     with tempfile.TemporaryDirectory() as scope_dir:
         os.makedirs(os.path.join(scope_dir, ".claude"))
         with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
@@ -11666,6 +11678,26 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          lambda data: at("context.artifacts", {
              "carrier": "none", "absent_reason": "a planted reason",
              "max_age_minutes": 60})(data)),
+        ("a charge written as a flag, which reads as one percent",
+         "context.keep_awake.min_charge", at("context.keep_awake", {"min_charge": True})),
+        ("a charge above a full battery", "context.keep_awake.min_charge",
+         at("context.keep_awake", {"min_charge": 101})),
+        ("a charge that is no whole number", "context.keep_awake.min_charge",
+         at("context.keep_awake", {"min_charge": 20.5})),
+        ("a keep-awake block that states no charge", "context.keep_awake.min_charge",
+         at("context.keep_awake", {})),
+        ("a keep-awake block with a key the surface does not state", "context.keep_awake",
+         at("context.keep_awake", {"min_charge": 20, "a_planted_key": 1})),
+        ("a number of attempts written as a flag", "context.resume.attempts",
+         at("context.resume", {"attempts": True})),
+        ("no attempts at all, which the absent block states", "context.resume.attempts",
+         at("context.resume", {"attempts": 0})),
+        ("more attempts than the harness is known to wake", "context.resume.attempts",
+         at("context.resume", {"attempts": 8})),
+        ("a resume block that states no attempts", "context.resume.attempts",
+         at("context.resume", {})),
+        ("a resume block with a key the surface does not state", "context.resume",
+         at("context.resume", {"attempts": 5, "a_planted_key": 1})),
         # § 21's entries, and every one of these refusals is permissive too: each
         # leaves a reader reporting the guard as configured while the entry holds
         # no call, or leaves the names it would clear with nowhere to live.
