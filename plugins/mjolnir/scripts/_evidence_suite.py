@@ -55,6 +55,19 @@ def _patched(owner: object, **values: object) -> Iterator[None]:
         yield
 
 
+@contextlib.contextmanager
+def _variable(name: str, value: str) -> Iterator[None]:
+    before = os.environ.get(name)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if before is None:
+            del os.environ[name]
+        else:
+            os.environ[name] = before
+
+
 class _Project:
     def __init__(self, where: str) -> None:
         where = os.path.realpath(where)
@@ -226,14 +239,6 @@ def ledger_cases(check: Check) -> None:
               _states(read) == {"c1": ledger.PASSING, "c2": ledger.STALE}
               and read["c2"].get("changed") == ["c2.sh"], str(read))
         this.back_to(reader.as_text(clean))
-        this.change("other.txt", "another\n")
-        edited = ledger.load(this.path, ITEM)
-        reader.as_block(reader.as_blocks(edited["criteria"])[1]["check"])["command"] = "sh c2.sh -v"
-        read = this.ledger_read(edited)
-        check("⛔ a change to one command alone makes that criterion alone stale, naming it",
-              _states(read) == {"c1": ledger.PASSING, "c2": ledger.STALE}
-              and read["c2"].get("changed") == ["the command"], str(read))
-
         this.record("c2", ledger.Stated(True, keys=("qa_passes",)))
         this.change("other.txt", "once more\n")
         this.set_config("\ncritics: 1", "\ncritics: 2")
@@ -275,9 +280,8 @@ def ledger_cases(check: Check) -> None:
         check("⛔ a failing record is not held at a later commit, whatever its inputs",
               failing.get("state") == ledger.FAILING and read["c2"].get("reading") == ledger.STALE,
               str(read["c2"]))
-        check("⛔ and evidence no input is kept for reads as it did before inputs were kept",
-              ledger.read(ledger.load(this.path, ITEM), this.now())["open"] == ["c1", "c2"], "")
         _unknowns(this, check)
+    _runs(check)
 
 
 def _unknowns(this: _Project, check: Check) -> None:
@@ -386,7 +390,192 @@ def _unknowns(this: _Project, check: Check) -> None:
         check(f"⛔ {name}, stated as an input, is refused", answer == "", answer)
 
 
+def _runs(check: Check) -> None:
+    with tempfile.TemporaryDirectory() as where:
+        this = _Project(where)
+        first = this.change("c2.sh", "rm -f other.txt\ngrep -q good b.txt && echo executed 1\n")
+        said = ""
+        try:
+            this.record("c2")
+        except ledger.LedgerError as error:
+            said = str(error)
+        check("⛔ a run that removes a tracked file is refused in words",
+              "changed while the command ran" in said, said)
+        this.back_to(first)
+
+        with _variable("MJ_WITHHELD", "1"):
+            this.change("b.txt", "bad\n")
+            this.change("c2.sh", 'case "x$MJ_WITHHELD" in x) echo executed 0; exit 0;; esac\n'
+                                 "grep -q good b.txt && echo executed 1\n")
+            entry = this.record("c2")
+            check("⛔ a run that executed nothing for want of a withheld variable is no pass",
+                  entry.get("state") == ledger.FAILING, str(entry))
+            once = os.path.join(this.where, "once")
+            this.change("c2.sh", f"echo c2 >> '{this.counted}'\n"
+                                 f"if [ -e '{once}' ]; then echo done; "
+                                 f"else : > '{once}'; echo chance; exit 1; fi\n")
+            ledger.classify(this.path, ITEM, "c2", ledger.CHECK_FORM, C2, "the suite")
+            this.forget_runs()
+            entry = this.record("c2")
+            withheld = reader.as_block(reader.as_block(entry.get("evidence")).get("withheld"))
+            shown = reader.as_block(this.ledger_read()["c2"].get("withheld"))
+            check("⛔ a red run before the one kept stays in the evidence, and the answer shows it",
+                  this.runs() == 2 and withheld.get("status") == 1
+                  and "chance" in str(withheld.get("output")) and shown.get("status") == 1,
+                  str(entry))
+            this.record("c2")
+            check("and the next record of that command runs it once", this.runs() == 3,
+                  str(this.runs()))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _Project(where)
+        link = os.path.join(this.root, "current")
+        this.plant(".gitignore", "current\n")
+        os.symlink("b.txt", link)
+        this.change("c2.sh", "grep -q good current && echo executed 1\n")
+        this.record("c2")
+        os.remove(link)
+        os.symlink("other.txt", link)
+        this.change("a.txt", "two\nthree\n")
+        read = this.ledger_read()["c2"]
+        check("⛔ a run that read through a link git ignores is stale after any commit, and says so",
+              read.get("reading") == ledger.STALE
+              and "a link git ignores" in str(read.get("inputs_unknown")), str(read))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _Project(where)
+        this.set_config('inherits: ["PATH", "HOME", "TMPDIR"]', 'inherits: ["HOME"]')
+        tools = os.path.join(this.where, "bin")
+        os.makedirs(tools)
+        fake = os.path.join(tools, "sh")
+        with open(fake, "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\nexit 9\n")
+        os.chmod(fake, 0o755)
+        with _variable("PATH", tools + os.pathsep + os.environ["PATH"]):
+            entry = this.record("c2")
+            inputs = reader.as_block(reader.as_block(entry.get("evidence")).get("inputs"))
+            named = [one.get("path") for one in reader.as_blocks(inputs.get("programs"))]
+            check("⛔ the program bound is the one the run found, where PATH is withheld",
+                  entry.get("state") == ledger.PASSING and bool(named)
+                  and os.path.realpath(fake) not in named, str(entry))
+            this.change("other.txt", "another\n")
+            check("and it still holds at a later commit",
+                  this.ledger_read()["c2"].get("reading") == ledger.PASSING,
+                  str(this.ledger_read()))
+
+
+def _both(where: str) -> _Project:
+    this = _Project(where)
+    for ident, command in (("c1", C1), ("c2", C2)):
+        this.record(ident)
+        this.take(ident, command)
+    return this
+
+
+def _kept_apart(check: Check) -> None:
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.qa_pass("agent-1")
+        ledger.classify(this.path, ITEM, "c2", ledger.CHECK_FORM, "sh c2.sh -v", "the suite")
+        this.change("other.txt", "another\n")
+        answer = this.qa_answer()
+        refused = reader.as_blocks(answer.get("refused"))
+        check("⛔ a change to one command alone makes that criterion alone stale, naming it",
+              [one.get("id") for one in refused] == ["c2"]
+              and "command was changed" in str(refused[0].get("why"))
+              and _states(this.ledger_read()) == {"c1": ledger.PASSING, "c2": ledger.STATED},
+              str(answer))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.qa_pass("agent-1")
+        this.change("a.txt", "broken\n")
+        ledger.uncover(this.path, ITEM, "c1", "nobody can read it")
+        judged = reader.as_block(this.qa_answer().get("critic"))
+        check("⛔ a criterion the ledger stands uncovered after the pass is owed the next one",
+              judged.get("owed") == ["c1"], str(judged))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _Project(where)
+        this.take("c1", C1)
+        qa.uncover(this.bundle, ITEM, "c2", "no page shows it", ledger.load(this.path, ITEM))
+        this.qa_pass("agent-1")
+        this.change("other.txt", "another\n")
+        check("a reason holds with the pass while a reading that pass judged holds",
+              this.qa_answer()["holds"] is True, str(this.qa_answer()))
+        this.change("a.txt", "two\nthree\n")
+        judged = reader.as_block(this.qa_answer().get("critic"))
+        check("⛔ and is owed the next pass once none of them does",
+              judged.get("owed") == ["c1", "c2"], str(judged))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.qa_pass("agent-1", "an empty list shows no note")
+        this.change("b.txt", "good\nand more\n")
+        this.take("c2", C2)
+        one = this.qa_pass("agent-2")
+        two = this.qa_pass("agent-2")
+        check("⛔ a pass recorded again judges no more than it did, beside the earlier one",
+              two.get("judged") == one.get("judged") and two.get("earlier") == one.get("earlier")
+              and "earlier" in two, str(two))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _Project(where)
+        beside = os.path.join(this.where, "beside.txt")
+        Path(beside).write_text("good\n", encoding="utf-8")
+        this.change("c2.sh", f"echo c2 >> '{this.counted}'\ncat b.txt '{beside}'; echo executed 1\n")
+        this.record("c2")
+        Path(beside).write_text("bad\n", encoding="utf-8")
+        this.forget_runs()
+        reading = this.take("c2", C2, ledger.Stated(True, paths=(beside,)))
+        check("⛔ a file stated on the reading that the ledger's run is not shown to have read "
+              "runs the command again",
+              this.runs() == 1 and "bad" in str(reading.get("output")), str(reading))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _Project(where)
+
+        def full(_path: str, _ledger: reader.Block) -> None:
+            raise OSError("no space left")
+
+        this.record("c1")
+        this.take("c1", C1)
+        kept = qa.load(this.bundle, ITEM)
+        failed = False
+        with mock.patch.object(ledger, "save", full):
+            try:
+                this.take("c2", C2)
+            except OSError:
+                failed = True
+        check("⛔ a ledger that cannot be written leaves no reading behind",
+              failed and qa.load(this.bundle, ITEM) == kept, str(qa.load(this.bundle, ITEM)))
+
+    with tempfile.TemporaryDirectory() as where:
+        this = _both(where)
+        this.set_config("\ncritics: 1", "\ncritics: 2")
+        check("evidence taken at this commit is held from none where only the configuration moved",
+              qa.held_from(this.qa_answer()) == [] and this.qa_answer()["refused"] == [],
+              str(this.qa_answer()))
+        this.set_config("\ncritics: 2", "\ncritics: 1")
+        this.qa_pass("agent-1")
+        tools = os.path.join(this.where, "bin")
+        os.makedirs(tools)
+        shutil.copy(shutil.which("sh") or "/bin/sh", os.path.join(tools, "sh"))
+        answer = qa.read(qa.load(this.bundle, ITEM), ledger.load(this.path, ITEM), this.now(),
+                         ledger.Later(this.root, this.resolved, tools))
+        check("a pass at this state is confirmed whatever a later program would be",
+              reader.as_block(answer.get("critic")).get("confirmed") is True, str(answer))
+        this.change("b.txt", "good\nand more\n")
+        this.take("c2", C2)
+        this.qa_pass("agent-2")
+        answer = qa.read(qa.load(this.bundle, ITEM), ledger.load(this.path, ITEM), this.now(),
+                         ledger.Later(this.root, this.resolved, tools))
+        check("⛔ the section names the criteria no pass covers, where the newest pass is of this state",
+              "does not cover criteria c1" in _rendered(this, answer), _rendered(this, answer))
+
+
 def qa_cases(check: Check) -> None:
+    _kept_apart(check)
     print("\nOne run for the ledger and the reading, and both at a later commit:")
     with tempfile.TemporaryDirectory() as where:
         this = _Project(where)

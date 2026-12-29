@@ -117,7 +117,7 @@ evidence never holds at another commit.
 | each file the run read, and every empty file of the tree | a digest of what it held. The configuration file is one where the run read it |
 | the criterion's test and its command | the test's files, and the command word for word |
 | the tree's list of tracked files | the paths, their modes and each link's target. A file added, removed or renamed makes every criterion stale, since a run cannot show which names it looked for and did not find |
-| the platform, and each program the command names | the program's own bytes |
+| the platform, and each program the command names | the bytes of the program the run found, on the `PATH` it was handed or, where none was, on the shell's own |
 | each configuration key the carrier applies to the run | `environment.inherits`, `deploy`, `live_guard.session_tools` and `live_guard.local_names`, each by itself |
 | what the role adds | a file with `--input` and a configuration key with `--key`. Both only add |
 
@@ -134,8 +134,8 @@ clones no file.** It is said only where it is true, and the QA critic judges it.
 - the evidence was taken over uncommitted work;
 - the file system does not record that a file was read, or a time could not be set;
 - another observed run was going on in the same tree;
-- the run read a file git ignores. Pytest's own cache is allowed, except where an option such as
-  `--lf` chooses the cases by it;
+- the run read a file git ignores, or one that a link git ignores leads to. Pytest's own cache is
+  allowed, except where an option such as `--lf` chooses the cases by it;
 - the run read git's own files, such as `HEAD` or the index, or a compiled Python file git tracks;
 - the run did not open its own test, or read no other file of the tree;
 - the command reaches an environment a deploy or a live session does;
@@ -252,7 +252,7 @@ critic's pass over it. `record` runs the confirmed test, or the check, in the tr
 back and takes the state from its exit code. `uncover` refuses a blank reason. `iterate` counts.
 `read` reports
 every criterion's reading at the tree's state now and exits zero only where every criterion is
-`passing` on fresh evidence or `uncovered` with a reason; a ledger that does not hold to the format
+`passing` on evidence that holds or `uncovered` with a reason; a ledger that does not hold to the format
 exits as unreadable rather than as open. `path` says where the item's ledger is kept, and `form`
 prints the format. Whether a test encodes its criterion is the test critic's reading, and whether a
 criterion truly has no test form is the person's to dispute. The carrier holds neither: it holds

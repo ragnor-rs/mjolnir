@@ -10,6 +10,7 @@ import re
 import shlex
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -132,6 +133,18 @@ def _ignored(tree: str) -> list[str]:
     return [_decoded(name) for name in listed.split(b"\0") if name]
 
 
+def _links_inside(tree: str, names: list[str]) -> list[tuple[str, str]]:
+    top_real = os.path.realpath(tree)
+    held: list[tuple[str, str]] = []
+    for name in names:
+        full = os.path.join(tree, name)
+        if os.path.islink(full):
+            target = os.path.relpath(os.path.realpath(full), top_real)
+            if target.split(os.sep)[0] != os.pardir:
+                held.append((name, target))
+    return held
+
+
 def _git_files(tree: str) -> list[str]:
     named = ["HEAD", "index"]
     pointer = os.path.join(tree, ".git")
@@ -204,6 +217,7 @@ class _Watch:
             self.config = full if inside.split(os.sep)[0] == os.pardir else inside
         self.ignored = [name for name in ignored if name != self.config
                         and not os.path.islink(os.path.join(tree, name))]
+        self.links = _links_inside(tree, [name for name in ignored if name not in self.ignored])
         self.git = _git_files(tree)
         self.times: dict[str, int] = {}
 
@@ -301,7 +315,7 @@ def _inputs(watch: _Watch, seen: set[str], root: str, resolved: reader.Config, c
     except _Unknown as why:
         return {"unknown": str(why)}
     of_tree = {name for name in watch.files if name in seen}
-    empty = {name for name in watch.files if os.path.getsize(watch.full(name)) == 0}
+    empty = {name for name in watch.files if _is_empty(watch.full(name))}
     top_real = os.path.realpath(watch.tree)
     spoken = {os.path.relpath(os.path.realpath(os.path.join(root, word)), top_real)
               for word in _words(command)}
@@ -321,6 +335,13 @@ def _inputs(watch: _Watch, seen: set[str], root: str, resolved: reader.Config, c
     return {"unknown": doubt, **held} if doubt else held
 
 
+def _is_empty(path: str) -> bool:
+    try:
+        return os.path.getsize(path) == 0
+    except OSError:
+        return False
+
+
 def _doubt(watch: _Watch, seen: set[str], of_tree: set[str], command: str,
            tests: list[str]) -> str:
     asked = [name for name in watch.git if name in seen]
@@ -329,6 +350,11 @@ def _doubt(watch: _Watch, seen: set[str], of_tree: set[str], command: str,
     for name in watch.ignored:
         if name in seen and PYTEST_CACHE not in name.split("/"):
             return f"the run read {name}, which git ignores"
+    for name, target in watch.links:
+        reached = [one for one in of_tree
+                   if target in (os.curdir, one) or one.startswith(target + os.sep)]
+        if reached:
+            return f"the run read {min(reached)}, which {name}, a link git ignores, leads to"
     if any(name in seen for name in watch.ignored) and _selects(watch, of_tree, command):
         return f"the run chose its cases by {PYTEST_CACHE}, which an earlier run wrote"
     compiled = sorted(name for name in of_tree if name.endswith((".pyc", ".pyo")))
@@ -348,7 +374,7 @@ def _selects(watch: _Watch, of_tree: set[str], command: str) -> bool:
     if any(PYTEST_SELECTS.search(text) for text in texts):
         return True
     for name in of_tree:
-        with open(watch.full(name), "rb") as handle:
+        with contextlib.suppress(OSError), open(watch.full(name), "rb") as handle:
             if PYTEST_SELECTS.search(handle.read()):
                 return True
     return False
@@ -381,11 +407,18 @@ def stated_files(tree: str, root: str, paths: Iterable[str]) -> list[dict[str, r
 
 
 def extended(inputs: reader.Block, root: str, resolved: reader.Config, stated: Stated
-             ) -> reader.Block:
+             ) -> reader.Block | None:
+    tree = top(root)
     keys = stated_keys(resolved, stated.keys)
-    files = stated_files(top(root), root, stated.paths)
+    files = stated_files(tree, root, stated.paths)
     if set(inputs) & OBSERVED_KEYS != OBSERVED_KEYS:
         return inputs
+    bound = [(entry.get("path"), entry.get("digest"))
+             for entry in reader.as_blocks(inputs.get("files"))]
+    tracked = _tracked(tree) if files else {}
+    if any(entry["path"] not in tracked and (entry["path"], entry["digest"]) not in bound
+           for entry in files):
+        return None
     held = {**inputs}
     for part, name, added in (("files", "path", [*files]), ("keys", "key", keys)):
         kept = reader.as_blocks(held.get(part))
@@ -433,6 +466,23 @@ def _is_digest(value: reader.Value) -> bool:
     return isinstance(value, str) and DIGEST.match(value) is not None
 
 
+_SHELL_PATH: list[str] = []
+
+
+def _shell_path() -> str:
+    if _SHELL_PATH:
+        return _SHELL_PATH[0]
+    done = subprocess.run(["/bin/sh", "-c", 'printf %s "$PATH"'], env={}, capture_output=True,
+                          text=True, check=False)
+    _SHELL_PATH.append(done.stdout)
+    return _SHELL_PATH[0]
+
+
+def handed_search(resolved: reader.Config, search: str | None) -> str | None:
+    listed = "PATH" in reader.as_texts(resolved.get("environment.inherits"))
+    return search if listed and search is not None else _shell_path()
+
+
 class Later:
     def __init__(self, root: str, resolved: reader.Config, search: str | None = None) -> None:
         self.tree = top(root)
@@ -462,6 +512,8 @@ class Later:
         if now.get("worktree") != CLEAN_WORKTREE:
             return Standing(changed=("uncommitted changes in the tree",))
         changed: list[str] = []
+        search = (handed_search(self.resolved, self.search)
+                  if "run" in evidence or "environment" in evidence else self.search)
         for entry in reader.as_blocks(inputs.get("files")):
             path = reader.as_text(entry.get("path"))
             if self._digest(path) != entry.get("digest"):
@@ -473,7 +525,7 @@ class Later:
             changed.append("the platform")
         for entry in reader.as_blocks(inputs.get("programs")):
             word = reader.as_text(entry.get("name"))
-            if _program(word, self.search) != (entry.get("path"), entry.get("digest")):
+            if _program(word, search) != (entry.get("path"), entry.get("digest")):
                 changed.append(f"the program {word}")
         for entry in reader.as_blocks(inputs.get("keys")):
             key = reader.as_text(entry.get("key"))

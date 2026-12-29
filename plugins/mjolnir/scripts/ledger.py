@@ -82,7 +82,8 @@ import config as reader  # noqa: E402 -- the one reader, never a second parser
 import critic  # noqa: E402
 import surface  # noqa: E402
 from _evidence_inputs import (  # noqa: E402
-    INPUTS_FORM, Later as Later, Stated as Stated, malformed, observe,
+    INPUTS_FORM, Later as Later, Stated as Stated, handed_search as handed_search,
+    malformed, observe,
 )
 from _record_store import (  # noqa: E402
     BOUND as BOUND, CITATION, CLEAN_WORKTREE as CLEAN_WORKTREE, DIGEST as DIGEST,
@@ -178,6 +179,8 @@ FORM: reader.Block = {
                    **INPUTS_FORM},
         "run": "{environment, executed, skipped, report}: present where the command ran in the "
                "environment a QA reading runs in, so one run serves both (§ 48)",
+        "withheld": "{inherited, status, executed, output}: that environment's run where it did "
+                    "not show a pass, so the evidence is a run in the role's own",
     },
     "readings": {
         STATED: "opened, or a test registered and not yet run under its confirmation",
@@ -197,7 +200,8 @@ CRITERION_KEYS = {"id", "text", "state", "form", "reason", "test", "check", "bri
 CHECK_KEYS = {"command", "source"}
 DORMANT_KEYS = {"id", "claim", "dormancy"}
 EVIDENCE_KEYS = {"criterion", "text", *BOUND, "files", "commands", "taken",
-                 "inputs", "run"}
+                 "inputs", "run", "withheld"}
+WITHHELD_KEYS = {"inherited", "status", "executed", "output"}
 COMMAND_KEYS = {"command", "status", "output"}
 TEST_KEYS = {"files", "command", "red", "confirmed"}
 FILE_KEYS = {"path", "digest"}
@@ -273,6 +277,12 @@ def _evidence(value: reader.Value, where: str, ident: str, text: str) -> reader.
             raise LedgerError(f"{where}'s evidence `inputs` {problem} ({CITATION}).")
     if "run" in value:
         _run_of(value.get("run"), where)
+    if "withheld" in value:
+        withheld = value.get("withheld")
+        if not isinstance(withheld, dict) or set(withheld) != WITHHELD_KEYS \
+                or not _count(withheld.get("status")):
+            raise LedgerError(f"{where}'s evidence `withheld` does not carry "
+                              f"{sorted(WITHHELD_KEYS)} ({CITATION}).")
     return value
 
 
@@ -614,8 +624,8 @@ def observed_evidence(root: str, resolved: reader.Config, command: str,
 
 
 def _evidence_for(root: str, config: str, resolved: reader.Config | None, command: str,
-                  files: list[reader.Value], stated: Stated, timeout: float | None
-                  ) -> reader.Block:
+                  files: list[reader.Value], stated: Stated, timeout: float | None,
+                  prior: reader.Block) -> reader.Block:
     if resolved is None:
         return run_evidence(root, config, [command], timeout)
     search = os.environ.get("PATH")
@@ -625,10 +635,32 @@ def _evidence_for(root: str, config: str, resolved: reader.Config | None, comman
         evidence = observed_evidence(root, resolved, command, files, stated, None, search, timeout)
         return {**evidence, "inputs": {"unknown": REACHES_OUT}}
     shell = handed(resolved, dict(os.environ))
-    evidence = observed_evidence(root, resolved, command, files, stated, shell, search, timeout)
-    if _statuses(evidence) in ([0], [TIMED_OUT]) or set(shell) == set(os.environ):
-        return evidence
-    return observed_evidence(root, resolved, command, files, stated, None, search, timeout)
+    withheld = reader.as_block(prior.get("withheld"))
+    asked = [one.get("command") for one in reader.as_blocks(prior.get("commands"))]
+    first: reader.Block | None = None
+    if asked != [command] or withheld.get("inherited") != sorted(shell):
+        first = observed_evidence(root, resolved, command, files, stated, shell,
+                                  handed_search(resolved, search), timeout)
+        ran = reader.as_block(first.get("run"))
+        count = ran.get("executed")
+        shown = isinstance(count, int) and count > 0 and not ran.get("skipped")
+        if set(shell) == set(os.environ) or _statuses(first) == [TIMED_OUT] \
+                or (_statuses(first) == [0] and shown):
+            return first
+        withheld = {"inherited": [*sorted(shell)], "status": _statuses(first)[0],
+                    "executed": count,
+                    "output": reader.as_blocks(first.get("commands"))[0].get("output")}
+    own = observed_evidence(root, resolved, command, files, stated, None, search, timeout)
+    if first is not None and _statuses(first) == _statuses(own) == [0] and _same_cases(first, own):
+        return first
+    return {**own, "withheld": withheld}
+
+
+def _same_cases(first: reader.Block, own: reader.Block) -> bool:
+    ran = reader.as_block(first.get("run"))
+    count, skipped = counts(reader.as_text(reader.as_blocks(own.get("commands"))[0].get("output")))
+    return count is not None and count > 0 and (count, skipped) == (ran.get("executed"),
+                                                                    ran.get("skipped"))
 
 
 def readable_by(entry: reader.Block, root: str) -> tuple[str, list[reader.Value]] | None:
@@ -1030,7 +1062,8 @@ def record(path: str, item: str, ident: str, root: str, config: str,
             f"passing only on a test a test critic confirmed (`confirm`, {CITATION})."
         )
     evidence = _evidence_for(root, config, resolved, reader.as_text(test.get("command")),
-                             reader.as_list(test.get("files")), stated, timeout)
+                             reader.as_list(test.get("files")), stated, timeout,
+                             reader.as_block(held.get("evidence")))
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
@@ -1052,7 +1085,8 @@ def _record_check(path: str, item: str, ident: str, root: str, config: str,
     """Run the criterion's check and record what it exited as the criterion's state."""
     check = reader.as_block(held.get("check"))
     command = reader.as_text(check.get("command"))
-    evidence = _evidence_for(root, config, resolved, command, [], stated, timeout)
+    evidence = _evidence_for(root, config, resolved, command, [], stated, timeout,
+                             reader.as_block(held.get("evidence")))
     with _locked(path):
         ledger = load(path, item)
         entry = _criterion(ledger, ident)
@@ -1216,19 +1250,8 @@ def grade(ledger: reader.Block, root: str, config: str,
             "of": len(rows), "ungraded": ungraded}
 
 
-def _apart(entry: reader.Block, evidence: reader.Block) -> list[str]:
-    held = reader.as_block(entry.get("check" if entry.get("form") == CHECK_FORM else "test"))
-    ran = [one.get("command") for one in reader.as_blocks(evidence.get("commands"))]
-    apart = [] if ran == [held.get("command")] else ["the command"]
-    return apart if reader.as_list(held.get("files")) == evidence.get("files") else [*apart, "the test"]
-
-
 def read(ledger: reader.Block, now: reader.Block, later: Later | None = None) -> reader.Block:
-    """Every criterion's reading at the binding `now`, and whether the ledger holds.
-
-    Without `later`, evidence taken at any other state is stale. With it, passing evidence holds
-    at a later commit that changed none of its inputs.
-    """
+    """Every criterion's reading at the binding `now`, and whether the ledger holds."""
     readings: list[reader.Value] = []
     open_ids: list[reader.Value] = []
     for entry in reader.as_blocks(ledger.get("criteria")):
@@ -1241,21 +1264,22 @@ def read(ledger: reader.Block, now: reader.Block, later: Later | None = None) ->
         evidence = reader.as_block(entry.get("evidence"))
         if state in (FAILING, PASSING):
             moved = stale_by(evidence, now)
-            changed = _apart(entry, evidence)
-            reading["reading"] = STALE if moved or changed else state
+            reading["reading"] = STALE if moved else state
             reading["taken_at"] = evidence.get("head")
-            if moved and later is not None and state == PASSING and not changed:
+            if moved and later is not None and state == PASSING:
                 standing = later.standing(evidence, now)
-                changed = [*standing.changed]
                 if standing.holds:
                     reading["reading"] = PASSING
                     reading["held_at"] = now.get("head")
                 elif standing.unknown:
                     reading["inputs_unknown"] = standing.unknown
+                else:
+                    reading["changed"] = [*standing.changed]
             if reading["reading"] == STALE:
                 reading["moved"] = [*moved]
-            if changed:
-                reading["changed"] = [*changed]
+            withheld = reader.as_block(evidence.get("withheld"))
+            if withheld:
+                reading["withheld"] = {part: withheld.get(part) for part in ("status", "executed")}
         else:
             reading["reading"] = state
         if state == UNCOVERED:

@@ -68,11 +68,18 @@ ledger's reason here, and a bundle naming a criterion the ledger does not hold i
 ⛔ **One run of a criterion's test serves both records.** `take` with the command of the criterion's
 confirmed test or check, at the state the ledger's passing evidence was taken at, runs nothing: the
 reading is read off that run and says so. Where the ledger holds no such run, `take` runs the
-command and a passing run is written to the ledger as its evidence too, both or neither. So
-`ledger.py record` runs a command in the environment a reading runs in. It runs it once more in the
-role's own environment where that run was red and a variable was withheld, and such evidence serves
-the ledger alone. ⛔ A failing run is never read off, and neither is one for a reading that names an
-artifact.
+command and a passing run is written to the ledger as its evidence too, both or neither. What the
+role states on such a reading holds for both records. ⛔ A reading that is the ledger's run is stale
+once the ledger holds no passing evidence of that command. A failing run is never read off, and
+neither is one for a reading that names an artifact, or a file with `--input` that the run is not
+shown to have read as it is now.
+
+`ledger.py record` runs a command in the environment a reading runs in, and keeps that run where it
+shows a pass: it exited zero, executed a case and skipped none. Where it does not, and a variable
+was withheld, the command is run once in the role's own environment, and that run is the evidence
+unless both passed the same cases. ⛔ What the first run showed is kept beside it as `withheld`, and
+`ledger.py read` names it, since a red that a second run does not repeat may be chance and not the
+environment. The next record of that command goes to the role's own environment at once.
 
 ### Nothing is driven against a live environment
 
@@ -110,8 +117,10 @@ whose reading holds there, with no critic dispatched. Where some went stale, the
 confirmed, `qa.py read` lists those criteria as `owed`, and the next pass judges them alone once
 their readings are taken again. `confirm` keeps the earlier pass beside it for the criteria it still
 covers, with its own agent, commit and findings, and each finding it kept is still named to the
-person. A pass that judged reasons and no reading holds at its own commit alone. The critic is
-handed each reading's inputs, and judges whether a command stated self-contained is.
+person. A written reason holds at a later commit only while a reading the same pass judged holds,
+and one the ledger stands uncovered after the pass is owed the next one. A pass recorded again over
+the same findings judges no more than it did. The critic is handed each reading's inputs, and judges
+whether a command stated self-contained is.
 
 ⛔ **A dormant finding that reproduced is kept on the pass and does not refuse it**, in the words
 § 44 uses for the test use: a critic can always name one more, so a pass waiting on none never

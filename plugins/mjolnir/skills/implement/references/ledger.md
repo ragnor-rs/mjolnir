@@ -109,6 +109,8 @@ above has run, reports one kept, this role runs, per criterion classified `test`
    so
    ([§ 44](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#evidence-held-at-a-later-commit-and-what-its-inputs-are)).
    Run `ledger.py read` first, and record again only a criterion it reads stale.
+   ⛔ Where the answer carries `withheld` with a `status` other than 0, read that run's output: a
+   red that no withheld variable explains is a fault of the test or the work, and is fixed.
 
 ⛔ **Nothing fixes when this happens in the pass for a unit test**: before the work or after it, a
 criterion at a time or all at once. The order changes only where step 3 takes the red. A planned
