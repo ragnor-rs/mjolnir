@@ -104,6 +104,14 @@ existed reads like one on a file that left the key out, and names the key either
 is the same in both cases — make the file match the markers, writing what is marked required and
 deleting what is marked retired.
 
+**A file read on several machines uses only YAML that both of PyYAML's parsers take.** The C parser
+reads the file wherever PyYAML has one, and the Python parser reads what the C one refuses, and
+everything where there is no C one. So some spellings load on one machine and are refused on
+another: a tab after a value, a tab between a key's colon and its value, and a question mark inside
+a word of a list as in `[x?y]` load only with the C parser. ⛔ On a machine that refuses the file,
+the guards that read it hold only a merge, by
+[§ 7](10-s7-carrier.md#which-direction-a-guard-fails-in). Setup does not warn about such a spelling.
+
 ### A key the surface declares nowhere
 
 ⛔ **A configuration carrying a key that no fence on this surface declares, at any depth, is

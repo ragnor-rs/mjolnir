@@ -47,6 +47,7 @@ import leads  # noqa: E402
 import run_log  # noqa: E402
 import stop_log  # noqa: E402
 from _retro_readings import Case, Period, Reading, Store  # noqa: E402
+from _values import _parsed_yaml  # noqa: E402
 from run_log import Record, _block, _list, _moment, _number, _text  # noqa: E402
 
 CITATION = "schema.md § 61 → The review of what Mjolnir recorded"
@@ -835,7 +836,7 @@ def _setting_lines(kept: Kept, one: Record) -> str:
     if facet == "context_guard" and one.get("reason") == READ_AGAIN:
         return _proposed({"context_guard": {"reread": "allow"}})
     try:
-        loaded: object = yaml.safe_load(
+        loaded = _parsed_yaml(
             (kept.top / ".claude" / "mjolnir.yaml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return ""

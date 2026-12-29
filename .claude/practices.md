@@ -196,6 +196,32 @@ an affected-tests command that cannot tell what is affected runs everything it c
 Looked up at:
 https://learn.microsoft.com/en-us/azure/devops/pipelines/test/test-impact-analysis?view=azure-devops
 
+## An optional compiled implementation is used where installed, and the plain one is the fallback
+
+Applies to: a library with an optional compiled part
+
+issue 1003: `_parsed_yaml` reads with PyYAML's CSafeLoader where it exists and with the Python
+SafeLoader otherwise
+
+Looked up at: https://pyyaml.org/wiki/PyYAMLDocumentation
+
+## The path taken without an optional module is tested by blocking its import in its own process
+
+Applies to: testing the path taken where an optional module is missing
+
+issue 1003: the hook and config.py cases set `sys.modules["yaml._yaml"]` to None in the child
+process before yaml is imported
+
+Looked up at: https://docs.python.org/3/reference/import.html
+
+## Two implementations of one interface are held to the same tests, the compiled one blocked for one
+
+Applies to: a compiled and a plain implementation of one interface
+
+issue 1003: the same configurations, spellings and hook commands are read with both YAML parsers
+
+Looked up at: https://peps.python.org/pep-0399/
+
 ## A fast subset of tests is runnable before a change is submitted, and the rest is the host's
 
 Applies to: which tests run locally before a pull request, and which on the host
