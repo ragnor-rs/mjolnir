@@ -91,10 +91,10 @@ per item:
 - what is left for a person to try: every criterion no reading showed passing, and every criterion
   of an item whose change shows no evidence.
 
-⚠️ The section is read and the bundle is not. A reading holds only at the state of the tree it was
-taken at, by § 48, and after the merge that tree is gone, so the bundle reads stale by its own rule.
-The section is the copy rendered at the merge ask. A change whose body was not handed over reads as
-evidence **unread**, never as none.
+⚠️ The section is read and the bundle is not. A reading is about the tree it was taken in or a later
+commit that changed none of its inputs, by § 48, and after the merge that tree is gone. The section
+is the copy rendered at the merge ask. A change whose body was not handed over reads as evidence
+**unread**, never as none.
 
 Where a grouping keeps a contract, its own QA is cited in the ask by criterion and reading. Its
 wording and its evidence are § 51's and are not restated.

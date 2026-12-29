@@ -981,6 +981,9 @@ def self_test() -> int:
         check_that("⛔ every carrier's record kind is one the store adopts",
                    subdirs == set(HELD), f"{sorted(subdirs ^ set(HELD))}")
 
+    import _evidence_suite  # noqa: PLC0415
+
+    _evidence_suite.ledger_cases(check_that)
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
     return 1 if failures else 0

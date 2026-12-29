@@ -261,7 +261,7 @@ def self_test() -> int:
         ok, detail = refused(lambda: confirm(path, "7", repo, config, reproduced), "reproduced")
         check_that("a pass with a reproduced finding confirms nothing", ok, detail)
         critic.save(findings, {"format": critic.FORMAT, "use": "qa", "head": head,
-                               "findings": []})
+                               "findings": [], "agent": "agent-5"})
         confirm(path, "7", repo, config, critic.load(findings))
         answer = read(load(path, "7"), item_ledger, now)
         check_that("every criterion passing or uncovered under a fresh pass holds",
@@ -271,7 +271,7 @@ def self_test() -> int:
         check_that("a reading taken after the pass, at the same head, unseats it",
                    reader.as_block(answer["critic"]).get("confirmed") is False
                    and answer["holds"] is False, str(answer["critic"]))
-        confirm(path, "7", repo, config, critic.load(findings))
+        confirm(path, "7", repo, config, {**critic.load(findings), "agent": "agent-6"})
 
         # § 49 reads the agent and the digest a pass carries.
         written: reader.Block = {"format": critic.FORMAT, "use": "qa", "head": head,
@@ -907,6 +907,9 @@ def self_test() -> int:
     import _proof_suite  # noqa: PLC0415
 
     failures += _proof_suite.self_test()
+    import _evidence_suite  # noqa: PLC0415
+
+    _evidence_suite.qa_cases(check_that)
     print("\nA dormant finding the QA critic's pass kept (_qa_dormant.py):")
     import _qa_dormant_suite  # noqa: PLC0415
 
