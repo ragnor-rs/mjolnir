@@ -200,6 +200,9 @@ the check watches. Every reader of `triggers` gets the pattern back, whichever w
   states none. The host cannot filter a step, so its workflow starts where one of its checks is
   needed.
 - **A check that states neither always runs.** A shared job with one such check is never filtered.
+- **A list that lacks a file its check opens is a failure of that check** in the pass before a push,
+  as [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#a-passed-result-that-stands-at-a-later-commit)
+  states.
 
 **`selection` turns this on, and is off where nothing is stated.** Under `radius` a pull
 request starts the checks that watch a file it changes, and what runs on the session's machine

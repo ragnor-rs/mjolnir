@@ -86,6 +86,23 @@ document states.
 | `open_questions.mode: ask` | Requests come from the person running the session, who answers in the same sitting |
 | `practices.record`, outside `documents.files` | A script writes that file, and the governed documents are written by hand |
 
+## Which checks a change starts here, and what they cost
+
+Every check runs on every change while `.claude/mjolnir.yaml` states no `host.selection`.
+`tools/check_lists.py write` runs each check, works out the files it watches, and writes the lists
+into the configuration and the filters into the workflows. An entry a person added stays. It names
+each file no check reads, and a person decides whether that file belongs under `read_by_none` or in
+a list. The `Check lists` check then holds the lists on every change. The files `write` cannot see
+are the ones that make the Python the checks run in, such as `.python-version`: a person puts them
+under `watched_by_all`.
+
+What the checks cost before a push is read from the records kept in the clone, by the radius of the
+change:
+
+```bash
+python3 plugins/mjolnir/scripts/local_checks.py figures
+```
+
 ## What the loop carries here, derived
 
 ```bash

@@ -212,6 +212,13 @@ that commit until an edit, and a later pass there does not take the check again.
 failure is put to the person with the options and what each costs. They are counted apart from [§
 2's fix cycles](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is).
 
+`figures` prints what the kept passes cost, apart for each radius and for passes with and without
+[§ 2's `selection`](05-s2-code-host.md#what-a-check-watches-and-the-change-that-starts-only-some-of-them):
+how many checks ran, were left out and were not run again, and the seconds of the checks added
+together. It lists each check first seen red on the base too, where the selection holds. A pass kept
+without the selection has no radius of its own, so it is worked out from its commit and today's
+files. Records are kept for 30 days.
+
 A pass outlasts what one call may take, so it is started in the background and the role goes on when
 it ends. `report` prints the lines the reply and the change's own plan carry. What refuses a push
 whose checks have no answer is
@@ -254,6 +261,12 @@ under `unwatched`. These are such runs:
 - it reads the repository's own state, such as its branch, a commit, a setting of git or a record
   kept in the clone, unless it wrote that record itself first;
 - it reaches another machine.
+
+⛔ **A check that opens a file its own list lacks fails**, though its command passed, and the report
+names the file: a change to that file alone would not start the check. Add the file to its `paths`.
+A script it runs counts as a file it opens. A module it imports does not, since how far a list
+follows imports is the project's choice, and neither does a file under `watched_by_all`. A check
+with no list, and a run nothing recorded, are not read this way.
 
 **The recorder is put into the Python that `host.local_environment` prepares**, by that Python:
 

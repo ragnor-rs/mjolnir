@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections.abc import Callable, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -45,6 +46,27 @@ def reading_at(resolved: reader.Config, root: str, branch: str, base: str,
             return {RADIUS: largest["radius"], BECAUSE: (
                 f"read at the {largest['at']} of issue {item}: {'; '.join(largest['because'])}")}
     return {RADIUS: found, BECAUSE: said}
+
+
+def at_today(resolved: reader.Config, root: str, base: str) -> Callable[[str], str | None]:
+    asked = radius_reader.git_runner(root)
+    answers: dict[tuple[str, ...], tuple[int, str] | None] = {}
+
+    def run(words: Sequence[str]) -> tuple[int, str] | None:
+        key = tuple(words)
+        if key not in answers:
+            answers[key] = asked(words)
+        return answers[key]
+
+    def radius(head: str) -> str | None:
+        changed = radius_reader._changed(run, base, head)  # noqa: SLF001
+        if changed is None:
+            return None
+        signals = radius_reader.signals_of(run, resolved, [*changed[0], *changed[1]], [], "HEAD",
+                                           None, [])
+        return radius_reader.radius_of(signals, radius_reader.thresholds_of(resolved))[0]
+
+    return radius
 
 
 def _lists(resolved: reader.Config) -> list[reader.Block]:

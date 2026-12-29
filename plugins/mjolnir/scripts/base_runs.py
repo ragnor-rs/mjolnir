@@ -36,7 +36,6 @@ import local_checks  # noqa: E402
 
 CITATION = "§ 2"
 REMOTE = "origin"
-BREAKS = "base-breaks.jsonl"
 RED = ("failure", "timed_out", "startup_failure")
 GREEN = "success"
 READ_SECONDS = 30
@@ -175,7 +174,7 @@ def _remember(resolved: reader.Config, root: str, red: list[reader.Block]) -> No
     if not red:
         return
     directory = local_checks._store(resolved, root)  # noqa: SLF001 -- § 18's one place for checks
-    path = os.path.join(directory, BREAKS)
+    path = os.path.join(directory, local_checks.BREAKS)
     with local_checks._locked(directory):  # noqa: SLF001
         held, cut = _kept(path)
         with open(path, "a", encoding="utf-8") as out:

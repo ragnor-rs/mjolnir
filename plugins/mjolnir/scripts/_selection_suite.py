@@ -95,7 +95,8 @@ SCRIPTS = {
                 "open('settings.yaml').read()\n"
                 "subprocess.run([sys.executable, 'child.py'], check=True)\n" + COUNTS,
     "helper.py": "HELPER = 1\n", "child.py": "open('deep.txt').read()\n",
-    "lists.py": "import os, sys\nassert os.listdir('folder')\n" + COUNTS,
+    "lists.py": "import os, sys\nassert os.listdir('folder')\n" + COUNTS
+                + "if os.path.exists(sys.argv[1] + '.opens'):\n    open('page.md').read()\n",
     "bare.py": "import subprocess, sys\n"
                "subprocess.run([sys.executable, 'child.py'], check=True, env={})\n" + COUNTS,
     "shell.py": "import subprocess, sys\nsubprocess.run(['cat', 'page.md'], check=True)\n" + COUNTS,
@@ -134,7 +135,7 @@ def reuse_cases(check: local_checks.Check, scratch: str) -> None:
 
     def entries(command: Callable[[str], str]) -> list[reader.Block]:
         return [local_checks.a_check(name, command(name), triggers=(
-            [{"trigger": "pull_request -> *", "paths": ["listed.txt"]}, *PUSHES]
+            [{"trigger": "pull_request -> *", "paths": ["listed.txt", "lists.py"]}, *PUSHES]
             if name == "Lists" else ["pull_request -> *", *PUSHES])) for name in names]
 
     def plain(name: str) -> str:
@@ -214,6 +215,17 @@ def reuse_cases(check: local_checks.Check, scratch: str) -> None:
               (ran["Reads"], ran["Lists"]) == (1, 0), (edited, ran))
     _answer, ran = pass_at("folder/two.txt")
     check("a file added to a folder a check lists runs it again", ran["Lists"] == 1, ran)
+    local_checks.write_in(scratch, "ran-Lists.opens", "page.md\n")
+    answer, ran = pass_at("notes.txt", "Lists")
+    lines = [line for line in local_checks.report(answer) if "its list lacks" in line]
+    check("a check that opens a file its list lacks fails and is not run a second time, and the "
+          "report names the file",
+          ran["Lists"] == 1 and _in(answer, local_checks.FAILED) == ["Lists"] and len(lines) == 1
+          and "Lists opened files" in lines[0] and "it: page.md. " in lines[0], (ran, lines))
+    os.unlink(marker("Lists") + ".opens")
+    answer, ran = pass_at("notes.txt")
+    check("and once it opens none it runs again and passes", ran["Lists"] == 1
+          and "Lists" in _in(answer, local_checks.PASSED), ran)
     _answer, ran = pass_at("listed.txt")
     check("a changed file of its list that it did not open runs it again",
           (ran["Reads"], ran["Lists"]) == (0, 1), ran)
@@ -391,6 +403,11 @@ def recorded_cases(check: local_checks.Check, scratch: str) -> None:
     check("one it emptied first is", watched(
         ("open", (state, "w", os.O_WRONLY | os.O_TRUNC | os.O_CREAT)), read_back).doubt is None)
     module, linked = os.path.join(tree, "fast.so"), os.path.join(tree, "linked.so")
+    apart_seen = watched(("open", (page, "r", os.O_RDONLY)), ("cpython.run_file", (module,)),
+                         ("import", ("fast", linked, None, None, None)))
+    check("a file it opens, a script it runs and a module it loads are told apart",
+          (apart_seen.opened, apart_seen.ran, apart_seen.read) == ({page}, {module}, {page, module, linked}),
+          (apart_seen.opened, apart_seen.ran, apart_seen.read))
     check("a compiled module and a library it loads are inputs", {module, linked} <= watched(
         ("import", ("fast", module, None, None, None)), ("ctypes.dlopen", (linked,)),
         ("ctypes.dlopen", ("libc.dylib",))).read)
@@ -481,7 +498,7 @@ def base_cases(check: local_checks.Check, scratch: str) -> None:
           "is not in this clone" in held("a" * 40)[0], held("a" * 40))
 
     breaks = os.path.join(local_checks._store(resolved, root),  # noqa: SLF001
-                          base_runs.BREAKS)
+                          local_checks.BREAKS)
     with open(breaks, encoding="utf-8") as handle:
         recorded = handle.read().splitlines()
     check("each break is recorded once, by commit and check, however often it is read",

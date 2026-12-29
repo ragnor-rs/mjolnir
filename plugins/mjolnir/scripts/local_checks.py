@@ -16,12 +16,15 @@ Usage:
                         the lines the reply and the change's own plan carry
     local_checks.py excuse --check CHECK [--root R] [--skills-root S]
                         whether a check that fails here fails for the machine and not the change
+    local_checks.py figures [--root R] [--skills-root S]
+                        the checks and seconds of each pass kept here, by radius, and the checks
+                        first seen red on the base
     local_checks.py --self-test
 
-`--branch B` on all but `plan` names the branch the push updates, where the tree is on another one
+`--branch B` on all but `plan` and `figures` names the branch the push updates, where the tree is on another one
 or on none.
 
-Exit status: 0 the push may go (for `plan` and `report`: the answer was produced), 1 a check
+Exit status: 0 the push may go (for `plan`, `report` and `figures`: the answer was produced), 1 a check
 failed or the call was refused, 2 the configuration, the tree, a record or the host could not be
 read, 3 a check has not run, did not finish or is waiting for a place. `run --check` exits by the
 checks it names alone.
@@ -38,10 +41,12 @@ import os
 import pathlib
 import re
 import signal
+import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from types import FrameType
 from typing import IO, Callable, Iterator, Protocol
 
@@ -65,6 +70,7 @@ import _selection as selecting  # noqa: E402
 CITATION = "§ 18"
 FORMAT = 1
 SUBDIR = "checks"
+BREAKS = "base-breaks.jsonl"
 REMOTE = "origin"
 COMMAND = "local_checks.py"
 
@@ -89,6 +95,7 @@ POLL_SECONDS = 0.05
 PLACE_SECONDS = 1.0
 FAILING_PASSES = 3
 KEPT_DAYS = 30
+RECORD = re.compile(r"[0-9a-f]{40,64}-[0-9a-f]{12}[.]json")
 CLEAN = hashlib.sha256(b"").hexdigest()
 EACH_IS_THERE = ('for each; do command -v -- "$each" >/dev/null 2>&1 || '
                  '{ printf %s "$each"; exit 1; }; done')
@@ -642,7 +649,14 @@ class Sweep:
             return result
         if self.reuse is None or one.seen is None:
             return result
-        why = self.reuse.keep(one.check, one.at, one.seen, one.process.pid, result)
+        seen = self.reuse.seen(one.check, one.seen, one.process.pid)
+        if isinstance(seen, str):
+            return {**result, "unwatched": seen}
+        outside = self.reuse.outside(one.check, seen)
+        if outside:
+            reusing.give_up(self.directory, one.check)
+            return {**result, "state": FAILED, "outside": [*outside]}
+        why = self.reuse.keep(one.check, one.at, seen, result)
         return {**result, "unwatched": why} if why is not None else result
 
     def take(self, checks: list[reader.Block], at_once: int) -> dict[str, tuple[bool, reader.Block]]:
@@ -854,7 +868,8 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                 first = sweep.take(todo, width)
                 beside = [check for check in todo
                           if first[reader.as_text(check["key"])][0]
-                          and first[reader.as_text(check["key"])][1].get("state") == FAILED]
+                          and first[reader.as_text(check["key"])][1].get("state") == FAILED
+                          and "outside" not in first[reader.as_text(check["key"])][1]]
                 sweep.reuse = None
                 for check in beside:
                     key = reader.as_text(check["key"])
@@ -952,6 +967,12 @@ def report(answer: reader.Block) -> list[str]:
     if again:
         lines.append(f"Passed only when run alone, after failing beside others: {'; '.join(again)}.")
     for check in in_state(answer, FAILED):
+        if "outside" in check:
+            lines.append(f"Failed here: {_names(check)} opened files its list lacks, so a change to "
+                         "one would not start it: "
+                         f"{', '.join(reader.as_texts(check['outside']))}. Add each to its "
+                         f"`{reader.WATCHED_PATHS}` ({CITATION}).")
+            continue
         lines.append(f"Failed here: {_names(check)}, `{check.get('command')}` exited "
                      f"{check.get('status')} (whole output: {check.get('log')}):\n"
                      f"{check.get('output')}")
@@ -1086,6 +1107,71 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
     return {**said, "excused": True, "reply": [f"Not run on this machine: `{workflow}`: {why}"]}, 0
 
 
+def _loaded(path: str) -> reader.Block | None:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loaded: reader.Value = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return reader.as_block(loaded)
+
+
+def _passes_of(record: reader.Block) -> list[reader.Block]:
+    taken = reader.as_blocks(record.get("passes"))
+    checks = [reader.as_block(one) for one in reader.as_block(record.get("checks")).values()]
+    spent = [one["seconds"] for one in checks if "reused" not in one and "seconds" in one]
+    summed = round(sum(one for one in spent if isinstance(one, (int, float))), 1)
+    return [{"head": record.get("head"), "taken": one.get("taken"), "ran": one.get("ran"),
+             "reused": one.get("reused", 0), "left_out": one.get("left_out", 0),
+             "check_seconds": one.get("check_seconds", summed if len(taken) == 1 else None),
+             "seconds": one.get("seconds"), "selection": "left_out" in one,
+             selecting.RADIUS: one.get(selecting.RADIUS)} for one in taken]
+
+
+def _middle(passes: list[reader.Block], key: str) -> float | None:
+    held = [float(one) for one in (each[key] for each in passes) if isinstance(one, (int, float))]
+    return round(statistics.median(held), 1) if held else None
+
+
+def _when(one: reader.Block) -> str:
+    return reader.as_text(one.get("taken"))
+
+
+def figures(resolved: reader.Config, root: str) -> reader.Block:
+    directory = _store(resolved, root)
+    names = sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+    records = [_loaded(os.path.join(directory, name)) for name in names if RECORD.fullmatch(name)]
+    passes = sorted((one for record in records if record for one in _passes_of(record)), key=_when)
+    unread = sorted({reader.as_text(one["head"]) for one in passes if not one["selection"]})
+
+    worked_out = selecting.at_today(resolved, root, f"{REMOTE}/HEAD")
+    with ThreadPoolExecutor(_at_once()) as pool:
+        radii = dict(zip(unread, pool.map(worked_out, unread)))
+    each: list[reader.Block] = [
+        one if one["selection"] else {
+            **one, selecting.RADIUS: radii[reader.as_text(one["head"])]} for one in passes]
+    groups: dict[tuple[bool, str], list[reader.Block]] = {}
+    for one in each:
+        groups.setdefault((one["selection"] is True,
+                           reader.as_text(one[selecting.RADIUS] or "not read")), []).append(one)
+    by_radius: list[reader.Value] = [
+        {"selection": on, selecting.RADIUS: radius, "passes": len(held),
+         "commits": len({reader.as_text(one["head"]) for one in held}),
+         **{f"median_{key}": _middle(held, key) for key in (
+             "ran", "reused", "left_out", "check_seconds", "seconds")}}
+        for (on, radius), held in sorted(groups.items())]
+    breaks: list[reader.Value] = []
+    with contextlib.suppress(FileNotFoundError):
+        with open(os.path.join(directory, BREAKS), encoding="utf-8") as handle:
+            for line in handle:
+                with contextlib.suppress(ValueError):
+                    said: reader.Value = json.loads(line)
+                    breaks.append(said)
+    return {"kept_days": KEPT_DAYS, "by_radius": by_radius, "passes": [*each],
+            "unread_records": sum(record is None for record in records),
+            "first_red_on_the_base": breaks}
+
+
 def _print(answer: reader.Block) -> None:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
 
@@ -1101,11 +1187,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     no_checks: list[str] = []
-    for name in ("plan", "run", "read", "report", "excuse"):
+    for name in ("plan", "run", "read", "report", "excuse", "figures"):
         command = sub.add_parser(name)
         command.add_argument("--root", default=None, help="the tree the change is in")
         command.add_argument("--skills-root", default=argparse.SUPPRESS)
-        if name != "plan":
+        if name not in ("plan", "figures"):
             command.add_argument("--branch", default=None, metavar="B",
                                  help="the branch the push updates, where it is another one than "
                                       "the tree is on")
@@ -1136,6 +1222,9 @@ def main(argv: list[str]) -> int:
                        == CLEAN else None)
             _print({"runs_here": resolved.run_checks_locally(), "branch": branch, "base": base,
                     "checks": [*planned(resolved, branch, base, paths, reading)]})
+            return 0
+        if chosen == "figures":
+            _print(figures(resolved, root))
             return 0
         if not resolved.run_checks_locally():
             off = (f"This project runs no check on this machine before a push "
@@ -1284,6 +1373,46 @@ class Check(Protocol):
 FENCED = re.compile(r"^ *```[^\n]*\n(.*?)^ *```", re.M | re.S)
 
 
+def figures_cases(check_that: Check, scratch: str) -> None:
+    root = a_project(os.path.join(scratch, "figures"), [a_check("Sound", "true")], more={
+        "levels": {"radius": {"mode": "read", "guarded": ["guard.txt"], "irreversible": [],
+                              "uncounted": [".claude/**"], "dependents": {"small": 1, "large": 9}}}},
+        files={"guard.txt": "", "one.txt": "", "two.txt": "one.txt\n", "three.txt": "one.txt\n"})
+    resolved = reader.load(root)
+    directory = _store(resolved, root)
+    os.makedirs(directory)
+
+    def keep(name: str, checks: dict[str, float], *passes: reader.Block) -> str:
+        in_repository(root, "checkout", "-q", "-B", "feature/1-a-change", "main")
+        head = commit_in(root, name, "a change\n")
+        _written_whole(os.path.join(directory, f"{head}-{CLEAN[:12]}.json"), {
+            "head": head, "checks": {key: {"seconds": spent} for key, spent in checks.items()},
+            "passes": [*passes]})
+        return head
+
+    before: reader.Block = {"ran": 2, "seconds": 9.0, "taken": "2001-01-01T00:00:00Z"}
+    keep("guard.txt", {"a": 1.5, "b": 2.0}, before)
+    keep("one.txt", {"a": 4.0}, {**before, "check_seconds": 5.0})
+    keep("app/lone.txt", {"a": 4.0}, before, before)
+    for radius in ("small", "medium", "large"):
+        keep(f"app/{radius}.txt", {}, {**before, "check_seconds": 3.0, "radius": radius,
+                                       "left_out": 7, "reused": 1, "ran": 1})
+    broke: reader.Block = {"check": "Sound", "commit": "c"}
+    write_in(directory, BREAKS, json.dumps(broke) + "\ncut short")
+    write_in(directory, f"{'0' * 40}-{'0' * 12}.json", "not a record")
+    found = figures(resolved, root)
+    read = {(one["selection"], one["radius"]): (one["passes"], one["median_ran"],
+                                                one["median_check_seconds"])
+            for one in reader.as_blocks(found["by_radius"])}
+    check_that("the figures give checks and seconds by radius, before the setting and with it",
+               read == {(False, "large"): (1, 2.0, 3.5), (False, "medium"): (1, 2.0, 5.0),
+                        (False, "small"): (2, 2.0, None), (True, "small"): (1, 1.0, 3.0),
+                        (True, "medium"): (1, 1.0, 3.0), (True, "large"): (1, 1.0, 3.0)}, read)
+    check_that("with the checks first seen red on the base, and the records not read counted",
+               found["first_red_on_the_base"] == [broke]
+               and found["unread_records"] == 1, found)
+
+
 def queued_here(repository: str, check_that: Check) -> None:
     config = reader.load(repository)
     entry = next((one for one in exclusive.resources_here(config)
@@ -1358,6 +1487,7 @@ def self_test() -> int:
         queued_here(repository, check_that)
     with tempfile.TemporaryDirectory() as made:
         scratch = os.path.realpath(made)
+        figures_cases(check_that, scratch)
         marker = os.path.join(scratch, "started")
         root = a_project(os.path.join(scratch, "one"), [
             a_check("Sound", "grep -q sound app/core.txt"),

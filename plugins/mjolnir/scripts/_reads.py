@@ -22,6 +22,8 @@ import time
 FOLDER = "MJOLNIR_READS"
 MODULE = "_mjolnir_reads"
 START, READ, WROTE, RUN, PYTHON, DOUBT = "start", "read", "wrote", "run", "python", "doubt"
+LOADED, RAN = "loaded", "ran"
+LOADERS = ("<frozen importlib", "<frozen zipimport", "<none>")
 PYTHONS = ("python", "python2", "python3")
 UNNAMED = ("<", "/dev/")
 THIS_MACHINE = ("127.", "::1", "localhost")
@@ -63,13 +65,13 @@ class Watch:
         finally:
             os.close(number)
 
-    def opened(self, path: object, wrote: bool = False) -> None:
+    def opened(self, path: object, kind: str = READ) -> None:
         if not isinstance(path, (str, bytes, os.PathLike)):
             return
         said = os.fsdecode(path)
         if not said or said.startswith(UNNAMED):
             return
-        fact = (WROTE if wrote else READ, os.path.abspath(said))
+        fact = (kind, os.path.abspath(said))
         if fact not in self.said:
             self.said.add(fact)
             self.say(fact[0], os.path.realpath(fact[1]))
@@ -98,14 +100,17 @@ class Watch:
             access = flags & os.O_ACCMODE
             made = access != os.O_RDONLY and bool(flags & (os.O_TRUNC | os.O_EXCL))
             if made or access != os.O_WRONLY:
-                self.opened(given[0], wrote=made)
+                self.opened(given[0], WROTE if made else
+                            LOADED if _caller().startswith(LOADERS) else READ)
         elif event == "exec":
             named: object = getattr(given[0], "co_filename", None)
-            self.opened(named)
-        elif event in ("cpython.run_file", "os.link", "os.symlink", "sqlite3.connect"):
+            self.opened(named, LOADED)
+        elif event == "cpython.run_file":
+            self.opened(given[0], RAN)
+        elif event in ("os.link", "os.symlink", "sqlite3.connect"):
             self.opened(given[0])
         elif event == "import":
-            self.opened(given[1])
+            self.opened(given[1], LOADED)
         elif event == "ctypes.dlopen":
             if isinstance(given[0], (str, bytes)) and os.sep in os.fsdecode(given[0]):
                 self.opened(given[0])
@@ -142,6 +147,13 @@ class Watch:
 HEARD = frozenset(("open", "exec", "cpython.run_file", "os.link", "os.symlink", "sqlite3.connect",
                    "subprocess.Popen", "os.posix_spawn", "os.exec", "os.system",
                    "socket.connect", "socket.sendto", "socket.sendmsg", "import", "ctypes.dlopen"))
+
+
+def _caller() -> str:
+    try:
+        return sys._getframe(3).f_code.co_filename  # noqa: SLF001
+    except ValueError:
+        return "<none>"
 
 
 def _packages() -> str:
