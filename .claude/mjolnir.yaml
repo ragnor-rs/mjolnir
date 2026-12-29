@@ -1219,8 +1219,8 @@ host:
           mirrors: "python3 tools/check_no_audit_trail.py --self-test"
           watches:
             paths:
+              - "**/*.md"
               - ".github/workflows/checks-without-packages.yml"
-              - "docs/**/*.md"
               - "plugins/mjolnir/scripts/_branch_names.py"
               - "plugins/mjolnir/scripts/_git_refs.py"
               - "tools/check_no_audit_trail.py"

@@ -3,11 +3,11 @@ name: Checks without packages
 on:
   pull_request:
     paths:
+      - "**/*.md"
       - "**/*.yml"
       - "**/SKILL.md"
       - ".github/workflows/checks-without-packages.yml"
       - ".python-version"
-      - "docs/**/*.md"
       - "docs/artifacts.md"
       - "plugins/**/*.py"
       - "plugins/mjolnir/config/schema/**"

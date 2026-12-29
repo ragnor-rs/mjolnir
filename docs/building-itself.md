@@ -103,6 +103,7 @@ files `write` cannot see are the ones that make the Python the checks run in, su
 | What a change needs | What is done |
 |---|---|
 | A check starts to read or import a file its list lacks | `python3 tools/check_lists.py write --check "<the check>"` |
+| A check that reads the files a change touches, whichever they are | A person puts a pattern for them in its list, because `write` sees one change only |
 | A new file that no check reads | It goes under `read_by_none` |
 | A new check | Its entry is written without a list, then the same command writes one. In a job several checks share, the condition of its step names it |
 
