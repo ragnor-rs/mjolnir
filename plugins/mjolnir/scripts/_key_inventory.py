@@ -11,7 +11,9 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from _values import Block, ConfigError, Facts, Value, _yaml, as_value  # noqa: E402
+from _values import (  # noqa: E402
+    Block, ConfigError, Facts, Value, _parsed_yaml, _yaml, as_value,
+)
 
 HEADING = re.compile(r"^#{2,}\s+(?P<title>.+?)\s*$")
 
@@ -172,7 +174,7 @@ def _loaded(text: str) -> Value:
     reader's refusal, raised as the reader raises it, so a verb reports it the way it reports
     every other refusal rather than ending in a traceback.
     """
-    loaded: object = _yaml().safe_load(text)
+    loaded = _parsed_yaml(text)
     try:
         return as_value(loaded)
     except ValueError as error:

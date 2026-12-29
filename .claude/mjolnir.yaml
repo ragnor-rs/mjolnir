@@ -1373,6 +1373,7 @@ documents:
         - "docs/test-first-for-a-model-writer.md"
         - "docs/working-on-the-toolkit.md"
         - "plugins/mjolnir/config/schema.md"
+        - "plugins/mjolnir/config/schema/02-the-file-itself.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
@@ -2504,6 +2505,7 @@ documents:
     - document: "docs/single-source-of-truth/24-the-enforcement-half-a-guard-that-refuses.md"
       may_name:
         - "docs/single-source-of-truth/29-the-spend-half-a-call-put-to-somebody-and.md"
+        - "plugins/mjolnir/config/schema/02-the-file-itself.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -4112,6 +4114,7 @@ documents:
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
