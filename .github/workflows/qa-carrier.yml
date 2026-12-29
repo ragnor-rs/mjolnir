@@ -3,10 +3,11 @@ name: QA carrier
 # The carrier that keeps the readings a QA critic judges as an evidence bundle per criterion. What a
 # gate can hold about it is every arm that needs no live session: a reading passes only on an exit
 # of zero with a § 16 executed count above zero, a bundle edited to read passing without one is
-# refused, a reading taken at an earlier head is refused rather than read, an uncovered criterion
-# with no reason is refused, a reading that writes into the tree or names an artifact an earlier run
-# wrote is refused, a deploy target's invocation is refused and its credentials are withheld, and
-# the QA critic's pass confirms only where it counted nothing at the tree's state now.
+# refused, a reading taken at an earlier head is refused unless no later commit changed an input of
+# it, an uncovered criterion with no reason is refused, a reading that writes into the tree or names
+# an artifact an earlier run wrote is refused, a deploy target's invocation is refused and its
+# credentials are withheld, and the QA critic's pass confirms only where it counted nothing and
+# every reading it judged still holds.
 #
 # ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
 # a reading taken by a reviewing session against an item's real running work is a live reading,

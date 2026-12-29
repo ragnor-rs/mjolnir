@@ -152,9 +152,8 @@ def _hold_writers(check: Checker) -> None:
 def _hold_race(check: Checker) -> None:
     """Two sessions meeting one end mark at once, each in its own thread: one takes it over.
 
-    Under the lock the read is slowed, so the two overlap. Planted with the lock away, neither goes
-    past its read before the other has read too, so both take it over whatever the machine's speed,
-    which is the check reddening on what it claims to hold."""
+    The read is slowed so the two overlap; planted with the lock away both take it over, which is
+    the check reddening on what it claims to hold."""
     # The suite widens the window and plants the lock away through the module, and puts both back.
     module = holder
     original = read_record
@@ -164,12 +163,11 @@ def _hold_race(check: Checker) -> None:
         time.sleep(0.2)
         return held
 
-    both_read = threading.Barrier(2, timeout=60)
+    both_read = threading.Barrier(2)
 
-    def met(path: Path) -> dict[str, object] | None:
+    def together(path: Path) -> dict[str, object] | None:
         held = original(path)
-        if path.name == RECORD_NAME:
-            both_read.wait()
+        both_read.wait(60)
         return held
 
     def race(main: Path) -> list[str]:
@@ -197,7 +195,7 @@ def _hold_race(check: Checker) -> None:
                 setattr(module, "read_record", original)
                 record(tree, "session-a")
                 mark_ended("session-a", str(main))
-                setattr(module, "read_record", met if planted else slow)
+                setattr(module, "read_record", together if planted else slow)
                 if planted:
                     setattr(module, "_locked", _no_lock)
                 kinds = race(main)

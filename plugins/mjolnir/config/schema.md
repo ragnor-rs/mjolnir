@@ -341,6 +341,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The one directory, why it is marked, and what is not a key here
   - A directory that outlives a checkout, and the two ways one goes missing
   - An ordering that does not exist yet, and the one act that is the person's
+  - A new grouping, and the place recorded before it is open
   - What a pass may not do, whatever the carrier
 - 41. What a deployed item is judged against, and the readings a person is handed
   [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md)
@@ -372,6 +373,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What the ledger holds
   - The form a criterion is read in
   - Evidence, and the state of the tree it is bound to
+  - Evidence held at a later commit, and what its inputs are
   - The test a criterion is read by, and the context that writes it
   - The iteration count, kept outside every window
   - Where it is kept
@@ -405,6 +407,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 48. The QA reading, and the evidence bundle a person is handed
   [51-s48-the-qa-reading-and-the-evidence-bundle-a.md](schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md)
   - What a reading is
+  - One run for the ledger and the reading
   - Nothing is driven against a live environment
   - The QA critic's pass
   - Where the bundle is kept
