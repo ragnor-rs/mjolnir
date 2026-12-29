@@ -111,6 +111,15 @@ jscpd and mdsmith keep them out
 
 Looked up at: https://jscpd.dev/guides/how-detection-works
 
+## An approval given in advance ends with its session and at one word, and each act is recorded
+
+Applies to: an approval a person gives in advance for several later actions
+
+issue 994: words approving merges in advance hold for their session alone, the merge guard reads
+them again at each merge, and each record says that it was given in advance
+
+Looked up at: https://air-governance-framework.finos.org/mitigations/mi-24_human-in-the-loop-action-approval-gate.html
+
 ## An order between undated GitHub milestones is stated outside the tracker
 
 issue 640: GitHub orders milestones only by due date or completeness; this repository's are undated,

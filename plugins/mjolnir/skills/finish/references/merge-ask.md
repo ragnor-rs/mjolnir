@@ -134,7 +134,9 @@
   name written against an answer they did not give is a fabricated attestation, and
   [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) states that no guard
   can catch one. An answer that has not been given is not paraphrased out of anything the person
-  said earlier: it is asked for.
+  said earlier: it is asked for. The one exception is an approval given in advance, which
+  `merge_ahead.py admit` reads and records and this role never does
+  ([`merge-ahead.md`](merge-ahead.md)).
 - **A guard may refuse the merge call itself, and it is not argued with or edited to get past.**
   Where one is installed it reads this question's record and refuses a merge it does not approve
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)), and its refusal
