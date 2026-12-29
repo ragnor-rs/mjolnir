@@ -147,22 +147,26 @@ def holds_the_merge(done: reader.Value) -> bool:
     return False
 
 
-def _base_data(resolved: reader.Config, change: Change) -> reader.Block:
+def configuration_at(resolved: reader.Config, root: str, commit: str) -> reader.Block:
     import _record_store as record_store  # noqa: PLC0415
 
     where = os.path.abspath(resolved.skills_root)
     try:
-        same = record_store.repository_key(where) == record_store.repository_key(change.root)
+        same = record_store.repository_key(where) == record_store.repository_key(root)
     except (record_store.LedgerError, record_store.Unreadable):
         same = False
     if not same:
         return resolved.data
     path = f"./{reader.CONFIG_PATH}"
-    if not _git(where, "ls-tree", "--name-only", change.base, "--", path).strip():
+    if not _git(where, "ls-tree", "--name-only", commit, "--", path).strip():
         return {}
-    text = _git(where, "show", f"{change.base}:{path}")
+    text = _git(where, "show", f"{commit}:{path}")
+    return reader.as_block(reader._load_yaml(text, f"{reader.CONFIG_PATH} at {commit}"))
+
+
+def _base_data(resolved: reader.Config, change: Change) -> reader.Block:
     try:
-        return reader.as_block(reader._load_yaml(text, f"{reader.CONFIG_PATH} at {change.base}"))
+        return configuration_at(resolved, change.root, change.base)
     except reader.ConfigError as error:
         raise PerformanceError(
             f"{error}; what the change loosens is unread ({CITATION}).") from None

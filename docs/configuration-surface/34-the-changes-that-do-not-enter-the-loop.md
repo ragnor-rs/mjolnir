@@ -16,6 +16,11 @@ a generic branch-first instruction over it — a convention readable by a person
 shipped, the same shape `tree_dir` exists for. And the cost: a branch, the gate's jobs, a merge
 commit and a branch deletion for a one-line fix, during which the document stays wrong.
 
+This repository states `loop_exempt.classes: []`: every change to it, a documentation change, a
+comment change and a one-line correction included, lands through a pull request. A class here would
+state an exemption nothing takes. The convention holds because this repository's prose is what every
+consuming project runs on: an edit to it changes behaviour for all of them.
+
 ### The axis is what a change is, and not its size
 
 A project can also send a release's tooling work — process scripts, measurement harnesses and

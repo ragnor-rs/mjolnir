@@ -7,6 +7,15 @@ conversation
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
 
+## A check for YAML comments reads the text between the scanner's tokens and block scalar headers
+
+Applies to: finding comments in YAML, which its parser drops
+
+issue 1011: the check that the project's configuration carries no comment; a comment on a block
+scalar's header line lies inside the scalar's token, so that line is read separately
+
+Looked up at: https://raw.githubusercontent.com/adrienverge/yamllint/master/yamllint/parser.py
+
 ## A known false positive is suppressed by its exact identity, never by a pattern or a prefix
 
 issue 660: the env report's harness-set names, held as exact names in boundary.py, each joining on a
@@ -520,6 +529,26 @@ it as no plan, never unread, and a later plan keeps it under replaced
 
 Looked up at:
 https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html
+
+## A change to the rules that decide its own merge is judged by the base's and goes to a person
+
+Applies to: merge automation; a change that edits its own merge or approval settings
+
+issue 993: the merge policy's settings reading compares the change's merge settings with those of
+its base, never judging it by its own version of them, and puts any difference to the person
+
+Looked up at:
+https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+## Where a check ran more than once at one commit, only the newest run of its workflow counts
+
+Applies to: status checks; a run replaced at the same commit
+
+issue 993: the merge policy does not count a finished job that a later run of the same event
+replaced; a skipped job replaces nothing
+
+Looked up at:
+https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
 
 ## A question put to the person groups its facts, each group labelled once, the ask last and alone
 

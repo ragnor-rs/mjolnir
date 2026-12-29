@@ -1,6 +1,6 @@
 ## The document checks, and why they are a facet
 
-A project can hold its documents to a declared reference graph, and its checks can be classified by
+A project can hold its documents to the links between them, and its checks can be classified by
 what a failure of each one says. A checker of that kind is often a script that no sweep over file
 names finds, so a claim about what a project already has is checked by asking which script names
 more than one document, as
@@ -66,8 +66,7 @@ ban, which has to name the banned thing to define it. So
 [`schema.md § 38 → Which documents a forbidding entry holds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#which-documents-a-forbidding-entry-holds)
 lets an entry narrow itself with `covers` and take documents out with `exempt`, each exemption
 carrying its reason. Both keys are omitted rather than defaulted to an empty list: the absent key
-keeps the unscoped meaning, while an empty list would read as a decision and hold nothing, the
-state the facet's `graph: []` refusal exists against.
+keeps the unscoped meaning, while an empty list would read as a decision and hold nothing.
 
 A scope glob matching nothing is reported by the check rather than refused by the reader, because
 the reader opens no tree: it holds the shape, and the check, which reads the governed set, holds
@@ -77,10 +76,10 @@ out reads as an exemption doing its job and does nothing.
 
 ### What the facet cannot express
 
-This facet expresses four kinds of thing: the governed set, the graph, the forbidden names and a
-document's own blocks. A project's checker can hold others that are computed properties of its
-subject matter — whether a term defined in one document has a home in another, whether a figure is
-stated where the stage that owns it holds it — and
+This facet expresses four kinds of thing: the governed set, what a document may name, the forbidden
+names and a document's own blocks. A project's checker can hold others that are computed properties
+of its subject matter — whether a term defined in one document has a home in another, whether a
+figure is stated where the stage that owns it holds it — and
 [`schema.md § 38 → What a red says`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#what-a-red-says-and-what-stays-in-a-projects-own-script)
 leaves every one in that project's own script. A key pointing at a command that answers such a
 question would satisfy the boundary's letter and leave the project writing the whole procedure.
@@ -94,7 +93,7 @@ answer rules a project's own documents can follow:
 | the rule | the key |
 |---|---|
 | a document is named by a **slug** and never by its filename, so its declared edges read as dropped | `named_as`, a row's own spelling, with the path as the default and a link resolving either way |
-| a project declares **no reference graph at all**, and under two states its only options are to list every edge its text happens to carry — turning on a graph it never asked for — or to be red for ever | a third state, `may_name: null`. Warned about rather than refused: a project in that position is a legitimate configuration, so the run names the rows it does not enforce and says which checks hold nothing, which is the shape the quoting kind has |
+| a row states a document's spelling and **restricts nothing**, and under two states it would have to list every edge the text happens to carry | a third state, `may_name: null`. Warned about rather than refused: the run names the rows it does not enforce and, where every governed document has one, says which checks hold nothing, which is the shape the quoting kind has. A project that restricts no document writes no row at all |
 
 Two things look like a defect in the project and are the facet's shape:
 

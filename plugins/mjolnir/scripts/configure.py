@@ -1912,11 +1912,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "is stated rather than that the documents agree (§ 38).",
     ),
     "documents.files": ask(
-        "Which files are the governed set, as globs from the code root? ⛔ A "
-        "tracked file one of them matches and no row declares is a stop rather "
-        "than a skip, so the globs are what decides how much new prose has to "
-        "be placed deliberately. ⚠️ `*` stops at a separator here and `**` "
-        "crosses one (§ 38).",
+        "Which files are the governed set, as globs from the code root? ⛔ Every "
+        "tracked file one of them matches has to be reached by a link and has its "
+        "own links held, so the globs are what decides how much prose is checked. "
+        "⚠️ `*` stops at a separator here and `**` crosses one (§ 38).",
     ),
     "documents.entry_points": ask(
         "And which of them does a reader -- or a mechanism -- arrive at without "
@@ -1925,9 +1924,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "governed file has to be reachable from one of these (§ 38).",
     ),
     "documents.graph.document": ask(
-        "One row per governed document: which document is this row about? ⛔ "
-        "Every governed file needs one, and a document with no row sits outside "
-        "the graph and is held by nothing (§ 38).",
+        "Must any document be held to a list of the documents it may name? Which "
+        "one is this row about? ⚠️ `[]` is the usual answer: a document with no "
+        "row has its links read from its own text, and it is still held to being "
+        "reached and to links that resolve (§ 38).",
     ),
     "documents.graph.named_as": ask(
         "And how does prose here name it -- by its path, or by something else? "
@@ -1940,14 +1940,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "Which documents may this one's text name? ⛔ Held in **both** "
         "directions -- it may name only these and must name all of them -- and "
         "the three answers are different: a list, `[]` for a document that may "
-        "name no other at all, and `null` for an edge this project does not "
-        "enforce here (§ 38).",
+        "name no other at all, and `null` for a row that states only a spelling "
+        "and restricts nothing (§ 38).",
     ),
-    "documents.graph.derived_from": ask(
-        "And which documents did its content flow in from? ⚠️ Recorded rather "
-        "than enforced: this edge obliges no citation and is never compared with "
-        "the text. What is held is that the record is complete and stays "
-        "acyclic (§ 38).",
+    "documents.graph.derived_from": skip(
+        "A row may leave it out, and nothing compares it with the text; a project "
+        "that keeps a record of what a document was written from states it by hand (§ 38)."
     ),
     "documents.forbidden.pattern": ask(
         "Which name or pattern may appear in none of them -- a module this "
@@ -1988,7 +1986,7 @@ ANSWERED_BY: dict[str, Answer] = {
         "the claim. Derive the property instead, where you can (§ 38).",
     ),
     "documents.quoted.document": ask(
-        "And which document is it quoted against? ⛔ One the graph declares: a "
+        "And which document is it quoted against? ⛔ One `documents.files` governs: a "
         "sentence quoted at a document outside the governed set is a check over "
         "a file nothing else here reads (§ 38).",
     ),
@@ -2014,7 +2012,8 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "documents.box_diagrams.exempt.document": ask(
         "Is any diagram drawn this way on purpose -- reproducing a terminal's own "
-        "output, say? Which document is it in? ⛔ One the graph declares (§ 38).",
+        "output, say? Which document is it in? ⛔ One `documents.files` governs "
+        "(§ 38).",
     ),
     "documents.box_diagrams.exempt.block": ask(
         "Which block is it, as an expression its own text matches? ⛔ Never a line "
@@ -4494,6 +4493,9 @@ NOT_CARRIED: dict[str, str] = {
         "the suites are the ones this project's own tree runs (§ 56)",
     config.NO_TESTS:
         "whether a project has tests is its own fact (§ 56)",
+    "merge":
+        "who merges is each project's own decision, and the default is that the person is asked "
+        "(§ 49)",
 }
 
 TESTING_WORDS = frozenset({
@@ -5948,9 +5950,11 @@ VALUED_LABEL_FACETS = tuple(
 # here, so a check added there is never reported without a fix.
 PROPOSED_FIX: dict[str, dict[str, str]] = {
     "documents": {
-        "every governed document has a row":
-            "add a row for the document to `documents.graph`, or narrow "
-            "`documents.files` so it is not governed",
+        "the governed set is read, and every row is in it":
+            "make the document the message names readable, or correct or remove a row "
+            "of `documents.graph` whose document moved or whose `derived_from` names one "
+            "that is gone, or widen `documents.files` "
+            "where it governs no tracked file",
         "a document names only what its row allows":
             "add the named document to the row's `may_name`, or take the mention "
             "out of the text",

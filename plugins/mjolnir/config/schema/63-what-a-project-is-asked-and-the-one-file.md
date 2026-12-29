@@ -62,7 +62,9 @@ argument and never a key, by this section's own rule. Which sibling was read, an
 What it states about how it works is proposed; ⛔ **what it states that names something outside any
 repository — a board, a deploy target, a document — is offered with the question and never
 proposed**, the first property above arriving where a sibling's value is most plausible. So is
-what it answered for a `# suggested` key, which each project decides for itself. A key it
+what it answered for a `# suggested` key, which each project decides for itself. ⛔ **Its `merge`
+block is neither offered nor proposed**: who merges is each project's own decision, so the default,
+that the person is asked, is what is proposed whatever the sibling states. A key the sibling
 leaves unset under a block it states is its own stated absence, proposed with the block and named.
 
 ⛔ **Every answer is held to the reader before the next question is put, and never first at the

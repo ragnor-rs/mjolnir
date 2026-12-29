@@ -8,10 +8,10 @@ facet on the surface, and it rests on two shapes.
   ([`schema.md § 4.6`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority))
   rather than anything this ordering supplies: the two are different questions, which is why a
   project may configure either without the other and why neither reads the other's key.
-- **An ordering can be a row table in a document outside every tree**, in the agent harness's
-  per-project store, with the argument for each row written beside it. Nothing shipped from a plugin
-  can reach that file, so a role that needs it can read it only through a carrier that one project
-  resolves, which is the duplication the extraction is for, one level up.
+- **An ordering can be a row table in a document outside every tree**, with the argument for each
+  row written beside it. Nothing shipped from a plugin can reach that file, so a role would read it
+  through a carrier only that project resolves, which is the duplication the extraction is for, one
+  level up. This repository's own ordering is the sequence of its milestones, in its configuration.
 
 The two have nothing in common but their output, which is why the facet is a pointer. A tracker
 query can answer it on one project and a document on another, so an operation on the port

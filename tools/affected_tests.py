@@ -13,10 +13,13 @@ Usage:
     affected_tests.py [PATH ...]   the self-tests these paths reach; with no path, those the file
                                    MJOLNIR_CHANGED_FILES names lists
     affected_tests.py --all        every self-test
+    affected_tests.py --one PATH   one self-test, and how many cases it printed, for a QA reading
     affected_tests.py --self-test  assert the selection and the run, over planted trees
 
 Exit status: 0 every self-test that ran is green or none is reached, 1 one is red, 2 nothing ran:
 this Python is not the one `.python-version` states or lacks a package, or no change was named.
+`--one` runs itself again under the right Python where this one is not it, exits 1 for a self-test
+that printed no case, and 2 for a script `host.checks` runs no self-test of.
 """
 
 from __future__ import annotations
@@ -41,6 +44,8 @@ BASE_VARIABLE = "MJOLNIR_BASE"
 FILES_VARIABLE = "MJOLNIR_CHANGED_FILES"
 AFFECTS_NO_TEST = "affects no test"
 SUITE = " --self-test"
+CASE = re.compile(r" {0,2}(?:ok|FAIL|holds|red on|green on|refused)\b")
+SKIPPED = re.compile(r"skipped\s+\d+(?:\s|$)")
 IMPORTS_BY_NAME = ("import_module", "spec_from_file_location", "__import__")
 
 Commands = Dict[str, List[str]]
@@ -264,6 +269,54 @@ def run_all(project: Project, scripts: List[str]) -> int:
     return 1 if red else 0
 
 
+def built_here(root: str) -> str:
+    return local_python.build(root, local_python.store_of(root))
+
+
+def run_again(script: str, root: str, built: Callable[[str], str], why: str) -> int:
+    try:
+        beside = built(root)
+    except (local_python.CannotBuild, OSError) as error:
+        print(f"{why} {error}", file=sys.stderr)
+        return 2
+    if os.path.realpath(beside) == os.path.realpath(os.path.dirname(sys.executable)):
+        print(why, file=sys.stderr)
+        return 2
+    ran = subprocess.run([os.path.join(beside, "python3"), os.path.abspath(__file__), "--one",
+                          script], cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         text=True, errors="replace", check=False)
+    print(ran.stdout, end="")
+    return ran.returncode
+
+
+def one(script: str, root: str, read: Callable[[str], Project],
+        built: Callable[[str], str] = built_here) -> int:
+    try:
+        stopped = wrong_version(root)
+        project = read(root) if stopped is None else None
+    except (local_python.CannotBuild, OSError) as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    except SystemExit as error:
+        stopped, project = f"No self-test ran: {error}.", None
+    if project is None:
+        return run_again(script, root, built, stopped or "")
+    named = os.path.normpath(script).replace(os.sep, "/")
+    if named not in project.commands:
+        print(f"{script!a} is no script whose self-test `host.checks` runs, so nothing ran.",
+              file=sys.stderr)
+        return 2
+    status, output = run_one(project, named)
+    lines = output.splitlines()
+    cases = sum(1 for line in lines if CASE.match(line))
+    command = " ".join(["python3", *project.commands[named]])
+    print(f"{'green' if status == 0 else 'RED  '}  {command}")
+    print("".join(f"  | {line}\n" for line in lines), end="")
+    print(f"executed {cases}")
+    print("".join(f"{line.strip()}\n" for line in lines if SKIPPED.match(line.strip())), end="")
+    return 0 if status == 0 and cases else 1
+
+
 def changed_paths(given: List[str]) -> Optional[List[str]]:
     if given:
         return [os.path.normpath(path).replace(os.sep, "/") for path in given]
@@ -442,6 +495,76 @@ def self_test() -> int:
         check("one that fails beside the others and passes alone is green, and is reported",
               status == 0 and "after failing beside the others" in printed, printed)
 
+        sys.path.insert(0, os.path.join(ROOT, SCRIPTS))
+        import _test_results
+
+        def judged(name: str, text: str) -> Tuple[Tuple[int, bool, Optional[int]], str]:
+            write(f"{SCRIPTS}/{name}.py", text)
+            printed_one = io.StringIO()
+            with contextlib.redirect_stdout(printed_one):
+                ended = one(f"{SCRIPTS}/{name}.py", root, planted)
+            count, skips = _test_results.counts(printed_one.getvalue())
+            passed = _test_results.passes(ended, count, skips)
+            return (ended, passed, count), printed_one.getvalue()
+
+        cases = "print('  ok  one')\nprint('ok   two')\nprint('holds: three')\n" \
+                "print('  red on four')\nprint('    ok  not a case')\nprint('okay')\n"
+        got, shown = judged("direct", cases)
+        check("one green self-test reads as passing, with the cases it printed counted",
+              got == (0, True, 4), shown)
+        got, shown = judged("direct", cases + "print('  FAIL  five')\nraise SystemExit(1)\n")
+        check("a red one reads as failing, whatever it counted", got == (1, False, 5), shown)
+        got, shown = judged("direct", GREEN)
+        check("one that ends green and printed no case reads as failing",
+              got == (1, False, 0), shown)
+        got, shown = judged("direct", cases + "print('executed 9')\n")
+        check("one that prints a count of its own still gives one count, this runner's",
+              got == (0, True, 4), shown)
+        got, shown = judged("direct", cases + "print('skipped 3')\n")
+        check("one that skipped cases and gives no reason reads as failing",
+              got == (0, False, 4), shown)
+        write(f"{SCRIPTS}/direct.py", PLANTED[f"{SCRIPTS}/direct.py"])
+        for name in (f"{SCRIPTS}/through.py", "README.md"):
+            printed_no, warned_no = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(printed_no), contextlib.redirect_stderr(warned_no):
+                status = one(name, root, planted)
+            check(f"{name} has no self-test the host runs, so it is refused with no count",
+                  status == 2 and printed_no.getvalue() == "" and name in warned_no.getvalue(),
+                  warned_no.getvalue())
+
+        beside = os.path.join(root, "beside")
+        write("beside/python3", "#!/bin/sh\necho \"$2 $3\"\necho 'executed 7'\n")
+        os.chmod(os.path.join(beside, "python3"), 0o755)
+
+        def no_build(_root: str) -> str:
+            raise local_python.CannotBuild("a planted build fails")
+
+        def lacking(_root: str) -> Project:
+            sys.exit("a planted package is missing")
+
+        def itself(_root: str) -> str:
+            return os.path.dirname(sys.executable)
+
+        def other(_root: str) -> str:
+            return beside
+
+        for name, version, reads, build, wanted in (
+            ("another version", "3.999", planted, other, (0, 7)),
+            ("a Python lacking a package", here, lacking, other, (0, 7)),
+            ("another version nothing can be built for", "3.999", planted, no_build, (2, None)),
+            ("a package the built Python lacks too", here, lacking, itself, (2, None)),
+        ):
+            write(".python-version", version + "\n")
+            printed_two = io.StringIO()
+            with contextlib.redirect_stdout(printed_two), contextlib.redirect_stderr(io.StringIO()):
+                status = one(f"{SCRIPTS}/base.py", root, reads, build)
+            count = _test_results.counts(printed_two.getvalue())[0]
+            check(f"{name} " + ("runs the self-test again under the right one" if wanted[0] == 0
+                                else "stops the reading with no count"),
+                  (status, count) == wanted
+                  and (wanted[0] != 0 or f"--one {SCRIPTS}/base.py" in printed_two.getvalue()),
+                  (status, count, printed_two.getvalue()))
+
         write(".python-version", "3.999\n")
         status, printed, warned = said("--all")
         check("another version stops the run, naming both, with nothing run and no count",
@@ -521,6 +644,8 @@ def main(argv: List[str]) -> int:
             print(stopped, file=sys.stderr)
             return 2
         return self_test()
+    if len(argv) == 2 and argv[0] == "--one" and not argv[1].startswith("-"):
+        return one(argv[1], ROOT, this_repository)
     if any(word.startswith("-") for word in argv) and argv != ["--all"]:
         print((__doc__ or "").strip(), file=sys.stderr)
         return 2

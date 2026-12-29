@@ -18,6 +18,12 @@
 |---|---|---|---|
 | 107 | Whether a person may approve a session's merges before the changes exist | **Yes: words such as "i approve merge. don't ask me" approve every merge of that session, and the session does not ask again.** With no rule for them each session would decide for itself, one merging on the words and another asking again. They have to say both that merging is approved and that it is approved in advance or without being asked, and an ordinary yes stays an answer about one change. An approval still covers one commit: each merge gets its own record at its own commit, quoting the words, and the guard reads them again in the session's own transcript. Red, unfinished or unread checks hold the merge, and a failing criterion or a missed target is still put to the person. Wording that leaves it open is asked and never guessed. There is no setting for it, since the act is the person's and not the project's | [schema § The loop](../../plugins/mjolnir/config/schema/03-the-loop.md#an-approval-the-person-gives-in-advance), [schema § 7 → What a hook refuses](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) |
 
+### 108. Whether the configuration repeats the links the documents state
+
+| # | Question | Ruling | Outcome lives in |
+|---|---|---|---|
+| 108 | Whether the configuration repeats the links the documents state | **A governed document needs no row, and its links are read from its text.** A row for every document, held against the text both ways as (46) has it, makes most of the configuration a copy of links measured from the text, none of them chosen as a restriction. A row stays for a document a project restricts, held both ways, and it may leave `derived_from` out. An unreachable document and a broken link still fail. This goes against (46), and two things are lost: adding a document or a link is no deliberate edit of the configuration, so a link nobody intended is reported only where its document keeps a row; and no row records what a document was written from | [schema § 38 → The two edges](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced) |
+
 ### Where a ruling stands against a stated counter-argument
 
 - **(8) is a choice and not procedure.** The argument against configuring it is that a project would
