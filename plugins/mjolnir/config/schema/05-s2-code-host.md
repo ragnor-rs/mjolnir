@@ -709,6 +709,14 @@ already out of date.
 | a check run | `local_checks.py run`, `local_tests.py run`, `scenarios.py run`, `release_runs.py run`, `performance.py measure`, and a command an entry of `host.checks` mirrors, made in the root the entry states, one of its parts included |
 | a wait | the runs port's `settle` and `conclusion` where they are asked to wait, its `await_merge`, and `enforce.py wait` for a place |
 
+A command the project names in
+[`already_run.never_guard`](21-s18-the-guard-on-a-command-the-host-has.md#what-may-be-guarded-and-the-two-ways-a-refusal-stands-down)
+is no check run here, though it extends a mirrored one: it repairs what it judges.
+
+⚠️ A place on an [exclusive resource](13-s10-branch-model.md#exclusive-resources) that such a call
+takes ends as the resource's `background_end` states. Unwritten, that is the lease's `ttl`, however
+soon the check ends, so a resource a check claims states `process` or `probe`.
+
 A command that only reads what is kept, such as `report`, `read` and `plan`, and `settle` or
 `conclusion` not asked to wait, answers at once and is made as any other call.
 

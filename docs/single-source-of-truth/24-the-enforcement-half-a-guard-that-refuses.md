@@ -59,10 +59,11 @@ already green on exactly this content, and runs nothing where the setting is off
 one and before any place is taken. Its rule and its two lists are [schema § 2 → A check run and a
 wait for one are started in the background](../../plugins/mjolnir/config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
 The toolkit's own commands are recognised by `_background.py`, from the parsed words of the call,
-and the project's by the entries of `host.checks`. The same module's self-test, the check
-`Background runs`, reads every role's text, every agent's and every part of the schema, and fails
-where one shows such a command and does not say beside it that it goes in the background. It reads
-only the commands shown in a block of code, so a sentence that names one is held by the review.
+and the project's by the entries of `host.checks`, less what `already_run.never_guard` names. The
+same module's self-test, the check `Background runs`, reads every role's text, every agent's and
+every part of the schema, and fails where one shows such a command and does not say beside it that
+it goes in the background. It reads only the commands shown in a block of code, so a sentence that
+names one is held by the review.
 
 Nor can it order a sibling guard in another script — [the spend
 guard](29-the-spend-half-a-call-put-to-somebody-and.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand),

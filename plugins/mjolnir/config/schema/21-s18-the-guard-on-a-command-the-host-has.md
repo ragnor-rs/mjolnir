@@ -297,7 +297,9 @@ The host still runs the checks of the change and decides the merge.
 rule at its own `command` key: a command that repairs what it judges is work, not a duplicated
 verdict, and refusing it refuses the fix. The surface cannot tell the two apart mechanically — one
 command name can be a verdict under one root and a rewrite under another — so `never_guard` is where
-a project states the ones this guard leaves alone. Among them: the fixing variants of a project's
+a project states the ones this guard leaves alone, and a call of one is not held to [the
+background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background) as a
+mirrored command either. Among them: the fixing variants of a project's
 checks, a command that is a fix in one package and a pure check in another, and paid suites the host
 never runs at all.
 

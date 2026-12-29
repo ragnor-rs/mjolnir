@@ -26,10 +26,11 @@ RUNS = {
 }
 PORT, LINE = "port.py", "enforce.py"
 ASKED_TO_WAIT = ("yes", "true", "1", "wait")
-WAITED = ("settle", "conclusion")
+WAIT_ASKED_AT = {"settle": 2, "conclusion": 1}
 ALWAYS_WAITS = "await_merge"
 SHOWN_EITHER_WAY = "wait--or-no"
-FENCE = "\n```"
+FENCE = "```"
+TAKES_A_VALUE = ("-X", "-W")
 
 
 def _operation(arguments: Sequence[str]) -> tuple[str, list[str]]:
@@ -51,8 +52,8 @@ def _named(script: str, arguments: Sequence[str]) -> str:
         return f"`{LINE} wait`, a wait"
     if script == PORT:
         invoked, handed = _operation(arguments)
-        asked = any(one.strip().lower() in (*ASKED_TO_WAIT, SHOWN_EITHER_WAY) for one in handed[1:])
-        if invoked == ALWAYS_WAITS or (invoked in WAITED and asked):
+        asked = "".join(handed[WAIT_ASKED_AT.get(invoked, len(handed)):][:1]).strip().lower()
+        if invoked == ALWAYS_WAITS or asked in (*ASKED_TO_WAIT, SHOWN_EITHER_WAY):
             return f"the runs port's `{invoked}`, a wait"
     return ""
 
@@ -64,7 +65,7 @@ def owed(command: str, launchers: Sequence[Block] = ()) -> str:
             if os.path.basename(called).startswith("python"):
                 rest = [word for word in arguments]
                 while rest and rest[0].startswith("-"):
-                    rest = rest[1:]
+                    rest = rest[2 if rest[0] in TAKES_A_VALUE else 1:]
                 if not rest:
                     continue
                 script, arguments = rest[0], rest[1:]
@@ -92,10 +93,20 @@ def _placeholders_as_words(command: str) -> str:
     return said
 
 
+def _parted_at_fences(text: str) -> list[str]:
+    parts = [""]
+    for line in text.split("\n"):
+        if line.lstrip().startswith(FENCE):
+            parts.append("")
+        else:
+            parts[-1] += line + "\n"
+    return parts
+
+
 def shown_without_it(text: str) -> list[str]:
-    parts, found = f"\n{text}".split(FENCE), list[str]()
+    parts, found = _parted_at_fences(text), list[str]()
     for place in range(1, len(parts), 2):
-        shown = parts[place].partition("\n")[2].replace("\\\n", " ")
+        shown = parts[place].replace("\\\n", " ")
         named = owed(_placeholders_as_words(shown))
         if not named:
             continue
@@ -143,6 +154,7 @@ def self_test() -> int:
         f"{at}port.py' --port=host.runs.kind --invoke=conclusion --argument=12 --argument=yes",
         f"{at}port.py' --port host.runs.kind --invoke await_merge --argument 7",
         "python3 -I scripts/local_checks.py run",
+        "python3 -X utf8 -W error scripts/local_checks.py run",
         "timeout 60 python3 scripts/local_checks.py run",
     ):
         check(f"held: {command}", bool(owed(command)))
@@ -153,7 +165,11 @@ def self_test() -> int:
         f"{at}enforce.py' held",
         f"{at}port.py' --port host.runs.kind --invoke settle --argument abc --argument 7 "
         "--argument no --argument opened",
+        f"{at}port.py' --port host.runs.kind --invoke settle --argument abc --argument 1 "
+        "--argument no --argument opened",
         f"{at}port.py' --port host.runs.kind --invoke conclusion --argument 12",
+        f"{at}port.py' --port host.runs.kind --invoke conclusion --argument 12 --argument no "
+        "--argument 1",
         f"{at}port.py' --port host.runs.kind --invoke runs_for_ref --argument abc",
         "grep -rn 'local_checks.py run' docs",
         "echo local_checks.py run",
@@ -169,6 +185,11 @@ def self_test() -> int:
                     "--argument <the change's number> --argument <wait, or no> --argument <a type>"):
         check(f"a command shown with placeholders is read: {command}",
               len(shown_without_it(f"Run:\n\n```bash\npython3 scripts/{command}\n```\n")) == 1)
+    inside = "".join(f"  {line}\n" for line in shown.splitlines())
+    check("one that shows it inside a list is refused",
+          len(shown_without_it(f"- Run the checks:\n\n{inside}\n- Then push.\n")) == 1)
+    check("and is not where the list says it",
+          not shown_without_it(f"- Run the checks in the background:\n\n{inside}\n- Push.\n"))
     check("one that says it before the command is not",
           not shown_without_it(f"Start it in the\nbackground:\n\n{shown}"))
     check("one that says it right after the command is not",

@@ -71,7 +71,8 @@ from enforce import (  # noqa: E402
     SHARED_CHECKOUT_CITATION, SHARED_READ, THE_HOSTS_TO_RUN, TURN_ENDED, UNESTABLISHED,
     UNRECORDED_DENY, UNRECORDED_PROMPT, WAIT_REST, WORKTREE_KIND, _already_run_reading,
     _at_its_cadence, _claim, _dumps, _handed_path, _in_line, _launched_locally, _only_launched,
-    _process_recorded, _this_change, behind_answer, behind_of, change_is_conflicted,
+    _process_recorded, _this_change, behind_answer, behind_of, background_guard,
+    change_is_conflicted,
     create_change_guard, guard_answer, hand_made_tree_guard, held_report, hook, host_merge_method, launched_process,
     linear_flags, main, merge_guard, prompts_for, record_process, release_answer, release_shared,
     unread_merge_guard, wait_for,
@@ -7182,17 +7183,24 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A check run and a wait made in the foreground are refused before any place:")
 
+        stores = itertools.count()
+
         def made(command: str, *, behind: bool, agent: str = "",
                  where: Path | None = None) -> Block:
             return guard_answer(
                 {**_call(command, background=behind), "agent_id": agent}, config=claiming,
-                now=1000.0, store=where if where is not None else fresh("background-arm"),
+                now=1000.0, store=where or fresh(f"background-arm-{next(stores)}"),
                 host=_a_host(comments=[]), runs=_a_host_making(runs=[]),
                 code=_a_tree(), change=A_CHANGE_NOTHING_WATCHES)
 
         scripts = "python3 plugins/mjolnir/scripts"
         as_block(claiming.data["branch_model"])["exclusive_resources"] = [
-            _a_resource(cap=1, claimed_by=[f"{scripts}/local_checks.py run", "a-mirrored-command"])]
+            _a_resource(cap=1, claimed_by=r"local_checks\.py run|^a-mirrored-command")]
+        for command in ("a-mirrored-command", f"{scripts}/local_checks.py run --root ."):
+            where = fresh(f"background-arm-taken-{next(stores)}")
+            made(command, behind=True, where=where)
+            check(f"in the background, it takes the place it claims: {command}",
+                  len(live_leases(where, 1000.0)) == 1)
         for command in (
             "a-mirrored-command",
             f"{scripts}/local_checks.py run --root .",
@@ -7230,6 +7238,42 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 answered = made(command, behind=behind)
                 check(f"a call that reads is let through: {command} ({behind})",
                       not denied(answered), repr(answered)[:200])
+
+        exempting = _a_project(A_MIRRORED_RUN)
+        as_block(exempting.data["already_run"])["never_guard"] = ["a-mirrored-command --fix"]
+        rooted = _a_project(ONE_COMMAND_IN_TWO_ROOTS[:1], command_roots=TWO_PACKAGE_ROOTS)
+        inside = str(Path(rooted.code_root, "a-package-root"))
+        parted = _a_project([{"workflow": "A workflow", "mirrors": "a-task-runner every-task",
+                              "parts": ["a-task-runner one-task"],
+                              "triggers": "pull_request -> *"}])
+        for label, project, command, stands_in, stops in (
+            ("a command the project never guards", exempting, "a-mirrored-command --fix", ".",
+             False),
+            ("the same one without the flag", exempting, "a-mirrored-command", ".", True),
+            ("a mirrored command in the root its entry states", rooted, "a-mirrored-command",
+             inside, True),
+            ("the same one in another root", rooted, "a-mirrored-command",
+             str(Path(rooted.code_root, "another-package-root")), False),
+            ("a part a mirrored command states", parted, "a-task-runner one-task", ".", True),
+            ("a part it does not state", parted, "a-task-runner a-third-task", ".", False),
+        ):
+            answered = background_guard(project, command, stands_in, backgrounded=False, agent="")
+            check(f"{label} is {'refused' if stops else 'let through'} in the foreground",
+                  denied(answered) is stops, repr(answered)[:200])
+
+        a_full_line = _a_project([])
+        as_block(a_full_line.data["branch_model"])["exclusive_resources"] = [
+            _a_resource(cap=1, wait_up_to=60)]
+        where = fresh("background-arm-line")
+        capacity_guard(a_full_line, "a-claiming-command", "one", ".", True, now=1000.0,
+                       store=where, call="k1")
+        for agent, told_so in (("", True), ("an-agent", False)):
+            answered = capacity_guard(a_full_line, "a-claiming-command", "two", ".", False,
+                                      now=1001.0, store=where, call="k2", agent=agent)
+            check(f"the wait a full place names is {'' if told_so else 'not '}said to go in the "
+                  f"background to {'an agent' if agent else 'a session'}",
+                  "wait --resource" in reason(answered)
+                  and ("in the background" in reason(answered)) is told_so, reason(answered)[:300])
 
         # ⛔ § 18's cadence on the route a session's call actually takes: the
         # guard is told the session by the event, so an arm handing none over

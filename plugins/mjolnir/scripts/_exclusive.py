@@ -1055,8 +1055,8 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
                     f"`python3 \"{HERE / 'enforce.py'}\" wait --resource {number} "
                     f"--skills-root \"{Path(config.skills_root).resolve()}\""
                     + (f" --session \"{session}\"" if queued else "")
-                    + f"`, started in the background, waits up to {entry['wait_up_to']}s for one "
-                    + f"on {entry.get('name')}"
+                    + ("`" if agent else "`, started in the background,")
+                    + f" waits up to {entry['wait_up_to']}s for one on {entry.get('name')}"
                     + (", in line, and ends holding it for this session's next call"
                        if queued else "")
                 )

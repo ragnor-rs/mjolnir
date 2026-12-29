@@ -2611,11 +2611,7 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
             f"`{LOCAL_TESTS_CARRIER} run` tells it the change and keeps the record.")}
     records = held_to
     noted["mirrors"] = "\x00".join(sorted(str(record["workflow"]) for record in records))
-    exempt = next(
-        (entry for entry in as_list(stated)
-         if isinstance(entry, str) and in_command_position(command, entry, launchers)),
-        None,
-    )
+    exempt = _never_guarded(config, command, launchers)
     if exempt is not None:
         noted["arm"] = "never_guard"
         return {"systemMessage": (
@@ -3324,13 +3320,21 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
     return launched
 
 
+def _never_guarded(config: Reading, command: str, launchers: Sequence[Block]) -> str | None:
+    return next(
+        (entry for entry in as_list(config.get("already_run.never_guard"))
+         if isinstance(entry, str) and in_command_position(command, entry, launchers)),
+        None,
+    )
+
+
 def background_guard(config: Configuration, command: str, cwd: str | None, *,
                      backgrounded: bool, agent: str) -> Block:
     if backgrounded or agent:
         return {}
     launchers = position.launchers_of(config)
     named = background.owed(command, launchers)
-    if not named:
+    if not named and _never_guarded(config, command, launchers) is None:
         named = next((f"`{_ran(record, command, launchers)}`, a check the host runs too"
                       for record in config.mirrors() if record.get("runs_normalised")
                       and any(in_command_position(command, form, launchers)
