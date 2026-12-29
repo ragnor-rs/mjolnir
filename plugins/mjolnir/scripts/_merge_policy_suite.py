@@ -814,9 +814,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check_that(f"⛔ a workflow reading the description, {name}, falls back, naming it",
                        not_shown.get("admits") is False and "Body gate" in why(not_shown, "done")
                        and wanted in why(not_shown, "done"), why(not_shown, "done"))
-        reviewed = gated(green_run, a_gate_run(3, "failure", 3, "pull_request_review"))
+        by_review = gated(green_run, a_gate_run(3, "failure", 3, "pull_request_review"))
         check_that("a red run a review of the change started is replaced by the change's own later "
-                   "green one", reviewed.get("admits") is True, str(reviewed.get("fell_back")))
+                   "green one", by_review.get("admits") is True, str(by_review.get("fell_back")))
         pushed = gated(green_run, a_gate_run(3, "failure", 3, "push"))
         check_that("⛔ a red run a push started is not replaced by a change's own green one",
                    pushed.get("admits") is False and "failed" in why(pushed, "done"),
