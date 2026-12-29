@@ -186,6 +186,10 @@ anything is said about it.
     [--line subject|undecided|small|complete --why "<why it fails>"] --root <work-root>
   ```
 
+  An entry whose `answer` names another option than the one taken is read against that option: it
+  holds only where the change carries out what the person chose, and it fails, with `--why` and no
+  `--line`, where it does not.
+
   ⛔ One that fails is not settled here: it goes to the merge ask as the person's decision. What
   `choices` prints goes into the critic's brief, headed as choices a role took without asking, and
   never as the person's answers.

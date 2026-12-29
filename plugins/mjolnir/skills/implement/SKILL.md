@@ -415,8 +415,8 @@ each reported with the bullet it is about:
   `design` or `edit`. Exit 0 ⇒ it is taken, and this is no stop. Exit 3 before the first edit ⇒ a
   design question, with the option rejecting every proposal — ⛔ read [`references/deeper-round.md`](references/deeper-round.md)
   when the person chooses it — by
-  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). ⛔ Exit 3 after it, no stop: settled, or carried to the merge ask and handed
-  over named, by [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). ⛔ Exit 3 after it, no stop: carried to the merge ask with no side picked and handed
+  over named, unless what was read already settles it, by [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
 - **a condition answered in part** — not a hand-over and not a question: the remaining bullets are
   this pass's work, and a reply offering the rest as a scope is the defect that section names.
 

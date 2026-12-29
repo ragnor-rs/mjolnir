@@ -809,9 +809,11 @@ is asked or carried as
 - ⛔ **It is a role's choice and never the person's answer.** No carrier records it as one, and no
   critic is told that the person decided it.
 - **The review holds each one to the four lines again** at the head it reads. One that fails is the
-  person's decision, and the change's body and the merge ask show it as that.
+  person's decision, and the change's body and the merge ask show it as that. No role drops or
+  replaces it, and the landing command refuses the merge until their answer is kept.
 - **The person overturns one by picking another option.** Before the merge, nothing merges: the
-  work is done again with that option, and reviewed again. After the merge, the item is taken again.
+  work is done again with that option, and a review reads it as done that way. After the
+  merge, the item is taken again.
 
 ⛔ **What another rule gives the person is still asked**: the merge by its own setting, a split, a
 fit or an open question in the filing role, since an item's text is public, a change to the item's

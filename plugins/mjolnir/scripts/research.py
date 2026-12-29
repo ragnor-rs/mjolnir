@@ -1699,11 +1699,11 @@ def _choices(chosen: str, args: argparse.Namespace, item: str, root: str, direct
         raise Unreadable(str(error)) from error
 
 
-def _hold_not_a_choice(directory: str, words: str) -> None:
+def _hold_not_a_choice(directory: str, words: str, within: bool = True) -> None:
     import choices
 
     try:
-        choices.refuse_as_answer(os.path.join(directory, FILES[CHOICES]), words)
+        choices.refuse_as_answer(os.path.join(directory, FILES[CHOICES]), words, within)
     except choices.ChoiceError as error:
         raise ResearchError(str(error)) from error
     except choices.Unreadable as error:
@@ -1826,7 +1826,7 @@ def main(argv: list[str]) -> int:
                       "drop-choice", "read-choice", "answer-choice"):
             _hold(root, item, chosen)
         if chosen in ("answer-change", "answer-correction"):
-            _hold_not_a_choice(directory, _arg(args, "given") or "")
+            _hold_not_a_choice(directory, _arg(args, "given") or "", within=False)
         if chosen in ("choice", "choices", "drop-choice", "read-choice", "answer-choice"):
             return _choices(chosen, args, item, root, directory)
         if chosen in ("changed", "ask-change", "answer-change", "repair"):

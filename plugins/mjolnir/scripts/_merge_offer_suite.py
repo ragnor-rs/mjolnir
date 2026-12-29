@@ -333,6 +333,36 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], resolved: reader.Con
           proof.NO_ISSUE.lower().startswith(NO_ISSUE), proof.NO_ISSUE)
 
 
+def _hold_the_choices(check: Callable[[str, bool, str], None], resolved: reader.Config, repo: str,
+                      head: str) -> None:
+    import _choices_suite as taken  # noqa: PLC0415
+    import choices  # noqa: PLC0415
+    import qa  # noqa: PLC0415
+
+    path = choices.path_of(resolved, repo, "7")
+    named = f"{_FACTS}\n- {taken.a_choice()['choice']}"
+
+    def offered(facts: str) -> str:
+        body = qa.write_into("# A change\n", qa.sections(*qa.proven_at(resolved, ["7"], repo, False)))
+        try:
+            compose(resolved, _CHANGE, head, ["7"], repo, body, facts, None,
+                    host=planted_hosts._a_host(comments=None, head=head, code=0))  # noqa: SLF001
+        except OfferError as error:
+            return str(error)
+        return "offered"
+
+    choices.take(path, "7", taken.a_choice())
+    choices.read_as(path, "d1", choices.HOLDS, head)
+    check("⛔ no offer is composed over facts that leave a listed choice out",
+          "leaves out" in offered(_FACTS), offered(_FACTS))
+    check("and one is over facts that name it", offered(named) == "offered", offered(named))
+    choices.read_as(path, "d1", choices.FAILS, head, "subject", "it renames a command")
+    said = offered(f"{named}. {choices.DECIDE}")
+    check("⛔ nor while a choice the review read as the person's waits for them",
+          "question of its own" in said and "renames a command" in said, said)
+    os.remove(path)
+
+
 def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
     import _product_documents_suite  # noqa: PLC0415
     import config as reader  # noqa: PLC0415
@@ -389,6 +419,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         check("and what it prints is what the hook and the recorder recognise",
               put is not None and read_offer(put) == Offer(_CHANGE, head, _digest(
                   _CHANGE, head, said.split("\n\nChange: ")[0])), why)
+        _hold_the_choices(check, resolved, repo, head)
         answered = merge_record.record_body(CHECK, "it works", "a-person", "x", head, merge_record.APPROVED)
         declined = merge_record.record_body(CHECK, "it fails", "a-person", "x", head, "declined")
         for label, attempt, fragment in (

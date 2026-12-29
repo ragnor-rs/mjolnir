@@ -14,7 +14,8 @@ The same reading carries the choices a role took without asking, which `choices.
 opening command, the change's second section, the merge ask and the merge policy read them there.
 Their cases are in `_choices_suite.py`, which `_research_suite.py --self-test` runs: a body, or the
 text of a merge ask, that leaves one out is refused, and so is a merge over one the review has not
-read at the head.
+read at the head. The landing command reads them too, and the same cases hold that it asks nothing
+of the host while one waits for the person's answer, or for the work to be done as they chose.
 
 ### What this check deliberately does not hold
 

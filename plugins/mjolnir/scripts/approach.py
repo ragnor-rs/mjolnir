@@ -477,7 +477,7 @@ def main(argv: list[str]) -> int:
             if command == "record":
                 try:
                     choices.hold_answer(resolved, os.path.abspath(_arg(args, "root") or "."), item,
-                                        _arg(args, "given") or "")
+                                        _arg(args, "given") or "", within=False)
                 except choices.ChoiceError as error:
                     raise AskError(str(error)) from error
                 except choices.Unreadable as error:

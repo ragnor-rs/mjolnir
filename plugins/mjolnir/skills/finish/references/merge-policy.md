@@ -22,7 +22,8 @@
   and the merge is asked.
 - **It exits 1 or 2** ⇒ the policy did not admit the change, or could not read it, and wrote
   nothing. The merge is asked as step 8 states, and the ask names every reason the carrier printed
-  under `fell_back` or `unread`, so the person knows why the setting did not stand in for them. The
+  under `fell_back` or `unread`, so the person knows why the setting did not stand in for them. ⛔
+  Step 8's `qa.py ask` is run again first, with the ask's text as `--facts`. The
   reply names the readings under `not_applied` too.
 
 ⛔ **Nothing is written by hand in the policy's place.** The record command refuses the policy's

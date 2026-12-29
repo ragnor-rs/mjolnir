@@ -1516,6 +1516,24 @@ def self_test() -> int:
     check("a corpus read at a version, with no grouping to name one, is refused before any write",
           a_refusal is not None and "ref_prefix" in a_refusal["because"] and reopened_decision is not None,
           f"refused {outcome['refused']!r}; said {outcome['report']!r}")
+    one_after_another: Block = {
+        "carrier": "native_milestone", "kind": "milestone", "current": "stated",
+        "has_own_acceptance": False, "closes_items": False, "closed_by": "orderer",
+        "default_from": config.BY_ORDER}
+    kept_order: Block = {"carrier": "command", "command": "a-command", "record": {
+        "carrier": "grouping", "grouping": "grouping", "order": "stated", "sequence": ["a-scope"],
+        "dir": "/somewhere/outside"}}
+    in_turn: list[tuple[str, Block, bool]] = [
+        ("a new item going into the first open grouping is an answer the write takes", {}, False),
+        ("and a map beside it is refused before any write",
+         {"default_map": {"High": "a-scope"}}, True)]
+    for label, over, held_back in in_turn:
+        a_refusal, _decision, outcome = refused_at(
+            {"work_item": {"grouping": {**one_after_another, **over}}, "ordering": kept_order},
+            "work_item.grouping.default_map")
+        check(label, (a_refusal is not None) is held_back
+              and not any("default_from" in each["key"] for each in outcome["refused"]),
+              f"refused {outcome['refused']!r}")
     a_refusal, reopened_decision, outcome = refused_at(
         {"ordering": {"record": {"carrier": "grouping", "grouping": "work_item.grouping"}}},
         "ordering.record.grouping")

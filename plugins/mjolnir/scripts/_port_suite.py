@@ -183,6 +183,28 @@ def _first_in_order_cases(check: Callable[[str, bool, str], None]) -> None:
         ("with none open nothing is taken",
          {"open": [], "unplaced": []}, stated, [], ("none_open", None), ("created first",)),
     ]
+    class Items(Port):
+        def __init__(self, stands: list[tuple[bool | None, bool | None]]) -> None:
+            self.stands = stands
+
+        def items_in(self, grouping: str | None = None, *args: object, **kwargs: object) -> Outcome:
+            return Outcome("items_in_grouping", performed=True, detail="",
+                           result={"items": [{"number": at} for at in range(len(self.stands))]})
+
+        def standing(self, role: str, item: config.Value) -> config.Block:
+            closed, reached = self.stands[int(str(config.as_block(item)["number"]))]
+            return {"closed": closed, "reached": reached}
+
+    unread: list[tuple[str, list[tuple[bool | None, bool | None]], list[bool] | None]] = [
+        ("⛔ an item whose state the tracker did not give is never read as open",
+         [(True, True), (None, None)], None),
+        ("and where another one is open, the grouping is not finished all the same",
+         [(None, None), (False, None)], [False]),
+    ]
+    for label, stands, wanted_ends in unread:
+        ends, why = Items(stands)._ends_in(None, "9")  # noqa: SLF001
+        check(label, ends == wanted_ends and (ends is not None or "did not say" in why),
+              f"{ends} {why}")
     for label, reading, record, ends, wanted, fragments in rows:
         answer = first_in_order(reading, record, holding(ends))
         check(label, (answer["source"], answer["value"]) == wanted

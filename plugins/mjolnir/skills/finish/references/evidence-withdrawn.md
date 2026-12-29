@@ -43,5 +43,15 @@ in the merge ask. On a yes, the `rerun` command the reason prints is run with th
 `settle` with the wait, then this step again. On a no, the change stays open and the reply says
 which run would answer for the body.
 
+A reason naming a choice a role took by
+[the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
+is answered by what it says of it. One the review has not read at this head, and one whose work was
+not done the way the person chose, are the reviewing role's, entered on the change. One the
+question's text leaves out, or shows as taken where it is the person's, is this role's: the line
+`research.py choices --item <the item>` prints is copied into the text. One on which the person chose
+another option at this head goes back to the implementing role with that option, and never to the
+question again. One no question is put for is put on its own, and its answer kept by
+`research.py answer-choice`. Then this step is run again.
+
 Exit 2 is a body, ledger or bundle that could not be read, or a change the host did not answer for,
 which is a stop and never a pass.

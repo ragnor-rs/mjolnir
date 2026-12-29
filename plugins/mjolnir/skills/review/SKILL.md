@@ -303,7 +303,8 @@ item needs is step 6's source alone.
 
 ⛔ **With a ledger or without one, the change's `Evidence` section and its `Choices taken without
 asking` section are rendered, by one command, at the head this review
-ends on**, after those readings, after step 4b's reading of each listed choice and after every fix.
+ends on**, after those readings, after step 4b's reading of each choice listed by
+[the test § The loop states](../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked), and after every fix.
 The first shows what the change's tests showed at that
 commit
 ([`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and

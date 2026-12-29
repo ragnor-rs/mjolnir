@@ -1611,9 +1611,15 @@ CHOICE_CITERS = (
     f"{CARRIERS}/implement/references/design-steps.md",
     f"{CARRIERS}/review/references/diff.md",
     f"{CARRIERS}/review/references/fix-and-push.md",
+    f"{CARRIERS}/implement/references/ledger.md",
+    f"{CARRIERS}/review/SKILL.md",
+    f"{CARRIERS}/finish/SKILL.md",
     f"{CARRIERS}/finish/references/open-the-change.md",
     f"{CARRIERS}/finish/references/merge-ask.md",
     f"{CARRIERS}/finish/references/merge-policy.md",
+    f"{CARRIERS}/finish/references/evidence-withdrawn.md",
+    f"{CARRIERS}/finish/references/person-on-host.md",
+    f"{CARRIERS}/finish/references/reply.md",
     f"{CARRIERS}/file-work-item/references/open-questions.md",
 )
 CHOICE_LINE = re.compile(r"^\| \*\*([^*|]+)\*\* \|", re.M)

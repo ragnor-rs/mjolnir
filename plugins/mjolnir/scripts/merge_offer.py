@@ -75,6 +75,13 @@ def compose(resolved: reader.Config, change: str, head: str, items: list[str], r
     if not verdict["put"]:
         raise OfferError("the merge ask is withdrawn, so no offer is composed: "
                          + "; ".join(reader.as_texts(verdict["withdrawn"])))
+    open_choices = [reader.as_text(reader.as_block(one).get("line"))
+                    for one in reader.as_list(verdict["choices"])
+                    if reader.as_block(one).get("decide") is True]
+    if open_choices:
+        raise OfferError("a choice is the person's to decide, and the offer has no option for it: put "
+                         "it as a question of its own, keep the answer with `research.py "
+                         "answer-choice`, and compose the offer again: " + "; ".join(open_choices))
     if not verdict["offer"]:
         raise OfferError(f"`{CHECK}` does not wait on the offer here: it is answered at {head}, "
                          "no such check stands before the merge, or the merge is a person's on the "

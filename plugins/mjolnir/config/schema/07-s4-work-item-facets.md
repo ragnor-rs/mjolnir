@@ -638,7 +638,8 @@ procedure that guessed the current grouping under `stated` would put a new item 
 it picked, and a grouping is the one field whose wrong value is invisible on the item itself.
 
 **A stated grouping may have a default the project maps from another facet, and that map is the
-project's answer rather than a guess.** `default_from` names the facet and `default_map` carries
+project's answer rather than a guess.** `default_from` names the facet, or is `order`, which the
+last of these paragraphs states and which takes no map. `default_map` carries
 one entry per value of it, so a project whose release scope follows the tier writes that rule once
 instead of having it asked for on every item. The value is decided in one order, and a role reads
 it through `config.py --grouping-default` rather than applying the map itself:
@@ -649,6 +650,8 @@ it through `config.py --grouping-default` rather than applying the map itself:
 | no value given, and the source facet's value is a key of the map | the map's value | the rule: which facet, which value, which entry |
 | no value given, and the source value is missing or not a key of the map | nothing until a person answers | that it was asked for, and why the map did not answer |
 | no value given, and `default_from` is `order` | the first open grouping in the stated order, or nothing until a person answers | which one it is and why, or why it was asked for |
+
+The bullets below are the map's:
 
 - **Only under `current: stated`.** A `discoverable` grouping is named by the tracker, and a map
   beside it would be a second answer free to disagree with the first, so the reader refuses it.

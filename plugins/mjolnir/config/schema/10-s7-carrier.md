@@ -571,7 +571,8 @@ suite that states an `affected` command is owed as a unit suite is.
   out of date.
 - **The section is compared with the records**, by
   [§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
-  and a body whose section is not what they render opens nothing.
+  and a body whose `Evidence` section, or whose list of the choices a role took, is not what they
+  render opens nothing.
 - **A push to an open change puts every result out of date.** The change stays open, whatever a
   result says. The merge is not offered, and the merge policy admits nothing, until the results are
   taken again at the new commit and the section is rendered again.

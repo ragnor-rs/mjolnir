@@ -1983,14 +1983,15 @@ class Port:
         """§ 4.8's value for one item's grouping, a positional map counted here.
 
         ⛔ **The order of decision is the reader's**, `Config.grouping_default`:
-        a value given wins, then the map, then `ask`. This adds only the count a
-        reader holding no tracker cannot make -- under `default_by: position`,
-        the position over `open_groupings`, in the tracker's own order.
+        a value given wins, then the stated default, then `ask`. This adds only what
+        a reader holding no tracker cannot read -- the position over
+        `open_groupings` under `default_by: position`, and the first open one
+        under `default_from: order`.
 
-        ⛔ **Never the first open grouping in place of an answer.** No open
-        grouping is a stop, a listing that is cut or holds an unplaced value is
-        `ask` with every open value listed, and the capability absent is § 3's
-        fallback, which is `ask` too.
+        ⛔ **Never the first open grouping where neither is stated.** No open
+        grouping is a stop, a listing that is cut or holds a value the stated
+        order does not place is `ask` with every open value listed, and the
+        capability absent is § 3's fallback, which is `ask` too.
         """
         answer = self.config.grouping_default(grouping, from_value=from_value, given=given)
         if answer.get("source") not in (config.BY_POSITION, config.BY_ORDER):
@@ -2015,9 +2016,15 @@ class Port:
         if not outcome.performed:
             return None, outcome.detail
         ends: list[bool] = []
+        unread = 0
         for item in _set_from(outcome):
             one = self.standing(TERMINAL_ROLE, config.as_value(item))
+            if one.get("closed") is None and one.get("reached") is None:
+                unread += 1
+                continue
             ends.append(one.get("closed") is True or one.get("reached") is True)
+        if unread and all(ends):
+            return None, f"the tracker did not say whether {unread} of its items is open"
         if all(ends) and _record(outcome.result or {}).get("at_limit"):
             return None, "the listing of its items was cut"
         return ends, ""

@@ -299,8 +299,11 @@ when this pass reaches the merge, before the sixth below.
    `--item` repeats, and `--no-item` stands in its place for a change with no item behind it.
    `--facts` is a file holding the text of the ask, by
    [`references/merge-ask.md`](references/merge-ask.md): where the change lists a choice a role took
-   without asking, the ask is withdrawn while that text leaves one out, and while the review has not
-   read one at this head. With
+   by [the test § The loop states](../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked),
+   the ask is withdrawn while that text leaves one out, and while the review has not
+   read one at this head. The lines to copy are the ones `research.py choices --item <the item>`
+   prints. ⛔ Under `merge.mode` `auto_when_proven` or `person_on_host` no ask is written yet, so
+   `--facts` is left out here. With
    a ledger or without one, it withdraws on each test result the change owes that has not passed
    at the head, by [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). It reads the change on the host too, and withdraws on every done check
    a person answers before `merged` that has no passing answer at the head, on a `performance`

@@ -4949,6 +4949,9 @@ def self_test() -> int:
                                          "entry": f"{GROUPING_KEY}.{DEFAULT_MAP_KEY}"}
           and "a-hotfix-scope" in _text_at(mapped_default, "report"),
           f"answered {mapped_default!r}")
+    said_of_a_typo = _refusal_said(_a_stated_default(_a_valid_example(), default_from="ordre"))
+    check("a default read from no facet is refused naming `order` among what it takes",
+          f"`{BY_ORDER}`" in said_of_a_typo, said_of_a_typo)
     no_default = _a_stated_default(_a_valid_example(), default_from=_ABSENT,
                                    default_map=_ABSENT)
     asked_default = _resolve(no_default, EXAMPLES, default_facts, False).grouping_default(

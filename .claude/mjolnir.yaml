@@ -3354,6 +3354,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
         - "plugins/mjolnir/skills/finish/references/performance.md"

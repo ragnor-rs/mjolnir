@@ -8,7 +8,7 @@ import json
 import os
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,6 +64,7 @@ def _the_record(check: Check) -> None:
             ("no other option", a_choice(others=[]), "others"),
             ("another option with no cost", a_choice(others=[{"option": "A day"}]), "others[0].cost"),
             ("no reason", a_choice(why=""), "why"),
+            ("a bare yes for the option taken", a_choice(taken="Yes"), "names no option"),
             ("no option taken", a_choice(taken=""), "taken"),
             ("the option taken listed among the others", a_choice(taken="a day"), "also listed"),
             ("a field outside the form", a_choice(risk="low"), "risk"),
@@ -118,6 +119,10 @@ def _the_record(check: Check) -> None:
         check("⛔ a kept choice that fails when read again leaves the list",
               moved["withdrawn"] == "d1"
               and [one["id"] for one in choices.standing(choices.load(path))] == ["d2"], str(moved))
+        signed = os.path.join(where, "signed.json")
+        choices.take(signed, "7", a_choice(taken="1", others=[{"option": "-1", "cost": "x"}]))
+        check("⛔ options that differ in a sign alone are two options",
+              choices.answer(signed, "d1", "-1", "minus one", "a-person", HEAD)["stands"] is False, "")
         check("a dropped id is never given again",
               choices.take(path, "7", a_choice())["kept"] == "d3", "")
         check("⛔ a choice is dropped only with a reason",
@@ -168,9 +173,10 @@ def _what_is_shown(check: Check) -> None:
 
         names = "How long a kept reading stays fresh; Where the helper is kept"
 
-        def ask(facts: str | None = names, head: str = HEAD, body: str | None = None
-                ) -> tuple[bool, str]:
-            verdict = qa.ask([], proven(), body or body_now(), head, head, True, facts=facts)
+        def ask(facts: str | None = names, head: str = HEAD, body: str | None = None,
+                mode: str | None = None) -> tuple[bool, str]:
+            verdict = qa.ask([], proven(), body or body_now(), head, head, True, facts=facts,
+                             mode=mode)
             return verdict["put"] is True, str(verdict["withdrawn"])
 
         body = body_now()
@@ -199,18 +205,31 @@ def _what_is_shown(check: Check) -> None:
         check("⛔ a question that leaves one out is withdrawn, naming it",
               not put and "leaves out" in why and "d2" in why, why)
         check("⛔ and so is one whose text was not given", not ask(facts=None)[0], "")
+        for mode in ("auto_when_proven", "person_on_host"):
+            check(f"under `{mode}` no text is owed for a choice that holds",
+                  ask(facts=None, mode=mode)[0], ask(facts=None, mode=mode)[1])
         check("⛔ a reading taken at an earlier commit holds nothing",
               not ask(head=LATER)[0] and "has not read" in ask(head=LATER)[1], "")
 
         check("⛔ a failing reading names the line and why",
               "names the line" in refusal(lambda: choices.read_as(path, "d1", choices.FAILS, HEAD)), "")
         choices.read_as(path, "d1", choices.FAILS, HEAD, "subject", "it renames a command")
-        put, why = ask()
+        put, why = ask(facts=names.replace(";", ". Yours to decide: it renames a command."))
         first = choices.lines(entries())[0]
         check("⛔ one that renames a command is the person's in the section and in the question",
               put and first["decide"] is True and "Yours to decide" in str(first["line"])
               and "yours to decide" in choices.rendered(entries()), f"{first} {why}")
 
+        check("⛔ a question that shows it as taken is withdrawn",
+              not ask()[0] and "as taken" in ask()[1], ask()[1])
+        for name, call in (
+            ("drops", lambda: choices.drop(path, "d1", "not needed")),
+            ("replaces", lambda: choices.take(path, "7", a_choice())),
+        ):
+            check(f"⛔ and no role {name} it", f"no role {name} it" in refusal(call), refusal(call))
+        put, why = ask(facts=None, mode="person_on_host")
+        check("⛔ where the person merges on the host it holds the change until it is answered",
+              not put and "on its own" in why, why)
         said = choices.answer(path, "d1", "A day", "make it a day", "a-person", HEAD)
         put, why = ask()
         check("⛔ an answer that picks another option withdraws the question and sends the work back",
@@ -219,8 +238,12 @@ def _what_is_shown(check: Check) -> None:
         put, why = ask(head=LATER)
         check("⛔ at a new commit the review reads it again before the question is put",
               not put and "has not read" in why, why)
-        for ident in ("d1", "d2"):
-            choices.read_as(path, ident, choices.HOLDS, LATER)
+        choices.read_as(path, "d2", choices.HOLDS, LATER)
+        choices.read_as(path, "d1", choices.FAILS, LATER, why="it still says sixty")
+        put, why = ask(head=LATER)
+        check("⛔ and stays withdrawn where the review finds the work was not done that way",
+              not put and "still says sixty" in why, why)
+        choices.read_as(path, "d1", choices.HOLDS, LATER)
         check("and then it is put, the section naming what the person chose",
               ask(head=LATER)[0] and "chose another option: A day" in choices.rendered(entries()), "")
         for name, call in (
@@ -300,6 +323,16 @@ def _where_answers_are_kept(check: Check) -> None:
         asking.data["approach_ask"] = {"asked": "before_first_edit"}
         check("with the approval of the plan turned on, the question about the plan is still put",
               approach.decide(asking)["runs"] is True, str(approach.decide(asking)))
+        tracker = approach._FakeTracker()  # noqa: SLF001
+        plan = f"1. edit a.txt, by d1. {step}"
+        check("⛔ a choice kept is no go on the plan",
+              approach.read(tracker, "7", plan)["writes"] is False, "")
+        approach.record(tracker, "7", approach.APPROVED, "go ahead", "a-person", kept=plan)
+        check("the go given on the plan as it stands is",
+              approach.read(tracker, "7", plan)["writes"] is True, "")
+        check("⛔ and it does not cover the plan with another choice written into it",
+              approach.read(tracker, "7", f"{plan}\n2. edit b.txt, by d2. {step}")["writes"] is False,
+              "")
 
         class Tracker:
             def invoke(self, *_args: object) -> object:
@@ -320,7 +353,10 @@ def _where_answers_are_kept(check: Check) -> None:
         with mock.patch.object(approach, "decide", asks), \
                 mock.patch.object(ports, "load", return_value=Tracker()):
             for name, call, argv in places:
-                for words in ("sixty minutes.", "d1"):
+                texts = ["sixty minutes.", "d1"]
+                if argv[-1] != "--given":
+                    texts.append("It stays fresh for sixty minutes")
+                for words in texts:
                     code, said = run(call, *argv, words)
                     check(f"⛔ {words!r}, which a role took, is refused by {name}",
                           code == 1 and "never recorded as the person's answer" in said, said)
@@ -340,11 +376,52 @@ def _where_answers_are_kept(check: Check) -> None:
                   code == 0, said)
 
 
+def _what_holds_the_landing(check: Check) -> None:
+    import land  # noqa: PLC0415
+
+    args, landing = land.read(["--change", "o/r#7", "--method", "squash", "--item", "12"])
+    with tempfile.TemporaryDirectory() as where:
+        path = os.path.join(where, FILES[CHOICES])
+        choices.take(path, "12", a_choice())
+
+        def attempt(at: str = HERE) -> tuple[bool, int, str]:
+            asked: list[str] = []
+
+            def run(argv: Sequence[str], _timeout: int) -> tuple[int, str]:
+                asked.append(argv[2])
+                return 0, '{"state": "MERGED", "mergedAt": "x", "mergeCommit": null}'
+
+            with mock.patch.object(choices, "path_of", return_value=path), \
+                    mock.patch.object(os, "getcwd", return_value=at):
+                report = land.land(args, landing, run)
+            return report["exit"] == land.LANDED, len(asked), str(report.get("refused"))
+
+        check("a choice a role took, that nobody questions, holds no landing", attempt()[0], "")
+        choices.read_as(path, "d1", choices.FAILS, HEAD, "subject", "it renames a command")
+        landed, asked, why = attempt()
+        check("⛔ one the review read as the person's holds it, and the host is asked nothing",
+              not landed and asked == 0 and "to decide" in why, why)
+        check("and a directory of no project has no record to hold it", attempt(where)[0], "")
+        choices.answer(path, "d1", "A day", "make it a day", "a-person", HEAD)
+        choices.read_as(path, "d1", choices.HOLDS, HEAD)
+        landed, asked, why = attempt()
+        check("⛔ and so does another option the person chose, until the work was done that way",
+              not landed and asked == 0 and "A day" in why, why)
+        choices.read_as(path, "d1", choices.HOLDS, LATER)
+        check("which the review says of a later commit", attempt()[0], "")
+        with open(path, "w", encoding="utf-8") as out:
+            out.write("not a record")
+        landed, asked, why = attempt()
+        check("⛔ a record that cannot be read holds it too",
+              not landed and asked == 0 and "could not be read" in why, why)
+
+
 def cases(check: Check) -> None:
     print("the choices a role takes without asking")
     _the_record(check)
     _what_is_shown(check)
     _where_answers_are_kept(check)
+    _what_holds_the_landing(check)
 
 
 def self_test() -> int:

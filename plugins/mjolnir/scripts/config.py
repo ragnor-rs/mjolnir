@@ -1768,7 +1768,8 @@ def _grouping_default(data: Block, facts: Facts, entry: Block, at: str) -> None:
         raise ConfigError(
             f"{at}.{DEFAULT_FROM_KEY}",
             f"is {source!r}; a default is mapped from a § 4 facet that lists its "
-            f"values, which the surface makes {' | '.join(sources)} (§ 4.8).",
+            f"values, which the surface makes {' | '.join(sources)}, or is "
+            f"`{BY_ORDER}`, the first open grouping in the stated order (§ 4.8).",
         )
     facet = _get(data, f"work_item.{source}") or {}
     if not isinstance(facet, dict) or facet.get("carrier") in (None, "none"):

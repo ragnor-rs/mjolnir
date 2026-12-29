@@ -82,7 +82,9 @@ TRY_IT_CHECK = "human_verification"
 # the `record` arm refuses the name, so an answer typed in a session cannot pass
 # for the policy's.
 POLICY_CITATION = "schema § 49 → A merge a project's policy admits, and the record it writes"
-POLICY_BY = "policy merge.mode auto_when_proven"
+AUTO = "auto_when_proven"
+PERSON_ON_HOST = "person_on_host"
+POLICY_BY = f"policy merge.mode {AUTO}"
 
 # A change named the way the record is keyed. ⛔ The repository is part of the
 # address and not context: a bare number names a different change in every

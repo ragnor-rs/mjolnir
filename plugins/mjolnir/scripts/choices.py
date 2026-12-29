@@ -31,6 +31,8 @@ WANTED: dict[tuple[str, str], str] = {
     **{("subject", name): NOTHING for name in SUBJECTS},
     ("undecided", "against"): NOTHING, ("small", "rest"): STANDS, ("complete", "left"): NOTHING,
 }
+BARE = ("yes", "no", "ok", "okay", "y", "n")
+DECIDE = "Yours to decide"
 LISTED = (("undecided", "read"), ("small", "changes"))
 SAID: dict[str, str] = {
     "subject": "it touches a subject the person keeps",
@@ -90,6 +92,10 @@ def _flat(value: object) -> str:
 
 def _said(value: object) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", _text(value)).split()).casefold()
+
+
+def _same(value: object) -> str:
+    return _flat(value).casefold().strip(" \"'`").rstrip(".!")
 
 
 def path_of(resolved: reader.Config, root: str, item: str) -> str:
@@ -197,21 +203,26 @@ def take(path: str, item: str, document: object, rejected: Iterable[str] = (),
         raise ChoiceError(f"`at` reads {at!r} and is one of {', '.join(TIMES)} ({CITATION}).")
     others = [{name: _text(_block(one).get(name)) for name in ("option", "cost")}
               for one in _items(given.get("others"))]
-    if _said(given.get("taken")) in [_said(one["option"]) for one in others]:
+    if _same(given.get("taken")) in BARE:
+        raise ChoiceError(f"`taken` reads {_text(given.get('taken'))!r}, which answers a question "
+                          f"and names no option: say what is done ({CITATION}).")
+    if _same(given.get("taken")) in [_same(one["option"]) for one in others]:
         raise ChoiceError(f"`taken` is also listed in `others`, so the option taken has no other "
                           f"beside it ({CITATION}).")
     record = load(path)
     entries, dropped = standing(record), _dropped(record)
     ident = _text(given.get("id"))
     before = next((one for one in entries if (one.get("id") == ident if ident else
-                                              _said(one.get("choice")) == _said(choice))), None)
+                                              _same(one.get("choice")) == _same(choice))), None)
     if ident and before is None:
         raise ChoiceError(f"no standing choice is kept as {ident!r} ({CITATION}).")
     if before is not None and before.get("answer"):
         raise ChoiceError(f"the person has answered {before.get('id')}, so no role replaces it "
                           f"({CITATION}).")
+    if before is not None:
+        _hold_undecided(before, "replaces")
     failed = failed_lines(given)
-    if _said(given.get("taken")) in {_said(one) for one in rejected}:
+    if _same(given.get("taken")) in {_same(one) for one in rejected}:
         failed.append({"line": "undecided", "field": "against",
                        "why": "something already decides it: the person rejected this option"})
     if failed:
@@ -251,6 +262,13 @@ def _entry(entries: list[dict[str, object]], ident: str) -> dict[str, object]:
     return found
 
 
+def _hold_undecided(entry: dict[str, object], act: str) -> None:
+    if is_the_persons(entry):
+        raise ChoiceError(f"the review read {entry.get('id')} as the person's to decide, so no role "
+                          f"{act} it: it is put in the merge question, and `research.py "
+                          f"answer-choice` keeps the answer ({CITATION}).")
+
+
 def drop(path: str, ident: str, why: str, now: str | None = None) -> dict[str, object]:
     record = load(path)
     entries = standing(record)
@@ -259,6 +277,7 @@ def drop(path: str, ident: str, why: str, now: str | None = None) -> dict[str, o
         raise ChoiceError(f"a choice is dropped with a reason, and none is given ({CITATION}).")
     if entry.get("answer"):
         raise ChoiceError(f"the person has answered {ident}, so no role drops it ({CITATION}).")
+    _hold_undecided(entry, "drops")
     _keep(path, {**record, "entries": [one for one in entries if one is not entry],
                  "dropped": [*_dropped(record), {**entry, "dropped": now or _now(),
                                                  "reason": why.strip()}]})
@@ -273,7 +292,11 @@ def read_as(path: str, ident: str, reading: str, head: str, line: str | None = N
     if reading not in READINGS:
         raise ChoiceError(f"a reading is one of {', '.join(READINGS)}, not {reading!r} "
                           f"({CITATION}).")
-    if reading == FAILS and (line not in LINES or not (why or "").strip()):
+    if reading == FAILS and not (why or "").strip() and overturned(entry):
+        raise ChoiceError(f"a reading that the person's option was not carried out says why "
+                          f"({CITATION}).")
+    if reading == FAILS and not overturned(entry) and (
+            line not in LINES or not (why or "").strip()):
         raise ChoiceError(f"a choice that fails names the line, one of {', '.join(LINES)}, and why "
                           f"({CITATION}).")
     if reading == HOLDS and (line or why):
@@ -292,7 +315,7 @@ def answer(path: str, ident: str, option: str, given: str, by: str, head: str,
     if not all(one.strip() for one in (option, given, by)):
         raise ChoiceError("an answer states the option, the person's words and who gave it, and one "
                           f"of the three is empty ({CITATION}).")
-    stands = _said(option) == _said(entry.get("taken"))
+    stands = _same(option) == _same(entry.get("taken"))
     entry["answer"] = {"option": option.strip(), "stands": stands, "given": given.strip(),
                        "by": by.strip(), "head": head, "at": now or _now()}
     _keep(path, {**record, "entries": entries})
@@ -311,6 +334,16 @@ def overturned(entry: dict[str, object]) -> bool:
     return bool(held) and held.get("stands") is not True
 
 
+def undecided(entry: dict[str, object]) -> str:
+    said, read = _block(entry.get("answer")), _block(entry.get("reading"))
+    if is_the_persons(entry):
+        return f"the choice {named(entry)} is the person's to decide, and no answer is kept"
+    if overturned(entry) and (read.get("as") != HOLDS or read.get("head") == said.get("head")):
+        return (f"the person chose another option on {named(entry)}: {_flat(said.get('option'))}, "
+                "and no review has read the work done that way")
+    return ""
+
+
 def named(entry: dict[str, object]) -> str:
     item = entry.get("item")
     return f"{entry.get('id')}{f' of issue {item}' if item else ''} ({_flat(entry.get('choice'))})"
@@ -326,13 +359,23 @@ def withheld(entries: Iterable[dict[str, object]], head: str) -> list[str]:
         elif read.get("head") != head:
             out.append(f"the review has not read the choice {named(one)} at {head[:12]}: "
                        "`research.py read-choice` keeps its reading")
+        elif overturned(one) and read.get("as") == FAILS:
+            out.append(f"{undecided(one)}: {_flat(read.get('why'))}")
     return out
 
 
 def left_out(entries: Iterable[dict[str, object]], text: str) -> list[str]:
-    told = f" {_said(text)} "
-    return [f"the text of the merge question leaves out the choice {named(one)}"
-            for one in entries if f" {_said(one.get('choice'))} " not in told]
+    listed, told = list(entries), f" {_said(text)} "
+    places = [told.find(f" {_said(one.get('choice'))} ") for one in listed]
+    out: list[str] = []
+    for one, at in zip(listed, places):
+        after = min((other for other in places if other > at), default=len(told))
+        if at < 0:
+            out.append(f"the text of the merge question leaves out the choice {named(one)}")
+        elif is_the_persons(one) and f" {_said(DECIDE)} " not in told[at:after]:
+            out.append(f"the text of the merge question shows the choice {named(one)} as taken, and "
+                       f"the review found it is the person's: it says `{DECIDE}` beside it")
+    return out
 
 
 def unnamed(record: dict[str, object], plan: str) -> list[str]:
@@ -351,7 +394,7 @@ def line_of(entry: dict[str, object]) -> str:
     if overturned(entry):
         return f"{line} The person chose: {_flat(said.get('option'))}."
     if is_the_persons(entry):
-        return f"{line} Yours to decide: {_flat(read.get('why'))}."
+        return f"{line} {DECIDE}: {_flat(read.get('why'))}."
     return line
 
 
@@ -392,18 +435,22 @@ def rendered(entries: Iterable[dict[str, object]]) -> str:
     return "\n".join(out) if out else NONE_TAKEN
 
 
-def refuse_as_answer(path: str, words: str) -> None:
-    given = _said(words)
+def refuse_as_answer(path: str, words: str, within: bool = True) -> None:
+    given, told = _same(words), f" {_said(words)} "
     for one in standing(load(path)):
-        if not one.get("answer") and given in (_said(one.get("taken")), _said(one.get("id"))):
+        taken = _said(one.get("taken"))
+        inside = within and " " in taken and f" {taken} " in told
+        if not one.get("answer") and (inside or given in (_same(one.get("taken")),
+                                                          _same(one.get("id")))):
             raise ChoiceError(
                 f"{words.strip()!r} is what a role took for {named(one)}, and a role's choice is "
                 "never recorded as the person's answer. Where the person did answer it, record "
                 f"their words with `research.py answer-choice` first ({CITATION}).")
 
 
-def hold_answer(resolved: reader.Config, root: str, item: str, words: str) -> None:
-    refuse_as_answer(path_of(resolved, root, item), words)
+def hold_answer(resolved: reader.Config, root: str, item: str, words: str,
+                within: bool = True) -> None:
+    refuse_as_answer(path_of(resolved, root, item), words, within)
 
 
 def of_items(resolved: reader.Config, root: str, items: Iterable[str]) -> list[dict[str, object]]:

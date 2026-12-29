@@ -82,6 +82,7 @@ import config as reader  # noqa: E402 -- the one reader, never a second parser
 import executed  # noqa: E402 -- § 16's grammar, never a second one
 import choices  # noqa: E402
 import critic  # noqa: E402
+import _merge_record as merge_record  # noqa: E402
 import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
 import ties  # noqa: E402
 from _test_results import (  # noqa: E402
@@ -1233,7 +1234,7 @@ def differs(body: str, rendered: str, title: str = SECTION) -> str:
 
 def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head: str,
         tree_head: str, clean: bool, held: list[str] | None = None, offer: bool = False,
-        facts: str | None = None) -> reader.Block:
+        facts: str | None = None, mode: str | None = None) -> reader.Block:
     """Whether the merge ask may be put over this body, and every reason it is withdrawn.
 
     ⛔ Withdrawn where the bundle predates the change's head: a reading taken at
@@ -1247,8 +1248,7 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
     named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing by itself: it is shown in the section, and the
     person reads it there. `held` is every reason the change's done checks hold the ask,
-    read on the host by `done_held` (§ 7), each withdrawing it. `facts` is the text of the
-    question, which names every choice a role took without asking.
+    read on the host by `done_held` (§ 7), each withdrawing it.
     """
     if not ledger.SHA.match(change_head):
         raise QAError(f"the change's head {change_head!r} is not a whole commit name; the ask is "
@@ -1283,7 +1283,11 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
     if differing:
         withdrawn.append(differing)
     withdrawn.extend(choices.withheld(proven.choices, change_head))
-    if proven.choices:
+    if facts is None and mode == merge_record.PERSON_ON_HOST:
+        withdrawn.extend(f"{choices.undecided(one)}: no merge question is put here, so put this one "
+                         "on its own and keep the answer with `research.py answer-choice`"
+                         for one in proven.choices if choices.is_the_persons(one))
+    elif proven.choices and not (facts is None and mode == merge_record.AUTO):
         withdrawn.extend(["the change lists choices taken without asking, and the text of the merge "
                           "question was not given: pass it as `--facts`"] if facts is None else
                          choices.left_out(proven.choices, facts))
@@ -1445,7 +1449,8 @@ def asked(resolved: reader.Config, items: list[str], root: str, body: str, chang
     carried = [plan.item for plan in proven.plans if plan.item]
     if carried:
         held = [*held, *documents_held(resolved, root, carried, head, _base_of(change, host))]
-    return ask(answers, proven, body, head, ledger.head(root), clean, held, offer, facts)
+    return ask(answers, proven, body, head, ledger.head(root), clean, held, offer, facts,
+               reader.as_text(resolved.get("merge.mode")) or None)
 
 
 def proven_at(resolved: reader.Config, items: list[str], root: str, no_item: bool,

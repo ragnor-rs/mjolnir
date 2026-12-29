@@ -39,7 +39,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | What stands of the test plan and the scenarios, with each answer and repair | `records/research`, the texts under `texts` | `research.py`, for the planner and the implement role | `research.py`; `open_change.py`; the review role and its critic | when the test plan is kept, when the scenarios are recorded, and at each answer or repair | |
 | Rejected-set record | `records/research` | `research.py` | `research.py`; the review role | a deeper round | |
 | Corrections to an item's own text | `records/research` | `research.py`, for the planner and the implement role | `research.py corrections`; the implement role; the planner | design stage, where the research found the text wrong | |
-| Choices a role took without asking | `records/research` | `research.py`, for the planner, the implement and review roles, and the finish role with the person's answer | `research.py choices`; the review role; `qa.py`; `merge_policy.py`; the finish role | a design choice that is easy to undo | |
+| Choices a role took without asking | `records/research` | `research.py`, for the planner, the implement and review roles, and the finish role with the person's answer | `research.py choices`; the review role; `qa.py`; `merge_policy.py`; `land.py`; the finish role | a design choice that is easy to undo | |
 | Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the test plan is |
 | Practice note | `records/practices` | `practices.py`, for the planner | `research.py`; the review role and its critic | design stage | |
 | Hand-back report of an agent | `records/handbacks` | `handback.py`; `critic.py reproduce`, which adds the run of each probe | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
@@ -114,7 +114,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_retro_suite.py` | runs whole reviews, in planted repositories |
 | `_leads_suite.py` | plants leads and figures, in planted repositories and a planted settings directory |
 | `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
-| `choices.py` | keeps and reads the choices a role took without asking, for `research.py`, `qa.py`, `approach.py` and `merge_policy.py` |
+| `choices.py` | keeps and reads the choices a role took without asking, for `research.py`, `qa.py`, `approach.py`, `merge_policy.py` and `land.py` |
 | `frozen.py` | holds what stands of the test plan for `research.py`, which writes it, and `open_change.py` |
 | `open_change.py` | reads what stands of the test plan, and the reading of the documents that describe the product, before it opens a change |
 | `proof.py` | reads the test plan and the three records of test results for `open_change.py`, `qa.py`, `merge_offer.py` and `merge_policy.py`, and writes none |

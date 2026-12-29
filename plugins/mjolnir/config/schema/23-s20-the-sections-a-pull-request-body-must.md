@@ -66,9 +66,10 @@ target's entry.
 ⛔ The open-items section is not one of these, and it is not stated here.
 [§ Nothing is deferred](03-the-loop.md#nothing-is-deferred) requires it of every body and no key turns that off,
 while an entry of this facet is one a project may stop stating. Its heading is procedure's and is
-held by the gate that reads it. The `Evidence` section is not one of these either. It is rendered
-for every change from the records kept on this machine, and the opening command and the merge ask
-each compare it with them. All of that is procedure's, stated at
+held by the gate that reads it. The `Evidence` section and the `Choices taken without asking`
+section are not among these either. Both are rendered for every change from the records kept on this
+machine, and the opening command and the merge ask each compare them with those records. All of
+that is procedure's, stated at
 [§ 48 → The section the change's body carries](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
 
 **What reads this facet.** The verdict is produced by a checker shipped with this surface, run as a

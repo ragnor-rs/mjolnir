@@ -92,9 +92,11 @@
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - ⛔ **It names each choice a role took without asking**, by
   [the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked).
-  Copy each `line` precondition 6 printed under `choices` into the group on design decisions, the
+  Copy each `line` that `research.py choices --item <the item>` prints into the group on design decisions, the
   words of the choice unchanged, since a text that leaves one out is withdrawn. One printed
-  `decide: true` is put as a decision with its options, and not as taken. An answer that picks another
+  `decide: true` is put as a decision with its options, and not as taken; it keeps its words
+  *Yours to decide*. ⛔ The merge offer has no option for one: it is put as a question of its own,
+  and its answer recorded as below, before the offer is composed. An answer that picks another
   option than the one taken is no approval, whatever else it says. Record it, merge nothing, and
   return the item to the implementing role with that option:
 
