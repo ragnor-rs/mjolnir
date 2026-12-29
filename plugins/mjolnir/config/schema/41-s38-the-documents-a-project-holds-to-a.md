@@ -184,8 +184,8 @@ from the configuration, so neither is written twice.
 every assertion over it would otherwise report green, and so is a governed file that cannot be read.
 An edge, a quoted sentence or a diagram exemption names a governed document, with a row or without.
 
-Every governed document is an entry point or reachable from one, by the edges a row lists or, where a
-document has no row, by what a reader of its text can follow: each link
+Every governed document is an entry point or reachable from one, by the edges a row lists or, where
+a document has no row, by what a reader of its text can follow: each link
 [the link check reads](#a-link-resolves-to-something-the-repository-holds), and a document named in
 prose, its path in a code span included. A link or a name inside a comment or a fenced block reaches
 nothing. A document nothing names and nothing addresses is a document no reader arrives at, and a

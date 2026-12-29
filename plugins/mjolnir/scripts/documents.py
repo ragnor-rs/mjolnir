@@ -332,6 +332,11 @@ def resolved_link(path: str, destination: str) -> tuple[str, str]:
     return os.path.normpath(os.path.join(os.path.dirname(path), target)), fragment
 
 
+def _without_a_comment(shown: re.Match[str]) -> str:
+    whole = _group(shown, 0)
+    return "" if whole.startswith("<!--") else whole
+
+
 def arrived_at(text: str, here: str, documents: Mapping[str, str | None]) -> set[str]:
     found: set[str] = set()
     for _number, destination in links(text):
@@ -341,9 +346,7 @@ def arrived_at(text: str, here: str, documents: Mapping[str, str | None]) -> set
     prose = "\n".join(
         "" if number in inside else line for number, line in enumerate(text.splitlines(), 1)
     )
-    visible = SHOWN.sub(
-        lambda shown: "" if shown.group().startswith("<!--") else shown.group(), prose
-    )
+    visible = SHOWN.sub(_without_a_comment, prose)
     found.update(
         other for other, named_as in documents.items() if mentioned(visible, other, named_as)
     )
