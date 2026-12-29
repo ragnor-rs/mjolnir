@@ -5991,6 +5991,9 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
             "set the entry's `paths` to the ones its definition states",
         "every job an entry names is its workflow's own":
             "rename or remove the job the entry names, to match the definition",
+        "every step of a shared job is a stated check, in the one form":
+            "give each such step a `host.checks` job whose `step` is the step's own name, "
+            "and the step the condition the finding prints",
         "every job runs where the project says its jobs run":
             "set the job's runner to `host.runner.label`, or change that key",
         "every job carries the stated budget":
