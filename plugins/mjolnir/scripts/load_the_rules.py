@@ -13,7 +13,9 @@ tree can run` of the shell a pinned session runs commands in. A rule enforced by
 to actually be known, so this is what makes it so: a hook that reads each
 subsection's own table out of the surface and hands it to the session as
 context, on the event that opens a session and again on the one that puts a
-session into a tree.
+session into a tree. While a session holds an item, the names of the lines a
+reply opens with are also said again before it replies, on the event a prompt or
+a background task's notification fires and after a compaction.
 
 ⛔ **No table is copied here, and neither are its column headings.** A second
 statement of a rule in this file would be the defect the repository exists to
@@ -28,8 +30,10 @@ reported after the fact changed no text at all (2026-10-20). A `SessionStart`
 answer's `additionalContext` is named back exactly by the session it opens
 (2026-10-20). A `PostToolUse` answer's `additionalContext`, matched on the tool
 that enters a tree, is named back by the session that just entered one
-(2026-10-24). The channel that reaches the writer before the writing is the only
-one that can carry a rule, and these two are it.
+(2026-10-24). A `UserPromptSubmit` answer's `additionalContext`, and that of a
+`SessionStart` a compaction fires, inside a turn or between two, are named back by
+the reply that follows (2026-12-29). The channel that reaches the writer before the
+writing is the only one that can carry a rule, and these are it.
 
 ⛔ **A rule scoped to the tree is handed again at the moment the session enters
 one, and the claim that said it could not be is the defect this corrects.** *A
@@ -87,6 +91,9 @@ Usage:
     load_the_rules.py --scope <always|stated|tree>
                                    the same, with that scope's rules alone; the invitation to
                                    an unconfigured project is the `always` call's
+    load_the_rules.py --remind     read a hook payload on stdin, answer with the names of the
+                                   lines a reply opens with where the session holds an item;
+                                   silent, and exit 0, on anything it cannot read
     load_the_rules.py --self-test  assert each table is read out of the surface, that
                                    every row reaches the context, that the tree rule
                                    arrives live where the session is standing in a tree
@@ -95,7 +102,9 @@ Usage:
                                    carrier registers this script on both the event that
                                    opens a session, once per scope, and the one that enters
                                    a tree, and that each registration's context is one the
-                                   harness delivers whole
+                                   harness delivers whole; and that the reminder reaches
+                                   each moment, says nothing where none is due, copies no
+                                   line and blocks nothing
 """
 
 from __future__ import annotations
@@ -103,7 +112,10 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -227,9 +239,9 @@ RULES: list[dict[str, str]] = [
             "The position statement every reply a role writes opens with ({citation}): the "
             "lines of the table below, in its order, each written as the line's name, a colon "
             "and its content. It is procedure, and it is this table's to state — no role's own "
-            "file carries the lines. ⛔ One reply opens without it: the restoring role's, where "
+            "file carries the lines. ⛔ Two replies open without it: the restoring role's, where "
             "the session holds no item (schema § 24 → What a person needs to choose the work, "
-            "and where the rest is kept)."
+            "and where the rest is kept), and the answer to a side question. {side_question}"
         ),
         "live": (
             "After the lines a reply states the item's goal in a sentence or two, the outcome, "
@@ -326,18 +338,19 @@ RULES: list[dict[str, str]] = [
 
 CITATION_PATTERN = "{citation}"
 TREE_PATTERN = "{tree}"
+SIDE_QUESTION_PATTERN = "{side_question}"
 # The command that reads a citation, whole: a session told only where the script sits composes the
 # path itself, or opens the part by hand (issue 863).
 SURFACE_COMMAND_PATTERN = "{surface_command}"
 SURFACE_READER = Path(__file__).resolve().parent / "surface.py"
 
-# The carrier that calls this script, and the two events it registers for. ⛔
+# The carrier that calls this script, and the events it registers for. ⛔
 # Held rather than assumed: a carrier naming a script that is not this one, an
 # event that opens no session, or an entry whose matcher is not the tool that
 # enters a tree, leaves the gate green and a rule unloaded in every session --
 # which is indistinguishable from it not existing.
 #
-# ⚠️ The second event is matched on a **tool name**, and the matcher is as
+# ⚠️ `PostToolUse` is matched on a **tool name**, and the matcher is as
 # load-bearing as the event: this same script under the `Bash` matcher beside it
 # would fire on every shell call in the session and would still satisfy a check
 # that only asked whether the event names this script.
@@ -346,6 +359,15 @@ OPENS_A_SESSION = "SessionStart"
 ENTERS_A_TREE = "PostToolUse"
 ENTERING_TOOL = "EnterWorktree"
 CARRIER_EVENTS: dict[str, Optional[str]] = {OPENS_A_SESSION: None, ENTERS_A_TREE: ENTERING_TOOL}
+
+REMIND_FLAG = "--remind"
+TAKES_A_PROMPT = "UserPromptSubmit"
+AFTER_A_COMPACTION = "compact"
+REMINDER_EVENTS: dict[str, Optional[str]] = {
+    TAKES_A_PROMPT: None, OPENS_A_SESSION: AFTER_A_COMPACTION}
+POSITION_PART = SURFACE.parent / "schema" / "11-s8-language-register-audience--per-artifact.md"
+SIDE_QUESTION = "side question"
+SIDE_QUESTION_DEFINED = re.compile(rf"\*\*(A {SIDE_QUESTION} is [^*]+)\*\*")
 
 # The anchor of the subsection that states both of this script's answers -- the
 # invitation and the silence around it. Grammar, as above: a reword is free, a
@@ -503,7 +525,8 @@ def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = SCOPES
             continue
         header, rows = read_table(text, rule["anchor"])
         if rows:
-            blocks.append(rendered(rule, header, rows, tree, root))
+            blocks.append(rendered(rule, header, rows, tree, root)
+                          .replace(SIDE_QUESTION_PATTERN, side_question(text)))
     return "\n\n---\n\n".join(blocks)
 
 
@@ -724,7 +747,7 @@ def opening_calls(carrier: Value) -> list[tuple[str, ...]]:
             args = handler.get("args")
             words = [str(word) for word in args] if isinstance(args, list) else []
             at = next((i for i, word in enumerate(words) if word.endswith(name)), None)
-            if at is not None:
+            if at is not None and words[at + 1:] != [REMIND_FLAG]:
                 calls.append(scopes_in(words[at + 1:]) or ())
     return calls
 
@@ -768,6 +791,63 @@ def hook(stream: IO[str], out: IO[str] | None = None,
         return 0
     if answered:
         print(json.dumps(answered), file=out)
+    return 0
+
+
+def line_names(text: str) -> list[str]:
+    return [cells[0].strip("`* ") for cells in read_table(text, POSITION_ANCHOR)[1]]
+
+
+def side_question(text: str) -> str:
+    found = SIDE_QUESTION_DEFINED.search(text)
+    defined: str = found.group(1) if found else ""
+    return " ".join(defined.split())
+
+
+def reminder(names: list[str], defined: str) -> str:
+    citation = next(rule["citation"] for rule in RULES if rule["anchor"] == POSITION_ANCHOR)
+    return (
+        "This session holds an item, so the reply that ends this turn opens with the position "
+        f"statement ({citation}): " + ", ".join(f"`{name}`" for name in names) + ", in this "
+        "order, each on a line of its own as its name, a colon and its content. What each line "
+        "carries, and which is left out when, is in the table this session was handed when it "
+        f"started or was compacted. ⛔ The answer to a {SIDE_QUESTION} is exempt. {defined}"
+    )
+
+
+def reminded(payload: Block, part: Path = POSITION_PART) -> Block:
+    event = str(payload.get("hook_event_name") or "")
+    if event not in REMINDER_EVENTS or payload.get("agent_id"):
+        return {}
+    source = REMINDER_EVENTS[event]
+    if source is not None and payload.get("source") != source:
+        return {}
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import holder  # noqa: PLC0415
+    import run_log  # noqa: PLC0415
+
+    where = str(payload.get("cwd") or ".")
+    if not run_log._configured(where, os.environ.get("CLAUDE_PROJECT_DIR"), True):  # noqa: SLF001
+        return {}
+    session = str(payload.get("session_id") or "")
+    if not any(stood.held for stood in holder.standing(session, [where])):
+        return {}
+    text = part.read_text(encoding="utf-8")
+    names, defined = line_names(text), side_question(text)
+    if not names or not defined:
+        return {}
+    return {"hookSpecificOutput": {"hookEventName": event,
+                                   "additionalContext": reminder(names, defined)}}
+
+
+def remind(stream: IO[str], out: IO[str] | None = None, part: Path = POSITION_PART) -> int:
+    try:
+        payload = _parsed(stream.read())
+        answered = reminded(payload if isinstance(payload, dict) else {}, part)
+        if answered:
+            print(json.dumps(answered), file=out if out is not None else sys.stdout)
+    except Exception:  # noqa: BLE001
+        pass
     return 0
 
 
@@ -918,6 +998,305 @@ CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
     ("a carrier whose expansion of the plugin root is mistyped",
      lambda text: text.replace("CLAUDE_PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOTS")),
 ]
+
+
+Remind = Callable[[IO[str], IO[str], Path], int]
+
+HOLDS = "00000000-0000-4000-8000-000000000998"
+MOMENTS: list[tuple[str, Block]] = [
+    ("a typed message", {"hook_event_name": TAKES_A_PROMPT, "prompt": "go on"}),
+    ("a background task's end", {"hook_event_name": TAKES_A_PROMPT,
+                                 "prompt": "<task-notification>done</task-notification>"}),
+    ("a compaction", {"hook_event_name": OPENS_A_SESSION, "source": AFTER_A_COMPACTION}),
+]
+
+
+def _planted_clone(under: Path, configured: bool = True, held: bool = True) -> Path:
+    import holder  # noqa: PLC0415
+
+    clone, tree = under / "clone", under / "trees" / "7-probe"
+    kept = clone / ".git" / "worktrees" / "7-probe"
+    kept.mkdir(parents=True)
+    tree.mkdir(parents=True)
+    (clone / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (kept / "HEAD").write_text("ref: refs/heads/feature/7-probe\n", encoding="utf-8")
+    (kept / "commondir").write_text("../..\n", encoding="utf-8")
+    (kept / "gitdir").write_text(f"{tree / '.git'}\n", encoding="utf-8")
+    (tree / ".git").write_text(f"gitdir: {kept}\n", encoding="utf-8")
+    if configured:
+        (clone / ".claude").mkdir()
+        (clone / ".claude" / "mjolnir.yaml").write_text("roots:\n  code: .\n", encoding="utf-8")
+    if held:
+        holder.record(tree, HOLDS)
+    return clone
+
+
+def _said(arm: Remind, payload: Value, part: Path = POSITION_PART) -> tuple[int, str]:
+    out = io.StringIO()
+    stream = io.StringIO(payload if isinstance(payload, str) else json.dumps(payload))
+    try:
+        status = arm(stream, out, part)
+    except Exception as error:  # noqa: BLE001
+        return 1, type(error).__name__
+    return status, out.getvalue()
+
+
+def _reminded_text(printed: str) -> str:
+    loaded = _parsed(printed or "{}")
+    answered = loaded.get("hookSpecificOutput") if isinstance(loaded, dict) else None
+    return str(answered.get("additionalContext") or "") if isinstance(answered, dict) else ""
+
+
+def _in(clone: Path, payload: Block) -> Block:
+    return {"session_id": HOLDS, "cwd": str(clone), **payload}
+
+
+def moments_missed(arm: Remind, carrier: str) -> list[str]:
+    missed: list[str] = []
+    with tempfile.TemporaryDirectory() as under:
+        clone = _planted_clone(Path(under))
+        for label, payload in MOMENTS:
+            status, printed = _said(arm, _in(clone, payload))
+            if status or not _reminded_text(printed):
+                missed.append(f"no reminder on {label}")
+    hooks = _hooks_of(_parsed(carrier))
+    for event, matcher in REMINDER_EVENTS.items():
+        words = [handler.get("args") for entry in _blocks(hooks.get(event))
+                 if entry.get("matcher") == matcher for handler in _blocks(entry.get("hooks"))]
+        wanted: Value = ["${CLAUDE_PLUGIN_ROOT}/scripts/" + Path(__file__).name, REMIND_FLAG]
+        if words.count(wanted) != 1:
+            missed.append(f"`{event}` registers the reminder {words.count(wanted)} time(s)")
+    return missed
+
+
+def reminders_not_due(arm: Remind) -> list[str]:
+    import holder  # noqa: PLC0415
+
+    typed = MOMENTS[0][1]
+    wrong: list[str] = []
+    with tempfile.TemporaryDirectory() as under:
+        top = Path(under)
+        held = _planted_clone(top / "held")
+        cases: list[tuple[str, Block]] = [
+            ("no claim", _in(_planted_clone(top / "none", held=False), typed)),
+            ("another session's claim", {**_in(held, typed), "session_id": HOLDS[:-1] + "9"}),
+            ("no configuration", _in(_planted_clone(top / "bare", configured=False), typed)),
+            ("a subagent", {**_in(held, typed), "agent_id": "a1"}),
+            ("a start that is no compaction",
+             _in(held, {"hook_event_name": OPENS_A_SESSION, "source": "startup"})),
+            ("an event it is not registered on", _in(held, {"hook_event_name": "Stop"})),
+        ]
+        given = _planted_clone(top / "given")
+        kept = holder.record_path(top / "given" / "trees" / "7-probe") or top
+        record = holder.read_record(kept) or {}
+        record["handed_over"] = record.get("taken")
+        kept.write_text(json.dumps(record), "utf-8")
+        cases.append(("a claim handed over", _in(given, typed)))
+        landed = _planted_clone(top / "landed")
+        shutil.rmtree(landed / ".git" / "worktrees" / "7-probe")
+        shutil.rmtree(top / "landed" / "trees")
+        cases.append(("a landed claim", _in(landed, typed)))
+        for label, payload in cases:
+            status, printed = _said(arm, payload)
+            if status or printed:
+                wrong.append(f"a reminder with {label}")
+    return wrong
+
+
+def lines_copied(arm: Remind) -> list[str]:
+    text = POSITION_PART.read_text(encoding="utf-8")
+    names = line_names(text)
+    fresh = [f"Renamed {at}" for at in range(len(names))]
+    for old, new in zip(names, fresh):
+        text = text.replace(f"\n| `{old}` |", f"\n| `{new}` |")
+    defined, redefined = side_question(text), f"A {SIDE_QUESTION} is defined anew."
+    text = SIDE_QUESTION_DEFINED.sub(f"**{redefined}**", text)
+    with tempfile.TemporaryDirectory() as under:
+        part = Path(under) / "part.md"
+        part.write_text(text, encoding="utf-8")
+        said = _reminded_text(_said(arm, _in(_planted_clone(Path(under)), MOMENTS[0][1]), part)[1])
+    wrong = [f"`{name}` is not read from the table" for name in names if f"`{name}`" in said]
+    at = [said.find(f"`{name}`") for name in fresh]
+    if not names or -1 in at or at != sorted(at):
+        wrong.append("the names of the table are not said in its order")
+    for where, one in (("the reminder", said), ("the start", context(text, scopes=(ALWAYS,)))):
+        if not defined or redefined not in one or defined in one:
+            wrong.append(f"{where} does not take what a side question is from the subsection")
+    return wrong
+
+
+def failures_that_block(arm: Remind, command_line: Callable[[list[str]], int]) -> list[str]:
+    wrong: list[str] = []
+    typed = MOMENTS[0][1]
+    with tempfile.TemporaryDirectory() as under:
+        top = Path(under)
+        clone, damaged = _planted_clone(top / "held"), _planted_clone(top / "damaged")
+        for path in (damaged / ".git").rglob("*.json"):
+            path.write_text("{ torn", encoding="utf-8")
+        empty = top / "empty.md"
+        empty.write_text(_plant_no_rows_left(
+            POSITION_PART.read_text(encoding="utf-8"), POSITION_ANCHOR,
+            read_table(POSITION_PART.read_text(encoding="utf-8"), POSITION_ANCHOR)[1]), "utf-8")
+        undefined = top / "undefined.md"
+        undefined.write_text(SIDE_QUESTION_DEFINED.sub(
+            "", POSITION_PART.read_text(encoding="utf-8")), "utf-8")
+        cases: list[tuple[str, Value, Path]] = [
+            ("a missing schema file", _in(clone, typed), top / "gone.md"),
+            ("a table with no rows", _in(clone, typed), empty),
+            ("no words on what a side question is", _in(clone, typed), undefined),
+            ("a payload that does not parse", "not json at all", POSITION_PART),
+            ("a payload that is no mapping", [], POSITION_PART),
+            ("a damaged claim record", _in(damaged, typed), POSITION_PART),
+        ]
+        for label, payload, part in cases:
+            status, printed = _said(arm, payload, part)
+            if status or printed:
+                wrong.append(f"{label} ends with {status} and {printed[:40]!r}")
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        status = command_line([REMIND_FLAG, "--unknown"])
+    if status or out.getvalue():
+        wrong.append(f"an unknown argument ends with {status}")
+    return wrong
+
+
+def _always(stream: IO[str], out: IO[str], part: Path) -> int:
+    text = POSITION_PART.read_text(encoding="utf-8")
+    said: Block = {"hookSpecificOutput": {"additionalContext": reminder(
+        line_names(text), side_question(text))}}
+    print(json.dumps(said), file=out)
+    return 0
+
+
+def _silent_on(event: str) -> Remind:
+    def arm(stream: IO[str], out: IO[str], part: Path) -> int:
+        given = stream.read()
+        return 0 if f'"{event}"' in given else remind(io.StringIO(given), out, part)
+    return arm
+
+
+def _silent_on_a_notification(stream: IO[str], out: IO[str], part: Path) -> int:
+    given = stream.read()
+    return 0 if "<task-notification>" in given else remind(io.StringIO(given), out, part)
+
+
+def _lets_the_error_out(stream: IO[str], out: IO[str], part: Path) -> int:
+    payload = _parsed(stream.read())
+    print(json.dumps(reminded(payload if isinstance(payload, dict) else {}, part)), file=out)
+    return 0
+
+
+def _exits_two(stream: IO[str], out: IO[str], part: Path) -> int:
+    heard = io.StringIO()
+    remind(stream, heard, part)
+    out.write(heard.getvalue())
+    return 0 if heard.getvalue() else 2
+
+
+def _answers_block(stream: IO[str], out: IO[str], part: Path) -> int:
+    heard = io.StringIO()
+    remind(stream, heard, part)
+    blocked: Block = {"decision": "block"}
+    out.write(heard.getvalue() or json.dumps(blocked))
+    return 0
+
+
+def _carrier_reminding(event: str, change: Callable[[Block], None]) -> Callable[[str], str]:
+    def plant(text: str) -> str:
+        carrier = _parsed(text)
+        for entry in _blocks(_hooks_of(carrier).get(event)):
+            if f'"{REMIND_FLAG}"' in json.dumps(entry):
+                change(entry)
+        return json.dumps(carrier, indent=2)
+    return plant
+
+
+def _drop_the_reminder(entry: Block) -> None:
+    held = entry.get("hooks")
+    entry["hooks"] = [handler for handler in (held if isinstance(held, list) else [])
+                      if f'"{REMIND_FLAG}"' not in json.dumps(handler)]
+
+
+def _match_a_startup(entry: Block) -> None:
+    entry["matcher"] = "startup"
+
+
+def reminder_cases() -> int:
+    import config  # noqa: PLC0415
+    import run_log  # noqa: PLC0415
+
+    failures = 0
+
+    def check(label: str, held: bool, why: object = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if held else 'FAIL'}                   {label}"
+              + ("" if held else f": {why}"))
+        failures += not held
+
+    carrier = CARRIER.read_text(encoding="utf-8")
+    print("\nAsserting the names of the lines are said again before a reply, in each moment:")
+    missed = moments_missed(remind, carrier)
+    check("a typed message, a background task's end and a compaction", not missed, missed)
+    for label, arm in (("an arm silent on a prompt", _silent_on(TAKES_A_PROMPT)),
+                       ("an arm silent on a background task's end", _silent_on_a_notification),
+                       ("an arm silent after a compaction", _silent_on(OPENS_A_SESSION))):
+        check(f"{label} reddens", bool(moments_missed(arm, carrier)))
+    plants = [(f"a carrier whose `{event}` reminder is gone",
+               _carrier_reminding(event, _drop_the_reminder)) for event in REMINDER_EVENTS]
+    plants.append(("a carrier reminding at a startup and not after a compaction",
+                   _carrier_reminding(OPENS_A_SESSION, _match_a_startup)))
+    for label, plant in plants:
+        planted = plant(carrier)
+        check(f"{label} reddens",
+              _parsed(planted) != _parsed(carrier) and bool(moments_missed(remind, planted)))
+
+    print("\nAsserting no reminder where none is due:")
+    wrong = reminders_not_due(remind)
+    check("no item held, no configuration, a subagent and any other event", not wrong, wrong)
+    check("an arm that never asks what is held reddens", bool(reminders_not_due(_always)))
+
+    print("\nAsserting the names come from the table and are copied nowhere:")
+    wrong = lines_copied(remind)
+    check("a renamed line and a reworded side question are said in their new words", not wrong,
+          wrong)
+    check("an arm with names of its own reddens", bool(lines_copied(_always)))
+
+    print("\nAsserting a failure of the reminder blocks nothing:")
+    wrong = failures_that_block(remind, main)
+    check("each ends with exit 0 and nothing printed", not wrong, wrong)
+    for label, arm in (("an arm that lets the error out", _lets_the_error_out),
+                       ("an arm that exits 2", _exits_two),
+                       ("an arm that answers `block`", _answers_block)):
+        check(f"{label} reddens", bool(failures_that_block(arm, main)))
+    check("a command line that exits 2 reddens",
+          bool(failures_that_block(remind, lambda argv: 2)))
+
+    print("\nAsserting what the reminder rests on:")
+    check("the part it reads holds the subsection",
+          bool(line_names(POSITION_PART.read_text(encoding="utf-8"))))
+    lead = next(rule["lead"] for rule in RULES if rule["anchor"] == POSITION_ANCHOR)
+    part = POSITION_PART.read_text(encoding="utf-8")
+    section = part[part.index("### Where the item stands"):part.index("### What a reply says")]
+    check("the subsection and the text a session opens with both exempt a side question",
+          all(f"to a {SIDE_QUESTION}" in one and "open without it" in one
+              for one in (lead, section)))
+    with tempfile.TemporaryDirectory() as under:
+        top = Path(under)
+        places = [_planted_clone(top / "held"), _planted_clone(top / "bare", configured=False)]
+        (places[0] / "deep").mkdir()
+        places.append(places[0] / "deep")
+        read = [run_log._configured(str(one), None, True) for one in places]  # noqa: SLF001
+        check("it finds a configuration where the reader does",
+              read[:2] == [config.configured(config.hook_root(str(one))) for one in places[:2]]
+              == [True, False], read)
+        ran = subprocess.run(
+            [sys.executable, "-X", "importtime", __file__, REMIND_FLAG],
+            input=json.dumps(_in(places[0], MOMENTS[0][1])), capture_output=True, text=True,
+            check=False, env={**os.environ, run_log.SUITE: "1"})
+        loaded = {line.rsplit("|", 1)[-1].strip() for line in ran.stderr.splitlines()}
+        check("run as the hook runs it, it answers and loads no configuration reader",
+              bool(_reminded_text(ran.stdout)) and ran.returncode == 0
+              and "holder" in loaded and not loaded & {"config", "yaml"}, ran.stderr[-200:])
+    return failures
 
 
 def self_test() -> int:
@@ -1387,6 +1766,8 @@ def self_test() -> int:
             print(f"  FAIL                   {label}: stayed green")
             failures += 1
 
+    failures += reminder_cases()
+
     print()
     if failures:
         print(f"{failures} assertion(s) failed.")
@@ -1406,6 +1787,8 @@ def self_test() -> int:
 def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         return self_test()
+    if argv[:1] == [REMIND_FLAG]:
+        return remind(sys.stdin) if len(argv) == 1 else 0
     scopes = scopes_in(argv)
     if scopes is None:
         print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")

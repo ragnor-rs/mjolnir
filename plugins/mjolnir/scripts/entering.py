@@ -294,6 +294,12 @@ class Call:
     text: str = ""
 
 
+def is_notification(record: dict[str, object]) -> bool:
+    return record.get("type") == "user" and (
+        bool(_notifications(record))
+        or _block(record.get("origin")).get("kind") == NOTIFICATION_KIND)
+
+
 def is_person_prompt(record: dict[str, object]) -> bool:
     """Whether this record is a prompt a person sent, which is what opens a turn.
 
@@ -308,7 +314,7 @@ def is_person_prompt(record: dict[str, object]) -> bool:
         return False
     if any(part.get("type") == "tool_result" for part in _parts(record)):
         return False
-    if _notifications(record) or _block(record.get("origin")).get("kind") == NOTIFICATION_KIND:
+    if is_notification(record):
         return False
     content = _block(record.get("message")).get("content")
     said = content if isinstance(content, str) else " ".join(_strings(content))

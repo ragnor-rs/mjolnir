@@ -101,7 +101,8 @@ The facet is read through [§ 13](16-s13-what-counts-as-done--an-ordered-check.m
 
 The finishing role answers the check out of each entry's verdict, in the tree the change is in:
 
-- **A command a `host.checks` entry mirrors** ([§ 2](05-s2-code-host.md#2-code-host)) is answered by that run, read
+- **A command a `host.checks` entry mirrors** ([§ 2](05-s2-code-host.md#2-code-host)) is answered by that
+  run, or by its own [step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step), read
   under § 2's preconditions like every other host verdict, and is never run a second time locally,
   by [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s rule.
   The run that section makes [before a push](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it) is the

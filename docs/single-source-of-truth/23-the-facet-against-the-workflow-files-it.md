@@ -18,7 +18,13 @@ rather than drift
 The kind is **computed**: two statements of one fact, compared. Where the host's definitions are not
 files a reader can open, the comparison is undeterminable whole and the run says so.
 
-A fifth dimension is not an entry's: each job's own `runs-on` and `timeout-minutes` and each
+Where several checks share a job, its **steps** are compared as well, both ways
+([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)): a stated step
+the file does not have, a step that runs something after the first check and no entry states, a name
+two steps carry, a check without the one condition that keeps an earlier failure from stopping it,
+and one with `continue-on-error`, which would show its failure as a success. Each is planted.
+
+Another dimension is not an entry's: each job's own `runs-on` and `timeout-minutes` and each
 workflow's concurrency group, held to `host.runner`
 ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run)). On this repository it
 holds nothing, and the run says so: this project states no `host.runner`, so it has declared the
@@ -117,9 +123,11 @@ shipped reader takes 41 ms at a thousand.
   configured and never inferred
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#2-code-host)), so comparing `mirrors` against a
   step's `run:` is the one dimension this check may not add. Every workflow file here says so in a
-  comment beside the step, which is where that pair is held.
+  comment beside the step, which is where that pair is held. For a check of a shared job this
+  repository's own `tools/check_single_source.py` compares the two, since here they are one string.
 - **Whether a workflow does what its name says.** The names, triggers, filters, job ids, runner
-  labels, budgets and concurrency groups are compared; what the steps run is not read at all.
+  labels, budgets and concurrency groups are compared, and the names and conditions of the steps
+  several checks share; what a step runs is not compared.
 - **Where the jobs run, on a project that states no runner.** The host kind's own default label
   is not on the configuration surface and is not in this check either
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run)), so the dimension

@@ -189,12 +189,13 @@ stop for the person naming both. This bound is separate from §2's, which counts
 *inside* one reviewing pass and is unchanged by it.
 
 ⛔ **The same hook holds the starting role to entering the work, and that hand-back is no return.**
-A turn that took a claim and entered its tree, and then entered no next leg and reached none of
-the stops the starting role's step 7 states, is handed back once, read from the turn's tool calls
-and never from the reply, an unmapped implementing leg reading as entered by a file written. It is
-none of the three readings above, so it spends nothing of `goal.budget`; its bound is the one
-hand-back per turn it shares with the reply's own check. Its reading and its limits are
-[the single-source record's](../../../../docs/single-source-of-truth/15-the-reply-defers-nothing-held-in-the.md#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply).
+A turn that took a claim on an item and entered its tree, and then entered no next leg and reached
+none of the stops the starting role's step 7 states, is handed back once, read from the turn's
+tool calls and never from the reply, an unmapped implementing leg reading as entered by a file
+written. It is none of the three readings above, so it spends nothing of `goal.budget`; its bound
+is the one hand-back per turn it shares with the reply's own check. Its reading and its limits are
+[the single-source
+record's](../../../../docs/single-source-of-truth/15-the-reply-defers-nothing-held-in-the.md#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply).
 
 **What follows a return is the route from the hand-over again**: the implementing leg hands over on
 the whole condition, the first finishing pass pushes to the same change, and the reviewing role is
@@ -235,8 +236,11 @@ self-reading was admissible only while it merged nothing
 ([the measurement](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#three-rulings-a-verified-loop-could-not-pass-and-what-each-one-kept)).
 **An asked merge is not held to it**: the person decides on what the merge ask discloses, exactly as
 below, and a project stating no merge setting has its merge asked whether or not its change has
-reached this state. In a project mapping no reviewing role and carrying no other critic, the gate is
-the only reader, which is a reason to map one rather than a reason to trust the gate further.
+reached this state. Nor is a merge made on [an approval the person gave in
+advance](#an-approval-the-person-gives-in-advance): the person chose it, and what is still asked
+under it is stated there. In a project mapping no reviewing role and carrying no other critic, the
+gate is the only reader, which is a reason to map one rather than a reason to trust the gate
+further.
 
 **A leg whose role a project does not map, stated per leg:**
 
@@ -274,9 +278,11 @@ act before the irreversible one:
 
 - **Whether the merge happens now**, asked by the finishing role once everything that would have
   stopped the merge is established and before the merge itself. Later is an answer, not a failure:
-  the change stays open, the item stays where it is, and the reply says which. A project's merge
-  setting, [below](#the-merge-ask-is-the-default), is the one thing that may put a recorded policy
-  in this ask's place. The ask names the change by its address on the host, by
+  the change stays open, the item stays where it is, and the reply says which. Two things may stand
+  in this ask's place, each under a record the guard holds: a project's merge setting,
+  [below](#the-merge-ask-is-the-default), and
+  [an approval the person gives in advance](#an-approval-the-person-gives-in-advance).
+  The ask names the change by its address on the host, by
   [the rule below](#the-ask-names-the-change-by-its-address-on-the-host). Where the project has the
   person check the change before it merges, this one ask carries that check too, by
   [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
@@ -327,8 +333,9 @@ one the next leg cannot read.
 **The ask is the default, and the only behaviour a project that states no merge setting gets.**
 The setting is `merge.mode`, declared in
 [§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps); a project stating
-none has every merge put to the person exactly as this section describes, and nothing else on the
-route reads its absence. What a stated `auto_when_proven` reads, and the record it writes, are
+none has every merge put to the person exactly as this section describes, unless
+[the person approved it in advance](#an-approval-the-person-gives-in-advance), and nothing else on
+the route reads its absence. What a stated `auto_when_proven` reads, and the record it writes, are
 [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s. What the setting may admit
 in the ask's place is narrow, and it passes the test above for the reason § 43's go
 does — the project states it, so the delegation is the person's own act:
@@ -345,14 +352,45 @@ does — the project states it, so the delegation is the person's own act:
 - **Anything the setting does not admit is asked**, as though no setting were stated: a change
   outside what it admits falls back to this section's ask, never to a refusal and never to a merge.
 
-The case against any such setting is the reason §6 gives for authorship — a project able to turn
-the ask off has a loop that merges unasked. That reason binds the shape rather than forbidding the
-key: the default asks, a project that states nothing cannot reach a merge without the ask, and what
-a stated setting merges unasked is only what the gate and the critics have already read passing at
-the head, under a record the guard holds. The reason forbids the key only where no such reading
-exists for the act, which is why [§ 35](38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
+The case against any such setting is the reason §6 gives for authorship — a project able to turn the
+ask off has a loop that merges unasked. That reason binds the shape rather than forbidding the key:
+the default asks, a project that states nothing cannot reach a merge without the person's word, at
+the ask or [in advance](#an-approval-the-person-gives-in-advance), and what a stated setting merges
+unasked is only what the gate and the critics have already read passing at the head, under a record
+the guard holds. The reason forbids the key only where no such reading exists for the act, which is
+why [§
+35](38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s
 go on a live write keeps none: nothing read at a head stands to a write on a live store as
 *implemented* stands to a merge.
+
+#### An approval the person gives in advance
+
+**A person may approve a session's merges once, in their own words, before the changes exist, and
+the session then merges without asking.** No setting turns it on. With no such words every merge is
+asked, by the subsection above. `merge_ahead.py` reads the words, and at each merge writes the
+record [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) states.
+
+| | |
+|---|---|
+| What the words say | That merging is approved, and that it is approved in advance or without being asked: *i approve merge. don't ask me*. *Yes*, *merge it* and *i approve merge* say only the first, and answer for one change. So does an option picked in a merge question |
+| Whose words they are | The person's, typed in this session, read from the harness's own record of it. ⛔ Never a summary, a pasted or quoted text, a message from another session, or the session's own account. A record that cannot be read is no approval, and the merge is asked |
+| What they cover | Every change this session merges, several for one item and ones not opened yet included. Words that name a change or an item cover that one. They cover merges alone: a release, a deploy, a publication, a spend, and every other act that is the person's are still asked |
+| What each merge needs | Every check the host reports at the commit being merged has finished and none has failed, whether or not the words say so. Whatever withdraws the merge ask holds the merge too. Until then the session fixes and waits, and asks nothing |
+| What is still asked, with the reason | A change with a criterion of its item read as failing. One that misses a performance target, leaves one unread or loosens one. One carrying [a design decision nobody settled](#a-design-question-is-asked-before-the-first-edit-and-never-after-it). One whose record cannot be written. One in a session where [a question a lost connection cut off](14-s11-session-context.md#a-session-at-work-is-kept-awake-and-resumed-after-a-lost-connection) is not answered yet. One that the project has a person check before it merges: *don't ask me* does not say that anybody made that check |
+| What ends them | The session's end. The person saying that they want to be asked, that nothing merges, or that the work stops. An answer that picks one change where the wider choice stood beside it, or that declines a merge. ⛔ Shortening the conversation does not end them, and a conversation resumed is the same session |
+
+- **Wording that leaves it open is never guessed.** The next merge is asked as ever, with one more
+  option: merge this one, and do not ask again in this session. Picking it is the same approval. A
+  condition other than green checks is such wording. So are words that say what else is meant, such
+  as merging two files, a limit described without a number, and the prompt of a session started
+  without a person at it.
+- **The approval is answered where it is typed.** Whichever role is running, its next reply says in
+  one or two lines what the words cover, what they need and when they end, as `merge_ahead.py read`
+  prints it. After each merge the reply says that it rests on them, and carries the facts the
+  question would have carried, the design decisions among them.
+- **A project's `auto_when_proven` is tried first.** What it does not admit, this approval may, and
+  the reply names what was not proven. Under
+  [`person_on_host`](#a-merge-a-person-makes-on-the-host) no session merges, whatever was approved.
 
 #### A merge a person makes on the host
 
@@ -570,20 +608,20 @@ answer — deleting the sentence naming the parked work, with no work item moved
 bounds the length of a correction**, because no correction here is prose; the figures are recorded
 beside the check that holds this.
 
-**There is no exception for separate work.** Work a role finds while an item is in hand, or after it
-landed in the same session, is done in that item, and before the merge where it has not landed: a
-review finding, a dormant defect, a gap in a neighbouring path, whatever outcome it could be argued
-to belong to. A role does not file it as an item of its own: an
-item filed out of a pass is the same deferral with a number on it. The test this section once
-carried, whether the item's acceptance check passes without the work, admitted exactly the dormant
-findings, which are the ones nobody returns to — measured on #639, where a reproduced review
-finding was being filed under it. Where the work needs a decision, the one question that blocks it
-is asked where the next section puts it, and filing is not an answer to that question. An item a
-person asks to have filed is the filing role's request and not a role's own, and nothing here stops
-it: the person asks by **typing the request as a prompt**, or by picking it on the one question the
-tracker port composes over what they typed. ⛔ Their pick from a role's own option is not that
-request, since the role wrote the words. The one exception is a finding of
-[§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#what-each-cause-leads-to)'s review: it is put
+**There is no exception for separate work.** Work a role finds while an item is in hand, or after
+it landed in the same session, is done in that item, and before the merge where it has not landed:
+a review finding, a dormant defect, a gap in a neighbouring path, whatever outcome it could be
+argued to belong to. A role does not file it as an item of its own: an item filed out of a pass is
+the same deferral with a number on it. The test this section once carried, whether the item's
+acceptance check passes without the work, admitted exactly the dormant findings, which are the ones
+nobody returns to — measured on #639, where a reproduced review finding was being filed under it.
+Where the work needs a decision, the one question that blocks it is asked where the next section
+puts it, and filing is not an answer to that question. An item a person asks to have filed is the
+filing role's request and not a role's own, and nothing here stops it: the person asks by **typing
+the request**, as a prompt or as their own answer in a question, or by picking it on the one
+question the tracker port composes over what they typed. ⛔ Their pick from a role's own option is
+not that request, since the role wrote the words. The one exception is a finding of [§
+61](68-s61-the-review-of-what-mjolnir-recorded.md#what-each-cause-leads-to)'s review: it is put
 only where the session holds no item and landed none, so there is no item to do the work under. The
 gate on the change reads the body and its threads for work handed to another item, and refuses the
 merge over it.
@@ -633,81 +671,63 @@ tree and its claim are gone.
 
 | the mechanism | what it does while the session holds an item, or after it landed one |
 |---|---|
-| the tracker port's `create_item` — `port.py` | refuses the create, naming the item and saying the work belongs to it; on a typed message it cannot read as a request, files nothing and prints a question for the person, naming the title and the tracker |
+| the tracker port's `create_item` — `port.py` | refuses the create, naming the item and saying the work belongs to it; on a typed message that does not plainly ask for a filing, files nothing and prints a question for the person, naming every title of the request and the tracker |
 | the question hook — `named_work.py` | refuses a question with an option offering to file the work as an item, a follow-up or a separate change, or to leave it undone; an option that does the work under the item passes |
 | the `Stop` hook — `check_reply_defers_nothing.py` | hands a reply naming work not done back to the item: held, under its own branch and tree; landed, by reopening it on [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s `work_added_under_a_finished_item` and taking it again, or, where the project rules no such edge, by asking the person to reopen it. After a landing it also hands back a reply that tells the person to delete what the item's stack left, or asks whether to, for the removal and with nothing reopened |
 
 **What admits a filing is the person's own request, quoted.** The role passes the words as they
-were typed — `create_item`'s `--asked`, or in quotation marks in the question's text — and the
-words are held to the session's transcript: they stand in a prompt the harness marks as the
-person's, and the sentence they stand in asks for a filing. The filing role typed as a slash
-command is such a request. The same words admit every create of one request, whichever repository
-it is filed in, and the port's answer prints them, apart from words nobody typed. ⛔ Not such a
-request: a pick from a question, the port's own question below apart, text typed into a question's
-free-text answer, a skill's or a hook's text, a pasted block beside the person's own words, and a
-message or a brief from another agent.
+were typed, `create_item`'s `--asked`, or in quotation marks in the question's text, and the words
+are held to the session's transcript: they stand in a prompt, or in an answer typed into a question,
+that the harness marks as the person's. **The whole message decides: one that speaks of filing and
+does not refuse it is a request**, however it is worded, and so is the filing role typed as a slash
+command. ⛔ Not such a request: an option picked in a question, the port's own question below apart,
+a skill's or a hook's text, a pasted block beside the person's own words, and a message or a brief
+from another agent.
 
-**A wording the check does not know is put to the person, never refused for another one.** Where the
-words stand in a prompt they typed, and are neither plainly a request nor plainly against the
-filing, `create_item` files nothing, exits 5 and prints `question`: the question tool's whole input,
-carrying the title, the tracker, the person's own message and two options, file it or do not. The
-role puts it exactly as printed, alone in its call, and runs the same command again, which reads the
-answer from the session's transcript. No list of wordings is widened to spare that pick: such lists
-refused plain requests and admitted remarks, and each fix met the wordings seen until then (#908).
+| the message | what it is |
+|---|---|
+| says `file`, `filed` or `filing` as a word of its own and not as a noun (*the file a.py*, *the config file*), or has a verb that makes an item with its noun (*raise a bug for this*) | a request |
+| says it, and refuses it in the same clause: *do not file it*, *do not commit, push or file anything*, *hold off on filing it*, *I didn't ask you to file it*; or asks it and answers no, *File it? No*. *Do not forget to file it* and *you did not file it* refuse nothing | calls the filing off, where it says nothing else of filing; where it does, *don't file two, file one*, the person is asked |
+| says yes, or which ones, straight after a reply whose one question asked whether to file: *yes*, *go ahead*, *all three* | a request. It is none with another message or a tool call between, where it names another way, *do it here*, or where the reply also asked something else or offered a choice, *fix it or file it?* |
+| is a bare stop, *never mind*, *no* | calls the filing off, unless it answers a question about something else, such as the merge, or names other work, *stop the dev server* |
+| says nothing of filing | none: quoted, the person is asked |
 
-**What the answer covers is one title on one tracker.** Only the pick that files admits, and only
-where the harness's record marks it as the person's, since a hook can supply an answer too. Another
-title or another tracker is another question. A no, or the question dismissed, holds until the
-person types again, and then only what they typed since is read, whatever came of a later question.
-A yes stands until they type again, so a create that failed at the host runs again on it, and a
-message that may take it back is asked about. Words of their own typed into the question, a dialog
-that closed with nobody answering, and an answer nothing marks admit nothing: the first two are put
-again, and after the third the same words are refused, `file it` typed as a prompt being what files
-there. The question hook admits this question in its exact form alone, over words the person typed;
-one changed in any part is read as a role's own menu.
+**A request stands until the person calls the filing off.** The same words admit every create of one
+request, whichever repository it is filed in, and a message about other work ends nothing. After it
+is called off only what they type later is read. The port prints the words beside the issue, with
+`asked_about`, the message they stand in or the end of the reply they followed, so the person sees
+what each issue was filed on. No list of wordings is widened for a request that was missed: such
+lists refused plain requests at every attempt (#896, #904, #908, #990).
+
+**Any other message is put to the person, in one question for every title of the request.**
+`create_item` files nothing, exits 5 and prints `question`: the question tool's whole input,
+carrying each title, the tracker, the person's own message and two options, file or do not. The
+other titles of the request are named on that create, `--also-title`. The role puts the question
+exactly as printed, alone in its call, and runs the same command again, which reads the answer from
+the session's transcript. The question hook admits it in its exact form alone, over words the person
+typed; one changed in any part is read as a role's own menu.
+
+**What the answer covers is every title listed, on that tracker, and nothing else**, until the
+person calls the filing off, so a create that failed at the host runs again on it. Another title or
+another tracker is another question. A no, or the question dismissed, holds for each title listed,
+and then only what they type later is read. **An answer typed in their own words counts as well as
+a pick**: one opening on `file it`, or saying yes, files the titles listed; one saying no files
+nothing; any other admits nothing by itself, is acted on first, and its words can be passed as the
+request for what they name. A dialog that closed with nobody answering is put again. An answer
+counts only where the harness's record marks it as the person's, since a hook can supply one too:
+after one it does not mark, the same words are refused, `file it` typed as a prompt being what
+files there. `asked_answer` prints what they picked or typed.
 
 ⛔ **One request is admitted by the text and not by the words**: a bug of Mjolnir's, asked for in a
 session opened on another project. The whole issue is kept as a draft, `leads.py draft`, and that
 session files it only on the person's pick of `File it` under exactly that text, an item held or
-not. Every other text for Mjolnir's tracker is refused there
-([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
-For the draft alone, words typed as the person's own answer in the question tool count as typed; an
-option they picked does not. The question hook admits that question too in its exact form alone.
+not. Every other text for Mjolnir's tracker is refused there ([§
+14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
+The question hook admits that question too in its exact form alone.
 
-**Three short wordings are requests too.** A filing verb with a project's own noun and no article,
-*file mjolnir bug*; `file` alone, as the whole prompt or closing a sentence as an instruction; and
-a typed yes. A sentence with two readings, *file upload bug* or *add name, size, file*, is not
-plainly one, and neither is a filing verb nobody is told to act on, *sessions like to file an
-issue*.
-⛔ **A typed yes admits the filing its question named and nothing else**, and only where the reply
-straight before it left one question open, whether to file named work: the person typed it with
-that question in front of them, where a pick is words a role wrote. A yes to any other question, to
-several left open, to a choice between acts or to a second act beside the filing admits nothing, and
-neither does one with another prompt or a tool call between, or one queued before the reply ended.
-One whose question shares fewer than two words with the title being filed, where either says more,
-is put to the person too. It is no leave for a role to offer a filing: work found under an item is
-still done there.
-
-**What the question says the work is asks for nothing.** *And*, *then* and *or* inside that
-description are no second act: *file an issue saying the session should wait and then finish the
-cleanup* asks one thing. An act is a second one where a comma sets it apart, where nothing in the
-description governs its verb, *saying the export drops rows and then merge the change*, and, under
-*or*, wherever it could be an act on the work in hand, or a comment or a note in the filing's place.
-**A question the reply answered itself, in
-the sentence straight after it, is not open**: *Is it worth filing? I think so.* One asking the
-person's leave is closed only by the reply's own no, its yes to that being a recommendation. A
-wording still in doubt is put to the person.
-
-**`file` alone and a yes name no work, so each is spent once the person types again.** A prompt
-taken into the turn it was typed in leaves it standing, unless it takes the request back; one kept
-until that turn ended does not. A request naming its work is never spent. The port's answer prints
-beside the words what they were about, as `asked_about`: the question a yes answered, the prompt
-the words stand in, or the end of the reply they followed; and as `asked_answer` what they picked
-on the port's question. A refusal over the words opens on what is wrong with them, then says how
-they are passed, and the item last. Where a yes is put to the person instead, the port says which of
-these decided it: a second act, a choice, several questions left open, none left open, no
-question about filing, a filing not asked of this session, no work named, or no reply straight
-before it.
+**A refusal over the words opens on what is wrong with them**, then says how they are passed, and
+the item last. A yes is no leave for a role to offer a filing: work found under an item is still
+done there.
 
 **Where something cannot be read, the filing is what waits.** With an item held or landed and the
 transcript unreadable, the create is refused, saying so, and so it is where the record of what the
@@ -715,14 +735,16 @@ session took cannot be read. A call with no readable session is refused from a t
 session holds, an unreadable identity being never the holder, and admitted elsewhere. A session
 that took no item is asked for nothing.
 
-⚠️ What they do not reach: whether the quoted request is about the work being filed, which the
-filing role holds and what is printed leaves to whoever reads the answer; a message that asks for
-nothing, which a session can still quote, or a title it can change, to raise the question, the
-person seeing their own words in it and saying no; the body filed under the title they were shown;
-a harness that does not mark who answered, where only a typed request admits; an item held in
-another clone than the one the call stands in, where the transcript naming that clone cannot be
-read; an option worded in none of the forms the hook reads; and a create through an MCP tracker
-tool.
+⚠️ What they do not reach: a message that only mentions filing, *sessions like to file an issue too
+early*. The check does not tell it from a request, so a remark that is quoted files, and it is the
+filing role that quotes a message only where it asks. Nor whether the quoted request is about the
+work being filed, which that role holds too and what is printed leaves to whoever reads the answer;
+a session raising the question over a message that asks for nothing, the person seeing their own
+words in it and saying no; the body filed under a title they were shown; a request in a language
+other than English, which is asked about; a harness that does not mark who answered, where only a
+typed request admits; an item held in another clone than the one the call stands in, where the
+transcript naming that clone cannot be read; an option worded in none of the forms the hook reads;
+and a create through an MCP tracker tool.
 
 ### A design question is asked before the first edit, and never after it
 
@@ -742,21 +764,23 @@ fixing a finding alike. A decision that arises in that span takes one of two rou
 - **Settled by the role.** Where the item's acceptance wording or the behaviour the code already
   has supports one reading, the role takes that reading. The reply and the change's body state the
   choice, the other readings and why this one, and the merge ask names it, so the person decides
-  the merge on it.
+  the merge on it. Under [an approval given in advance](#an-approval-the-person-gives-in-advance)
+  the reply after the merge names it.
 - **Carried to the merge ask.** Where neither settles it, the decision is the person's and the role
   picks no side. The leg ends without asking, handing over with the decision named, and the change
   is opened with it stated in its body. A ledger criterion it governs stands uncovered with the
   decision as its reason
   ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)),
-  so no return is spent on it. The merge ask puts it beside the merge, and no merge policy admits
-  such a change in the ask's place
+  so no return is spent on it. The merge ask puts it beside the merge, and neither an approval given
+  in advance nor a merge policy admits such a change in the ask's place
   ([§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)).
   An answer choosing a side is a return to the implementing leg on that side, and nothing merges
   before the answer.
 
 A decision the person gives in that span unasked, against a finding the QA critic's refused pass
-counted, takes neither route: it is recorded against that finding (§ 48 → The QA critic's pass),
-so the finding is kept as answered rather than chased, and the merge ask names it.
+counted or a dormant one its confirmed pass keeps, takes neither route: it is recorded against that
+finding (§ 48 → The QA critic's pass), so the finding is kept as answered rather than chased, and
+the merge ask names it.
 
 A decision that could be foreseen from the item is not left for either route: the design stage is
 where it is raised. This section adds no setting, and a project stating nothing is held to it.
@@ -766,7 +790,8 @@ go, a model family above the session's, a command a guard holds
 ([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), the go on a changed plan where a
 project asks for one on the approach (§ 43), the go on a changed test plan or scenario ([§
 47](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)),
-and a stop for the person at a spent return budget or at the QA critic's pass cap (§ 48). The two
+and a stop for the person at a spent return budget, at the QA critic's pass cap, or at a dormant
+finding of its pass whose fix needs their decision (§ 48). The two
 goes are the ones among them that are design questions by [the next
 section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
 The first is the approach ask again, put where it is because the plan it answers changed. The second

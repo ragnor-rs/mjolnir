@@ -337,7 +337,8 @@ that a lost connection cut off. `resume.py` waits in the background, then wakes 
   answers no question and approves nothing. A question that was open is put again, and no approval
   is recorded until the person answers that question or types a message. An answer to another
   question, a dialog that closed with nobody there and a message no person typed do not count, and
-  neither does a state that cannot be read.
+  neither does a state that cannot be read. Until then an approval given in advance merges nothing
+  either, and the merge is asked.
 - The session first reads what the interrupted step did, by the rule for [a write of unknown
   outcome](10-s7-carrier.md#which-direction-a-guard-fails-in), so no push or comment is made
   twice.

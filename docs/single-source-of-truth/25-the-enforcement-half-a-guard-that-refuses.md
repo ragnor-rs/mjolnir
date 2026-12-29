@@ -22,7 +22,13 @@
   and a pass that writes one without having asked has satisfied this check.
   [Schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)
   holds whether the question was put, because whether a person weighed what they were shown is not
-  a property a machine can establish.
+  a property a machine can establish. One record is held further: an approval given in advance is
+  read again in the merging session's own transcript, so words nobody typed there allow nothing.
+  `_merge_ahead_suite.py` holds that, and it runs inside `_enforce_suite.py --self-test`.
+- **Whether the words of an approval in advance were understood.** They are read by English
+  wordings. One the reader does not know is no approval and the merge is asked, and
+  `_merge_ahead_suite.py` holds a table of each reading. A wording that means something else than it
+  says is not caught.
 - **Whether the answerer is somebody other than the session.** This procedure's roles authenticate
   as the same credential a person reviews with, so a record the session wrote and a record a person
   wrote are indistinguishable on the host. The key the guard reads is the merge ask, which the
@@ -40,6 +46,9 @@
   pattern that does not compile — a pattern matching nothing is a resource that reads as guarded and
   holds nothing — but a pattern that compiles and matches the wrong commands is a project's own
   statement about its own commands, and nothing here can tell a narrow one from a mistaken one.
+- **Work a command puts in the background itself**, with `&` or `nohup`. The call ends as soon as the
+  shell returns, so its place is given back while the work runs. Only the harness's own background
+  option keeps the place until the process ends.
 - **What a probe's count means.** The procedure runs the command and reads one number, or one
   holder per line under `probe_prints: holders`. A probe counting the wrong thing, twice, or stale
   answers this check as a correct one does. The boundary at
