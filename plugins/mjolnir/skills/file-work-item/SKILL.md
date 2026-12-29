@@ -343,9 +343,6 @@ written or asked.
 ⛔ Read [`references/no-type-or-template.md`](references/no-type-or-template.md) where no carrier
 states a type or the project carries no template.
 
-⛔ Read [`references/token-item.md`](references/token-item.md) when the item's outcome is that
-sessions spend fewer tokens or write less, before its acceptance condition is written.
-
 ⛔ Read [`references/declared-sections.md`](references/declared-sections.md) where the project
 declares sections beyond the semantic ones, before any body is drafted. Then hold the body to its
 template's semantic sections and to the declarations before it is written:
@@ -367,7 +364,10 @@ decides what the body owes.
 acceptance condition is the whole point of the item: work can only be rejected against what was
 agreed when it was assigned, so a vague condition now is protection given away. **Its form is
 [`§ What an acceptance condition is written as`](../../config/schema/03-the-loop.md#what-an-acceptance-condition-is-written-as)'s**,
-read before the section is written.
+read before the section is written. ⛔ Where the request asks for a figure over later sessions or
+later merges, the criterion written is what the change has to do, which can be checked at the
+merge. A figure the request already gives may stay in the text as the reason for the work, and this
+role takes none.
 
 ⛔ **Observe `tracker.policy.forbid_on_item`**
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#a-write-forbidden-by-policy-rather-than-by-capability)). A
@@ -517,6 +517,7 @@ It carries:
   project's map with the rule it named, the first open one in the stated order with the reason, or
   asked for and answered;
 - **every fallback taken**, naming the operation and what it did instead;
+- each figure over later sessions or later merges that was asked for and left out, and why;
 - anything barred by policy, and anything that could not be established.
 
 A question this role cannot answer is asked, not noted

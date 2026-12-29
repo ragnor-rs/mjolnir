@@ -177,8 +177,8 @@ Finding nothing is not a clearance
 anything.
 
 ⛔ Read [`references/held-reading.md`](references/held-reading.md) when a comment opens on the
-`mjolnir:held-criteria` marker, before step 3: the item's change already landed, and what is left of
-it may be a figure this role reads.
+`mjolnir:held-criteria` marker, or the item asks for a figure over later sessions or later merges,
+before step 3: its change may already have landed, and the item is then closed instead of claimed.
 
 Which repository the work is in is the item's own fact and is resolved inside the gate at step 3,
 not here: an item that states no root is `code_root_stated`'s to report alongside whatever else the

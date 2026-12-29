@@ -7,6 +7,7 @@ CITATION = "schema.md § 41 → A criterion only a deploy target can answer"
 HOLD_MARK = "<!-- mjolnir:held-criteria -->"
 READING_MARK = "<!-- mjolnir:held-reading -->"
 PASS, FAIL = "pass", "fail"
+SESSIONS = "sessions"
 VERDICTS = (PASS, FAIL)
 HOLD_COLUMNS = ("id", "criterion", "read on", "read by")
 READING_COLUMNS = ("id", "verdict", "reading", "by")
@@ -33,9 +34,11 @@ class Reading(TypedDict):
 
 
 class Record(TypedDict):
-    """What the item's comments hold: every held criterion, the readings, and what is unread."""
+    """What the item's comments hold: every held criterion, the readings, what is unread, and the
+    old rows for a figure over later sessions, which hold nothing."""
 
     held: list[Held]
+    retired: list[Held]
     readings: list[Reading]
     unread: list[Held]
 
@@ -91,8 +94,10 @@ def parse(comments: Iterable[object], trusted: Optional[str] = None) -> Record:
     procedure's own credential, which wrote every hold and reading this carrier wrote. A look-alike
     from anyone else neither holds nor clears. Where the identity could not be read (`None`), a
     hold from anyone is kept and no reading counts: the direction that fails safe is the item held.
+    A row held on later sessions goes to `retired`, where no reading counts and nothing is unread.
     """
     held: list[Held] = []
+    retired: list[Held] = []
     readings: list[Reading] = []
     entries = [_mapping(one) for one in comments]
     for entry in entries:
@@ -102,7 +107,8 @@ def parse(comments: Iterable[object], trusted: Optional[str] = None) -> Record:
             continue
         for row in _rows(body, HOLD_COLUMNS):
             if row["id"] and row["criterion"]:
-                held.append({"id": row["id"], "criterion": row["criterion"],
+                kept = retired if row["read on"] == SESSIONS else held
+                kept.append({"id": row["id"], "criterion": row["criterion"],
                              "target": row["read on"], "reader": row["read by"],
                              "author": author})
     for entry in entries:
@@ -116,4 +122,4 @@ def parse(comments: Iterable[object], trusted: Optional[str] = None) -> Record:
                                  "reading": row["reading"], "by": row["by"]})
     latest = {one["id"]: one["verdict"] for one in readings}
     unread = [h for h in held if latest.get(h["id"]) != PASS]
-    return {"held": held, "readings": readings, "unread": unread}
+    return {"held": held, "retired": retired, "readings": readings, "unread": unread}

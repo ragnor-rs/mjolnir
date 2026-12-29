@@ -1215,8 +1215,8 @@ Looked up at: https://code.claude.com/docs/en/agent-sdk/cost-tracking
 
 ## A before and after comparison measures both sides the same way, on samples nobody picked
 
-issue 859: a token item's two figures come from one command, the after range is fixed before it is
-read, every session counts, and a pass claims no cause
+issue 859: the review of the records takes both figures of a fix with one command, over every
+session of each range, and says better or worse with no cause
 
 Looked up at: https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-25
 
@@ -1250,7 +1250,8 @@ Looked up at: https://code.claude.com/docs/en/sessions
 
 ## A pooled ratio and a per-session one differ, so which one is judged is stated in advance
 
-issue 859: session_figures.py prints both and a token item's criterion names the one it is judged on
+issue 859: session_figures.py prints both under names of their own, and a comparison names the one
+it uses
 
 Looked up at: https://alexdeng.github.io/public/files/kdd2018-dm.pdf
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Read a project's session transcripts and print numbers: what its sessions spent and wrote.
 
-The rule it serves is `schema.md § 11 → A token item is held until its after figure is read`: one
-command and one definition give the figure an item is filed on and the figure read after it lands.
+The rule it serves is `schema.md § 61 → Whether a fix worked`: one command and one definition give
+the figure from before a fix and the one from after it. `openings` counts the replies that open as
+§ 8 asks.
 
 ⛔ **It prints numbers and nothing a transcript says.** A transcript holds prompts, replies,
 commands, paths and tool results. What leaves here is counts, sizes, times the caller stated,
@@ -80,16 +81,16 @@ Output tokens are not reported: the count the harness writes on a step is a plac
 
 Usage:
     session_figures.py read --root DIR [--root DIR ...] --since TIME [--until TIME]
-                            [--at-least N] [--store DIR]
+                            [--store DIR]
                                 each `--root` a checkout of one project; a time carries its zone
     session_figures.py openings     with the arguments of `read`: how many replies open with the
                                 header, by group and by what started the turn
     session_figures.py --self-test
 
 Exit status: 0 every transcript in range was read, 1 there is no figure, no session of the range
-having been read, 2 the call was refused, 3 fewer sessions than `--at-least`, 4 the figures leave
-out a transcript that was not read, 5 the reading stopped on an error. 3 is answered over 1 and 4,
-and wherever a transcript was not read it is listed, a subagent's under its session.
+having been read, 2 the call was refused, 4 the figures leave out a transcript that was not read, 5
+the reading stopped on an error. Wherever a transcript was not read it is listed, a subagent's
+under its session.
 """
 
 from __future__ import annotations
@@ -204,7 +205,7 @@ HARNESS_AGENTS = frozenset(("claude", "claude-code-guide", "Explore", "fork", "g
                             "Plan", "statusline-setup", "workflow-subagent"))
 PLUGIN = "mjolnir:"
 
-READ_ALL, NOTHING, REFUSED, TOO_FEW, SOME_UNREAD, STOPPED = range(6)
+READ_ALL, NOTHING, REFUSED, SOME_UNREAD, STOPPED = 0, 1, 2, 4, 5
 
 
 class Refused(Exception):
@@ -1095,7 +1096,6 @@ class _Arguments(argparse.Namespace):
     root: list[str] = []
     since: str = ""
     until: str | None = None
-    at_least: str = "0"
     store: str | None = None
 
 
@@ -1108,13 +1108,9 @@ def _read(args: _Arguments, now: datetime) -> int:
         raise Refused("`--until` is later than now, so a second run would read more")
     if since >= until:
         raise Refused("`--since` is not before `--until`")
-    if not args.at_least.isdecimal():
-        raise Refused("`--at-least` is no count")
     chosen = select(args.root, since, until, args.store)
     print(json.dumps((openings if args.arm == "openings" else figures)(
         chosen, len(args.root), since, until), indent=2))
-    if len(chosen.sessions) < int(args.at_least):
-        return TOO_FEW
     if not chosen.sessions and not chosen.copies:
         print("No figure: no session of these roots that began in the range was read.",
               file=sys.stderr)
@@ -1133,7 +1129,6 @@ def main(argv: Sequence[str], now: datetime | None = None) -> int:
             reading.add_argument("--root", action="append", required=True)
             reading.add_argument("--since", required=True)
             reading.add_argument("--until")
-            reading.add_argument("--at-least", default="0")
             reading.add_argument("--store")
         args = parser.parse_args(argv, namespace=_Arguments())
         if args.self_test:
@@ -1585,7 +1580,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     for label, argv in (("an argument it does not take", ["read", MARK]),
                         ("an option it does not take", ["--" + MARK]),
                         ("a time that is none", store.command("--since", MARK)),
-                        ("a count that is none", store.command("--at-least", MARK)),
+                        ("a number of sessions to wait for", store.command("--at-least", "2")),
                         ("a store that is not there", store.command("--store", "/" + MARK))):
         code, out, err = _ran(argv)
         check(f"on {label}, which is refused", code == REFUSED and "zq" not in out + err
@@ -1604,7 +1599,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           code == STOPPED and not out
           and "RuntimeError" in err and "zq" not in err, f"{code} {err}")
 
-    print("\nthe answers that give no figure, or not enough:")
+    print("\nthe answers that give no figure:")
     store = fresh()
     store.write(_named(1), _asked("z1", 100, 0, day=UNTIL))
     check("no session in the range exits 1", _ran(store.command())[0] == NOTHING)
@@ -1612,17 +1607,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     torn_alone.write(_named(1), "{ torn")
     code, out, _err = _ran(torn_alone.command())
     check("⛔ and so does a range whose every transcript was not read, each one listed",
-          code == NOTHING and len(reader.as_list(_printed(out)["unread"])) == 1
-          and _ran(torn_alone.command("--at-least", "1"))[0] == TOO_FEW, f"{code} {out}")
-    store.write(_named(2), *_session_a())
-    check("fewer sessions than asked for exits 3, with the figures",
-          _ran(store.command("--at-least", "2"))[0] == TOO_FEW
-          and _printed(_ran(store.command("--at-least", "2"))[1])["sessions"] == 1
-          and _ran(store.command("--at-least", "1"))[0] == READ_ALL)
-    store.write(_named(3), "{ torn")
-    code, out, _err = _ran(store.command("--at-least", "2"))
-    check("and is answered over 4, the unread still listed",
-          code == TOO_FEW and len(reader.as_list(_printed(out)["unread"])) == 1)
+          code == NOTHING and len(reader.as_list(_printed(out)["unread"])) == 1, f"{code} {out}")
     check("a time with no zone, one later than now, and a range that is none are refused",
           [_ran(store.command("--since", "2026-01-10T00:00:00"))[0],
            _ran(store.command(until=NOW + timedelta(seconds=1)))[0],

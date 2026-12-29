@@ -44,12 +44,17 @@ same at the level of the whole item. Each bullet gets one of three verdicts:
 
 **A bullet only the landed change can answer** is the kind of criterion
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge)
-names. It is `unestablished` and carries `read_on`: the deploy target the project states, or
-`sessions`, where it will be read. Its `why` says why nothing readable now answers it. One naming
+names. It is `unestablished` and carries `read_on`: the deploy target the project states, where it
+will be read. Its `why` says why nothing readable now answers it. One naming
 no such place, or giving no such reason, is refused. ⛔ **A bullet the code can answer now, even in
 part, is not of this kind.** That is the role's reading, since the carrier reads no code. The
 answer lists the bullet under `unread` with its place, and the role's reply names it, whatever the
 role does next.
+
+⛔ **A bullet asking for a figure over later sessions or later merges is `absent`, never
+`unestablished`**, and its `read` says which figure it asks for: no place will ever answer it, and
+a `read_on` of `sessions` is refused. So unbuilt work beside it still reads `absent`, and the
+answer lists both under `bullets`.
 
 ⛔ **A `built` with no citation is refused**: a role may not believe an item is done without being
 able to point at where. A path cited has to exist in the tree the role is standing in, with any line
