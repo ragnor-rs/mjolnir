@@ -1605,6 +1605,7 @@ documents:
     - document: "docs/divergences-and-rulings/11-4-the-rulings-part-8.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/12-s9-day-log.md"
@@ -2721,6 +2722,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
         - "plugins/mjolnir/skills/finish/references/performance.md"

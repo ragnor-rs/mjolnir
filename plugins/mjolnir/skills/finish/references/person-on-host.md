@@ -22,7 +22,12 @@ On both, the message before the wait names the change by its address on the host
 [*The ask names the change by its address on the host*](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host)
 states, on the `PR` line, with the person's merge in the brackets of the `Current step` line. Under
 `person_on_host` it also quotes the reviewing leg's record and the `Evidence` summary, as an ask
-would.
+would, and each line `research.py choices --item <the item>` prints, a choice taken by
+[the test § The loop states](../../../config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked).
+⛔ One printed `decide: true` withdraws step 8's sixth establishment here: it is put as a question
+of its own, with its options, and its answer kept by `research.py answer-choice`, with the option,
+the person's words and who gave it, before the change is named as waiting. An answer that picks
+another option sends the work back, and nothing waits.
 
 ## The wait
 

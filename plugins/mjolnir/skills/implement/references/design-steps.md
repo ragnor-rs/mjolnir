@@ -71,14 +71,16 @@ paths under `findings`. With anything under `ask`, leave no draft.
 change, one step to a line opening on its number, each step naming `Files:` the files it writes and
 `Check:` the check that shows it done. Where the practices step ran, a line `Practices:` cites the
 note, and a step that departs from a practice in it says why — the reviewing role reads the change
-against both. The plan cites the research and does not repeat it. Keep it:
+against both. A step that rests on a choice taken without asking names that choice's id. The plan
+cites the research and does not repeat it. Keep it:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write --item <the item> --kind implementation --file <the plan> --root <work-root>
 ```
 
 It is refused while a correction is open, before the research, before the note where § 59's step
-runs, where it cites no note, and where a step names no file or no check. A refusal is fixed and the
+runs, where it cites no note, where it leaves out the id of a recorded choice, and where a step
+names no file or no check. A refusal is fixed and the
 plan kept again; it is never worked around by editing first.
 
 Then the test plan, kept last, by [§ 47 → The test
@@ -104,8 +106,20 @@ steps is run. Where a test plan was kept before, its lines stand: the new one ca
 that is still right, and what `write` prints under `waiting` is returned under `findings`, for the
 session to put to the person.
 
-A question the person must answer before this plan can be written is answered before the first
-edit and before the plan is kept
+**Each open question is held first to the test at
+`schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked`.** The one command
+answers whose it is:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" choice --item <the item> --file <the choice> --root <work-root>
+```
+
+`research.py form` prints the form under `choice`. Exit 0 ⇒ it is kept: the plan is written with the
+option taken, and it is reported under `choices`. Exit 3 ⇒ it is the person's. Exit 1 ⇒ the record
+lacks the part it names.
+
+A question that is the person's and must be answered before this plan can be written is answered
+before the first edit and before the plan is kept
 ([§ 47](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)).
 The planner keeps the plan and the research, returns the question and its options, and keeps no
 implementation plan and no test plan; both are written by a fresh planner whose brief carries the

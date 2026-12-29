@@ -256,7 +256,8 @@ def main(argv: list[str]) -> int:
         "keys it on -- omitted where the project carries one: the value given, "
         "else the project's map from `--from-value`, else `ask`. Under "
         "`default_by: position` the position is counted over `open_groupings` in "
-        "the tracker's own order",
+        "the tracker's own order, and under `default_from: order` it is the first open "
+        "one in the stated order",
     )
     parser.add_argument(
         "--from-value",

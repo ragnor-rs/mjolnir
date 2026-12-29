@@ -54,6 +54,7 @@ on a project that is correctly configured.
   | what a grouping is | a board's iteration, a milestone, a version, or a plan document that carries the list of its items |
   | how an item says which one it is in | a named field, a milestone or a label on the item. ⛔ Not the place the item happens to sit in, which can say only whether it is archived |
   | how the current one is found | a mark on the grouping itself makes it **discoverable**. ⚠️ On a tracker where several are open at once with no such mark it is not, which is the whole reason that is a key |
+  | which one a new item goes into, where none is marked | the one named on the request, or a default the project states: a map from another facet, or the first open one in the order it states |
   | whether it carries its own acceptance | it can — an acceptance list for the grouping as a whole. ⛔ Then the bar a change is judged by is not on the item at all, and a role reading the item alone would be holding the work to a standard nobody wrote there |
   | whether closing it closes its items | a close can sweep what is still open in it, and an item may also close on its own first |
   | what marks its stages | it may have a kickoff, a freeze and an archive, each recorded somewhere of its own. The facet carries none of them |
