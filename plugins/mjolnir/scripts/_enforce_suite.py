@@ -1858,8 +1858,8 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         missed += record_process([one.entry()], one.store, "one", root, command, one.clock.at,
                                  {**line, 11: (9, "t", command)}, 10, same, call="b")
         said("a launch whose process was never seen keeps no later one from its own",
-             len(missed) == 1 and [lease.get("call") for _path, lease in one.places()
-                                   if lease.get("processes")] == ["b"],
+             not missed and [lease.get("call") for _path, lease in one.places()
+                             if lease.get("processes")] == ["b"],
              repr([missed, one.places()]))
         one = held({"background_end": "process"})
         one.call("a")
@@ -2558,6 +2558,30 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               launched_process(command, {**line, 11: (9, "t", shell), 12: (9, "t", shell)},
                                {(11, "t")}, 10, same) == [12, "t"])
 
+        listed = "Thu Jan  1 00:16:41 1970"
+        older = "Thu Jan  1 00:10:00 1970"
+        others = {12: (9, listed, "another hook"), 13: (9, older, "a server"),
+                  14: (7, listed, "another session's"), 15: (9, "unread", "a start nobody reads")}
+
+        def after(label: str, launched: Table, later: Table, at: float = 1001.0) -> int:
+            where = fresh(f"background-early-{label}")
+            config = _a_config([_a_resource(cap=1, ttl=120, background_end="process")])
+            guard_answer(_call(command, background=True), config=config, now=1000.0, store=where)
+            record_process(resources(config), where, "a-session", ".", command, 1000.0,
+                           {**line, **launched}, 10, same)
+            end_background(resources(config), where, at, ".", table={**line, **later}, started=same)
+            return len(live_leases(where, at))
+
+        check("work that ended before it was looked for gives its place back",
+              after("gone", {13: others[13], 14: others[14]}, {13: others[13]}) == 0)
+        check("⛔ and not while anything the harness started since then runs",
+              after("other", others, {12: others[12], 15: others[15]}) == 1
+              and after("unread", others, {15: others[15]}) == 1)
+        check("and it does once that has ended",
+              after("then", others, {13: others[13], 14: others[14]}) == 0)
+        check("⛔ two that match still wait for expiry", after(
+            "two", {11: (9, listed, shell), 12: (9, listed, shell)}, {}) == 1)
+
         where = fresh("background-two")
         config = _a_config([_a_resource(cap=1, subject="tree", background_end="process")])
         guard_answer(_call(command, background=True), config=config, now=1000.0, store=where)
@@ -2609,12 +2633,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         where = fresh("background-unfound")
         config = _a_config([_a_resource(cap=1, background_end="process")])
-        guard_answer(_call("a-claiming-command", background=True), config=config, now=1000.0,
-                     store=where)
-        launched = _exit("PostToolUse", outside, command="a-claiming-command")
+        twice = "sleep 60; a-claiming-command"
+        guard_answer(_call(twice, background=True), config=config, now=1000.0, store=where)
+        launched = _exit("PostToolUse", outside, command=twice)
         as_block(launched["tool_input"])["run_in_background"] = True
-        reported = release_answer(launched, config=config, now=1000.0, store=where)
-        check("a launch whose process is not found is reported at the launch",
+        alike = [subprocess.Popen(["sh", "-c", twice], start_new_session=True) for _ in range(2)]
+        try:
+            reported = release_answer(launched, config=config, now=1000.0, store=where)
+        finally:
+            for one in alike:
+                os.killpg(one.pid, signal.SIGKILL)
+                one.wait()
+        check("a launch whose process cannot be told is reported at the launch",
               "counts until it expires" in str(reported.get("systemMessage", "")),
               repr(reported))
 
@@ -2627,13 +2657,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         guard_answer(_call(inner, background=True), config=config, now=1000.0, store=where)
         launched = _exit("PostToolUse", outside, command=inner)
         as_block(launched["tool_input"])["run_in_background"] = True
-        reported = release_answer(launched, config=config, now=1000.0, store=where)
-        check("a launch that claims through a listed launcher is looked for too",
-              "counts until it expires" in str(reported.get("systemMessage", "")),
-              repr(reported))
+        release_answer(launched, config=config, now=1000.0, store=where)
         path, lease = live_leases(where, 1000.0)[0]
-        lease.update(processes=[[os.getpid(), "another start"]], unidentified=False,
-                     space=_process_space())
+        check("a launch that claims through a listed launcher is looked for too",
+              lease.get("looked_for") is True, repr(lease))
+        lease.update(processes=[[os.getpid(), "another start"]], space=_process_space())
         _rewrite(path, lease)
         check("and its ended work frees the place for a call through one",
               guard_answer(_call(inner, session="another"), config=config, now=1001.0,
