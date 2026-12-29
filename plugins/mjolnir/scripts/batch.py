@@ -560,7 +560,7 @@ def self_test() -> int:
     check("and reddens where it is deleted from both", moved_reddened)
 
     print(f"\n{'FAILED' if failures else 'OK'}")
-    return 1 if failures or os.environ.get("GITHUB_ACTIONS") else 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
