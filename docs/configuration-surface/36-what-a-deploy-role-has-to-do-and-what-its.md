@@ -43,11 +43,11 @@ at
 Liveness decides whether the ask is put at all, the only test
 [`§ The loop`](../../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
 admits for one.
-[`§ 29`](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)'s
+[`§ 29`](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-a-re-run-and-a-cancel-are-the-only-writes)'s
 refusal stays unconditional beside it: it sits on the operation and reads no facet.
 
 The go has to name something a gate can read back — the binding at
-[`schema.md § 29 → A dispatch and a re-run are the only writes`](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go).
+[`schema.md § 29 → A dispatch, a re-run and a cancel are the only writes`](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-a-re-run-and-a-cancel-are-the-only-writes).
 The question carries what the act turns on (the version, the flags, the target, the batch), and a
 record can be written only when the answer names the version, with a guard refusing the act without
 it. The act can be a tag push, not a dispatch, so the binding is a property of the act rather than

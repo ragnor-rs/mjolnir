@@ -30,14 +30,19 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sized
+from typing import Protocol
 
 _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
+import _base_conflict as base_conflict  # noqa: E402
+import _commit_tree as commit_tree  # noqa: E402
+import _host_reads  # noqa: E402
 import config  # noqa: E402
 import host_checks  # noqa: E402
 import _ports as port  # noqa: E402
+from _port_contract import HostThrottled  # noqa: E402
 from runs import github as implementation  # noqa: E402
 
 # The port this suite drives. ⚠️ Written out, which a suite may do about the thing
@@ -618,6 +623,297 @@ def _member(container: object, key: str | int) -> object:
     raise TypeError(f"'{type(container).__name__}' object is not subscriptable")
 
 
+CANCELLED_BY = "The run was canceled by @somebody."
+OPERATION_CANCELLED = "The operation was canceled."
+OVER_THE_LIMIT = "The job has exceeded the maximum execution time of 1m0s"
+STEP_OVER_ITS_LIMIT = "The action 'Long' has timed out after 1 minutes."
+AN_HOUR = "2026-03-04T10:00:00Z"
+A_JOB = 9001
+A_FIX = "2" * 39 + "c"
+AN_EARLIER_COMMIT = "3" * 39 + "d"
+WORK_BRANCH = "feature/9-x"
+DEPLOYS = "Ship"
+UNSTATED = "Nightly"
+STATING_RUNS: config.Block = {
+    "host.checks": [{"workflow": name, "mirrors": f"a-command {name}",
+                     "triggers": ["pull_request -> *"]}
+                    for name in (A_WORKFLOW, SECOND_WORKFLOW, DEPLOYS)],
+    "deploy": [{"name": "staging", "not_live": True, "invoke": "by_hand",
+                "workflow": DEPLOYS, "ref": "main"}],
+}
+
+
+class Checks(Protocol):
+    def __call__(self, label: str, condition: bool, detail: str = "") -> None: ...
+
+
+def _ended_step(conclusion: str, at: str | None = AN_HOUR) -> config.Block:
+    return {"name": "a step", "status": "completed", "conclusion": conclusion, "started_at": at}
+
+
+def _ended_run(conclusion: str, steps: list[config.Block], notes: list[str] | None
+               ) -> tuple[dict[str, config.Value], config.Block]:
+    said: list[config.Value] = [{"message": note} for note in notes or []]
+    rest: config.Block = {
+        f"check-runs/{A_JOB}/annotations": said,
+        f"actions/runs/{A_RUN}/jobs": {"jobs": [{"id": A_JOB, "steps": [*steps]}]},
+        f"actions/runs/{A_RUN}": _run_record(conclusion=conclusion),
+    }
+    upper: list[config.Block] = [
+        {"name": one["name"], "status": "COMPLETED",
+         "conclusion": str(one["conclusion"]).upper(), "startedAt": one["started_at"]}
+        for one in steps]
+    suite = _suite(A_RUN, A_WORKFLOW, conclusion=conclusion.upper(), steps=upper)
+    if notes is not None:
+        node = config.as_blocks(config.as_block(suite["checkRuns"])["nodes"])[0]
+        node["annotations"] = {"pageInfo": {"hasNextPage": len(said) > 10}, "nodes": said[:10]}
+    return _answers(rest), suite
+
+
+def _stopped(check: Checks) -> None:
+    began = [_ended_step(PASSED), _ended_step(CANCELLED), _ended_step(SKIPPED, None),
+             _ended_step(PASSED)]
+    cases: tuple[tuple[str, str, list[config.Block], list[str] | None, str], ...] = (
+        ("a run somebody cancelled after it had started", CANCELLED, began,
+         [CANCELLED_BY, OPERATION_CANCELLED], host_checks.STOPPED),
+        ("a job over its time limit", CANCELLED, began, [OVER_THE_LIMIT, OPERATION_CANCELLED],
+         host_checks.FAILED),
+        ("a step over its time limit", FAILED, [_ended_step(PASSED), _ended_step(FAILED)],
+         [STEP_OVER_ITS_LIMIT], host_checks.FAILED),
+        ("a job over its time limit that printed many warnings", CANCELLED, began,
+         [f"warning {number}" for number in range(12)] + [OVER_THE_LIMIT], host_checks.FAILED),
+        ("a cancelled run whose notes were not read", CANCELLED, began, None, host_checks.FAILED),
+        ("a run cancelled after a step of it had failed", CANCELLED,
+         [_ended_step(FAILED), _ended_step(CANCELLED)], [CANCELLED_BY], host_checks.FAILED),
+        ("a run cancelled before a step of it started", CANCELLED,
+         [_ended_step(SKIPPED, None)], [CANCELLED_BY], host_checks.NEVER_STARTED),
+    )
+    for label, word, steps, notes, wanted in cases:
+        answers, suite = _ended_run(word, steps, notes)
+        host = _Host(answers, fail_on=None if notes is not None else "annotations")
+        read = _port(host).invoke("conclusion", A_RUN).result
+        got = _member(read, "reading") if isinstance(read, dict) else read
+        check(f"{label} reads `{wanted}` through `conclusion`", got == wanted, repr(read))
+        listing = _listing(suite, _suite(SECOND_RUN, SECOND_WORKFLOW))
+        settled = _port(_Host(_settling(listing)), TWO_REACHING).invoke(
+            "settle", A_COMMIT, A_CHANGE).result
+        runs = _as_list(_member(settled, "runs")) if isinstance(settled, dict) else []
+        check(f"{label} reads `{wanted}` through `settle`",
+              bool(runs) and _member(runs[0], "reading") == wanted, repr(settled))
+        if wanted == host_checks.STOPPED:
+            named = [_member(one, "check") for one in _as_list(_member(settled, "not_run"))]
+            check("and is named as not run, never as failed",
+                  named == [A_WORKFLOW] and not _as_list(_member(settled, "failed")),
+                  repr(settled))
+    shared: config.Block = {"host.checks": [{"workflow": A_WORKFLOW, "triggers": [
+        "pull_request -> *"], "jobs": [
+            {"job": "checks", "step": name, "mirrors": f"a-command {name}"}
+            for name in ("One", "Two")]}]}
+    for label, notes, wanted in (
+            ("a check over its job's time limit", [OVER_THE_LIMIT], host_checks.FAILED),
+            ("a check whose cancelled job has notes that were not read", None,
+             host_checks.FAILED),
+            ("a check a cancel stopped", [CANCELLED_BY], host_checks.STOPPED)):
+        steps = [{**_ended_step(PASSED), "name": "One"},
+                 {**_ended_step(CANCELLED), "name": "Two"}]
+        answers, _ = _ended_run(CANCELLED, steps, notes)
+        read = _port(_Host(answers, fail_on=None if notes is not None else "annotations"),
+                     shared).invoke("conclusion", A_RUN).result
+        checks = [_member(one, "reading") for one in _as_list(_member(read, "checks"))]
+        check(f"{label} reads `{wanted}`, and so does its run",
+              checks == [host_checks.GREEN, wanted] and _member(read, "reading") == wanted,
+              repr(read))
+    marked = [_host_reads.mark_stopped([_ended_step(CANCELLED)], [True], notes)
+              for notes in ([OVER_THE_LIMIT], [CANCELLED_BY])]
+    check("a cancel of one job says nothing for a run whose other job was over its limit",
+          not _host_reads.was_stopped(marked) and _host_reads.was_stopped(marked[1:]))
+
+
+def _of_the_branch(run: int, name: str, commit: str, status: str = "in_progress",
+                   branch: str = WORK_BRANCH) -> config.Block:
+    return {**_run_record(id=run, name=name, head_sha=commit, conclusion=None),
+            "status": status, "head_branch": branch}
+
+
+THE_BRANCH: list[config.Value] = [
+    _of_the_branch(1, A_WORKFLOW, A_COMMIT),
+    _of_the_branch(2, SECOND_WORKFLOW, A_COMMIT, "queued"),
+    _of_the_branch(3, A_WORKFLOW, AN_EARLIER_COMMIT),
+    _of_the_branch(4, A_WORKFLOW, A_FIX),
+    _of_the_branch(5, UNSTATED, A_COMMIT),
+    _of_the_branch(6, DEPLOYS, A_COMMIT),
+    _of_the_branch(7, A_WORKFLOW, A_COMMIT, "completed"),
+    _of_the_branch(8, A_WORKFLOW, A_COMMIT, branch="another"),
+]
+
+
+def _reads_as(state: str) -> base_conflict.Reading:
+    return base_conflict.Reading(state, "the remote did not answer", WORK_BRANCH, "main",
+                                 ANOTHER_COMMIT, A_COMMIT, ("a-file",))
+
+
+def _standing(ours: bool = True, state: str = base_conflict.CONFLICTING) -> None:
+    implementation.PLACE = lambda _commit: commit_tree.Place("/a/tree", WORK_BRANCH, ours)
+    implementation.CONFLICT = lambda _place, _commit: _reads_as(state)
+    implementation.CARRIES = lambda _tree, older, newer: (older, newer) == (
+        AN_EARLIER_COMMIT, A_COMMIT)
+
+
+def _branch_host(more: Mapping[str, object] | None = None, fail_on: str | None = None) -> _Host:
+    return _Host({"/cancel": "", "actions/runs?branch=": {"workflow_runs": THE_BRANCH},
+                  **(more or {})}, fail_on=fail_on)
+
+
+def _runs_in(answer: object, key: str) -> list[object]:
+    return [_member(one, "run") for one in _as_list(_member(answer, key))]
+
+
+def _cancels(check: Checks, key: str) -> None:
+    _standing()
+    host = _branch_host()
+    done = _port(host, STATING_RUNS).invoke("cancel", A_COMMIT).result
+    check("a cancel asks for the commit's runs and an earlier commit's, and for no other",
+          [shown.split("/runs/")[1] for shown in host.writing]
+          == ["1/cancel", "2/cancel", "3/cancel"], repr(host.writing))
+    check("and answers with each one it cancelled", _runs_in(done, "cancelled") == ["1", "2", "3"]
+          and not _runs_in(done, "already_ended") and not _runs_in(done, "refused"), repr(done))
+    check("and lists the branch once", len(host.asked) == 4, repr(host.asked))
+
+    for label, status, member in (("has ended", "completed", "already_ended"),
+                                  ("still goes", "in_progress", "refused")):
+        host = _branch_host({"actions/runs/": {"status": status}}, fail_on="/2/cancel")
+        done = _port(host, STATING_RUNS).invoke("cancel", A_COMMIT).result
+        check(f"a cancel the host refuses for a run that {label} is reported as {member}",
+              _runs_in(done, member) == ["2"] and _runs_in(done, "cancelled") == ["1", "3"],
+              repr(done))
+
+    limited = _branch_host({"/1/cancel": HostThrottled("a limit", 60, "a header")})
+    limited.answers = dict(sorted(limited.answers.items(), key=_longest_first))
+    limited.answers = {"/1/cancel": limited.answers.pop("/1/cancel"), **limited.answers}
+    done = _port(limited, STATING_RUNS).invoke("cancel", A_COMMIT).result
+    check("a rate limit ends the asking, and what was not asked for is reported as refused",
+          _runs_in(done, "refused") == ["1", "2", "3"] and len(limited.writing) == 1, repr(done))
+
+    def refusal(asked: str = A_COMMIT) -> tuple[str, str, list[str]]:
+        host = _branch_host()
+        try:
+            _port(host, STATING_RUNS).invoke("cancel", asked)
+        except config.ConfigError as error:
+            return error.key, str(error), host.asked
+        return "", "", host.asked
+
+    states: tuple[tuple[str, bool, str, str], ...] = (
+        ("another session's branch", False, base_conflict.CONFLICTING, "does not hold"),
+        ("a commit that merges", True, base_conflict.CLEAN, "with no conflict"),
+        ("a base that was not read", True, base_conflict.UNREAD, "did not answer"),
+        ("a branch that has landed", True, base_conflict.NOT_READ, "not held against"),
+    )
+    for label, ours, state, says in states:
+        _standing(ours, state)
+        named, told, asked = refusal()
+        check(f"a cancel on {label} is refused with why, and the host is asked nothing",
+              named == key and says in told and not asked, f"{named} {told} {asked}")
+    implementation.PLACE = lambda _commit: None
+    named, told, asked = refusal()
+    check("a cancel on a commit of no branch here is refused, and the host is asked nothing",
+          named == key and "no branch checked out here" in told and not asked, told)
+    _standing()
+    check("a cancel takes a whole commit and nothing shorter",
+          refusal(A_COMMIT[:12])[0] == key and refusal(WORK_BRANCH)[0] == key)
+
+
+def _waits_end_on_a_conflict(check: Checks, clock: _Clock) -> None:
+    going = _suite(SECOND_RUN, SECOND_WORKFLOW, status="IN_PROGRESS", conclusion=None)
+    pending = _listing(_suite(A_RUN, A_WORKFLOW), going)
+
+    def waited(states: list[str], operation: str, *asked: str, more: config.Block | None = None,
+               view: object = None) -> tuple[object, _Host]:
+        implementation.CLOCK, implementation.PAUSE = clock, clock.pause
+        clock.now, clock.paused = 0.0, []
+        _standing()
+        left = _Sequence(*states)
+        implementation.CONFLICT = lambda _place, _commit: _reads_as(str(left.next()))
+        host = _Host(_settling(pending, view, {
+            "/cancel": "", "actions/runs?branch=": {"workflow_runs": THE_BRANCH},
+            f"actions/runs/{A_RUN}": _run_record(conclusion=None), **(more or {})}))
+        return _port(host, STATING_RUNS).invoke(operation, *asked).result, host
+
+    clean, conflicts = base_conflict.CLEAN, base_conflict.CONFLICTING
+    for operation, asked in (("settle", (A_COMMIT, A_CHANGE, "wait", "synchronize")),
+                             ("conclusion", (A_RUN, "yes")),
+                             ("conclusion", (A_RUN, "yes", A_CHANGE))):
+        named = f"`{operation}` given {len(asked)} facts"
+        read, host = waited([clean, clean, conflicts], operation, *asked)
+        beside = _member(read, "cancelled")
+        check(f"{named} ends on the pass that finds the conflict",
+              _member(read, "merge_state") == "conflicting"
+              and clock.paused == [implementation.LIST_SECONDS] * 2, repr(read))
+        check(f"{named} says the base, the files, and that nothing failed",
+              _member(read, "files") == ["a-file"] and _member(read, "base") == "main"
+              and _within("Nothing failed", _member(read, "unanswered")), repr(read))
+        check(f"{named} cancels the commit's runs once",
+              _runs_in(beside, "cancelled") == ["1", "2", "3"] and len(host.writing) == 3,
+              repr(host.writing))
+        read, host = waited([clean, base_conflict.UNREAD], operation, *asked)
+        check(f"{named} is ended by no base that was not read, and writes nothing",
+              clock.now >= implementation.WATCH_SECONDS and not host.writing, repr(read))
+        check(f"{named} says that the base was not read",
+              _within("the remote did not answer", _member(read, "base_unread")), repr(read))
+        read, host = waited([clean], operation, *asked)
+        check(f"{named} says nothing of a base that was read",
+              isinstance(read, dict) and "base_unread" not in read, repr(read))
+        read, host = waited([conflicts], operation, *(
+            "no" if word in ("wait", "yes") else word for word in asked))
+        check(f"{named} writes nothing where it was not asked to wait", not host.writing,
+              repr(host.writing))
+    read, host = waited([clean, conflicts], "settle", A_COMMIT, A_CHANGE, "wait",
+                        view=_view("CONFLICTING", "DIRTY")[VIEW])
+    check("a conflict the host says first ends the wait and cancels too",
+          _member(read, "ended") == "conflicting" and not clock.paused
+          and _runs_in(_member(read, "cancelled"), "cancelled") == ["1", "2", "3"], repr(read))
+    read, host = waited([conflicts], "conclusion", A_RUN, "yes", A_CHANGE,
+                        view=_view("CONFLICTING", "DIRTY")[VIEW])
+    check("and so does one a wait on a single run reads before it begins",
+          _member(read, "merge_state") == "conflicting" and not clock.paused
+          and _runs_in(_member(read, "cancelled"), "cancelled") == ["1", "2", "3"], repr(read))
+    check("the cancel is asked for within a minute of the merge, a shared reading at its oldest "
+          "included", implementation.LIST_SECONDS + base_conflict.SHARED_FOR <= 45 < 60)
+
+    def breaks(_commit: str) -> commit_tree.Place | None:
+        raise commit_tree.Unread("`git worktree` failed")
+
+    implementation.CLOCK, implementation.PAUSE = clock, clock.pause
+    clock.now, clock.paused = 0.0, []
+    implementation.PLACE = breaks
+    host = _Host(_settling(pending))
+    read = _port(host, STATING_RUNS).invoke(
+        "settle", A_COMMIT, A_CHANGE, "wait", "synchronize").result
+    check("a wait that could not find the commit's tree says so and is ended by nothing",
+          _within("`git worktree` failed", _member(read, "base_unread")) and not host.writing,
+          repr(read))
+    try:
+        _port(host, STATING_RUNS).invoke("cancel", A_COMMIT)
+        told = ""
+    except config.ConfigError as error:
+        told = str(error)
+    check("and a cancel there is refused as unread, never as on no branch here",
+          "could not be read" in told and "no branch" not in told, told)
+    _standing()
+
+    def unknown(_tree: str, _older: str, _newer: str) -> bool:
+        raise commit_tree.Unread("`git merge-base` did not answer")
+
+    implementation.CARRIES = unknown
+    done = _port(_branch_host(), STATING_RUNS).invoke("cancel", A_COMMIT).result
+    check("a run whose commit could not be placed is named as refused",
+          _runs_in(done, "refused") == ["3", "4"] and _runs_in(done, "cancelled") == ["1", "2"],
+          repr(done))
+    read, host = waited([conflicts], "conclusion", A_RUN, "yes", more={
+        f"actions/runs/{A_RUN}": _run_record(name=DEPLOYS, conclusion=None)})
+    check("a wait on a deploy's run is not ended by a conflict",
+          clock.now >= implementation.WATCH_SECONDS and not host.writing, repr(read))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -679,6 +975,7 @@ def self_test() -> int:
         return -1
 
     was = implementation.TRANSPORT
+    implementation.PLACE = lambda _commit: None
     # ⛔ From the first check on: every wait in this kind is paced, so a check
     # asking for one before the clock is planted would sleep for real.
     clock = _Clock()
@@ -1049,7 +1346,7 @@ def self_test() -> int:
             f"read {answer(read)!r}",
         )
         # ⛔ The host's own conclusion word does not reach the caller. One word
-        # arrives on two of the four readings, so a caller handed it would have to
+        # arrives on several of the five readings, so a caller handed it would have to
         # make the distinction this port exists to make once.
         check(
             "and the host's conclusion word is nowhere in the answer",
@@ -2494,10 +2791,16 @@ def self_test() -> int:
             "and where the subsection itself is gone",
             not _names_the_wait(surface_text.replace(PERSON_HEADING, "#### Something else")),
         )
+        _stopped(check)
+        _cancels(check, f"{operations}.cancel")
+        _waits_end_on_a_conflict(check, clock)
     finally:
         implementation.TRANSPORT = was
         implementation.CLOCK = None
         implementation.PAUSE = None
+        implementation.PLACE = None
+        implementation.CONFLICT = None
+        implementation.CARRIES = commit_tree.carries
         implementation._bound = None
 
     if failures:

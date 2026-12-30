@@ -12,7 +12,7 @@ What it implements, and the decisions that are this kind's rather than § 29's:
   * **Every operation § 29 states.** None of them is a capability this host
     lacks. ⛔ No count of them is carried: the list is closed and stated once, in
     § 29, and a number here would be wrong the next time it grows.
-  * ⛔ **Only the dispatch and the re-run write, and that is held rather than
+  * ⛔ **Only the dispatch, the re-run and the cancel write, and that is held rather than
     claimed.** Every
     host call goes through `_host`, which reads off the call itself whether it
     writes and refuses a disagreement with what the operation declared -- so the
@@ -21,7 +21,7 @@ What it implements, and the decisions that are this kind's rather than § 29's:
   * ⛔ **`conclusion` hands the facts to the one reading and keeps none of its
     own.** How many steps the run's jobs executed, whether the host calls it a
     pass, and the id of any run that retired it are read here -- the host's
-    vocabulary belongs in this package -- and which of § 2's four readings they
+    vocabulary belongs in this package -- and which of § 2's five readings they
     make is the consumer beside this package's. ⚠️ **The host's conclusion word
     does not leave this file**, for the reason that consumer states rather than
     one restated here.
@@ -96,7 +96,8 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Iterable
+import urllib.parse
+from collections.abc import Callable, Iterable
 
 # The package's parent, appended rather than prepended: this module is imported
 # as `runs.github`, so the contract beside it is not otherwise on the path, and
@@ -107,6 +108,9 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import host_checks  # noqa: E402
+import _base_conflict  # noqa: E402
+import _commit_tree  # noqa: E402
+import _exclusive  # noqa: E402
 import _host_reads  # noqa: E402
 import _port_contract as port  # noqa: E402
 import throttle  # noqa: E402
@@ -122,6 +126,7 @@ PASSED = "success"
 # A step the host reports as not having executed. A skipped step ran nothing, so
 # it is not part of the count § 2's precondition 3 asks for.
 SKIPPED = "skipped"
+CANCELLED = "cancelled"
 
 # What this host's status word says about a step that carries no conclusion: one
 # that is running has executed, and one still queued has not. ⛔ Read because the
@@ -255,7 +260,10 @@ SUITES_QUERY = (
     " workflowRun { databaseId createdAt event workflow { databaseId name } }"
     " checkRuns(first: 20, filterBy: {checkType: LATEST}) {"
     " pageInfo { hasNextPage }"
-    " nodes { steps(first: 50) { pageInfo { hasNextPage } nodes { name status conclusion } } }"
+    " nodes { conclusion annotations(first: 10) { pageInfo { hasNextPage }"
+    " nodes { message } }"
+    " steps(first: 50) { pageInfo { hasNextPage }"
+    " nodes { name status conclusion startedAt } } }"
     " } } } } } } }"
 )
 
@@ -284,6 +292,9 @@ COMPLETED = "completed"
 # for them would either sleep for real or assert nothing about the wait.
 CLOCK: object = None
 PAUSE: object = None
+PLACE: Callable[[str], _commit_tree.Place | None] | None = None
+CONFLICT: Callable[[_commit_tree.Place, str], _base_conflict.Reading] | None = None
+CARRIES: Callable[[str, str, str], bool] = _commit_tree.carries
 
 # The configuration the port last handed down, and the only place one comes from.
 # ⛔ Never resolved here, and never from the working directory: which repository's
@@ -551,7 +562,7 @@ def _host(
             f"was about to run `gh {' '.join(args)}`, which this reader cannot "
             "classify as a read or a write: a mutation and a query reach the "
             "query interface through the same subcommand and the same request "
-            "method. § 29 states every operation but the dispatch and the re-run as read-only, "
+            "method. § 29 states which operations write on the host and every other as read-only, "
             "and a call nothing can place on that line is refused where it is "
             "made rather than assumed to be the harmless one.",
         )
@@ -562,7 +573,7 @@ def _host(
             + ("writes on the host" if derived else "is a read")
             + ", declared as "
             + ("a write" if writes else "a read")
-            + ". § 29 states every operation but the dispatch and the re-run as read-only, so "
+            + ". § 29 states which operations write on the host and every other as read-only, so "
             "the two have to agree: a read that writes is a defect here and a "
             "write declared as a read is the property going unheld.",
         )
@@ -858,7 +869,7 @@ def runs_for_ref(ref: str, change: str = "") -> config.Block:
 
 
 def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
-    """Which of § 2's four readings one run concluded in.
+    """Which of § 2's five readings one run concluded in.
 
     The three facts are read here and the reading is the consumer's, so that the
     turning of one into the other happens once for every caller (§ 29).
@@ -904,9 +915,14 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
     if waited:
         beside = _merge_beside(change, "conclusion")
         if beside and beside.get("merge_state") != "not_conflicting":
-            return {"repo": repo, "run": identifier, "reading": None, **beside}
+            return {"repo": repo, "run": identifier, "reading": None, **beside,
+                    **(_cancelled_with(repo, identifier)
+                       if beside.get("merge_state") == "conflicting" else {})}
     deadline = _clock() + WATCH_SECONDS
     backoff = throttle.Backoff()
+    place: _commit_tree.Place | None = None
+    placed = False
+    unread: config.Block = {}
     while True:
         try:
             record = _body(
@@ -928,6 +944,14 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
         # client's own watch: that one polls every three seconds (issue 695).
         if not waited or record.get("conclusion") or _clock() >= deadline:
             break
+        commit = config.as_text(record.get("head_sha"))
+        if not placed:
+            place = _placed(commit, unread) if record.get("name") in _stoppable() else None
+            placed = True
+        ended = _ended_on_a_conflict(place, commit, unread)
+        if ended:
+            return {"repo": repo, "run": identifier, "workflow": record.get("name"),
+                    "commit": commit, "reading": None, **ended}
         _pause(LIST_SECONDS)
     workflow = record.get("name")
     read: config.Block = {
@@ -935,6 +959,7 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
         "run": identifier,
         "workflow": workflow,
         "commit": record.get("head_sha"),
+        **unread,
     }
     if not record.get("conclusion"):
         if waited:
@@ -981,6 +1006,7 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
         steps,
         record.get("conclusion") == PASSED,
         _superseded_by(repo, record),
+        _host_reads.was_stopped(jobs),
     )
     return dict(read, steps=steps, **_with_checks(workflow, jobs, reading, away))
 
@@ -1147,7 +1173,15 @@ def _suite_jobs(node: config.Value, what: str) -> list[list[config.Block]] | str
                 f"{what} states a job's steps as something other than a list, so "
                 "how many steps its run executed is unestablished"
             )
-        found.append([_step_of(step, what) for step in listed])
+        kept = [_step_of(step, what) for step in listed]
+        notes = _member_of(job, "annotations", what)
+        said = config.as_blocks(_member_of(notes, "nodes", what)) if notes else []
+        began = [bool(_member_of(step, "startedAt", what)) for step in listed]
+        cut = any(one["conclusion"] == CANCELLED and at for one, at in zip(kept, began))
+        if cut and notes and _member_of(_member_of(notes, "pageInfo", what), "hasNextPage", what):
+            return OVERFLOW
+        found.append(_host_reads.mark_stopped(
+            kept, began, [config.as_text(note.get("message")) for note in said]))
     return found
 
 
@@ -1292,7 +1326,8 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block],
                 "unanswered. ⛔ Never read as zero steps."
             ),
         }, away))
-    reading = host_checks.conclusion(steps, run["passed"] is True, _successor_in(listed, run))
+    reading = host_checks.conclusion(steps, run["passed"] is True, _successor_in(listed, run),
+                                     _host_reads.was_stopped(jobs))
     return dict(read, steps=steps, **_with_checks(run["workflow"], jobs, reading, away))
 
 
@@ -1413,8 +1448,14 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     # the answer's own wait or the floor.
     backoff = throttle.Backoff()
     asking = "merge"
+    unread: config.Block = {}
+    place = _placed(sha, unread) if waited else None
     while True:
         try:
+            ended = _ended_on_a_conflict(place, sha, unread)
+            if ended:
+                return {"repo": repo, "commit": sha, "change": number, **ended,
+                        "settled": False, "ended": "conflicting"}
             asking = "merge"
             merge = _merge_reading(repo, number, sha)
             backoff.clear(asking)
@@ -1432,6 +1473,8 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
                 return {
                     "repo": repo, "commit": sha, "change": number, **merge,
                     "settled": False, "ended": state, "unanswered": UNANSWERED[state],
+                    **({"cancelled": _cancelled_beside(sha)}
+                       if waited and state == "conflicting" else {}),
                 }
             if reach is None:
                 asking = "facts"
@@ -1473,7 +1516,7 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
             if _clock() + paused >= deadline:
                 return {
                     "repo": repo, "commit": sha, "change": number, "settled": False,
-                    "ended": THROTTLED, "wait": paused,
+                    "ended": THROTTLED, "wait": paused, **unread,
                     "unanswered": (
                         f"the host refused this wait's reads for a rate limit ({refused}), and "
                         f"the wait owed before the next read, {paused} s, runs past this "
@@ -1506,6 +1549,7 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
         "left_out": [one for one in left_out if not _ran(one, runs)],
         "settled": settled,
         "ended": "settled" if settled else ("timed_out" if timed_out else "not_waited"),
+        **unread,
     }
     if not settled:
         answer["unanswered"] = (
@@ -1739,7 +1783,7 @@ def dispatch(workflow: str, ref: str, go: str, *inputs: str) -> config.Block:
 def rerun(run: str, go: str) -> config.Block:
     """Start one run again whole, refused without a go that names its id.
 
-    ⛔ The second of § 29's two writes, held the way the dispatch is: the go has
+    ⛔ One of § 29's writes that carries a go, held the way the dispatch is: the go has
     to carry the run's id as a whole token, so an approval for one run does not
     clear another whose id begins or ends with the same digits, and the refusal
     names what was missing without composing the sentence that would satisfy it.
@@ -1789,10 +1833,164 @@ def _hold_the_rerun_go(go: object, run: str) -> None:
         )
 
 
+def _place(commit: str) -> _commit_tree.Place | None:
+    if PLACE is not None:
+        return PLACE(commit)
+    bound = _configuration()
+    return _commit_tree.of(bound.code_root, commit,
+                           protected=bound.get(_exclusive.PROTECTED))
+
+
+def _placed(commit: str, unread: config.Block) -> _commit_tree.Place | None:
+    try:
+        return _place(commit)
+    except _commit_tree.Unread as error:
+        unread["base_unread"] = (f"whether `{commit[:12]}` conflicts with its base is not known: "
+                                 f"{error}. Nothing was stopped for it")
+        return None
+
+
+def _conflict(place: _commit_tree.Place, commit: str) -> _base_conflict.Reading:
+    if CONFLICT is not None:
+        return CONFLICT(place, commit)
+    return _base_conflict.read(
+        place.tree, revision=commit, branch=place.branch,
+        protected=_configuration().get(_exclusive.PROTECTED))
+
+
+def _stoppable() -> set[str]:
+    bound = _configuration()
+    deploys = {config.as_text(one.get("workflow")) for one in config.as_blocks(bound.get("deploy"))}
+    return {config.as_text(one.get("workflow")) for one in bound.defined_runs()} - deploys
+
+
+def _ended_on_a_conflict(place: _commit_tree.Place | None, commit: str,
+                         unread: config.Block) -> config.Block:
+    if place is None:
+        return {}
+    reading = _conflict(place, commit)
+    if reading.state == _base_conflict.UNREAD:
+        unread["base_unread"] = _base_conflict.said(reading)
+    if not reading.conflicting:
+        return {}
+    return {"merge_state": "conflicting", "base": reading.base,
+            "base_commit": reading.base_commit, "files": [*reading.files],
+            "unanswered": f"the wait was ended. {_base_conflict.said(reading)}",
+            "cancelled": _cancelled_beside(commit)}
+
+
+def _cancelled_with(repo: str, run: str) -> config.Block:
+    what = f"the record of run `{run}` in `{repo}`"
+    try:
+        record = _body(_host(["api", f"repos/{repo}/actions/runs/{run}"]),
+                       "which commit the run is of", what)
+    except port.HostUnavailable as error:
+        return {"cancelled": {"cancelled": [], "because": f"the host did not answer: {error}"}}
+    if record.get("name") not in _stoppable():
+        return {}
+    return {"cancelled": _cancelled_beside(config.as_text(record.get("head_sha")))}
+
+
+def _cancelled_beside(commit: str) -> config.Block:
+    try:
+        return cancel(commit)
+    except config.ConfigError as error:
+        return {"cancelled": [], "because": str(error)}
+    except port.HostUnavailable as error:
+        return {"cancelled": [], "because": f"the host did not answer: {error}"}
+
+
+def cancel(commit: str) -> config.Block:
+    sha, where = str(commit).strip(), f"{_operations()}.cancel"
+    if not COMMIT.match(sha):
+        raise config.ConfigError(
+            where, f"was given {commit!r}, which is not a commit this host's runs are keyed on: a "
+                   "full 40-character object name (§ 29).")
+    try:
+        place = _place(sha)
+    except _commit_tree.Unread as error:
+        raise config.ConfigError(
+            where, f"was given `{sha[:12]}`, and which branch here holds it could not be read: "
+                   f"{error}. Ask again (§ 29).") from error
+    if place is None:
+        raise config.ConfigError(
+            where, f"was given `{sha[:12]}`, which is on no branch checked out here. Only the runs "
+                   "of a branch this session works on are cancelled (§ 29).")
+    if not place.ours:
+        raise config.ConfigError(
+            where, f"was given `{sha[:12]}`, which is on `{place.branch}` in {place.tree}, and "
+                   "this session does not hold that tree. The session holding it cancels its own "
+                   "runs (§ 29).")
+    reading = _conflict(place, sha)
+    if not reading.conflicting:
+        raise config.ConfigError(
+            where, f"was given `{sha[:12]}`, and no conflict of it with its base was read, so its "
+                   f"runs go on: {_base_conflict.said(reading)} (§ 29)")
+    repo = _repo()
+    stoppable = _stoppable()
+    done: list[config.Value] = []
+    ended: list[config.Value] = []
+    refused: list[config.Value] = []
+    limited = ""
+    for run in _going(repo, place.branch):
+        at = config.as_text(run.get("head_sha"))
+        if run.get("name") not in stoppable:
+            continue
+        one: config.Block = {"run": str(run.get("id")), "workflow": run.get("name"), "commit": at}
+        try:
+            if at != sha and not CARRIES(place.tree, at, sha):
+                continue
+        except _commit_tree.Unread as error:
+            refused.append({**one, "because": f"not asked for: whether `{at[:12]}` comes before "
+                                              f"`{sha[:12]}` could not be read: {error}"})
+            continue
+        if not limited:
+            try:
+                _host(["api", "--method", "POST",
+                       f"repos/{repo}/actions/runs/{run.get('id')}/cancel"],
+                      writes=True, parse=False)
+                done.append(one)
+                continue
+            except port.HostThrottled as error:
+                limited = str(error)
+            except port.HostUnavailable as error:
+                state, why = _after_a_refusal(repo, str(run.get("id")), str(error))
+                if state == COMPLETED:
+                    ended.append(one)
+                else:
+                    refused.append({**one, "because": why})
+                continue
+        refused.append({**one, "because": f"not asked for, or not answered: {limited}"})
+    return {"repo": repo, "commit": sha, "branch": place.branch, "base": reading.base,
+            "base_commit": reading.base_commit, "files": [*reading.files],
+            "cancelled": done, "already_ended": ended, "refused": refused}
+
+
+def _going(repo: str, branch: str) -> list[config.Block]:
+    what = f"the runs of the branch `{branch}` in `{repo}`"
+    unestablished = "which of its runs are still going"
+    listed = _paged(f"repos/{repo}/actions/runs?branch={urllib.parse.quote(branch, safe='')}",
+                    "workflow_runs", what, unestablished)
+    if listed is None:
+        raise port.HostUnavailable(f"{what} came back without a run list in it, so "
+                                   f"{unestablished} is unestablished")
+    return [run for run in config.as_blocks(listed)
+            if run.get("status") != COMPLETED and run.get("head_branch") == branch]
+
+
+def _after_a_refusal(repo: str, run: str, said: str) -> tuple[str, str]:
+    try:
+        record = _body(_host(["api", f"repos/{repo}/actions/runs/{run}"]),
+                       f"whether run `{run}` is still going", f"the record of run `{run}`")
+    except port.HostUnavailable as error:
+        return "", f"{said}; and whether it still goes could not be read: {error}"
+    return config.as_text(record.get("status")), said
+
+
 def _held_tokens(go: object, operation: str, unstated: str) -> set[str]:
     """What a go names, as whole tokens, refused where no go was passed at all.
 
-    ⛔ The one reading of a go for both of § 29's writes: an empty go is refused,
+    ⛔ The one reading of a go for § 29's writes that carry one: an empty go is refused,
     keyed `<operations>.<operation>`, with the operation's own words.
     """
     stated = "" if go is None else str(go).strip()
@@ -1895,8 +2093,25 @@ def _run_jobs(repo: str, run: str) -> list[list[config.Block]]:
                     f"{what} states a step this reader cannot walk, so how many "
                     "steps the run's jobs executed is unestablished"
                 )
-        found.append([_step_of(step, what) for step in steps])
+        kept = [_step_of(step, what) for step in steps]
+        began = [bool(_member_of(step, "started_at", what)) for step in steps]
+        if any(one["conclusion"] == CANCELLED and at for one, at in zip(kept, began)):
+            kept = _host_reads.mark_stopped(kept, began, _notes_on(repo, job.get("id")))
+        found.append(kept)
     return found
+
+
+def _notes_on(repo: str, job: config.Value) -> list[str]:
+    if not job:
+        return []
+    try:
+        answer = _host(["api", f"repos/{repo}/check-runs/{job}/annotations?per_page={PAGE}"])
+    except port.HostThrottled:
+        raise
+    except port.HostUnavailable:
+        return []
+    return [config.as_text(note.get("message"))
+            for note in config.as_blocks(config.as_value(answer))]
 
 
 def _superseded_by(repo: str, record: config.Block) -> str | None:
@@ -1913,7 +2128,7 @@ def _superseded_by(repo: str, record: config.Block) -> str | None:
     expression lives in the workflow file and there is no *retired by* field. A
     group keyed on anything else is a supersession this misses, and ⚠️ **what a
     miss reads as is the reading the run would have had without it** -- which for
-    a run that failed is `failed`, the one of § 2's four that is about the change,
+    a run that failed is `failed`, the one of § 2's five that is about the change,
     so a reviewer spends a fix cycle on a run a successor already retired.
 
     ⛔ **The tie is broken on the run's own id and never left to the timestamp
@@ -2044,5 +2259,6 @@ ADAPTER = port.Adapter(binder=bind, operations={
         "log": log,
         "dispatch": dispatch,
         "rerun": rerun,
+        "cancel": cancel,
     }.items()
 })

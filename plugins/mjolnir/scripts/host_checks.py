@@ -72,8 +72,8 @@ Usage:
                           [--root ROOT] [--skills-root DIR]
                                    which of § 2's four answers this change gets
     host_checks.py conclusion --steps N --passed yes|no
-                              [--superseded-by RUN]
-                                   which of § 2's four readings a run that was
+                              [--superseded-by RUN] [--stopped]
+                                   which of § 2's five readings a run that was
                                    reached concluded in
     host_checks.py runner [--skills-root DIR]
                                    where this project's jobs run, or that the
@@ -134,7 +134,7 @@ REACHED, OUT_OF_SCOPE, NO_ANSWER, UNREADABLE = (
 )
 ANSWERS = (REACHED, UNREADABLE, NO_ANSWER, OUT_OF_SCOPE)
 
-# § 2's other four, and ⛔ **a different axis from the tuple above**: those say
+# § 2's five readings, and ⛔ **a different axis from the tuple above**: those say
 # which run answers for a command and a change, these say what the run they
 # named concluded. The two were deliberately not given one vocabulary -- a word
 # meaning two findings is what `mirrors` above declines to borrow `reached` for.
@@ -148,13 +148,14 @@ ANSWERS = (REACHED, UNREADABLE, NO_ANSWER, OUT_OF_SCOPE)
 # readings. ⛔ Written as a sequence it would be a second statement of that
 # precedence, and nothing would hold the two together: measured, a reordering
 # left the whole suite green.
-GREEN, FAILED, NEVER_STARTED, SUPERSEDED = (
+GREEN, FAILED, NEVER_STARTED, STOPPED, SUPERSEDED = (
     "green",
     "failed",
     "no answer, never started",
+    "no answer, stopped by a cancel",
     "no answer, superseded — read the newer run",
 )
-READINGS = frozenset((GREEN, FAILED, NEVER_STARTED, SUPERSEDED))
+READINGS = frozenset((GREEN, FAILED, NEVER_STARTED, STOPPED, SUPERSEDED))
 
 # What a glob may be written with, and what makes one unreadable. § 2 states
 # each sense of a path filter as a list of globs and nothing further, so the
@@ -788,15 +789,16 @@ def reaching(
     }
 
 
-def conclusion(steps: object, passed: bool, superseded_by: str | None = None) -> config.Block:
-    """Which of § 2's four readings a run that was `reached` concluded in.
+def conclusion(steps: object, passed: bool, superseded_by: str | None = None,
+               stopped: bool = False) -> config.Block:
+    """Which of § 2's five readings a run that was `reached` concluded in.
 
-    The three facts a caller reads off the host, and ⛔ **no fourth one read
+    The three facts a caller reads off the host, and ⛔ **nothing else read
     here**: how many steps the run's jobs executed, whether the host calls it a
     pass, and the id of the run that retired it where one did. ⚠️ **The host's
     own conclusion string is deliberately not an input.** A `cancelled` arrives
-    on two of these readings and a project's own runner account decides which,
-    so a map keyed on that word would answer one of the two for both -- and it
+    on several of these readings and a project's own runner account decides which,
+    so a map keyed on that word would answer one of them for all -- and it
     would put the host's vocabulary in this file, which the module's first rule
     forbids for the same reason.
 
@@ -823,9 +825,9 @@ def conclusion(steps: object, passed: bool, superseded_by: str | None = None) ->
     the zero-step arm into a reading about the change; and a successor id given
     blank is the same text as one the caller meant to fill in, which would read
     as *no successor* and send a reader to a verdict instead of to a run.
-    ⚠️ Raised rather than returned, the four readings being the whole of what
-    this function may answer -- a fifth value for *you asked wrongly* is a value
-    callers would have to handle alongside the four the surface states.
+    ⚠️ Raised rather than returned, the five readings being the whole of what
+    this function may answer -- a sixth value for *you asked wrongly* is a value
+    callers would have to handle alongside the five the surface states.
     """
     if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0:
         raise ValueError(
@@ -863,6 +865,15 @@ def conclusion(steps: object, passed: bool, superseded_by: str | None = None) ->
             "about_the_change": False,
             "read_instead": None,
         }
+    if stopped and not passed:
+        return {
+            "reading": STOPPED,
+            "because": "the run was cancelled after it had started, and nothing in it had failed, "
+                       "so it says nothing about the change (§ 2)",
+            "coverage": False,
+            "about_the_change": False,
+            "read_instead": None,
+        }
     if passed:
         return {
             "reading": GREEN,
@@ -876,7 +887,7 @@ def conclusion(steps: object, passed: bool, superseded_by: str | None = None) ->
     return {
         "reading": FAILED,
         "because": "the run executed steps and did not pass, which is the one of the "
-                   "four readings that is about the change (§ 2). ⚠️ An environment "
+                   "five readings that is about the change (§ 2). ⚠️ An environment "
                    "failure is not a finding and consumes no fix cycle, and which of "
                    "the two this is the log says rather than the conclusion",
         "coverage": False,
@@ -886,7 +897,7 @@ def conclusion(steps: object, passed: bool, superseded_by: str | None = None) ->
 
 
 def check_reading(found: int | None, ran: bool | None, passed: bool,
-                  why: str = "") -> config.Block:
+                  why: str = "", stopped: bool = False) -> config.Block:
     if found is None or found > 1 or (found == 1 and ran is None):
         return {
             "reading": None,
@@ -898,6 +909,9 @@ def check_reading(found: int | None, ran: bool | None, passed: bool,
     if found == 0:
         return {"reading": NEVER_STARTED,
                 "because": "not run: the run has no step of this name (§ 2)"}
+    if stopped:
+        return {"reading": STOPPED,
+                "because": "its step was cancelled after it had started (§ 2)"}
     if not ran:
         return {"reading": NEVER_STARTED,
                 "because": f"not run: {why or 'its step did not run'} (§ 2)"}
@@ -917,6 +931,13 @@ def group_reading(checks: list[config.Block], whole: config.Block) -> config.Blo
     if failed:
         return {**whole, "reading": FAILED, "coverage": False, "about_the_change": True,
                 "because": f"{', '.join(failed)} failed, a step each of this run's job (§ 2)"}
+    cut = named(STOPPED)
+    if cut and whole["reading"] == FAILED:
+        return whole
+    if cut or whole["reading"] == STOPPED:
+        return {**whole, "reading": STOPPED, "coverage": False, "about_the_change": False,
+                "because": f"{', '.join(cut) or 'a step before the checks'} was cancelled after it "
+                           "had started, so this run says nothing about the change (§ 2)"}
     if not_run:
         return {**whole, "reading": NEVER_STARTED, "coverage": False, "about_the_change": False,
                 "because": f"{', '.join(not_run)} did not run, whatever the host calls the job "
@@ -1264,12 +1285,12 @@ def self_test() -> int:
             f"§ 2 names the `{reading}` reading",
             f"**{reading}**" in surface,
             "this module's reading of how a run concluded is not one the surface "
-            "names, so the four values a consumer reports are held to nothing",
+            "names, so the five values a consumer reports are held to nothing",
         )
     check(
         "§ 2 states that a superseded run sends the reader to its successor",
         "says *read the successor*" in surface,
-        "the one precedence this module applies to the four readings is not on "
+        "the one precedence this module applies to the five readings is not on "
         "the surface, so the order it resolves them in is held to nothing",
     )
     check(
@@ -1294,6 +1315,10 @@ def self_test() -> int:
         ("a superseded run that had also executed no step", (0, False, "a-newer-run"),
          SUPERSEDED),
         ("a superseded run that had passed", (4, True, "a-newer-run"), SUPERSEDED),
+        ("a run cancelled after it had started", (2, False, None, True), STOPPED),
+        ("a cancelled run a newer one retired", (2, False, "a-newer-run", True), SUPERSEDED),
+        ("a run cancelled in the queue", (0, False, None, True), NEVER_STARTED),
+        ("a run that passed before the cancel reached it", (2, True, None, True), GREEN),
     ):
         got = conclusion(*args)
         check(f"{label} is `{expected}`", got["reading"] == expected,
@@ -1306,6 +1331,8 @@ def self_test() -> int:
         ("a check two steps carry the name of", (2, None, False), None),
         ("a check whose steps could not be read", (None, None, False), None),
         ("a check the host does not say the end of", (1, None, False), None),
+        ("a check whose step was cancelled after it had started", (1, False, False, "", True),
+         STOPPED),
     ):
         read_as = check_reading(*facts)
         check(f"{label} is `{expected_reading or 'not established'}`",
@@ -1316,6 +1343,25 @@ def self_test() -> int:
     check("a green job over a check that did not run is not green, and names the check",
           unrun["reading"] == NEVER_STARTED and not unrun["coverage"]
           and "`Two`" in str(unrun["because"]), repr(unrun))
+    cancelled = conclusion(4, False, None, True)
+    for label, kinds, wanted in (
+        ("one of its checks was cancelled and none failed", [GREEN, STOPPED, NEVER_STARTED],
+         STOPPED),
+        ("a check had failed before the cancel", [FAILED, STOPPED], FAILED),
+        ("the cancel came before its first check", [NEVER_STARTED, NEVER_STARTED], STOPPED),
+    ):
+        got = group_reading([{"check": str(at), "reading": one} for at, one in enumerate(kinds)],
+                            cancelled)
+        check(f"a cancelled run is `{wanted}` where {label}",
+              got["reading"] == wanted and not got["coverage"], repr(got))
+    failed_elsewhere = group_reading([{"check": "One", "reading": STOPPED}], conclusion(4, False))
+    check("and a run in which something else had failed stays failed",
+          failed_elsewhere["reading"] == FAILED, repr(failed_elsewhere))
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        status = main(["conclusion", "--steps", "2", "--passed", "no", "--stopped"])
+    check("and the command says it of a run a caller says was stopped",
+          status == 0 and STOPPED in printed.getvalue(), printed.getvalue())
     retired = conclusion(4, False, "a-newer-run")
     check("and a retired run stays retired, whatever its checks did",
           group_reading([{"check": "One", "reading": FAILED}], retired) == retired)
@@ -1627,7 +1673,7 @@ def self_test() -> int:
     # only where all of them reach it.
     by_workflow = {config.as_text(r["workflow"]): r for r in three_workflows.mirrors()}
     next_types = ("opened", "synchronize")
-    for label, workflow, kinds, expected in (
+    for label, workflow, asked_types, expected in (
         ("a workflow with no type clause is reached over both types",
          "A workflow", next_types, REACHED),
         ("a workflow firing on one type of the two is unestablished, never reached",
@@ -1639,7 +1685,8 @@ def self_test() -> int:
         ("and asking no type at all is no answer",
          "A workflow", (), NO_ANSWER),
     ):
-        reach = reaches(by_workflow[workflow], A_PULL_REQUEST, "main", kinds, ["a-tree/a-file"])
+        reach = reaches(by_workflow[workflow], A_PULL_REQUEST, "main", asked_types,
+                        ["a-tree/a-file"])
         check(label, reach["answer"] == expected, f"answered {reach!r}")
     # ⛔ § 2's ranking per workflow: a job that filters the change out does not
     # unmake a sibling job's run that reaches it.
@@ -2043,6 +2090,7 @@ class _Arguments:
     steps: int
     passed: str
     superseded_by: str | None
+    stopped: bool
     workflow: str
     since: str | None
 
@@ -2116,7 +2164,7 @@ def main(argv: list[str] | None = None) -> int:
     # parser's convenience: a precondition the caller could not answer is
     # reported as unanswered, never handed here to come back as a reading.
     concluded = sub.add_parser(
-        "conclusion", help="which of § 2's four readings a reached run concluded in"
+        "conclusion", help="which of § 2's five readings a reached run concluded in"
     )
     concluded.add_argument(
         "--steps", required=True, type=int,
@@ -2124,8 +2172,8 @@ def main(argv: list[str] | None = None) -> int:
              "started, which § 2 reads as no answer rather than as a failing check",
     )
     # ⛔ Two values and not the host's own conclusion word: § 2 keeps the host's
-    # vocabulary out of this module, and the same `cancelled` arrives on two of
-    # the four readings anyway.
+    # vocabulary out of this module, and the same `cancelled` arrives on several of
+    # the five readings anyway.
     concluded.add_argument(
         "--passed", required=True, choices=("yes", "no"),
         help="whether the host calls this run a pass, read from the host and "
@@ -2135,6 +2183,11 @@ def main(argv: list[str] | None = None) -> int:
         "--superseded-by", dest="superseded_by",
         help="the id of the run that retired this one, where a newer run for the "
              "same group did. Given, it outranks every other reading",
+    )
+    concluded.add_argument(
+        "--stopped", action="store_true",
+        help="somebody cancelled the run after a step of it had started, and no step had "
+             "failed. A run over its own time limit is not one",
     )
 
     picked = sub.add_parser(
@@ -2160,10 +2213,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.what == "conclusion":
         # ⛔ Named on stderr and exited non-zero, never printed as a reading: an
         # input this function refuses is the caller's question being malformed,
-        # and a fifth value on the way out would be a reading § 2 does not have.
+        # and a sixth value on the way out would be a reading § 2 does not have.
         try:
             answered = conclusion(
-                args.steps, args.passed == "yes", args.superseded_by
+                args.steps, args.passed == "yes", args.superseded_by, args.stopped
             )
         except ValueError as exc:
             print(exc, file=sys.stderr)

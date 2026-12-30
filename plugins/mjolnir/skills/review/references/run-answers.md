@@ -20,9 +20,10 @@ under `not_run` is precondition 3 unanswered, with the reason beside it: where t
 step, the setup is what is fixed.
 
 How a reached run concluded is the port's and is read at the head of step 8 — not read again later
-in it, and never off the conclusion word, which arrives the same on two of the four readings.
+in it, and never off the conclusion word, which arrives the same on several of the five readings.
 
-Two of the four are *no answer*, and neither is a fix cycle's subject — a job cancelled in the queue
-having executed no step is the project's runner account and not the diff, and a run a newer one
-retired is answered by reading the successor the answer names. Nor is either of them green: the gate
+Three of the five are *no answer*, and none is a fix cycle's subject — a job cancelled in the queue
+having executed no step is the project's runner account and not the diff, a run cancelled after it
+had started is answered by the runs of the branch's newest commit, and a run a newer one
+retired is answered by reading the successor the answer names. Nor is any of them green: the gate
 is not driven by waiting out a queue and calling it cleared.

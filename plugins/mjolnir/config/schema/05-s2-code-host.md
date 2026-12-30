@@ -408,7 +408,7 @@ holds each stated step to it:
 - its name is on one step of the whole workflow, and each step that runs a command after the first
   stated one of its job is itself stated.
 
-**Each check has one of the four readings
+**Each check has one of the five readings
 [a run has](#reading-a-runs-answer-and-what-a-failure-is), whatever the job's own
 conclusion is**:
 
@@ -417,7 +417,8 @@ conclusion is**:
 | ran and passed | green |
 | ran and failed | failed |
 | was skipped, as after a failed setup | never started, with the setup step that failed as the reason |
-| was cancelled | never started, with the cancellation as the reason |
+| was cancelled before it started | never started, with the cancellation as the reason |
+| was cancelled after it had started | stopped by a cancel |
 | is not in the run | never started, with that as the reason |
 | has a name two steps carry, or could not be read | not established, and reported as unread |
 
@@ -594,7 +595,7 @@ always the conflicted case, and reads as *nothing to wait for* to anyone who has
 its base** — [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `merge_state`, and the same
 reading made first inside `runs_for_ref`, `conclusion` and `settle` wherever they are handed the
 change. A conflicting change gets no run of its own event for its head, so the precondition that
-fails is none of the four: it is the one before them, and it is reported as itself.
+fails is none of the five: it is the one before them, and it is reported as itself.
 
 | Merge reading | What the role does | What it is never |
 |---|---|---|
@@ -607,30 +608,34 @@ fails is none of the four: it is the one before them, and it is reported as itse
 marked it conflicting and made no run for the new head, and a wait for the checks was started that
 could never end.
 
-**How a run concluded is one of four readings, and the two preconditions above are what divide
-them.** One reading is green, one is about the change, and two are *no answer* — and those two are
-told apart from each other, their remedies being opposite: one is waited for and one is read
-somewhere else entirely.
+**How a run concluded is one of five readings, and the two preconditions above are what divide
+them.** One reading is green, one is about the change, and three are *no answer*, told apart from
+each other because their remedies differ: one is waited for, one is read on the newest commit of
+the branch, and one is read on another run.
 
 | Reading | What the host's own record says | What it is never |
 |---|---|---|
 | **green** | the run executed steps and concluded green — preconditions 3 and 4 both met | a statement about any other commit, by precondition 2 |
-| **failed** | it executed steps and did not pass: the only one of the four that reaches the change at all | ⛔ a *finding*. A run that executed a step and then lost its credential lands here too, and which of the two it is the paragraph below settles — from the log, never from the conclusion |
+| **failed** | it executed steps and did not pass: the only one of the five that reaches the change at all | ⛔ a *finding*. A run that executed a step and then lost its credential lands here too, and which of the two it is the paragraph below settles — from the log, never from the conclusion |
 | **no answer, never started** | it concluded having executed no step — cancelled in the queue, billing suspended, a runner the label never reached | a failing check. ⛔ Reported as the queue or the environment it was, naming which |
+| **no answer, stopped by a cancel** | it was cancelled after a step had started, and nothing in it had failed before: a person did it, or a session whose branch [conflicts with its base](#a-branch-in-conflict-with-its-base-and-what-its-session-does) | a failure of the change, a fix cycle, or green. ⛔ The runs of the branch's newest commit are read instead. A run ended by its own time limit is **failed** |
 | **no answer, superseded — read the newer run** | a newer run of the same workflow, commit and event retired it, or of any event for the same group, which a `supersedes` arranges deliberately | an outcome of the code. ⛔ The consumer is sent to the successor, never to a verdict |
 
-**The four divide on whether a step ran and whether a successor exists, never on whether the
-failure was the change's.** That second question is the paragraph below's and it cuts *across*
-**failed** rather than splitting the table — a run that executed a step and then could not reach a
-service is **failed** here and no finding there, and a reading that tried to answer both would need
-the log, which is not a fact a conclusion carries.
+**The five divide on whether a step ran, whether somebody cancelled it and whether a successor
+exists, never on whether the failure was the change's.** That second question is the paragraph
+below's and it cuts *across* **failed** rather than splitting the table — a run that executed a step
+and then could not reach a service is **failed** here and no finding there, and a reading that tried
+to answer both would need the log, which is not a fact a conclusion carries.
 
 A run that concluded without executing a step is no answer, and a run a successor retired
-says *read the successor*. On the one host measured the two no-answer readings share a
-conclusion — `cancelled` — so what separates them is the step count for one and the existence of a
-later run for the other. **No consumer keys this reading on a conclusion name**: the word is the
-host's, carried nowhere here, and one that means two things cannot be the input. A consumer that
-reads the conclusion and stops has three of these four collapsed into a failing check.
+says *read the successor*. On the one host measured the three no-answer readings share a
+conclusion — `cancelled` — and a job over its time limit is given the same word. What separates
+them is the step count, a step that was cancelled after it had started, what the host says about
+the job beside that, and the existence of a later run. **No consumer keys this reading on a
+conclusion name alone**: the word is the host's, carried nowhere here, and one that means several
+things cannot be the input. Where what the host says beside it cannot be read, the run is
+**failed**. A consumer that reads the conclusion and stops has four of these five collapsed into a
+failing check.
 
 Which run to read is the table further down, a different question: that one answers whether a run
 exists for this command and this change; this one answers what the run it named concluded.
@@ -752,10 +757,17 @@ tree, the index or a branch, and edits that are not committed count as part of t
 | `scenarios.py run`, while a suite runs here | 7 | no process and no result; no other suite is started |
 | `enforce.py wait`, for a resource the full local pass claims | 4 | no place held and none in line, so the next session moves up |
 
+**A wait for the host's runs reads the same** on every pass, by the commit it waits on: `settle`,
+and `conclusion` for a run `host.checks` states. On a conflict it cancels the runs of that commit
+that are still going and ends as conflicting. A base it could not read is said under `base_unread`,
+and the wait goes on.
+
 ⛔ **Such an exit is no failure**: it counts towards no limit on failing passes or fix cycles, and
 nothing is concluded from what had run. The session does this, in this order:
 
-1. stops what else judges the old commit, and starts nothing new on it;
+1. stops what else judges the old commit, its runs on the host included, by [§ 29's
+   `cancel`](32-s29-the-hosts-run-operations.md#a-cancel-carries-no-go-and-what-holds-it), and starts
+   nothing new on it;
 2. lets an agent that is writing code or tests finish, since a conflict cannot be resolved while the
    files are being edited, and commits the work;
 3. merges the base into the branch, resolves the conflict and commits, by [the way history moves

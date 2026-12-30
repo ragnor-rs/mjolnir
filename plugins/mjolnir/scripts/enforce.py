@@ -98,7 +98,7 @@ from _leases import (  # noqa: E402
 from _host_reads import (  # noqa: E402
     ALREADY_RUN_TIMEOUT, COMMIT, READ_AGAIN, _run_host as _run_host, _run_host_in, _throttled,
     _timed_out, RUNS_PAGE, change_head, host_comments, jobs_of_run, runs_for_commit,
-    step_awaited, step_reading, steps_of,
+    none_failed, step_awaited, step_reading, steps_of,
 )
 from _merge_ahead import unproved as merge_ahead_unproved  # noqa: E402
 from _merge_record import (  # noqa: E402
@@ -2385,7 +2385,7 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
                 "answer about this command rather than an answer of any kind",
                 None,
             )
-        return None, None
+        return _was_cancelled(record, mine[:1]), None
     if not any(_answering(job) for job in jobs):
         return (
             f"the run of {record['mirrored_by']} for this commit executed no step — it was "
@@ -2393,7 +2393,16 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
             "rather than an answer of any kind",
             None,
         )
-    return None, None
+    return _was_cancelled(record, jobs) if found.get("conclusion") == "cancelled" else None, None
+
+
+def _was_cancelled(record: Block, jobs: list[Block]) -> str | None:
+    cut = [job for job in jobs if job.get("conclusion") == "cancelled"
+           or any(step["conclusion"] == "cancelled" for step in steps_of([job])[0])]
+    if not cut or not none_failed([step for steps in steps_of(jobs) for step in steps]):
+        return None
+    return (f"the run of {record['mirrored_by']} for this commit was cancelled before it had "
+            "concluded, and nothing in it had failed, so it is no answer about this command")
 
 
 def _answering(entity: Block) -> bool:

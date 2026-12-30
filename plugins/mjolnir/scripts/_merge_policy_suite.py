@@ -577,6 +577,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                        unrun.get("admits") is False and "`Second check`" in why(unrun, "done")
                        and reason in why(unrun, "done")
                        and "First check" not in why(unrun, "done"), why(unrun, "done"))
+        cut = with_checks(first, {"check": "Second check", "reading": host_checks.STOPPED})
+        check_that("a check stopped by a cancel falls back, and is named",
+                   cut.get("admits") is False and "`Second check`" in why(cut, "done"),
+                   why(cut, "done"))
+        whole = decided(host=_a_host(state={"statusCheckRollup": [
+            {"name": "One job", "workflowName": "Suite", "status": "COMPLETED",
+             "conclusion": "CANCELLED"}]}))
+        check_that("and so does a whole workflow stopped by one",
+                   whole.get("admits") is False and "One job" in why(whole, "done"), str(whole))
         for name, got in (
             ("missing from the answer", with_checks(first)),
             ("unread", with_checks(first, {"check": "Second check", "reading": None})),
@@ -900,7 +909,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    "green one", by_review.get("admits") is True, str(by_review.get("fell_back")))
         pushed = gated(green_run, a_gate_run(3, "failure", 3, "push"))
         check_that("⛔ a red run a push started is not replaced by a change's own green one",
-                   pushed.get("admits") is False and "failed" in why(pushed, "done"),
+                   pushed.get("admits") is False and "did not pass" in why(pushed, "done"),
                    why(pushed, "done"))
         ran_types = reported("Body gate", red_run, name="types")
         types_skipped = {**reported("Body gate", green_run, name="types"), "conclusion": "SKIPPED"}
@@ -924,7 +933,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         unlisted = decided(host=_a_host(state={"statusCheckRollup": [
             reported("Suite", red_run), reported("Suite", green_run)]}, fails="list"))
         check_that("⛔ and it counts where the host does not say what started the runs",
-                   unlisted.get("admits") is False and "failed" in why(unlisted, "done"),
+                   unlisted.get("admits") is False and "did not pass" in why(unlisted, "done"),
                    why(unlisted, "done"))
         absent_gate = decided(config=described)
         check_that("and one the head does not report falls back as any other",
@@ -1165,7 +1174,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         red = decided(host=_a_host(state={"statusCheckRollup": [
             {"name": "Suite", "status": "COMPLETED", "conclusion": "FAILURE"}]}))
         check_that("a failed check at the head falls back",
-                   red.get("admits") is False and "failed" in why(red, "done"), why(red, "done"))
+                   red.get("admits") is False and "did not pass" in why(red, "done"), why(red, "done"))
         running = decided(host=_a_host(state={"statusCheckRollup": [
             {"name": "Suite", "status": "IN_PROGRESS", "conclusion": ""}]}))
         check_that("a check still running falls back",
@@ -1176,7 +1185,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                           "status": "COMPLETED", "conclusion": "FAILURE"}]}))
         check_that("a `done` naming no `gate_green` still reads the host's checks, and a red "
                    "falls back", no_gate_in_done.get("admits") is False
-                   and "failed" in why(no_gate_in_done, "done"), why(no_gate_in_done, "done"))
+                   and "did not pass" in why(no_gate_in_done, "done"), why(no_gate_in_done, "done"))
         no_done = decided(config=_a_config(done=[]), host=_a_host(
             state={"statusCheckRollup": []}))
         check_that("an empty `done` with nothing reported at the head falls back",
