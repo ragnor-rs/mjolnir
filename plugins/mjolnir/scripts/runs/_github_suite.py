@@ -723,6 +723,13 @@ def _stopped(check: Checks) -> None:
         check(f"{label} reads `{wanted}`, and so does its run",
               checks == [host_checks.GREEN, wanted] and _member(read, "reading") == wanted,
               repr(read))
+    answers, _ = _ended_run(CANCELLED, [{**_ended_step(PASSED), "name": "One"},
+                                        {**_ended_step(CANCELLED), "name": "Two"}], [CANCELLED_BY])
+    jobs = config.as_block(answers[f"actions/runs/{A_RUN}/jobs"])
+    jobs["jobs"] = [*config.as_list(jobs["jobs"]), {"id": A_JOB + 1, "steps": []}]
+    read = _port(_Host(answers)).invoke("conclusion", A_RUN).result
+    check("a stopped run with a job that was still queued is read as stopped",
+          _member(read, "reading") == host_checks.STOPPED, repr(read))
     marked = [_host_reads.mark_stopped([_ended_step(CANCELLED)], [True], notes)
               for notes in ([OVER_THE_LIMIT], [CANCELLED_BY])]
     check("a cancel of one job says nothing for a run whose other job was over its limit",

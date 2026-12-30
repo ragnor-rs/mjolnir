@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Iterator, Sequence
 
 if TYPE_CHECKING:
     from _values import Block
@@ -40,6 +40,8 @@ GROUPING = {"{", "}"}
 # the false-refusal direction -- a write to a file whose name a project denies as
 # a command is honest work.
 REDIRECTIONS = set("<>&")
+ENDS = re.compile(r"&&|\|\||\|&|[;&|()\n]")
+FUSED = re.compile(r"([;&|()\n]*[;|()\n][;&|()\n]*)([<>][<>&|]*)")
 
 # The file descriptor a redirection names, written against its operator: `2>&1`,
 # `2>/dev/null`, `1>>log`. ⛔ The lexer splits it from the operator, so without
@@ -398,7 +400,7 @@ def marked_calls(command: str) -> list[str]:
     return [outer, *found]
 
 
-def _segments_of(call: str) -> list[list[str]]:
+def _segments_of(call: str, groups: bool = False) -> list[list[str]]:
     """One command text's own commands, each as its own list of words.
 
     Separators end a segment; a redirection and its target are dropped, for the
@@ -410,7 +412,7 @@ def _segments_of(call: str) -> list[list[str]]:
     # reads is one this lexer cannot, so its body is taken out before the words
     # are read. ⛔ Here and not in `words`: a guard that holds an unparseable call
     # on its tokens reads them there, a body's among them.
-    tokens = words(call if _lexes(call) else HEREDOC_BODY.sub(r"\3", call))
+    tokens = _unfused(words(call if _lexes(call) else HEREDOC_BODY.sub(r"\3", call)))
     index = 0
     pending: list[str | None] = []
     while index < len(tokens):
@@ -441,10 +443,23 @@ def _segments_of(call: str) -> list[list[str]]:
             index += 1
             continue
         if token in GROUPING or (token and set(token) <= SEPARATORS):
+            out.extend([str(one.group(0))] for one in ENDS.finditer(token) if groups)
             out.append([])
             continue
         out[-1].append(token)
     return out
+
+
+def _unfused(tokens: list[str]) -> list[str]:
+    out: list[str] = []
+    for token in tokens:
+        fused = FUSED.fullmatch(token)
+        out.extend([token] if fused is None else [str(fused.group(1)), str(fused.group(2))])
+    return out
+
+
+def grouped(call: str) -> list[list[str]]:
+    return [segment for segment in _segments_of(call, groups=True) if segment]
 
 
 def segments(command: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
@@ -484,23 +499,28 @@ def _expand(segment: list[str], launchers: Sequence[Block], depth: int,
     found.append(segment)
     if not launchers or depth >= LAUNCHER_DEPTH:
         return
+    for text, inner in launches(segment, launchers):
+        if text is not None:
+            if text not in seen:
+                seen.add(text)
+                texts.append(text)
+                more, deeper = _read_call(text, launchers, depth + 1, seen)
+                found.extend(more)
+                texts.extend(deeper)
+        elif inner and tuple(inner) not in seen:
+            seen.add(tuple(inner))
+            _expand(inner, launchers, depth + 1, found, texts, seen)
+
+
+def launches(segment: list[str], launchers: Sequence[Block],
+             ) -> Iterator[tuple[str | None, list[str]]]:
     for called, arguments in command_chain(segment, launchers):
         for entry in launchers:
             configured = entry.get("command")
             if not isinstance(configured, str) or not names_the_command(called, configured):
                 continue
             text, inner = _launched(arguments, entry)
-            if text is not None:
-                text = ESCAPED_EXPANSION.sub(r"\1", text)
-                if text not in seen:
-                    seen.add(text)
-                    texts.append(text)
-                    more, deeper = _read_call(text, launchers, depth + 1, seen)
-                    found.extend(more)
-                    texts.extend(deeper)
-            elif inner and tuple(inner) not in seen:
-                seen.add(tuple(inner))
-                _expand(inner, launchers, depth + 1, found, texts, seen)
+            yield (None if text is None else ESCAPED_EXPANSION.sub(r"\1", text)), inner
             # ⛔ One entry answers for one position: a second entry naming the
             # same command would report one inner command twice.
             break

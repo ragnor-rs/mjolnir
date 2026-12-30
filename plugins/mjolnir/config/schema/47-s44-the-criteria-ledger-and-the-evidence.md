@@ -193,6 +193,11 @@ They were about the test before. So a test the critic caught is not patched by t
 dispatched the writer. It is removed and written again, and `brief --findings` hands the new writer
 the claim and place of every firing finding that reproduced against the old one.
 
+A critic stopped because the branch [conflicts with its
+base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+judged nothing, and its criterion stays unconfirmed until one reads the test again on the new
+commit.
+
 ⛔ **A dormant finding is kept and does not refuse the confirmation.** A dormant finding in the test
 use is a mutation the test would miss where the tree has no such defect, and a critic can always
 name one more: a confirmation waiting on none of them never comes, and a writer briefed with each

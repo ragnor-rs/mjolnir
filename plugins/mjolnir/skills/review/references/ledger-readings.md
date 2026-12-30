@@ -29,7 +29,10 @@
 2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
    bundle from `qa.py read`, and the head. Where that read lists criteria under `critic.owed`, hand
    it those alone. The brief asks it to judge, for each reading whose inputs are known, whether the
-   command is self-contained as stated. ⛔ The dispatch carries the arguments
+   command is self-contained as stated. ⛔ The dispatch is made in the background wherever the
+   harness offers the choice
+   ([§ 2](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background)),
+   and carries the arguments
    `levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
    first, and each `unapplied` and `report` line goes in the reply
    ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)). Write the id the harness returned for the dispatch into

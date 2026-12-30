@@ -51,7 +51,7 @@ no change here. So the answer is read by one of these two before the item moves:
 
 | reader | how it is asked | what passes |
 |---|---|---|
-| a critic in its `qa` use ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)) | `mjolnir:critic`, dispatched with the arguments `levels.py dispatch --agent critic` prints and handed the item's condition and the answer recorded in step 2, in the form `critic.py form` prints | the findings saved outside the tree, their probes listed with `critic.py probes --file <its findings>` and read through the ingestion step, run with `critic.py reproduce --file <its findings> --root <work-root>`, and then `critic.py tally` with the same arguments exits 0 |
+| a critic in its `qa` use ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)) | `mjolnir:critic`, dispatched in the background with the arguments `levels.py dispatch --agent critic` prints and handed the item's condition and the answer recorded in step 2, in the form `critic.py form` prints | the findings saved outside the tree, their probes listed with `critic.py probes --file <its findings>` and read through the ingestion step, run with `critic.py reproduce --file <its findings> --root <work-root>`, and then `critic.py tally` with the same arguments exits 0 |
 | the person | the harness's question tool, quoting the condition and the comment's address | the person's answer that the condition is met |
 
 The critic is the reader wherever the harness can dispatch one. The person reads it where no critic

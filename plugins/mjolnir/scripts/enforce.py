@@ -3555,6 +3555,11 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     )
     if waited_on:
         return waited_on
+    if "git" in command and ("merge" in command or "pull" in command):
+        import conflict_watch  # noqa: PLC0415 -- read for this one call alone
+        unmerged = conflict_watch.merge_answer(payload, position.launchers_of(loaded))
+        if unmerged:
+            return unmerged
     held = capacity_guard(
         loaded,
         command,

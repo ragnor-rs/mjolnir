@@ -31,6 +31,10 @@ A save is owed at a boundary, not at the end of a session alone —
 boundaries, and step 7 is where this role acts on it. ⛔ An item in work owes none where one role
 hands to the next: that save is the landing's.
 
+⛔ Read [`base-conflict.md`](../finish/references/base-conflict.md) when a check run, a wait or a message
+names a conflict of this branch with its base, whichever step is running, before anything else is
+done.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
