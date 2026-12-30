@@ -4208,15 +4208,17 @@ def wait_unless_in_conflict(config: Configuration, number: int, *, within: float
         return wait_for(config, number, within=within, cwd=cwd, session=session, store=store)
     import _base_conflict as base_conflict  # noqa: PLC0415 -- read for this one wait alone
 
-    addressed = _standing_in(config, cwd)[0]
+    addressed, stop = _standing_in(config, cwd)
 
     def reads() -> base_conflict.Reading:
-        protected = addressed.get(PROTECTED) if addressed is not None else None
-        return base_conflict.read(cwd, protected=protected)
+        if addressed is None:
+            return base_conflict.Reading(base_conflict.UNREAD, stop.strip())
+        return base_conflict.read(cwd, protected=addressed.get(PROTECTED))
 
     try:
         with base_conflict.watching(reads, every=every, told=base_conflict.on_error):
-            return wait_for(config, number, within=within, cwd=cwd, session=session, store=store)
+            return wait_for(config, number, within=within, cwd=cwd, session=session, store=store,
+                            probe=_run_in_a_group)
     except base_conflict.Conflicts as error:
         where = _place(entry, store if store is not None else store_for(config.skills_root))
         if where is not None and session:

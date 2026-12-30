@@ -112,21 +112,19 @@ def _launch(command: str, at: str, told: dict[str, str],
 
 def _launch_held(command: str, at: str, told: dict[str, str],
                  timeout: float | None) -> tuple[int, str]:
-    with tempfile.TemporaryFile() as printed:
-        started: subprocess.Popen[bytes] | None = None
+    with tempfile.TemporaryFile() as printed, undisturbed.undisturbed() as hold:
         try:
-            with undisturbed.undisturbed():
-                started = subprocess.Popen(
-                    command, shell=True, cwd=at, stdin=subprocess.DEVNULL, stdout=printed,
-                    stderr=subprocess.STDOUT, start_new_session=True,
-                    env={**local_checks.environment(), **told})
-            status = started.wait(timeout=timeout)
+            started = subprocess.Popen(
+                command, shell=True, cwd=at, stdin=subprocess.DEVNULL, stdout=printed,
+                stderr=subprocess.STDOUT, start_new_session=True,
+                env={**local_checks.environment(), **told})
+        except OSError as error:
+            return UNFINISHED, f"it could not be started: {error}"
+        try:
+            with hold.let_go():
+                status = started.wait(timeout=timeout)
             unfinished = ""
         except BaseException as error:
-            if started is None:
-                if isinstance(error, OSError):
-                    return UNFINISHED, f"it could not be started: {error}"
-                raise
             try:
                 os.killpg(started.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):

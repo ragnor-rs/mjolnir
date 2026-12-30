@@ -14,13 +14,33 @@ def arrives(ends: Callable[[], None]) -> None:
         ends()
 
 
-@contextlib.contextmanager
-def undisturbed() -> Iterator[None]:
+def _back_to(depth: int) -> None:
     global _depth  # noqa: PLW0603
-    _depth += 1
+    _depth = depth
+    while not _depth and _due:
+        _due.pop(0)()
+
+
+class Hold:
+    def __init__(self, outside: int) -> None:
+        self.outside = outside
+
+    @contextlib.contextmanager
+    def let_go(self) -> Iterator[None]:
+        global _depth  # noqa: PLW0603
+        try:
+            _back_to(self.outside)
+            yield
+        finally:
+            _depth = self.outside + 1
+
+
+@contextlib.contextmanager
+def undisturbed() -> Iterator[Hold]:
+    global _depth  # noqa: PLW0603
+    outside = _depth
+    _depth = outside + 1
     try:
-        yield
+        yield Hold(outside)
     finally:
-        _depth -= 1
-        while not _depth and _due:
-            _due.pop(0)()
+        _back_to(outside)

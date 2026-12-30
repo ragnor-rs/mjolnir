@@ -732,24 +732,24 @@ def _hold_the_command(this: Pass, command: str) -> None:
 
 
 def _launch(command: str, at: str, seconds: float) -> tuple[int, str]:
-    with local_checks.ended_by_a_signal(), tempfile.TemporaryFile() as printed:
-        started: subprocess.Popen[bytes] | None = None
+    with local_checks.ended_by_a_signal(), tempfile.TemporaryFile() as printed, \
+            undisturbed.undisturbed() as hold:
         status: int | None = None
         try:
-            with undisturbed.undisturbed():
-                started = subprocess.Popen(command, shell=True, cwd=at, stdin=subprocess.DEVNULL,
-                                           stdout=printed, stderr=subprocess.STDOUT,
-                                           start_new_session=True, env=local_checks.environment())
-            status = started.wait(timeout=seconds)
+            started = subprocess.Popen(command, shell=True, cwd=at, stdin=subprocess.DEVNULL,
+                                       stdout=printed, stderr=subprocess.STDOUT,
+                                       start_new_session=True, env=local_checks.environment())
         except OSError as error:
             raise Halt(STOP, f"`{command}` could not be started: {error}") from error
+        try:
+            with hold.let_go():
+                status = started.wait(timeout=seconds)
         except subprocess.TimeoutExpired:
             pass
         finally:
-            if started is not None:
-                with contextlib.suppress(ProcessLookupError, PermissionError):
-                    os.killpg(started.pid, signal.SIGKILL)
-                started.wait()
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(started.pid, signal.SIGKILL)
+            started.wait()
         printed.seek(0)
         output = printed.read().decode("utf-8", "replace")
     if status is None:

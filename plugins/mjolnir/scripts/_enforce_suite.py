@@ -2485,6 +2485,22 @@ def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
         report, status = waits(local, store, here.mine)
         check("a base that cannot be read ends no wait and gives up no place",
               status == 1 and line(store) == ["first"], report)
+        with mock.patch.object(enforce, "_standing_in", return_value=(None, " no root")), \
+                mock.patch.object(conflict, "read", side_effect=AssertionError("read")), \
+                contextlib.redirect_stderr(io.StringIO()) as unread:
+            report, status = waits(local, store, here.mine)
+        check("a wait from outside every root reads no branch, and says so",
+              status == 1 and "no root" in unread.getvalue(), f"{report} {unread.getvalue()}")
+        probed = _a_config([_a_resource(cap=1, wait_up_to=6, wait_holds_for=30, probe_timeout=10,
+                                        claimed_by="local_checks[.]py",
+                                        probe=f"sh {here.mine}/asks.sh | cat")])
+        noted = Path(here.mine) / "asks.pid"
+        planted.written(here.mine, "asks.sh", f"echo $$ > {noted}\nexec sleep 20\n")
+        answers = [conflict.Reading(conflict.CLEAN)]
+        with mock.patch.object(conflict, "read", first_clean):
+            report, status = waits(probed, fresh("base-conflict-probe"), here.mine)
+        check("a wait that ends while the project's own count runs leaves nothing of it running",
+              status == conflict.ENDED and not planted.is_running(str(noted)), report)
         other = stated("a-claiming-command")
         store = held("base-conflict-other", other, "a-claiming-command")
         with mock.patch.object(conflict, "read", side_effect=AssertionError("read")):

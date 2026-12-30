@@ -426,15 +426,14 @@ def _end_group(process: subprocess.Popen[str] | subprocess.Popen[bytes]) -> None
 
 def _in_its_own_group(command: str, at: str,
                       told: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    process: subprocess.Popen[str] | None = None
-    try:
-        with undisturbed.undisturbed():
-            process = subprocess.Popen(
-                command, shell=True, cwd=at, env=told, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-        printed, said = process.communicate(timeout=PREPARE_SECONDS)
-    finally:
-        if process is not None:
+    with undisturbed.undisturbed() as hold:
+        process = subprocess.Popen(
+            command, shell=True, cwd=at, env=told, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        try:
+            with hold.let_go():
+                printed, said = process.communicate(timeout=PREPARE_SECONDS)
+        finally:
             _end_group(process)
             process.wait()
     return subprocess.CompletedProcess(command, process.returncode, printed, said)

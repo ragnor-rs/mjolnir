@@ -282,6 +282,30 @@ def endings(check: Check, scratch: str) -> None:
     check("a conflict waits until what was started is taken hold of, and ends the work then",
           ending(taken_hold_of) and held == ["held"], held)
 
+    steps: list[str] = []
+
+    def ended_already() -> None:
+        with undisturbed.undisturbed() as hold:
+            try:
+                with hold.let_go():
+                    raise TimeoutError
+            finally:
+                time.sleep(FAST * 5)
+                steps.append("cleaned up")
+
+    check("a conflict that arrives while an ended program is cleared away waits for that too",
+          ending(ended_already) and steps == ["cleaned up"], steps)
+    steps.clear()
+
+    def held_outside() -> None:
+        with undisturbed.undisturbed():
+            with undisturbed.undisturbed() as hold, hold.let_go():
+                time.sleep(FAST * 5)
+                steps.append("inside")
+
+    check("and a hold inside another lets nothing through the outer one",
+          ending(held_outside) and steps == ["inside"], steps)
+
     sent, ready = signal.pthread_kill, threading.Event()
 
     def late(thread: int, number: int) -> None:

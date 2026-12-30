@@ -503,19 +503,16 @@ def _run_in_a_group(command: str, root: str | Path, timeout: float,
     running, and a pipe one of those still holds is read until it closes, so the limit
     would hold the shell and not the call.
     """
-    with tempfile.TemporaryFile() as printed:
-        proc: subprocess.Popen[bytes] | None = None
+    with tempfile.TemporaryFile() as printed, undisturbed() as hold:
+        proc = subprocess.Popen(
+            command, shell=True, cwd=str(root), stdin=subprocess.DEVNULL, stdout=printed,
+            stderr=subprocess.DEVNULL, start_new_session=True,
+            env={**os.environ, **told} if told else None,
+        )
         try:
-            with undisturbed():
-                proc = subprocess.Popen(
-                    command, shell=True, cwd=str(root), stdin=subprocess.DEVNULL, stdout=printed,
-                    stderr=subprocess.DEVNULL, start_new_session=True,
-                    env={**os.environ, **told} if told else None,
-                )
-            code = proc.wait(timeout=timeout)
+            with hold.let_go():
+                code = proc.wait(timeout=timeout)
         except BaseException:
-            if proc is None:
-                raise
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
