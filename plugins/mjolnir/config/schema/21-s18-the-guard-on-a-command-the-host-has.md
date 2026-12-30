@@ -61,7 +61,11 @@ guard exists for, the time being spent as the call is made. A run that concluded
 step is no answer — cancelled in the queue, skipped, or concluding neutral having started nothing —
 and that is read on the workflow's own jobs, not inferred from a conclusion word, which keeps this
 rule out of the host's cancellation vocabulary. A run cancelled in the queue is routine where an
-account's runners take one job at a time, and refusing on one refuses the only check there was.
+account's runners take one job at a time, and refusing on one refuses the only check there was. A
+run cancelled after it had started, in which nothing had failed, is no answer either, by
+[§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is), and the command proceeds. It
+proceeds too on a run its own time limit ended, which the host gives the same word: this guard asks
+the host for the jobs alone, and a local run too many is the cheaper mistake.
 
 **A command that is [a step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)
 is answered by that step**, found by its name in the run's own jobs, and the refusal names the check
@@ -122,7 +126,8 @@ push, then wait for the host's runs.** A check that fails on the host is one mor
 person who could do nothing about it, and most of what fails there would have failed here first.
 The host's runs are still waited for and still decide the merge: a local pass admits none, and
 [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s
-reading of it can only withhold the ask or the automatic merge.
+reading of it can only withhold the ask or the automatic merge. The pass is
+started in the background:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --skills-root <the skills root>
@@ -208,6 +213,10 @@ that commit until an edit, and a later pass there does not take the check again.
 | fails | red | a real defect, fixed in this change |
 | fails | not known | nothing is excused, and the read that failed is named |
 
+**A pass ends itself when the branch comes into conflict with its base**, and one on a branch
+already in conflict does not begin. It exits 4, keeps no pass and counts as none, by [§ 2 → A branch
+in conflict with its base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does).
+
 ⛔ **Three whole passes in a row on one branch that end with a check failing are a stop**: the
 failure is put to the person with the options and what each costs. They are counted apart from [§
 2's fix cycles](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is).
@@ -219,8 +228,9 @@ together. It lists each check first seen red on the base too, where the selectio
 without the selection has no radius of its own, so it is worked out from its commit and today's
 files. Records are kept for 30 days.
 
-A pass outlasts what one call may take, so it is started in the background and the role goes on when
-it ends. `report` prints the lines the reply and the change's own plan carry. What refuses a push
+The pass is started in the background and the role goes on when it ends, by [§ 2 → A check run and a
+wait for one are started in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
+`report` prints the lines the reply and the change's own plan carry. What refuses a push
 whose checks have no answer is
 [§ 7's](10-s7-carrier.md#a-push-whose-checks-have-not-passed-here-held-at-the-call).
 
@@ -295,7 +305,9 @@ The host still runs the checks of the change and decides the merge.
 rule at its own `command` key: a command that repairs what it judges is work, not a duplicated
 verdict, and refusing it refuses the fix. The surface cannot tell the two apart mechanically — one
 command name can be a verdict under one root and a rewrite under another — so `never_guard` is where
-a project states the ones this guard leaves alone. Among them: the fixing variants of a project's
+a project states the ones this guard leaves alone, and a call of one is not held to [the
+background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background) as a
+mirrored command either. Among them: the fixing variants of a project's
 checks, a command that is a fix in one package and a pure check in another, and paid suites the host
 never runs at all.
 

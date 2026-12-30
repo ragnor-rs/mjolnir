@@ -21,7 +21,7 @@ carries no repository — and where the facet's carrier is `none` the root arriv
 invocation, which the reply names as § 4.7's stated absence. The value is quoted, since a title
 handed over unquoted arrives word-split and § 4.7 stops on a list where it expects one string.
 
-Step 6's `settle`:
+Step 6's `settle`, which waits in the background as it does there:
 
 Where § 1's collection carries several code roots, the call names the one step 2 resolved —
 `--root <that root's name>` — since a project stating this port's kind per root has no

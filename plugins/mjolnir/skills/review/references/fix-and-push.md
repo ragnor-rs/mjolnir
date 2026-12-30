@@ -95,7 +95,7 @@ pass's reply.
 before it is pushed**: the fix put every kept result out of date, and the merge is not offered until
 they are taken again
 ([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)).
-The tests first, with the exits [the opening role
+The tests first, started in the background, with the exits [the opening role
 reads](../../finish/references/open-the-change.md#the-tests-the-change-affects-and-then-the-checks-this-push-starts):
 
 ```bash

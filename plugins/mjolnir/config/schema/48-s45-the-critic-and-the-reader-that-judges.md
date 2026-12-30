@@ -32,6 +32,9 @@ proposed criteria before they are put to the person, each where `contract.scope`
 [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)); the implementing
 role's opening is what keeps a ledger for an item.
 
+⛔ **The session dispatches a critic in the background wherever the harness offers the choice**, by
+[§ 2](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
+
 ### Read-only by its tool list, never by an instruction
 
 ⛔ **A critic holds only tools that read.** The shipped definition names no tool that writes a

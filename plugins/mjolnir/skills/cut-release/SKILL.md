@@ -108,7 +108,8 @@ rule: **the tracker's answer and the project's own command, neither alone**.
 ⛔ **No version is written until the project's full test suite has passed on exactly this commit, or
 the project states that it has no tests**, by
 [`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases). It runs before
-the plan, in a clean tree at the commit being released. The items are the batch this step read:
+the plan, in a clean tree at the commit being released, started in the background by
+[`§ 2 → A check run and a wait for one are started in the background`](../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background). The items are the batch this step read:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" run --skills-root <the skills root> \
@@ -180,6 +181,10 @@ started in the background, with what its `report` prints in the reply:
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <the tree being pushed> --skills-root <the skills root>
 ```
+
+An exit of 4 is a branch in conflict with its base and no failure:
+[`§ 2`](../../config/schema/05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+states what is done first.
 
 ## 6. The changelog, written or refused
 

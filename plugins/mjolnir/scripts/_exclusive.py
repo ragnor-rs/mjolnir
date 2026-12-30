@@ -20,6 +20,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import spend as position  # noqa: E402
+from _undisturbed import undisturbed  # noqa: E402
 from _guard_answers import Reading, _deny  # noqa: E402
 from _leases import (  # noqa: E402
     SHOWN, _ahead, _call_key, _cap, _held_key, _holds_a_place, _lease_key, _lined, _number,
@@ -502,14 +503,15 @@ def _run_in_a_group(command: str, root: str | Path, timeout: float,
     running, and a pipe one of those still holds is read until it closes, so the limit
     would hold the shell and not the call.
     """
-    with tempfile.TemporaryFile() as printed:
+    with tempfile.TemporaryFile() as printed, undisturbed() as hold:
         proc = subprocess.Popen(
             command, shell=True, cwd=str(root), stdin=subprocess.DEVNULL, stdout=printed,
             stderr=subprocess.DEVNULL, start_new_session=True,
             env={**os.environ, **told} if told else None,
         )
         try:
-            code = proc.wait(timeout=timeout)
+            with hold.let_go():
+                code = proc.wait(timeout=timeout)
         except BaseException:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
@@ -1055,7 +1057,8 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
                     f"`python3 \"{HERE / 'enforce.py'}\" wait --resource {number} "
                     f"--skills-root \"{Path(config.skills_root).resolve()}\""
                     + (f" --session \"{session}\"" if queued else "")
-                    + f"` waits up to {entry['wait_up_to']}s for one on {entry.get('name')}"
+                    + ("`" if agent else "`, started in the background,")
+                    + f" waits up to {entry['wait_up_to']}s for one on {entry.get('name')}"
                     + (", in line, and ends holding it for this session's next call"
                        if queued else "")
                 )

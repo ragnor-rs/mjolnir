@@ -798,7 +798,7 @@ green one**, and it holds every route above as the done checks do:
 - **the newest run green but started before the change's last body edit**, as the host records it,
   refuses it too: no run read the body that would merge. The refusal names that run and § 29's
   `rerun`, a host write
-  [held to a go naming the run](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go),
+  [held to a go naming the run](32-s29-the-hosts-run-operations.md#a-dispatch-a-re-run-and-a-cancel-are-the-only-writes),
   so the re-run is put to the person first;
 - **a read that does not answer**, a listing that fills its whole page, or a concluded run stating
   no start is no answer, and is refused rather than allowed.
@@ -1042,6 +1042,10 @@ whether it was stated standing or inferred, and leaves the line. A lease that en
 leaves work that may still be ending, so after the first reading only `standing` stops it.
 Without the stop, a standing stack the probe counts holds the cap for the whole of a wait, and a
 refusal naming only a count does not say so.
+
+A wait for a resource the full local pass claims reads the base of the tree it was started for, and
+ends itself when the branch comes into conflict with it, by [§ 2](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does):
+the place in line and any place already handed over are given up. No role stops it from outside.
 
 What the role does with that wait, and with one that ran out, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).

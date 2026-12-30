@@ -75,18 +75,19 @@ the reader's refusal naming this key, which is one line to answer.
 |---|---|---|
 | `merge_state` | whether **one change** conflicts with its base, as one of [§ 2](05-s2-code-host.md#a-changes-merge-state-is-read-before-its-runs)'s merge readings and never as the host's own words, a state the host has not computed yet being read again inside the operation before it is handed back as such — and, whatever the reading, the change's page as the host states it, as `url`, empty where the host states none, which [§ The loop](03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host) reads | the merge state is reported **unread**, which is not *clean*: the role says so, and an empty listing that follows is reported as possibly the conflict rather than as precondition 2 unmet |
 | `runs_for_ref` | every run the host made **for one commit**, each named by the workflow [§ 2](05-s2-code-host.md#2-code-host)'s `checks` is keyed on — and, given the change, its merge state at that commit read first and carried beside the listing, a view of another head read again and then answered as uncomputed | the role has **no answer** about which runs exist, so [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s precondition 2 is reported unanswered — never as *no run exists*, which is the same absence rule one key over |
-| `conclusion` | one run's own answer, as one of [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s four readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being read again at the implementation's stated interval until it concludes or the wait's bound passes, a wait that ran out saying so. Given the change and asked to wait, its merge state is read before the wait, and anything but *not conflicting* is handed back with the reading withheld and nothing waited on. A run whose job several checks share carries `checks`, below | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
-| `settle` | for one change's head, whether **every run [§ 2](05-s2-code-host.md#2-code-host)'s `checks` says reaches the change** exists and has concluded, and each run's reading — the change's merge state read first, which workflows reach it read off the facet against the change's own base and paths, and every run's conclusion and step count read from one listing of the commit's runs rather than a request per run. Asked to wait, it holds until every reached workflow has a run and every run has concluded, or its bound passes, re-reading at the implementation's stated interval: a pass asks only whether every run exists and has concluded, and the conclusions and step counts are read once, when the wait ends. A conflicting or closed change is handed back at once, an uncomputed one is read again, and a head the host reports ahead of the commit asked about is said at once rather than waited out. Only a run of the change's own event answers for a reached workflow, and a reached workflow with no such run is named, and a wait that ran out says so — never a listing reported whole. `failed` and `not_run` name the checks of every run read, below | the role lists with `runs_for_ref`, compares the listing against what [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s `covers` reports reached, and reads each run with `conclusion` — and reports any reached workflow with no run as precondition 2 **unanswered**, never as green over the runs that were listed |
+| `conclusion` | one run's own answer, as one of [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s five readings and never as the host's conclusion word — and the wait is asked for here, a run the host has not concluded being read again at the implementation's stated interval until it concludes or the wait's bound passes, a wait that ran out saying so. Given the change and asked to wait, its merge state is read before the wait, and anything but *not conflicting* is handed back with the reading withheld and nothing waited on. While it waits on a run [§ 2](05-s2-code-host.md#2-code-host)'s `checks` states, whether the run's commit [conflicts with its base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does) is read by git on every pass, and a conflict cancels as `cancel` does and ends the wait. A run whose job several checks share carries `checks`, below | preconditions 3 and 4 are reported unanswered and the run is reported **unread**: not green, not failed, and not something to wait for |
+| `settle` | for one change's head, whether **every run [§ 2](05-s2-code-host.md#2-code-host)'s `checks` says reaches the change** exists and has concluded, and each run's reading — the change's merge state read first, which workflows reach it read off the facet against the change's own base and paths, and every run's conclusion and step count read from one listing of the commit's runs rather than a request per run. Asked to wait, it holds until every reached workflow has a run and every run has concluded, or its bound passes, re-reading at the implementation's stated interval: a pass asks only whether every run exists and has concluded, and the conclusions and step counts are read once, when the wait ends. A conflicting or closed change is handed back at once, an uncomputed one is read again, a conflict is read by git too on every pass of a wait and ends it whichever says it first, with what was cancelled under `cancelled`, and a head the host reports ahead of the commit asked about is said at once rather than waited out. Only a run of the change's own event answers for a reached workflow, and a reached workflow with no such run is named, and a wait that ran out says so — never a listing reported whole. `failed` and `not_run` name the checks of every run read, below | the role lists with `runs_for_ref`, compares the listing against what [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s `covers` reports reached, and reads each run with `conclusion` — and reports any reached workflow with no run as precondition 2 **unanswered**, never as green over the runs that were listed |
 | `await_merge` | whether **a person has merged one change** on the host, waited for at the implementation's stated interval until the change is merged or closed, or the wait's bound passes. It ends as `merged`, `closed` for a change closed unmerged, `timed_out` for one still open at the bound, or `throttled`, and carries the head, the branch, the base and the change's page as the host states them. A read that fails is read again on the next pass, and a wait whose reads keep failing is a failed call, never `timed_out`. What each end releases is [§ The loop](03-the-loop.md#a-merge-a-person-makes-on-the-host)'s | nothing waits: the change is named as waiting on the person's merge, and its state is read when the finishing role is entered on it again |
 | `log` | the text one run printed, for the reading a conclusion cannot carry — and **how much of it came back out of how much there was**, since a log returned in part and reported as a log reads as the whole of what the run printed | the role has no log, so a failure stays undivided between an environment failure and a finding, and anything a log would have verified is reported **unverified** rather than taken off a conclusion |
 | `dispatch` | one run started by hand: the workflow, the ref it is against, and the typed inputs it takes. ⚠️ A dispatch's ref is the named kind — a branch or a tag — the opposite form from the listing's, and a host kind's shape rather than this port's choice | nothing is started, and the role **names what the operator must run by hand** — the workflow, the ref and every input — and reports no run made. ⛔ A deploy is never reported as performed |
 | `rerun` | one run started again whole, by its id: the run a role names because it concluded over something that has moved since, such as a body edited after its job read it. The run keeps its id, and what the new attempt answers is read with `settle` or `conclusion` | nothing is re-run, and the role **names the run the operator must re-run by hand**, by its id and its page on the host, and reports no run made |
+| `cancel` | the runs of **one commit** that are still going, and of the commits before it on its branch, stopped because the commit can no longer be merged. It answers with the runs cancelled, those that had ended already and those the host refused, and it is refused itself unless what [a cancel is held to](#a-cancel-carries-no-go-and-what-holds-it) holds | nothing is stopped: the runs end by themselves, and what they conclude is not judged |
 
-⛔ `conclusion` carries the reading and not a status for each caller to interpret. Which of the four
+⛔ `conclusion` carries the reading and not a status for each caller to interpret. Which of the five
 a run is in is [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s, read from the host's own
 facts; turning those facts into a reading happens **once**, behind the operation. The host's
 conclusion word is not an input and does not reach a caller, for the reason that subsection states:
-on the one host measured, one word arrives on two of the four readings.
+on the one host measured, one word arrives on several of the five readings.
 
 ⛔ **A result is named by its check, over every run.** A run of a workflow whose checks are
 [steps of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step) carries `checks`: each check's name, its
@@ -116,21 +117,27 @@ while 4,428 of 5,000 requests remained, and the read refused was the merge guard
 |---|---|
 | one wait, `settle` or `conclusion` asked to wait | **at most 28 requests in any 60 seconds**, for a commit of up to 100 runs and a change of fewer than 100 files, and 4 a minute once the host has computed the change's merge state for its head. A pass is one serial read on a fixed schedule, at most one every 30 seconds, so a minute holds at most two. A pass makes at most 13 requests: up to five reads of the change view, back to back while the host has not computed the merge state for the head; then either one comparison of the two heads, or one listing per 100 runs and, on a pass whose listing reads nothing pending, the full reading at one request per 15 runs (7). The change's base and paths are read once per wait (2). Two passes and that once is 2 × 13 + 2 = 28. A run whose jobs or steps run past the full reading's page adds one request to it, and a change of 100 files or more one request per hundred. `conclusion` makes one request a pass |
 | one wait for a merge, `await_merge` | **at most 2 requests in any 60 seconds, and at most 221 in one wait.** A pass is one read of the change, one every 30 seconds for at most 6600 seconds (1 hour 50 minutes), a pause for a throttle counted inside that bound. The bound sits under the two hours a harness may allow a background command, so the wait ends itself and says how, rather than being stopped with nothing said |
+| one `cancel` | **one request for each 100 runs of the branch and one for each run still going**, with one more for each cancel the host refuses, which is read back. A wait makes it once, as it ends |
 | one sweep at a session's start | **at most one request, plus one per tree its local readings leave undecided and one per tree read as landed.** The host's activity listing is read once for the whole sweep's readings, never once per tree, since it is not filtered by branch, and a refused read is held as refused rather than asked again per tree. The undecided trees each need their branch's change listing, and a landed tree needs the confirmation of its merge before its removal |
 
-A wait never asks the host's own watching client, which reads the host every three seconds.
+A wait never asks the host's own watching client, which reads the host every three seconds. A wait
+is made [in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
 
 ⛔ **A rate-limit refusal is failed and throttled.** Its wait: `retry-after`, else to the reset,
 else 60 s, doubled per repeat; paused in a wait's bound, else `throttled`.
 
-⛔ Every operation but `dispatch` and `rerun` writes nothing on the host. An implementation of any
+⛔ Every operation but `dispatch`, `rerun` and `cancel` writes nothing on the host, and `settle` and
+`conclusion` write only through `cancel`, where they were asked to wait and met a conflict. An implementation of any
 other whose call writes is a defect in that implementation, and is held there, where the calls are.
 
 ⚠️ `runs_for_ref` is keyed on a commit, and a branch is not one. A branch names whatever is newest
 at the moment it is read, and precondition 2 asks about *this* commit, so an operation answering for
 a branch would report a run that exists against a change nobody pushed yet.
 
-### A dispatch and a re-run are the only writes, and each carries its own go
+### A dispatch, a re-run and a cancel are the only writes
+
+A dispatch and a re-run each carry a go of their own. A cancel carries none, and is [held
+otherwise](#a-cancel-carries-no-go-and-what-holds-it).
 
 ⛔ A dispatch does not happen without a go that names it, and the refusal is the port's. The
 confirmation before a live environment is the one rail between a routine command and a production
@@ -165,6 +172,25 @@ go — [§ 7](10-s7-carrier.md#which-direction-a-guard-fails-in)'s direction and
 token, and the refusal is the port's, naming what the go failed to name. A go for one run does
 not clear another, a run whose id merely begins or ends with the same digits included. The
 asking stays the role's, per run, as it does for a dispatch.
+
+#### A cancel carries no go, and what holds it
+
+⛔ A cancel starts nothing and spends nothing, and a person asked first would be asked while the
+runs they are asked about finish. So it is held by what it is made on, and the port refuses it,
+naming which does not hold:
+
+- the commit conflicts with its base, read by git at the call, and an unread base is no conflict;
+- it is on a branch checked out in a tree this session holds, or in the tree the call is made from
+  where no holder is recorded. A branch another session holds is that session's to act on.
+
+Of that branch's runs it cancels the ones still going, of the named commit or of one before it,
+whose workflow [§ 2](05-s2-code-host.md#2-code-host)'s `checks` states and no [deploy
+target](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)
+names. So a run of the commit that fixes the conflict, of another branch, of the base and of a
+deploy is never one of them. A cancel the host refuses is read back: a run that has ended is
+reported as ended, and one still going as refused, with what the host said.
+
+#### What a dispatch delivered, and whose approval the go is
 
 ⛔ A dispatch that went through is not a delivery, and what a run delivered is read from its log. A
 green conclusion says the job ended — a fact about the run, not about the thing arriving, which

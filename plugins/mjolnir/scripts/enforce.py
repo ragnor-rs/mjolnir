@@ -71,6 +71,7 @@ from typing import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import _background as background  # noqa: E402
 import spend as position  # noqa: E402 -- the one reading of where a command is
 import holder  # noqa: E402
 import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
@@ -97,7 +98,7 @@ from _leases import (  # noqa: E402
 from _host_reads import (  # noqa: E402
     ALREADY_RUN_TIMEOUT, COMMIT, READ_AGAIN, _run_host as _run_host, _run_host_in, _throttled,
     _timed_out, RUNS_PAGE, change_head, host_comments, jobs_of_run, runs_for_commit,
-    step_awaited, step_reading, steps_of,
+    none_failed, step_awaited, step_reading, steps_of,
 )
 from _merge_ahead import unproved as merge_ahead_unproved  # noqa: E402
 from _merge_record import (  # noqa: E402
@@ -2384,7 +2385,7 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
                 "answer about this command rather than an answer of any kind",
                 None,
             )
-        return None, None
+        return _was_cancelled(record, mine[:1]), None
     if not any(_answering(job) for job in jobs):
         return (
             f"the run of {record['mirrored_by']} for this commit executed no step — it was "
@@ -2392,7 +2393,16 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
             "rather than an answer of any kind",
             None,
         )
-    return None, None
+    return _was_cancelled(record, jobs) if found.get("conclusion") == "cancelled" else None, None
+
+
+def _was_cancelled(record: Block, jobs: list[Block]) -> str | None:
+    cut = [job for job in jobs if job.get("conclusion") == "cancelled"
+           or any(step["conclusion"] == "cancelled" for step in steps_of([job])[0])]
+    if not cut or not none_failed([step for steps in steps_of(jobs) for step in steps]):
+        return None
+    return (f"the run of {record['mirrored_by']} for this commit was cancelled before it had "
+            "concluded, and nothing in it had failed, so it is no answer about this command")
 
 
 def _answering(entity: Block) -> bool:
@@ -2610,11 +2620,7 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
             f"`{LOCAL_TESTS_CARRIER} run` tells it the change and keeps the record.")}
     records = held_to
     noted["mirrors"] = "\x00".join(sorted(str(record["workflow"]) for record in records))
-    exempt = next(
-        (entry for entry in as_list(stated)
-         if isinstance(entry, str) and in_command_position(command, entry, launchers)),
-        None,
-    )
+    exempt = _never_guarded(config, command, launchers)
     if exempt is not None:
         noted["arm"] = "never_guard"
         return {"systemMessage": (
@@ -3323,6 +3329,29 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
     return launched
 
 
+def _never_guarded(config: Reading, command: str, launchers: Sequence[Block]) -> str | None:
+    return next(
+        (entry for entry in as_list(config.get("already_run.never_guard"))
+         if isinstance(entry, str) and in_command_position(command, entry, launchers)),
+        None,
+    )
+
+
+def background_guard(config: Configuration, command: str, cwd: str | None, *,
+                     backgrounded: bool, agent: str) -> Block:
+    if backgrounded or agent:
+        return {}
+    launchers = position.launchers_of(config)
+    named = background.owed(command, launchers)
+    if not named and _never_guarded(config, command, launchers) is None:
+        named = next((f"`{_ran(record, command, launchers)}`, a check the host runs too"
+                      for record in config.mirrors() if record.get("runs_normalised")
+                      and any(in_command_position(command, form, launchers)
+                              for form in _forms(record))
+                      and _call_is_in_the_root(config, record, cwd)), "")
+    return _deny(background.refusal(named)) if named else {}
+
+
 def _release_starts(view: Config) -> list[str]:
     suites = as_blocks(view.release_suites().get("suites"))
     starts = [as_text(one.get(key)) for one in suites for key in ("invalidate", "runs")]
@@ -3519,6 +3548,13 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     )
     if answered.get("hookSpecificOutput"):
         return answered
+    waited_on = background_guard(
+        loaded, command, str(payload.get("cwd") or "") or None,
+        backgrounded=bool(tool_input.get("run_in_background")),
+        agent=as_text(payload.get("agent_id")),
+    )
+    if waited_on:
+        return waited_on
     held = capacity_guard(
         loaded,
         command,
@@ -4167,6 +4203,41 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     return "\n".join([said, *(f"  {line}" for line in _differences(entry, where, clock()))]), status
 
 
+def takes_the_local_pass(entry: Block, launchers: Sequence[Block] = ()) -> bool:
+    script = Path(__file__).resolve().parent / "local_checks.py"
+    return claims(entry, f'python3 "{script}" run --root . --skills-root .', launchers)
+
+
+def wait_unless_in_conflict(config: Configuration, number: int, *, within: float | None, cwd: str,
+                            session: str | None, store: Path | None = None,
+                            every: float | None = None) -> tuple[str, int]:
+    stated = resources_here(config)
+    entry = stated[number - 1] if 1 <= number <= len(stated) else None
+    if entry is None or not takes_the_local_pass(entry, position.launchers_of(config)):
+        return wait_for(config, number, within=within, cwd=cwd, session=session, store=store)
+    import _base_conflict as base_conflict  # noqa: PLC0415 -- read for this one wait alone
+
+    addressed, stop = _standing_in(config, cwd)
+
+    def reads() -> base_conflict.Reading:
+        if addressed is None:
+            return base_conflict.Reading(base_conflict.UNREAD, stop.strip())
+        return base_conflict.read(cwd, protected=addressed.get(PROTECTED))
+
+    try:
+        with base_conflict.watching(reads, every=every, told=base_conflict.on_error):
+            return wait_for(config, number, within=within, cwd=cwd, session=session, store=store,
+                            probe=_run_in_a_group)
+    except base_conflict.Conflicts as error:
+        where = _place(entry, store if store is not None else store_for(config.skills_root))
+        if where is not None and session:
+            key = _tree_key(cwd) if entry.get("subject") == "tree" else None
+            _ticket_path(entry, where, session).unlink(missing_ok=True)
+            _handed_path(entry, where, key, session).unlink(missing_ok=True)
+        return (base_conflict.said(error.reading, f"The wait for {entry.get('name')}")
+                + " No place is held, and none is kept in line."), base_conflict.ENDED
+
+
 def _waited(entry: Block, config: Reading, where: Path, *, queued: bool, within: float | None,
             cwd: str, session: str | None, probe: ShellRun | None, clock: Callable[[], float],
             rest: Callable[[float], None]) -> tuple[str, int]:
@@ -4555,8 +4626,8 @@ def main(argv: list[str]) -> int:
             print("⛔ Not established: the project's configuration could not be read, so there "
                   "is nothing to wait for.")
             return 2
-        report, status = wait_for(loaded, args.resource, within=args.within, cwd=args.cwd,
-                                  session=args.session)
+        report, status = wait_unless_in_conflict(loaded, args.resource, within=args.within,
+                                                 cwd=args.cwd, session=args.session)
         print(report)
         return status
     if args.arm == "guard":

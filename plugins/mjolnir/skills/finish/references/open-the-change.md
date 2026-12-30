@@ -46,7 +46,9 @@ state plainly that nothing was stashed or moved, and leave it alone.
 
 ⛔ **The tests are run on this machine once the change is committed, and no change is opened until
 they are green**, by
-[`§ 31 → The tests a session runs on its own machine`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine):
+[`§ 31 → The tests a session runs on its own machine`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
+They start in the background, by
+[`§ 2 → A check run and a wait for one are started in the background`](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-root> run --root <work-root>
@@ -62,6 +64,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-roo
   output says: it owes no such test. ⛔ Any other suite left unanswered opens nothing, by
   [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened):
   a stop naming the suite, why, and what the project has to configure. Never written as passed.
+- **It exits 4** ⇒ the branch conflicts with its base, in the files named. Nothing failed. Do what
+  [`§ 2 → A branch in conflict with its base`](../../../config/schema/05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+  lists, then run this again over the new commit.
 
 Each line of `reply` goes in the reply as printed, with the sentence saying that no affected-tests
 command is stated where one says it. The change's own plan carries each command with its count and
@@ -84,6 +89,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
   reading.
 - **It exits 3** ⇒ a check did not finish or got no place. Run it again: what passed is not
   repeated.
+- **It exits 4** ⇒ the branch conflicts with its base, as above: the base is merged in first, and
+  the pass is taken on the commit that resolves it.
 
 The lines `local_checks.py report` prints, with the same two options, go in the reply and in the
 change's own plan as they come: a check named there as not run is written as not run, with its
@@ -116,6 +123,7 @@ item the branch is cut for>`.
 | 4 | pushes the branch, then runs the command again before opening anything |
 | 5 | for a suite that costs money, makes the printed `--spends` call whole, its `--radius` included, which itself asks the person; for a workflow started by hand, puts the printed question and makes the call it names with the answer. A no is passed as `--refused`, and a later yes is passed the same way as a first one |
 | 6 | a stop: the printed reason, and each way on it names, go to the person as a question |
+| 7 | the branch conflicts with its base: the base is merged in first, as on exit 4 of the tests above |
 
 Where the project reads how much a change can break, `run` reads it over the commit first and runs
 more scenarios for a larger one, by [`§ 31`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break):

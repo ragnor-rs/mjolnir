@@ -41,6 +41,8 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The two senses a path filter states, and why they are one key
   - Where the host's jobs run
   - Reading a run's answer, and what a failure is
+  - A check run and a wait for one are started in the background
+  - A branch in conflict with its base, and what its session does
   - How a pull request lands
   - A release page on the host
   - Which way history moves between an item branch and its base
@@ -241,7 +243,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 29. The host's run operations
   [32-s29-the-hosts-run-operations.md](schema/32-s29-the-hosts-run-operations.md)
   - The run operations, and what each absence does
-  - A dispatch and a re-run are the only writes, and each carries its own go
+  - A dispatch, a re-run and a cancel are the only writes
 - 30. The changes that do not go through the loop
   [33-s30-the-changes-that-do-not-go-through-the.md](schema/33-s30-the-changes-that-do-not-go-through-the.md)
   - Why the axis is kind and never size

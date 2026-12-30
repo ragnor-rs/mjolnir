@@ -1452,6 +1452,24 @@ succeeded
 
 Looked up at: https://docs.github.com/en/actions/reference/workflows-and-actions/expressions
 
+## A cancelled GitHub run is told from one over its time limit by more than its conclusion
+
+Applies to: reading how a GitHub Actions run or job ended
+
+issue 1041: both conclude `cancelled`, so the step's start time and the job's annotations are read
+beside the word, and what cannot be read leaves the run failed
+
+Looked up at: https://docs.github.com/en/rest/actions/workflow-jobs
+
+## A cancel GitHub answers with 409 is read back before it is reported
+
+Applies to: cancelling a GitHub Actions run
+
+issue 1041: 202 means asked for; on any other answer the run is read, and it is reported as ended or
+as still going
+
+Looked up at: https://docs.github.com/en/rest/actions/workflow-runs
+
 ## A skipped GitHub Actions job reports success, so a reader that needs a pass reads the skip itself
 
 Applies to: reading GitHub job and check results before a merge or a release

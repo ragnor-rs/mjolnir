@@ -78,7 +78,8 @@ smoke test failed.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy_check.py" --root <skills-root> smoke --run <the run>
 ```
 
-It runs the command the project states for this target and no other. ⛔ `not run` is said with its
+Start it in the background: a smoke test may take minutes, and the person can report a defect
+meanwhile. It runs the command the project states for this target and no other. ⛔ `not run` is said with its
 reason and never as passed. This is not the smoke set a change runs before it is opened
 ([`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break)),
 nor the smoke tier of a release
