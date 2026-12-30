@@ -7,7 +7,6 @@ import io
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
@@ -45,6 +44,8 @@ ENTRYPOINT = "CLAUDE_CODE_ENTRYPOINT"
 ASKING_TOOL = "AskUserQuestion"
 MERGES = ("merge", "pull")
 SETTLES_A_MERGE = ("--continue", "--abort", "--quit")
+ASIDE = re.compile(r"""\([^()\n]*\)|'[^'\n]*'|"[^"\n]*\"""")
+STEPS = re.compile(r"(?:^|[(;&|\s])cd\s")
 GIT_TAKES_A_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
 TOLD_KEPT = 20
 
@@ -114,6 +115,13 @@ def _tell(path: Path, reading: conflict.Reading) -> bool:
             return False
         kept["told"] = [*told, _key(reading)][-TOLD_KEPT:]
     return True
+
+
+def _tell_even_unkept(path: Path, reading: conflict.Reading) -> bool:
+    try:
+        return _tell(path, reading)
+    except TimeoutError:
+        return True
 
 
 def _held(session: str, cwd: str) -> list[str]:
@@ -296,10 +304,14 @@ def watch(payload: Block, *, env: Mapping[str, str] | None = None, clock: Clock 
     if path is None or not _held(session, cwd):
         return ""
     token, parent, until = uuid.uuid4().hex, at.parent(), at.now() + WATCH_SECONDS
-    with contextlib.suppress(TimeoutError), _record(path) as kept:
-        kept["watch"] = token
+    newest: Value = token
+    try:
+        with _record(path) as kept:
+            kept["watch"] = token
+    except TimeoutError:
+        newest = _kept(path).get("watch")
     judged: dict[str, tuple[str, bool]] = {}
-    while at.now() < until and at.parent() == parent and _kept(path).get("watch") == token:
+    while at.now() < until and at.parent() == parent and _kept(path).get("watch") == newest:
         trees = [tree for tree in _held(session, cwd) if not _ended(tree)]
         if not trees:
             return ""
@@ -311,7 +323,7 @@ def watch(payload: Block, *, env: Mapping[str, str] | None = None, clock: Clock 
             elif reading.conflicting and not _told_already(path, reading):
                 commit = _pushed(reading, tree)
                 cancelling = cancels(tree, commit, session) if commit else ""
-                if _tell(path, reading):
+                if _tell_even_unkept(path, reading):
                     return what_to_do(reading, agents_of(reader.as_text(
                         payload.get("transcript_path"))), cancelling)
             if judged.get(tree, ("",))[0] != _key(reading):
@@ -367,36 +379,16 @@ def _writes_refused(payload: Block, reads: Reads) -> Block:
     return {}
 
 
-def _by_subshell(command: str) -> Iterator[tuple[str, str]]:
-    part: list[str] = []
-    for word in words_of.words(command):
-        if not word.strip("();<>|&\n"):
-            for one in word:
-                if one in "()":
-                    yield " ".join(part), one
-                    part = []
-                else:
-                    part.append(one)
-        else:
-            part.append(shlex.quote(word))
-    yield " ".join(part), ""
-
-
 def _merges(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
-    found: list[str] = []
-    stands, left = cwd, list[str]()
-    for part, end in _by_subshell(command):
-        merges, stands = _merges_of(part, stands, launchers)
-        found += merges
-        if end == "(":
-            left.append(stands)
-        elif end and left:
-            stands = left.pop()
-    whole, _ = _merges_of(command, cwd, launchers)
-    return found if len(found) >= len(whole) else whole
+    def kept(aside: re.Match[str]) -> str:
+        text = str(aside.group(0))
+        steps_only = STEPS.search(text[1:-1]) and not _merges_in(text[1:-1], cwd, launchers)
+        return ":" if steps_only else text
+
+    return _merges_in(ASIDE.sub(kept, command), cwd, launchers)
 
 
-def _merges_of(command: str, cwd: str, launchers: Sequence[Block]) -> tuple[list[str], str]:
+def _merges_in(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
     found: list[str] = []
     stands = cwd
     for segment in words_of.segments(command, launchers):
@@ -415,7 +407,7 @@ def _merges_of(command: str, cwd: str, launchers: Sequence[Block]) -> tuple[list
                     rest = rest[1:]
             if rest[:1] and rest[0] in MERGES and not any(one in SETTLES_A_MERGE for one in rest):
                 found.append(at)
-    return found, stands
+    return found
 
 
 def merge_answer(payload: Block, launchers: Sequence[Block] = (), reads: Reads = _reads) -> Block:

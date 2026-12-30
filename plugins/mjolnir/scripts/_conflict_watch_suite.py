@@ -140,7 +140,7 @@ def after_a_call(check: planted.Check, scratch: str) -> None:
         for at in (2049.0, 2051.0)]
     check("the minute counts from the reading of the base, which another session may have taken",
           after[0] == "" and "later.txt" in after[1], after)
-    many = conflict.Reading(conflict.CONFLICTING, "", BRANCH, "main", "f" * 40, "e" * 40,
+    many = conflict.Reading(conflict.CONFLICTING, "", BRANCH, "main", "f" * 40, "d" * 40,
                             tuple(f"a/folder/of/files/file_{one:04}.txt" for one in range(900)))
     whole = watching.what_to_do(many, watching.Agents(), "")
     check("a conflict in very many files leaves the steps readable", "and 880 more" in whole
@@ -154,8 +154,14 @@ def after_a_call(check: planted.Check, scratch: str) -> None:
             waited = "it was written"
         except TimeoutError:
             waited = ""
+        unkept = watching._tell_even_unkept(place, many)
+        clock = Ticking()
+        brought = watching.watch(one.call(), env={watching.ENTRYPOINT: "cli"}, clock=clock,
+                                 reads=lambda tree, seconds: many, cancels=lambda *_: "")
     check("a record another process holds is waited for no longer than a hook may", waited == "",
           waited)
+    check("and an idle session is brought back all the same",
+          unkept and "and 880 more" in brought and not clock.slept, brought[:200])
     stops, _, waits = said.partition("Wait for")
     check("the critic, the planner and the researcher are named to be stopped",
           all(f"{name} (" in stops for name in ("a-critic", "a-planner", "a-researcher")), said)
@@ -375,6 +381,12 @@ def holding_still(check: planted.Check, scratch: str) -> None:
           bool(merges(f"(cd {one.main} && ls); git merge origin/main"))
           and bool(merges("(ls; (git merge origin/main))"))
           and bool(merges('echo "$(git merge origin/main)"')))
+    check("and one inside a shell a launcher starts ends with it", watching._merges(
+        f"bash -c 'cd {one.main} && ls'; git merge origin/main", one.at,
+        [{"command": "bash", "string_flags": ["-c"]}]) == [one.at])
+    check("the text of a here-document is no merge and no step", not merges(
+        "git commit -F - <<EOF\nHow it is done:\ngit merge origin/main\nEOF")
+          and bool(merges(f"cat > run.sh <<EOF\ncd {one.main}\nls\nEOF\ngit merge origin/main")))
     for command in ("git merge --abort", "git merge --continue", "git merge-tree a b",
                     "git log --merges", "echo git merge main", f"git -C {one.main} merge main"):
         check(f"and this is no such merge: {command}", not merges(command), merges(command))

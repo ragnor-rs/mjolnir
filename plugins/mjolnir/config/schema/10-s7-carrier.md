@@ -814,7 +814,9 @@ green one**, and it holds every route above as the done checks do:
   count, with [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s
   `settle` asked to wait for the `edited` event as the command that reads the runs again;
 - **the newest concluded run not green** refuses it, the earlier green not counted: what that run
-  found is the review's to fix;
+  found is the review's to fix. ⛔ A cancelled one gave no answer and is not called a failed one:
+  the next push makes a new run, and where none is due the refusal names `rerun`, put to the person
+  first;
 - **the newest run green but started before the change's last body edit**, as the host records it,
   refuses it too: no run read the body that would merge. The refusal names that run and § 29's
   `rerun`, a host write

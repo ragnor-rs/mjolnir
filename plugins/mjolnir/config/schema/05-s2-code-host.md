@@ -748,7 +748,9 @@ tree, the index or a branch, and edits that are not committed count as part of t
 | **unread** | the remote did not answer, or git could not try the merge | nothing is stopped, and why it was not read is printed once. ⛔ Never read as clean |
 | **not read** | there is nothing to hold it against: a merge or a rebase is in progress, the branch is one work merges into, it has landed, or the project has no remote | nothing |
 
-**What ends itself on a conflict**, each naming the branch, the base's commit and the files:
+**What ends itself on a conflict**, each naming the branch, the base's commit and the files. Every
+message on a conflict names the first 20 files and counts the rest, so that what follows them is
+read:
 
 | The work | Its exit | What it leaves |
 |---|---|---|
