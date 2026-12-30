@@ -1,7 +1,8 @@
 ## The loop
 
 File a work item · gate it into committed work · start it · implement it · finish it · review it ·
-deploy · accept a deployed item · cut a release · close out a batch · log the day ·
+deploy · accept a deployed item · check a deploy and fix it until no defect is left ·
+cut a release · close out a batch · log the day ·
 keep the session's books · restore a session's context ·
 summarise a session for a reader outside the build · bill a period's hours as line items ·
 break a given total of hours down over the work a period shipped. Two utilities travel beside the
@@ -93,6 +94,14 @@ are no such launch: they answer earlier than the host can, and replace no verdic
 table is unchanged, and **a project mapping no reviewing role loses the launch with that leg** (the
 absent-reviewing-role bullet below).
 
+Nor is the smoke test of a deployed target a launch of a change's tiers. Inside a run of
+[§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-smoke-test-on-a-deployed-target)
+each round starts the one command the project states for that target, against the target and on no
+change. Outside one nothing starts it. It is neither a suite's `smoke_scenarios`
+([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break))
+nor the smoke tier of a release
+([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).
+
 **The surface's axes are independent:** the work-item tracker (§3), the code host (§2), the code
 root (§1), each role's carrier (§7), language/register/audience per artifact (§8), and the branch
 model (§10). The list is the statement; it carries no count, because a count restated elsewhere
@@ -124,6 +133,11 @@ gating and whatever follows a merge are entered by a person. So is closing out a
 entered on a set of landings rather than one, so a row here would run it once per merge — a pass
 over the whole backlog per item landed. Its own invocation names when it is reached, and nobody
 reaching it costs the stale ordering stated above.
+
+Inside a run of [§ 63](70-s63-the-check-and-fix-of-a-deploy.md#63-the-check-and-fix-of-a-deploy-repeated-until-no-defect-is-left),
+which a person starts by typing its name, that run enters the accepting, filing, starting and
+deploying roles itself, once for each step it reaches. Outside one each is entered as this section
+says, and no leg of the table enters that run.
 
 Which changes enter the first leg at all is
 [§ 30](33-s30-the-changes-that-do-not-go-through-the.md#30-the-changes-that-do-not-go-through-the-loop)'s
@@ -727,6 +741,13 @@ session files it only on the person's pick of `File it` under exactly that text,
 not. Every other text for Mjolnir's tracker is refused there ([§
 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
 The question hook admits that question too in its exact form alone.
+
+⛔ **And one is admitted by the start of a run.** Inside a run of
+[§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-one-umbrella-item),
+the skill's name as the person typed it admits the one work item its defects are fixed under, with
+`create_item --deploy-check <run>`, once a round closed with a defect. A second one is refused, and
+while the run is open every other create needs the person's own words, an item held or not. Outside
+one the start of that skill admits nothing.
 
 **A refusal over the words opens on what is wrong with them**, then says how they are passed, and
 the item last. A yes is no leave for a role to offer a filing: work found under an item is still

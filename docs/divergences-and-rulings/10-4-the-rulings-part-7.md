@@ -50,6 +50,7 @@ asks it, and a fresh agent starts with the answer. The last column says what tha
 | `file-work-item` | the session; its drafting runs in an agent | a run asks more than one question | each returned, started again each time |
 | `close-out` | the session | it runs too seldom to judge | the session asks |
 | `accept` | the session | it runs too seldom to judge | the session asks for the verdict |
+| `check-and-fix-deploy` | the session | it runs too seldom to judge | the session asks |
 | `adoption` | the session | it runs too seldom to judge | none in an ordinary run; any other returned, asked, started again |
 | `billing-report` | the session | it runs too seldom to judge | none in an ordinary run; any other returned, asked, started again |
 | `cut-release` | the session | it runs too seldom to judge | the session asks before a publish |

@@ -1671,6 +1671,7 @@ ENDING_CITERS = (
     f"{CARRIERS}/gate-work-item/references/failed-gate.md",
     f"{CARRIERS}/deploy/references/the-go.md",
     f"{CARRIERS}/deploy/references/live-data.md",
+    f"{CARRIERS}/check-and-fix-deploy/references/stops.md",
     f"{CARRIERS}/cut-release/SKILL.md",
     f"{CARRIERS}/adoption/SKILL.md",
     f"{CARRIERS}/setup/SKILL.md",

@@ -492,6 +492,10 @@ radius owes what the subsection above states, and its output says nothing of one
 - **`smoke_scenarios` names files or `file::id` scenarios of its own suite.** ⛔ A suite with none
   stated on a medium change is named as having no smoke set, and is never read as passed. One the
   commit does not contain is missing, as a planned one is.
+  ⛔ They run on a change before it is opened, and are neither the smoke tier a release runs first
+  ([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases))
+  nor the smoke test run on a deployed target
+  ([§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-smoke-test-on-a-deployed-target)).
 - **A suite's scenarios are listed from the files its `named.cases` matches**, leaving out a Python
   file that states no scenario. The one suite of a project is listed from the `suite` and `cases` of
   [§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded) where it states no

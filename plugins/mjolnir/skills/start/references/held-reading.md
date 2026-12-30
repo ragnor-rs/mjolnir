@@ -28,6 +28,9 @@ No session is counted, and no figure is read.
 - **Merged** ⇒ read against the base each criterion that is neither such a figure nor held on a
   deploy target. One that is not answered there, or that could not be read, is work left: the item
   goes on to step 3 and the claim like any other.
+  ⛔ So does the umbrella item of a run of
+  [`§ 63`](../../../config/schema/70-s63-the-check-and-fix-of-a-deploy.md#the-one-umbrella-item), named by that run, whose
+  latest round added a criterion the base does not answer, whatever it is still held on.
 - **Merged, with no such figure** in the item's text or under `retired` ⇒ this reference closes
   nothing. An item whose held criterion has no reading waits for the accepting role: an auto-picked
   one is passed over and named so, and a named one ends the pass. Any other goes on to step 3.

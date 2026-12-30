@@ -357,6 +357,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - `baseline`, and what the comparison is for
   - `breakpoints`, and why it is surface rather than a list the role is handed
   - `browser`, and how a screenshot reaches a gated target
+  - `smoke` and `rounds`, and what a check of a deploy reads
   - What the role records, and what it may not record
   - The machine half is launched elsewhere, and the handover is what is left
   - A criterion only a deploy target can answer, and what holds it past the merge
@@ -551,4 +552,15 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The review reads the documents again
   - What is refused while an answer is missing
   - What setup and the adoption check say about it
+  - The carrier, and what it does not hold
+- 63. The check and fix of a deploy, repeated until no defect is left
+  [70-s63-the-check-and-fix-of-a-deploy.md](schema/70-s63-the-check-and-fix-of-a-deploy.md)
+  - How a run starts, and what stops it before a round
+  - One round, and which items it reads
+  - The smoke test on a deployed target
+  - What is a defect, and what is not
+  - How a round ends
+  - The one umbrella item
+  - The fix, the new deploy and the go
+  - How many rounds, and the question at the limit
   - The carrier, and what it does not hold

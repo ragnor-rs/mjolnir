@@ -14,6 +14,7 @@ and each arm reddens on a planted violation of its own:
 | a criterion with no referent holds the item, and one not measurable until a later target does not | both directions, the second being § 40's deadlock ruling: splitting it would meet a release gate that refuses to carry an unaccepted item |
 | **a reading taken before the commit the target serves is refused** | a reading one second before a real commit's own date, against a repository the suite makes — with the green side one second after it and one *at* it |
 | a date carries its offset | a stamp written without one, refused rather than read as local |
+| a verdict on a criterion is `pass` or `fail`, and changes nothing else in the record | a third word, and a verdict on a criterion nobody can answer; a record stating none stays as it was |
 | a provisioning run reports its checksum pair, and a fixture left behind holds the item | a pair with one half missing, and a non-zero count left |
 | **the role is refused the `accepted` write however it asks** | asserted against the tracker port rather than described: as the procedure, the deploy, the automation and the sweep it is refused against the configured writer, and as that writer itself it is refused before the configuration is read at all |
 

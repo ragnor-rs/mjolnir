@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import _deploy_checks as deploy_checks  # noqa: E402
 import holder  # noqa: E402
 from _hand_backs import SYNTHETIC  # noqa: E402
 from _test_fixtures import plant_repository  # noqa: E402
@@ -401,6 +402,67 @@ def _hold_answered_words(check: Callable[[str, bool, object], None]) -> None:
               typed_prompts(records))
 
 
+def assert_deploy_check(check: Callable[[str, bool, object], None], root: Path,
+                        scratch: Path) -> None:
+    print("\nA run of the check of a deploy, and the one item its start admits:")
+    typed = f"<command-name>/mjolnir:{deploy_checks.SKILL}</command-name>"
+    started = write_transcript(scratch / "started.jsonl", [prompt(typed), prompt("go on")])
+    unstarted = write_transcript(scratch / "unstarted.jsonl", [prompt("check what we deployed")])
+    asked = write_transcript(scratch / "asked.jsonl", [prompt("file an issue for the export")])
+
+    def verdict(transcript: Path, run: str | None = "staging-1", words: str | None = None,
+                session: str = "session-d",
+                title: str = deploy_checks.title_for("staging")) -> Verdict:
+        return create_verdict(words, title=title, tracker=lambda: _TRACKER_NAME, session=session,
+                              cwd=root, skills_root=root, transcript=transcript, deploy_check=run)
+
+    def kept(result: str, umbrella: str | None = None, ended: bool = False,
+             run: str = "staging-1") -> None:
+        deploy_checks.save(str(root), {
+            "format": deploy_checks.FORMAT, "run": run, "target": "staging",
+            "sessions": ["session-d"], "umbrella": umbrella, "start": None,
+            "ended": {"result": "clean"} if ended else None, "rounds": [{"result": result}]})
+
+    check("no run, no change: a session that took nothing files freely",
+          verdict(started, run=None) == Verdict(), verdict(started, run=None))
+    check("⛔ a run nobody opened admits nothing", bool(verdict(started).refusal), "")
+    kept(deploy_checks.CLEAN)
+    check("⛔ a run with no defect admits nothing",
+          "no closed round with a defect" in verdict(started).refusal, verdict(started))
+    kept(deploy_checks.DEFECTS)
+    first = verdict(started)
+    check("the person's own start admits the umbrella item",
+          not first.refusal and first.question is None and first.request is not None
+          and deploy_checks.SKILL in first.request.about, first)
+    check("⛔ under no other title than the umbrella item's",
+          "and this is another" in verdict(started, title=_TITLE).refusal,
+          verdict(started, title=_TITLE))
+    other = verdict(started, run=None)
+    check("⛔ and no other item: a create without the flag is refused while the run is open",
+          "one umbrella item and no other" in other.refusal, other)
+    check("the person's typed words still admit another",
+          not verdict(asked, run=None, words="file an issue for the export").refusal, "")
+    check("⛔ a start that is not the person's is refused without words",
+          bool(verdict(unstarted).refusal), verdict(unstarted))
+    put = verdict(unstarted, words="check what we deployed")
+    check("⛔ and with them it is asked, nothing being filed",
+          put.question is not None and put.request is None, put)
+    check("⛔ a transcript nobody could read is no start",
+          bool(verdict(scratch / "absent.jsonl", words="check").refusal), "")
+    check("⛔ nor is a run another session holds",
+          "no open run of this session" in verdict(started, session="session-e").refusal, "")
+    deploy_checks.created(str(root), "staging-1", "12", "session-d", first.start)
+    check("⛔ the second item of the run is refused, naming the first",
+          "umbrella item 12" in verdict(started).refusal, verdict(started))
+    kept(deploy_checks.DEFECTS, run="staging-2")
+    check("⛔ one start admits one item over a second run too",
+          bool(verdict(started, run="staging-2").refusal), verdict(started, run="staging-2"))
+    for run in ("staging-1", "staging-2"):
+        kept(deploy_checks.CLEAN, ended=True, run=run)
+    check("an ended run changes nothing",
+          verdict(started, run=None) == Verdict(), verdict(started, run=None))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -783,6 +845,8 @@ def self_test() -> int:
         check("⛔ a record of what the session took that cannot be read refuses, saying so",
               "could not be read" in refused(None, picked), refused(None, picked))
         check("and the person's typed words still admit", not refused(words, typed))
+
+        assert_deploy_check(check, main_checkout, scratch)
 
         home = scratch / "home"
         write_transcript(home / "projects" / "-a-tree" / "session-a.jsonl", [prompt("x")])

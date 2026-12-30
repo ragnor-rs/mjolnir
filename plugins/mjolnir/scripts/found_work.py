@@ -40,6 +40,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import _deploy_checks as deploy_checks  # noqa: E402
 import entering  # noqa: E402 -- the path is set two lines up
 import holder  # noqa: E402
 from _hand_backs import SYNTHETIC  # noqa: E402
@@ -895,11 +896,45 @@ class Verdict:
     question: dict[str, object] | None = None
     why: str = ""
     request: Request | None = None
+    start: int | None = None
+
+
+def _the_start(records: Iterable[dict[str, object]], spent: Iterable[int]) -> Typed | None:
+    used = set(spent)
+    return next((one for one in reversed(typed_prompts(records))
+                 if one.command.rsplit(":", 1)[-1] == deploy_checks.SKILL and one.at not in used),
+                None)
+
+
+def _umbrella_verdict(run: str, title: str, session: str, root: str | Path,
+                      records: list[dict[str, object]] | None) -> Verdict | None:
+    """The verdict on the umbrella item of `run`, or None where the words typed decide it."""
+    try:
+        kept = deploy_checks.load(str(root or "."), run)
+        spent = deploy_checks.spent_starts(session, str(root or "."))
+    except deploy_checks.CheckError as error:
+        return Verdict(f"`{deploy_checks.FLAG}` names a run that is not established: {error}")
+    refusal = ""
+    if not deploy_checks.is_open(kept) or session not in _items(kept.get("sessions")):
+        refusal = "is no open run of this session"
+    elif kept.get("umbrella"):
+        refusal = (f"already has its umbrella item {kept['umbrella']}, and every other defect goes "
+                   "into that one")
+    elif not deploy_checks.found_defects(kept):
+        refusal = "has no closed round with a defect in it, so there is nothing to file"
+    elif title.strip() != deploy_checks.title_for(_text(kept.get("target"))):
+        refusal = (f"admits one item, titled {deploy_checks.title_for(_text(kept.get('target')))!r}, "
+                   "and this is another")
+    if refusal:
+        return Verdict(f"the deploy check {run!r} {refusal} ({deploy_checks.CITATION})")
+    start = _the_start(records, spent) if records is not None else None
+    return Verdict(request=Request(start.text), start=start.at) if start else None
 
 
 def create_verdict(words: str | None, *, title: str, tracker: Callable[[], str], session: str,
                    cwd: str | Path, skills_root: str | Path = "",
-                   transcript: Path | None = None, also: tuple[str, ...] = ()) -> Verdict:
+                   transcript: Path | None = None, also: tuple[str, ...] = (),
+                   deploy_check: str | None = None) -> Verdict:
     """Whether `create_item` goes on, is refused, or waits on a question put to the person.
 
     Asked only while the session holds an item or has landed one. `words` out of a message of the
@@ -909,10 +944,18 @@ def create_verdict(words: str | None, *, title: str, tracker: Callable[[], str],
     only from a tree whose claim a session holds, an unreadable identity being never the holder (§
     10).
 
+    `deploy_check` names the run of § 63 the create is the umbrella item of. The person's own start of
+    that skill admits it, once; a start that is not read as theirs is judged by the words, as any
+    other create is. While such a run is open every other create is judged by the words too.
+
     `tracker` names the tracker for the person, and is asked for only where an answer or a question
     needs it: every refusal that does not comes before the configuration is read.
     """
     if not session:
+        if deploy_check is not None:
+            return Verdict(f"this call carries no readable session identity ({holder.SESSION_ENV} "
+                           f"unset), so whose run {deploy_check!r} is cannot be told "
+                           f"({deploy_checks.CITATION})")
         for place in (cwd, skills_root):
             path = holder.record_path(place) if place else None
             who = _text((holder.read_record(path) or {}).get("session")) if path else ""
@@ -923,8 +966,19 @@ def create_verdict(words: str | None, *, title: str, tracker: Callable[[], str],
                     f"holds, so whose filing this is cannot be told ({CITATION})")
         return Verdict()
     records = read_transcript(transcript or transcript_of(session))
+    if deploy_check is not None:
+        given = _umbrella_verdict(deploy_check, title, session, skills_root or cwd, records)
+        if given is not None:
+            return given
     stood = standing_for(session, cwd, skills_root, records)
-    if not stood:
+    try:
+        checking = deploy_checks.open_in(session, _roots(cwd, skills_root, records))
+    except deploy_checks.CheckError as error:
+        return Verdict(f"whether this session is checking a deploy is not known: {error}")
+    if not stood and checking:
+        under = (f"This session is checking the deploy to {checking[0]['target']}, whose start "
+                 "admits one umbrella item and no other, so work found in it goes into that item.")
+    elif not stood:
         damaged = holder.unread(session, _roots(cwd, skills_root, records))
         if damaged is None:
             return Verdict()

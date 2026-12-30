@@ -211,3 +211,5 @@ stale green.
 - [The scripts import one another in one direction](single-source-of-truth/65-the-scripts-import-one-another-in-one.md)
   - What this check deliberately does not hold
 - [A branch in conflict, and what its session is told](single-source-of-truth/66-a-branch-in-conflict-and-what-its.md)
+- [A deploy checked and fixed until no defect is left](single-source-of-truth/67-a-deploy-checked-and-fixed-until-no-defect-is-left.md)
+  - What this check deliberately does not hold

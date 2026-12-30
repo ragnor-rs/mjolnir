@@ -52,7 +52,7 @@ already-deployed item back with no rule anywhere and nothing reporting it.
 
 Both halves of that pair have a caller, and they are different roles.
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s role reads an item's role
-where it advances it and is held to the rule below. The **ask for a step back** has four callers.
+where it advances it and is held to the rule below. The **ask for a step back** has five callers.
 One is [§ 39](44-s41-what-a-deployed-item-is-judged-against.md#what-a-failing-criterion-does-and-the-step-this-facet-does-not-invent)'s, made on
 this section's `acceptance_rejected` trigger when a criterion fails against the target the item was
 deployed to. Another is the claim's own carrier, made on `claim_released` when a claim is given
@@ -61,10 +61,16 @@ made on `qa_rejected` when a person fails a landed item in a batch's QA
 ([§ 58](61-s58-the-batch-a-person-is-asked-to-qa-and.md#58-the-batch-a-person-is-asked-to-qa-and-the-verdict-recorded-per-item)). The
 fourth is a session whose landed item was found undelivered, made on
 `work_added_under_a_finished_item` where the `Stop` hook hands it back
-([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)). None invents an
-edge of its own:
+([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)). The fifth is a run of
+[§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-one-umbrella-item),
+made on the same trigger when a later round adds a defect to the umbrella item its last merge
+finished. None invents an edge of its own:
 a project ruling none has the ask refused with this key named. The one trigger left is reached
 by no invocation; what is stated for it is the rule.
+
+Inside a run of § 63 a failing criterion asks for no step back on `acceptance_rejected`: the fix is
+made under the umbrella item, and the failed item keeps its role and is held until it passes.
+Outside one that ask is made as § 41 states it.
 
 **The trigger set is closed on the cases known to happen in a project's work**, ruled or not, and on
 the cases the procedure's own acts create, stated below ([the

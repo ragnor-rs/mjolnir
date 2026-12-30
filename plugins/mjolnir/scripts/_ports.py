@@ -29,6 +29,7 @@ from _values import ConfigError  # noqa: E402
 # The role an item answered with no change is closed on reaching, and the
 # operation that closes it (§ 4 → An item answered with no change).
 TERMINAL_ROLE = "terminal"
+ACCEPTED_ROLE = "accepted"
 CLOSE_ITEM = "close_item"
 
 # The two writers this module has to tell apart from the rest, spelled out
@@ -1023,8 +1024,10 @@ class Port:
         """Whether open and closed are this tracker's only record of where an item stands."""
         return self.adapter is not None and self.adapter.state_only
 
-    def held_unread(self, item: object) -> tuple[list[str] | None, str]:
+    def held_unread(self, item: object, failing: bool = False) -> tuple[list[str] | None, str]:
         """The criteria held on the item and not yet read passing, or `None` where unread.
+
+        `failing` narrows them to the ones whose last reading failed.
 
         ⛔ An empty list where the tracker cannot read comments: nothing can be held on one, since
         `held.py hold` refuses to write a hold no role could read back. A tracker that can and did
@@ -1042,7 +1045,11 @@ class Port:
             login = (_mapping(who.result) or {}).get("login") if who.performed else None
             identity = login if isinstance(login, str) and login else None
         record = _held_lines.parse(listed or [], identity)
-        return [f"{one['id']} ({one['criterion']})" for one in record["unread"]], ""
+        if failing and identity is None and _held_lines.any_reading(listed or []):
+            return None, "the identity a reading counts from could not be read"
+        read = {one["id"] for one in record["readings"]}
+        return [f"{one['id']} ({one['criterion']})" for one in record["unread"]
+                if not failing or one["id"] in read], ""
 
     def closing_reference(self, item: object) -> Outcome:
         """The item's closing reference, or why it is withheld (§ 41).
@@ -1076,12 +1083,24 @@ class Port:
         )
 
     def _terminal_held(self, role: str, args: tuple[object, ...]) -> Outcome | None:
-        """The refusal of the last status while a held criterion is unread, to every writer."""
-        if role != TERMINAL_ROLE or not args:
+        """The refusal of the last status while a held criterion is unread, to every writer, and of
+        the accepted one while a held criterion's last reading failed."""
+        if role not in (TERMINAL_ROLE, ACCEPTED_ROLE) or not args:
             return None
-        unread, why = self.held_unread(args[0])
+        accepting = role == ACCEPTED_ROLE
+        unread, why = self.held_unread(args[0], failing=accepting)
         if unread == []:
             return None
+        if accepting:
+            return Outcome(
+                "set_state", performed=False, refused=True, to_role=role,
+                detail=(f"Refused: whether a criterion of item {args[0]} was read failing could "
+                        f"not be read ({why}), so it is not accepted."
+                        if unread is None else
+                        f"Refused: item {args[0]} holds {', '.join(unread)}, last read failing on "
+                        "a deploy target, so it is not accepted until a reading there passes.")
+                + " (§ 41 → A criterion only a deploy target can answer)",
+            )
         return Outcome(
             "set_state", performed=False, refused=True, to_role=role,
             detail=(f"Refused: whether item {args[0]} holds a criterion answered only after "

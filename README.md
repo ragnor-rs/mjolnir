@@ -64,8 +64,8 @@ merges each of its changes when every check is green, without asking again.
 
 It asks you about behaviour, public text, spending and releases. A design choice that is
 [easy to undo](plugins/mjolnir/config/schema/03-the-loop.md#a-choice-that-is-easy-to-undo-is-taken-and-listed-never-asked)
-it takes itself and lists in the pull request, where you can overturn it. Deploying and releasing
-are commands you run when you choose.
+it takes itself and lists in the pull request, where you can overturn it. Deploying, checking a
+deploy and releasing are commands you run when you choose.
 Commands are namespaced, with no alias ([§ 7](plugins/mjolnir/config/schema/10-s7-carrier.md#invocation)).
 
 ## How the loop runs
@@ -77,7 +77,8 @@ flowchart LR
   finish <--> review
   finish -->|return, bounded| implement
   finish -. you approve the merge .-> landed((landed))
-  you -.-> deploy & accept & cut[cut-release] & close[close-out]
+  you -.-> deploy & accept & check[check-and-fix-deploy] & cut[cut-release] & close[close-out]
+  check --> accept & file & start & deploy
 ```
 
 Solid arrows are hand-offs the session makes without being asked; dashed arrows are your acts. The
@@ -125,6 +126,7 @@ Projects share the skills and differ only in their file; outside systems sit beh
 | Loop | [`/mjolnir:review`](plugins/mjolnir/skills/review/) | Reviews the open change, reads the project's documents against it again, fixes findings and gets checks green |
 | Loop | [`/mjolnir:deploy`](plugins/mjolnir/skills/deploy/) | Ships landed work to one or more of your targets and moves its items |
 | Loop | [`/mjolnir:accept`](plugins/mjolnir/skills/accept/) | Checks a deployed item against its criteria; the verdict is yours |
+| Loop | [`/mjolnir:check-and-fix-deploy`](plugins/mjolnir/skills/check-and-fix-deploy/) | After a deploy, checks everything the target serves, fixes all defects in one item, deploys again and repeats until none is left; you approve each live deploy and accept the items |
 | Loop | [`/mjolnir:cut-release`](plugins/mjolnir/skills/cut-release/) | Bumps the version and writes the changelog, all in one edit |
 | Loop | [`/mjolnir:close-out`](plugins/mjolnir/skills/close-out/) | Brings backlog, dependencies and ordering back in line after landings |
 | Session | [`/mjolnir:load`](plugins/mjolnir/skills/load/) | Tells you where the work stands when you come back to it |

@@ -16,6 +16,11 @@ verify:
       allowed: "<the command printing the origins the target itself allows>"
       gate:
         credential: "<the variable the gate's credential is read from>"
+  smoke:                           # default: {}
+    staging:
+      command: "<the command that shows the target works at all>"
+      credentials: ["<a variable the command reads>"]
+  rounds: 3                        # default: 3
   absent_reason: "…"               # required where the carrier is none
   revisit_when: "…"
 ```
@@ -45,6 +50,12 @@ each a thing the reviewing role does that this one may not:
 
 Neither ground is about when the two run. A reviewing pass that happened to run against a deployed
 target would still be refused the status and would still fix what it found.
+
+Inside a run of [§ 63](70-s63-the-check-and-fix-of-a-deploy.md#63-the-check-and-fix-of-a-deploy-repeated-until-no-defect-is-left)
+this role is entered by that run, once for each item, and both grounds hold there: it writes no
+status, fixes nothing and files nothing, and hands its record to the run, which has the defects
+fixed under one work item. Outside one it is entered as below, and what it does is what this section
+states.
 
 It is entered by a person, as filing and gating are: § The loop's leg table runs from a started item
 to a merged change and claims nothing after it, and what this role needs — a target already serving
@@ -195,6 +206,34 @@ baseline's readings. A width it does carry with no reading holds the item. Each 
 instrument and the origin beside it, with its date held to the commit the target serves by the same
 arithmetic as every other reading.
 
+### `smoke` and `rounds`, and what a check of a deploy reads
+
+[§ 63](70-s63-the-check-and-fix-of-a-deploy.md#63-the-check-and-fix-of-a-deploy-repeated-until-no-defect-is-left)'s
+run reads both keys, and the accepting role reads neither.
+
+`smoke` maps a target's own `name` to the short test that shows, right after a deploy, whether the
+product works there at all. The names are ones `identity` judges on. A target with no entry has no
+smoke test, which the run reports as not run and never as passed.
+
+| key | what it states |
+|---|---|
+| `command` | the whole command, run in the repository the target's act is in |
+| `credentials` | the **names** of the environment variables the command needs, each one `environment.inherits` lists |
+
+⛔ **The command changes nothing on the target.** It is stated per target because a test fit for one
+target may write to another, and a live target is only ever given the test stated for it. The
+command prints how many cases it ran, in the form
+[§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
+states: `executed <n>`, once. A count of zero, and output with no count, are each a test that did
+not run. ⚠️ Nothing here can tell that a command writes nothing: that is the project's to hold.
+
+It is neither [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s
+smoke scenarios, which a change runs before it is opened, nor
+[§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)'s
+smoke tier, which a release runs first at its own head.
+
+`rounds` is how many rounds a run takes before it stops with defects left and asks the person.
+
 ### What the role records, and what it may not record
 
 ⛔ **Every criterion carries a reading, the environment it came from, the instrument and a date**,
@@ -224,6 +263,16 @@ and is not filed.** Opening an item is the person's call. This is no exception t
 [§ Nothing is deferred](03-the-loop.md#nothing-is-deferred): that rule has work found done in the change in hand,
 and this role holds no change — it judges a deployment — so there is nothing to do the work in and
 nothing is filed out of a pass.
+Inside a run of [§ 63](70-s63-the-check-and-fix-of-a-deploy.md#what-is-a-defect-and-what-is-not)
+the same line is a defect of no item, fixed under the run's umbrella item. Outside one it is named
+and nothing more.
+
+**A criterion read on the target or elsewhere may carry a `verdict` of `pass` or `fail`**, beside its
+reading and in the readings file handed to `verify.py record`. It says whether the reading meets the
+criterion and never whether the item is accepted.
+[§ 63](70-s63-the-check-and-fix-of-a-deploy.md#63-the-check-and-fix-of-a-deploy-repeated-until-no-defect-is-left)'s
+run needs one on each such criterion; an accepting pass outside a run states none, and its record is
+the same without them.
 
 ### The machine half is launched elsewhere, and the handover is what is left
 
@@ -295,6 +344,11 @@ withheld until it is. A change whose reference is withheld lands with a message 
 a reader that attributes landings by that reference — § 58's batch, the hours breakdown — does not
 count it for the item.
 
+⛔ **A held criterion read as failing refuses the accepted status too**, on every tracker and to
+every writer that asks through the port, until its latest reading passes. One with no reading yet
+does not, since a criterion only a later target answers must not hold the acceptance the release
+to that target waits for. Comments that could not be read refuse it.
+
 ⛔ **A plan line is not moved out of the plan to get past review.** A plan line is a task-list line,
 bulleted or numbered, at any indent, and the plan is the section holding the most of them, its
 sub-headings included; one outside it — under a heading
@@ -314,6 +368,11 @@ the host.
 
 Only the role moves, by § 32: the item's text is not rewritten by the step back, and naming what the
 step contradicts in the body is this role's obligation rather than the port's.
+
+Inside a run of [§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-one-umbrella-item)
+the step back is not asked for: the item keeps its role, so the next round is still handed it, its
+failed criteria are held, and the fix is made under the run's umbrella item. Outside one the step
+back is asked for as above, under the item's own number.
 
 ### `carrier: none`, and the two shapes of that absence
 

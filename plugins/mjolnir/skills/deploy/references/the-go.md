@@ -13,6 +13,13 @@ a go put after a target held shows the batch already held.
 **A go is for the values it showed.** Anybody asking for another value is asking for another
 deploy: step 3 resolves it and this question is put again.
 
+⛔ **A go given for an earlier round does not cover this one.** Inside a run of
+[`§ 63`](../../../config/schema/70-s63-the-check-and-fix-of-a-deploy.md#the-fix-the-new-deploy-and-the-go)
+the same target is deployed once for each round of fixes, and the person is asked about each, shown
+the round and the fixes this deploy carries. With the go refused or left unanswered, nothing is
+deployed and the run stops.
+Outside one the person is asked once, about the one deploy.
+
 **Put as an option set, never as a request to type a sentence.** The question goes through the
 harness's structured question, where it has one, with the evidence above in the question itself and
 two options: one approving, whose label states the values this go is for — the target's name, the

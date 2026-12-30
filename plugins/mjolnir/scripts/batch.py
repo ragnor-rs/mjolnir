@@ -17,6 +17,7 @@ is the role's reading of the answer rather than this module's verdict.
 
 Usage:
     batch.py run --target NAME [--commit SHA] [--grouping-value VALUE] [--choose NAME=VALUE ...]
+                 [--purpose check]
     batch.py --self-test
 
 Exit status: 0 answered; 2 the configuration, the backlog or the command could not be read or
@@ -157,6 +158,8 @@ def handed_roles(
         return tracker.roles_before(config.as_text(resolved["advances"]), item)[-1:]
     if purpose == config.PRECONDITION:
         return tracker.roles_before(config.as_text(resolved["requires_role"]), item)
+    if purpose == config.CHECK:
+        return tracker.roles(item)
     return []
 
 
@@ -209,7 +212,8 @@ def answer(tracker: port.Port, resolved: config.Block, read: Backlog | None,
             None if read is None
             else [
                 entry for entry in read["placed"]
-                if (_held_on_own_ladder(tracker, resolved, purpose, entry,
+                if purpose == config.CHECK
+                or (_held_on_own_ladder(tracker, resolved, purpose, entry,
                                         read["answered"].get(_item(entry)))
                     if typed else entry["role"] in roles)
             ]
@@ -237,6 +241,9 @@ def answer(tracker: port.Port, resolved: config.Block, read: Backlog | None,
             raise Stop(
                 f"the batch command exited {status} for the {purpose}, so what it carries is "
                 f"unread rather than nothing: {said.strip() or 'no stderr'}"
+                + ("" if purpose != config.CHECK else
+                   f". The command is `deploy[].batch` of the target {resolved['target']!r}, and "
+                   "it has to answer the purpose `check` (§ 33)")
             )
         returned = list(dict.fromkeys(
             (line.strip() for line in printed.splitlines() if line.strip()), True))
@@ -280,7 +287,7 @@ def run(args: argparse.Namespace, tracker: port.Port, resolved_by: config.Config
     target = _named(args, "target") or ""
     resolved = (resolved_by or config.load(_named(args, "skills_root") or ".")).deploy_batch(
         target, config.as_texts(config.as_value(chosen)) if chosen is not None else None,
-        _named(args, "commit"), _named(args, "grouping_value"),
+        _named(args, "commit"), _named(args, "grouping_value"), _named(args, "purpose"),
     )
     if resolved["batch"] is None:
         print(f"The target {target!r} carries no batch (§ 33), so nothing is handed "
@@ -305,6 +312,8 @@ def main(argv: list[str] | None = None) -> int:
     running.add_argument("--grouping-value", metavar="VALUE",
                          help="the grouping's own value the go names, for a command "
                          "placing {deploy:grouping}")
+    running.add_argument("--purpose", choices=(config.CHECK,),
+                         help="run the command for this purpose alone, which no deploy derives")
     args = parser.parse_args(argv)
     self_testing: object = args.self_test
     if self_testing:
@@ -384,8 +393,8 @@ def self_test() -> int:
     def answered(configuration: config.Config, ran: Runner,
                  items: list[config.Block] | None = backlog_items, commit: str | None = None,
                  choose: list[str] | None = None, failing: bool = False,
-                 at_limit: bool = False) -> config.Block:
-        resolved = configuration.deploy_batch("a-target", choose, commit)
+                 at_limit: bool = False, purpose: str | None = None) -> config.Block:
+        resolved = configuration.deploy_batch("a-target", choose, commit, purpose=purpose)
         subject = tracker(configuration, items, failing=failing, at_limit=at_limit)
         return answer(subject, resolved,
                       backlog(subject, config.as_block(resolved["excludes"])), ran)
@@ -475,6 +484,29 @@ def self_test() -> int:
           bar.get("carried") == ["1"], bar)
     check("the purpose is told apart on the command line",
           [one[0] for one in runs] == ["a-batch advance", "a-batch precondition"], runs)
+
+    print("The check of a whole target:")
+    runs.clear()
+    got = answered(reader(requires_role=landed), printing("1", "5", "6"), purpose=config.CHECK,
+                   at_limit=True)
+    whole = rows(got)[0]
+    check("a check hands every placed item in any role, an accepted one included, and runs alone",
+          len(rows(got)) == 1 and whole["handed"] == ["1", "2", "3", "4", "5"]
+          and whole["carried"] == ["1", "5"] and runs[-1][0] == "a-batch check", got)
+    check("and names the item it could not place and the bound it read at",
+          [one["item"] for one in config.as_blocks(whole["unplaced_returned"])] == ["6"]
+          and "may be short" in config.as_text(got["backlog"]), got)
+    refusal = ""
+    try:
+        answered(reader(), printing(status=2), purpose=config.CHECK)
+    except Stop as stop:
+        refusal = str(stop)
+    check("a command that refuses the word is a stop naming the purpose and the setting",
+          "`check`" in refusal and "`deploy[].batch`" in refusal, refusal)
+    derived: list[config.Block] = [
+        {}, {"advances": last}, {"requires_role": landed, "grouping": "none"}]
+    check("and no deploy ever runs it",
+          all(config.CHECK not in config.batch_purposes(entry) for entry in derived))
 
     print("What the target leaves out:")
     tracking: config.Block = {**item(4, landed), "labels": [{"name": "release"}]}

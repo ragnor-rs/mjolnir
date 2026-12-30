@@ -90,6 +90,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
+from _held_lines import FAIL, PASS, VERDICTS  # noqa: E402
 from _served import (  # noqa: E402
     CannotAnswer, REJECTED, _Plan, _Resolved, _Served, _ran, plan, served_commit, stated,
 )
@@ -131,6 +132,7 @@ BUCKETS: dict[str, tuple[str, ...]] = {
 # the item is still accepted, because § 33's precondition refuses to carry an
 # unaccepted item and the two together would deadlock.
 HOLDS_THE_ITEM = ("no_referent",)
+JUDGED = ("on_target", "elsewhere")
 
 # What a target stating no instrument reads as, in the record and at the command
 # line. ⛔ Never a reading that passed: § 41 states it as no browser reading.
@@ -606,6 +608,15 @@ def record(resolved: _Resolved, name: str, item: str, readings: config.Block,
             row["before"] = kept["before"].get(criterion) or "no reading in the evidence bundle"
         for key in BUCKETS[bucket]:
             row[key] = config.as_text(entry[key]).strip()
+        if "verdict" in entry:
+            verdict = entry["verdict"]
+            if verdict not in VERDICTS:
+                raise CannotAnswer(f"{where} states the verdict {verdict!r}; § 63 states "
+                                   f"{' | '.join(VERDICTS)}.")
+            if bucket not in JUDGED:
+                raise CannotAnswer(f"{where} is classified `{bucket}` and states a verdict, and a "
+                                   "criterion nothing read has none (§ 63).")
+            row["verdict"] = verdict
         if "at" in row:
             taken = _stamp(config.as_text(row["at"]), f"{where}'s date")
             # ⛔ The one arithmetic this facet has. A reading taken before the
@@ -1085,6 +1096,27 @@ def self_test() -> int:
         ))
         check("and one stating no owner is refused rather than reported unowned",
               said is not None and "owner" in said, f"said {said!r}")
+        with_verdicts = record(a_project(), "a-target", "1", some_readings(criteria=[
+            a_criterion(verdict=PASS), a_criterion(criterion="the page loads", verdict=FAIL)]))
+        check("a verdict on a criterion comes back with the record",
+              [row.get("verdict") for row in with_verdicts["criteria"]] == [PASS, FAIL],
+              f"answered {with_verdicts['criteria']!r}")
+        check("and a failing one files nothing, moves nothing and leaves the standing as it was",
+              with_verdicts["holds"] and with_verdicts["waits_on"] == made["waits_on"]
+              and with_verdicts["rejection"] == made["rejection"], f"answered {with_verdicts!r}")
+        check("a record without a verdict is the record of an accepting pass, unchanged",
+              made["criteria"] == [{key: a_criterion()[key]
+                                    for key in ("criterion", "bucket", *MEASURED)}],
+              f"answered {made['criteria']!r}")
+        said = refused(lambda: record(
+            a_project(), "a-target", "1", some_readings(criteria=[a_criterion(verdict="maybe")])))
+        check("a verdict that is neither pass nor fail is refused, naming the two",
+              said is not None and f"{PASS} | {FAIL}" in said, f"said {said!r}")
+        said = refused(lambda: record(a_project(), "a-target", "1", some_readings(criteria=[
+            {"criterion": "a drawing", "bucket": "no_referent", "owner": "a designer",
+             "verdict": FAIL}])))
+        check("and a criterion nobody can answer carries no verdict",
+              said is not None and "has none" in said, f"said {said!r}")
         # ⛔ The bucket that does **not** hold the item, which is § 41's deadlock
         # ruling: a criterion that cannot be met until a later target runs stays on
         # the item and the item is still accepted.

@@ -87,6 +87,11 @@ def _members(value: object) -> list[object]:
     return []
 
 
+def any_reading(comments: Iterable[object]) -> bool:
+    return any(_text(_mapping(one).get("body")).strip().startswith(READING_MARK)
+               for one in comments)
+
+
 def parse(comments: Iterable[object], trusted: Optional[str] = None) -> Record:
     """Every held criterion and every counted reading, in the order the comments were written.
 

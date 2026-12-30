@@ -64,6 +64,7 @@ No other project is named or described here.
   - 108. Whether the configuration repeats the links the documents state
   - 109. Which design choices a role takes without asking
   - 110. Whether a change runs every check or the ones it can break
+  - 111. Who carries a deploy from its first check to a target without a defect
   - Where a ruling stands against a stated counter-argument
   - Further things that are configuration, not procedure
 - [5. What the day log adds](divergences-and-rulings/12-5-what-the-day-log-adds.md)
