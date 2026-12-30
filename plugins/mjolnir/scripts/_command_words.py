@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING, Iterator, Sequence
 
 if TYPE_CHECKING:
     from _values import Block
@@ -398,7 +398,7 @@ def marked_calls(command: str) -> list[str]:
     return [outer, *found]
 
 
-def _segments_of(call: str) -> list[list[str]]:
+def _segments_of(call: str, groups: bool = False) -> list[list[str]]:
     """One command text's own commands, each as its own list of words.
 
     Separators end a segment; a redirection and its target are dropped, for the
@@ -441,10 +441,15 @@ def _segments_of(call: str) -> list[list[str]]:
             index += 1
             continue
         if token in GROUPING or (token and set(token) <= SEPARATORS):
+            out.extend([one] for one in token if groups and one in "()")
             out.append([])
             continue
         out[-1].append(token)
     return out
+
+
+def grouped(call: str) -> list[list[str]]:
+    return [segment for segment in _segments_of(call, groups=True) if segment]
 
 
 def segments(command: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
@@ -484,23 +489,28 @@ def _expand(segment: list[str], launchers: Sequence[Block], depth: int,
     found.append(segment)
     if not launchers or depth >= LAUNCHER_DEPTH:
         return
+    for text, inner in launches(segment, launchers):
+        if text is not None:
+            if text not in seen:
+                seen.add(text)
+                texts.append(text)
+                more, deeper = _read_call(text, launchers, depth + 1, seen)
+                found.extend(more)
+                texts.extend(deeper)
+        elif inner and tuple(inner) not in seen:
+            seen.add(tuple(inner))
+            _expand(inner, launchers, depth + 1, found, texts, seen)
+
+
+def launches(segment: list[str], launchers: Sequence[Block],
+             ) -> Iterator[tuple[str | None, list[str]]]:
     for called, arguments in command_chain(segment, launchers):
         for entry in launchers:
             configured = entry.get("command")
             if not isinstance(configured, str) or not names_the_command(called, configured):
                 continue
             text, inner = _launched(arguments, entry)
-            if text is not None:
-                text = ESCAPED_EXPANSION.sub(r"\1", text)
-                if text not in seen:
-                    seen.add(text)
-                    texts.append(text)
-                    more, deeper = _read_call(text, launchers, depth + 1, seen)
-                    found.extend(more)
-                    texts.extend(deeper)
-            elif inner and tuple(inner) not in seen:
-                seen.add(tuple(inner))
-                _expand(inner, launchers, depth + 1, found, texts, seen)
+            yield (None if text is None else ESCAPED_EXPANSION.sub(r"\1", text)), inner
             # ⛔ One entry answers for one position: a second entry naming the
             # same command would report one inner command twice.
             break

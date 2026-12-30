@@ -44,14 +44,10 @@ ENTRYPOINT = "CLAUDE_CODE_ENTRYPOINT"
 ASKING_TOOL = "AskUserQuestion"
 MERGES = ("merge", "pull")
 SETTLES_A_MERGE = ("--continue", "--abort", "--quit")
-QUOTED = re.compile(r"""'[^'\n]*'|"[^"\n]*\"""")
-GROUPED = re.compile(r"\([^()]*\)")
-ASIDE, BACK = "mjolnir-aside", "mjolnir-back"
-HIDDEN = str.maketrans("()", "\x01\x02")
-SHOWN = str.maketrans("\x01\x02", "()")
-STEPS = re.compile(r"(?:^|[(;&|\s])cd\s")
+SUBSTITUTED = re.compile(r"substituted-((?:[0-9a-f]{2})+)(?![0-9a-f])")
 GIT_TAKES_A_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
 TOLD_KEPT = 20
+READ_AT_MOST = 200
 
 Reads = Callable[[str, float], conflict.Reading]
 Cancels = Callable[[str, str, str], str]
@@ -383,50 +379,67 @@ def _writes_refused(payload: Block, reads: Reads) -> Block:
     return {}
 
 
-def _merges(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
-    def kept(aside: re.Match[str]) -> str:
-        text = str(aside.group(0))
-        inside = text[1:-1].translate(SHOWN)
-        if not STEPS.search(inside):
-            return text.translate(HIDDEN)
-        if not _merges_in(inside, cwd, launchers):
-            return ":"
-        steps = f"{ASIDE}; {text[1:-1].translate(HIDDEN)}\n{BACK}"
-        return f"; {steps}; " if text[0] == "(" else f"{text[0]}{steps}{text[-1]}"
-
-    text, before = QUOTED.sub(kept, command), ""
-    while text != before:
-        text, before = GROUPED.sub(kept, text), text
-    return _merges_in(text.translate(SHOWN), cwd, launchers)
+def _substituted(text: str) -> list[str]:
+    return [bytes.fromhex(str(one.group(1))).decode("utf-8", "replace")
+            for one in SUBSTITUTED.finditer(text)]
 
 
-def _merges_in(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
+def _merges(command: str, cwd: str, launchers: Sequence[Block],
+            seen: set[tuple[str, ...]] | None = None) -> list[str]:
+    known = set() if seen is None else seen
+    if (cwd, command) in known or len(known) > READ_AT_MOST:
+        return []
+    known.add((cwd, command))
     found: list[str] = []
-    stands = cwd
-    came_from: list[str] = []
-    for segment in words_of.segments(command, launchers):
-        for called, arguments in words_of.command_chain(segment, launchers):
-            if called == ASIDE:
-                came_from.append(stands)
-                break
-            if called == BACK:
-                stands = came_from.pop() if came_from else stands
-                break
-            if called == "cd" and arguments and not arguments[0].startswith("-"):
-                stands = os.path.join(stands, os.path.expanduser(arguments[0]))
-                break
-            if os.path.basename(called) != "git":
-                continue
-            at, rest = stands, [*arguments]
-            while rest and rest[0].startswith("-"):
-                if rest[0] in GIT_TAKES_A_VALUE and len(rest) > 1:
-                    at = os.path.join(at, os.path.expanduser(rest[1])) if rest[0] == "-C" else at
-                    rest = rest[2:]
-                else:
-                    rest = rest[1:]
-            if rest[:1] and rest[0] in MERGES and not any(one in SETTLES_A_MERGE for one in rest):
-                found.append(at)
+    placed: set[str] = set()
+    stands, came_from = cwd, list[str]()
+    outer = words_of.marked_calls(command)[0]
+    for segment in words_of.grouped(outer):
+        if segment == ["("]:
+            came_from.append(stands)
+        elif segment == [")"]:
+            stands = came_from.pop() if came_from else stands
+        else:
+            made, stands = _merges_of(segment, stands, launchers, known)
+            found.extend(made)
+            placed.update(_substituted(" ".join(segment)))
+    for body in _substituted(outer):
+        if body not in placed:
+            found.extend(_merges(body, cwd, launchers, known))
     return found
+
+
+def _merges_of(segment: list[str], cwd: str, launchers: Sequence[Block],
+               seen: set[tuple[str, ...]]) -> tuple[list[str], str]:
+    found: list[str] = []
+    for body in _substituted(" ".join(segment)):
+        found.extend(_merges(body, cwd, launchers, seen))
+    for text, inner in words_of.launches(segment, launchers):
+        if text is not None:
+            found.extend(_merges(text, cwd, launchers, seen))
+        elif inner and (cwd, *inner) not in seen:
+            seen.add((cwd, *inner))
+            found.extend(_merges_of(inner, cwd, launchers, seen)[0])
+    for called, arguments in words_of.command_chain(segment, launchers):
+        if called == "cd" and arguments and not arguments[0].startswith("-"):
+            return found, _stepped(cwd, arguments[0])
+        if os.path.basename(called) != "git":
+            continue
+        at, rest = cwd, [*arguments]
+        while rest and rest[0].startswith("-"):
+            if rest[0] in GIT_TAKES_A_VALUE and len(rest) > 1:
+                at = _stepped(at, rest[1]) if rest[0] == "-C" else at
+                rest = rest[2:]
+            else:
+                rest = rest[1:]
+        if rest[:1] and rest[0] in MERGES and not any(one in SETTLES_A_MERGE for one in rest):
+            found.append(at)
+    return found, cwd
+
+
+def _stepped(stands: str, into: str) -> str:
+    unnamed = "$" in into or SUBSTITUTED.search(into)
+    return stands if unnamed else os.path.join(stands, os.path.expanduser(into))
 
 
 def merge_answer(payload: Block, launchers: Sequence[Block] = (), reads: Reads = _reads) -> Block:

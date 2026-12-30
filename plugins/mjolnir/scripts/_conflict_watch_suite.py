@@ -388,6 +388,12 @@ def holding_still(check: planted.Check, scratch: str) -> None:
     check("and one inside a shell a launcher starts ends with it", watching._merges(
         f"bash -c 'cd {one.main} && ls'; git merge origin/main", one.at,
         [{"command": "bash", "string_flags": ["-c"]}]) == [one.at])
+    check("a text in quotes over several lines hides no step after it", watching._merges(
+        f'git commit -m "One\n\nTwo (a" && cd {one.main} && echo "now" && git merge main', one.at,
+        []) == [one.main])
+    check("a directory the call works out itself is no step elsewhere", all(
+        merges(command) for command in ('git -C "$(git rev-parse --show-toplevel)" merge main',
+                                        'cd "$TREE" && git merge origin/main')))
     check("a merge of its own there is read where it is made", watching._merges(
         f"bash -c 'cd {one.main} && git merge main'; git merge origin/main", one.at,
         [{"command": "bash", "string_flags": ["-c"]}]) == [one.main, one.at])

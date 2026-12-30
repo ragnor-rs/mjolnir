@@ -37,5 +37,6 @@ what a session sees. `_conflict_criteria_suite.py --self-test` runs them side by
 suite then fails.
 
 **What a self-test cannot show** is that the harness brings an idle session back, delivers the
-message after an answered question, and stops an agent. Those, and the two conditions above, are
-read in live sessions.
+message after an answered question, and stops an agent. Those, and the first of the two conditions
+above, are read in live sessions. The second has no such reading: every role starts its critics in
+the background, and what is read is the text of the roles.
