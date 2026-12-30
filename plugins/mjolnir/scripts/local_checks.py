@@ -58,6 +58,7 @@ if HERE not in sys.path:
 
 import _base_conflict as base_conflict  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
+import _undisturbed as undisturbed  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
 import _record_store as record_store  # noqa: E402
@@ -425,13 +426,17 @@ def _end_group(process: subprocess.Popen[str] | subprocess.Popen[bytes]) -> None
 
 def _in_its_own_group(command: str, at: str,
                       told: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    with subprocess.Popen(command, shell=True, cwd=at, env=told, stdin=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                          start_new_session=True) as process:
-        try:
-            printed, said = process.communicate(timeout=PREPARE_SECONDS)
-        finally:
+    process: subprocess.Popen[str] | None = None
+    try:
+        with undisturbed.undisturbed():
+            process = subprocess.Popen(
+                command, shell=True, cwd=at, env=told, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        printed, said = process.communicate(timeout=PREPARE_SECONDS)
+    finally:
+        if process is not None:
             _end_group(process)
+            process.wait()
     return subprocess.CompletedProcess(command, process.returncode, printed, said)
 
 
@@ -692,10 +697,13 @@ class Sweep:
                 if now - asked.get(key, -PLACE_SECONDS) < PLACE_SECONDS:
                     continue
                 asked[key] = now
-                refused = self.places.take(command, key)
+                unlaunched: reader.Block | None = None
+                with undisturbed.undisturbed():
+                    refused = self.places.take(command, key)
+                    if refused is None:
+                        todo.remove(check)
+                        unlaunched = self._launch(check)
                 if refused is None:
-                    todo.remove(check)
-                    unlaunched = self._launch(check)
                     if unlaunched is not None:
                         answered(check, False, unlaunched)
                     continue
@@ -887,8 +895,10 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                     keep(key, {**second, "workflows": check["workflows"],
                                "command": check["command"], "again": True})
             finally:
-                disarm()
-                sweep.end()
+                try:
+                    disarm()
+                finally:
+                    sweep.end()
     answer = evaluated(resolved, root, binding, branch, base, paths)
     if not names:
         spent: reader.Block = {
@@ -1477,6 +1487,16 @@ def queued_here(repository: str, check_that: Check) -> None:
                    not exclusive.claims(entry, command, launchers))
 
 
+def of_one_place(pattern: str, ttl: int) -> reader.Block:
+    return {
+        "kind": "in_place", "work_in_shared_checkout": None, "parallel_trees": False,
+        "tree_dir": None, "mechanics": None, "regenerable": None,
+        "exclusive_resources": [{
+            "name": "the one place", "cap": 1, "subject": "call",
+            "claimed_by": [{"command": "sh", "args_match": pattern}], "ttl": ttl,
+            "wait_up_to": 2}]}
+
+
 def conflict_cases(check_that: Check, scratch: str) -> None:
     import _planted_bases as planted  # noqa: PLC0415
 
@@ -1486,7 +1506,8 @@ def conflict_cases(check_that: Check, scratch: str) -> None:
         pid = os.path.join(where, "pid")
         lands = os.path.join(where, "lands.sh")
         root = a_project(where, [a_check("Sound", command.format(lands=lands))],
-                         host={"local_environment": f"sh {lands}"} if prepared else None)
+                         host={"local_environment": f"sh {lands}"} if prepared else None,
+                         more={"branch_model": of_one_place("lands\\.sh", 600)})
         commit_in(root, "app/core.txt", "sound, and mine\n")
         push = planted.ready_to_land(root, os.path.join(where, "other"), landing, "theirs\n")
         write_in(where, "lands.sh", f"echo $$ > {pid}\n{push}\nsleep 30\n")
@@ -1505,6 +1526,10 @@ def conflict_cases(check_that: Check, scratch: str) -> None:
                  ("--in-a-clean-tree",)),
                 ("conflict-in-prepare", "while it was prepared", "true", "sh {lands}", ())):
             root, pid, _where = ended(name, command, prepared)
+            resolved = reader.load(root)
+            directory, on = _store(resolved, root), in_repository(root, "branch", "--show-current")
+            os.makedirs(directory, exist_ok=True)
+            _count_pass(directory, on, True)
             began = time.monotonic()
             status, answer = told(root, *more)
             said = " ".join(reader.as_texts(answer.get("reply")))
@@ -1512,13 +1537,14 @@ def conflict_cases(check_that: Check, scratch: str) -> None:
                        status == base_conflict.ENDED and answer.get("conflicts") == ["app/core.txt"]
                        and "app/core.txt" in said and time.monotonic() - began < 25, (status, said))
             check_that(f"with no process left {when}", not planted.is_running(pid))
-            resolved = reader.load(root)
-            directory = _store(resolved, root)
+            places = Places(resolved, root)
+            check_that(f"its place is free again {when}", places.store is not None
+                       and not leases.live_leases(places.store, time.time()))
             now = _now(resolved, root)
             kept = load_record(reader.as_text(now["record"]), now)
-            check_that(f"and no pass and no failing pass counted {when}",
+            check_that(f"no pass is kept, and the failing passes are counted as before {when}",
                        not kept.get("passes") and not in_state(now, FAILED, PASSED)
-                       and failing_passes(directory, reader.as_text(now["branch"])) == 0, kept)
+                       and on == now["branch"] and failing_passes(directory, on) == 1, kept)
             status, _answer = told(root)
             check_that(f"a pass on a branch in conflict is not begun, after one ended {when}",
                        status == base_conflict.ENDED)
@@ -1529,6 +1555,22 @@ def conflict_cases(check_that: Check, scratch: str) -> None:
             "sleep 30", "sleep 1"))
         status, answer = told(root)
         check_that("a base that moved with no conflict ends nothing", status == 0, answer)
+
+        root, _pid, where = ended("in-an-edit", "sh {lands}")
+        in_repository(root, "reset", "-q", "--hard", "HEAD~1")
+        write_in(root, "app/core.txt", "sound, and edited\n")
+        status, answer = told(root, "--check", "Sound")
+        check_that("a pass over work not committed ends on a conflict that is in that work alone",
+                   status == base_conflict.ENDED and answer.get("conflicts") == ["app/core.txt"]
+                   and _uncommitted(root) == ["app/core.txt"], answer)
+
+        root, _pid, where = ended("with-no-remote", "true")
+        in_repository(root, "config", "remote.origin.url", os.path.join(where, "not-there"))
+        with contextlib.redirect_stderr(io.StringIO()) as unread:
+            status, answer = told(root)
+        check_that("a pass whose base cannot be read goes on, and says so",
+                   status == 0 and "could not be read" in unread.getvalue(),
+                   (status, answer, unread.getvalue()))
 
         root, _pid, where = ended("in-a-merge", "sleep 1")
         subprocess.run(["sh", "-c", pathlib.Path(where, "lands.sh").read_text(encoding="utf-8")
@@ -1969,12 +2011,7 @@ def self_test() -> int:
 
         times = os.path.join(scratch, "times")
         os.makedirs(times)
-        one_place: reader.Block = {
-            "kind": "in_place", "work_in_shared_checkout": None, "parallel_trees": False,
-            "tree_dir": None, "mechanics": None, "regenerable": None,
-            "exclusive_resources": [{
-                "name": "the one place", "cap": 1, "subject": "call",
-                "claimed_by": [{"command": "sh", "args_match": "hold\\.sh"}], "ttl": 600, "wait_up_to": 2}]}
+        one_place = of_one_place("hold\\.sh", 600)
         limited = a_project(os.path.join(scratch, "limited"), [
             a_check(f"Check {letter}", f"sh hold.sh {letter}") for letter in "abc"],
             more={"branch_model": one_place},

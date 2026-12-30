@@ -2438,6 +2438,12 @@ def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
         report, status = waits(local, store, here.mine)
         check("a wait on a branch with no conflict runs to its bound and keeps its place",
               status == 1 and line(store) == ["first"], report)
+        lands = threading.Timer(1, here.moves, ("beside.txt", "beside, moved\n"))
+        lands.start()
+        report, status = waits(local, store, here.mine)
+        lands.join()
+        check("and so does one whose base moves with no conflict",
+              status == 1 and line(store) == ["first"], report)
         lands = threading.Timer(1, here.moves, ("shared.txt", "one\ntheirs\nthree\n"))
         lands.start()
         report, status = waits(local, store, here.mine)
@@ -2448,6 +2454,29 @@ def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
         wait_for(local, 1, within=0.1, session="next", store=store)
         check("so the next session is first in line", line(store) == ["next"], str(line(store)))
         store = fresh("base-conflict-free")
+        handed = enforce._hand_over
+
+        def and_a_conflict(entry: Block, where: Path, key: str | None, session: str | None,
+                           counted: int | None, moment: float, *,
+                           asked: float | None = None) -> bool:
+            given = handed(entry, where, key, session, counted, moment, asked=asked)
+            seen.append(len(live_leases(where, time.time())))
+            time.sleep(planted.FAST * 10)
+            return given
+
+        seen: list[int] = []
+        answers = [conflict.Reading(conflict.CLEAN)]
+        found = conflict.read(here.mine)
+
+        def first_clean(*_places: object, **_named: object) -> conflict.Reading:
+            return answers.pop(0) if answers else found
+
+        with mock.patch.object(enforce, "_hand_over", and_a_conflict), \
+                mock.patch.object(conflict, "read", first_clean):
+            report, status = waits(local, store, here.mine)
+        check("a place handed over as the conflict arrives is given up",
+              status == conflict.ENDED and seen == [1] and not live_leases(store, time.time()),
+              f"{report} {seen}")
         report, status = waits(local, store, here.mine)
         check("no place is handed to a branch already in conflict",
               status == conflict.ENDED and not live_leases(store, time.time()), report)

@@ -23,6 +23,7 @@ if str(HERE) not in sys.path:
 
 import _exclusive as exclusive  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
+import _undisturbed as undisturbed  # noqa: E402
 import _values as values  # noqa: E402
 import config as reader  # noqa: E402
 
@@ -59,7 +60,7 @@ class Reading:
         return self.state == CONFLICTING
 
 
-class Conflicts(Exception):
+class Conflicts(BaseException):
     def __init__(self, reading: Reading) -> None:
         super().__init__(said(reading))
         self.reading = reading
@@ -306,6 +307,13 @@ def read(root: str | Path, *, revision: str = "", branch: str = "", protected: v
 Reads = Callable[[], Reading]
 
 
+def _taken(reads: Reads) -> Reading:
+    try:
+        return reads()
+    except Exception as error:  # noqa: BLE001
+        return Reading(UNREAD, f"the reading failed ({type(error).__name__})")
+
+
 def of(resolved: reader.Config, root: str | Path, branch: str = "") -> Reads:
     return lambda: read(root, branch=branch, protected=resolved.get(exclusive.PROTECTED))
 
@@ -329,29 +337,30 @@ def watching(reads: Reads, *, every: float | None = None,
             if told is not None:
                 told(said(one))
 
-    def raised(_number: int, _frame: FrameType | None) -> None:
+    def ends() -> None:
         if found and not over.is_set():
             over.set()
             raise Conflicts(found[0])
 
+    def raised(_number: int, _frame: FrameType | None) -> None:
+        undisturbed.arrives(ends)
+
     def look() -> None:
         while not over.wait(pause):
-            try:
-                one = reads()
-            except Exception as error:  # noqa: BLE001
-                one = Reading(UNREAD, f"the reading failed ({type(error).__name__})")
+            one = _taken(reads)
             heard(one)
             with settled:
                 if one.conflicting and not over.is_set():
                     found.append(one)
-                    os.kill(os.getpid(), SIGNAL)
+                    signal.pthread_kill(caller, SIGNAL)
                     return
 
     def disarm() -> None:
-        with settled:
+        with undisturbed.undisturbed(), settled:
             over.set()
 
-    first = reads()
+    caller = threading.get_ident()
+    first = _taken(reads)
     heard(first)
     if first.conflicting:
         raise Conflicts(first)
@@ -364,5 +373,7 @@ def watching(reads: Reads, *, every: float | None = None,
     try:
         yield disarm
     finally:
-        disarm()
-        signal.signal(SIGNAL, before)
+        try:
+            disarm()
+        finally:
+            signal.signal(SIGNAL, before)

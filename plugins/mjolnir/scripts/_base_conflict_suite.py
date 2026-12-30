@@ -18,6 +18,7 @@ if str(HERE) not in sys.path:
 
 import _base_conflict as conflict  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
+import _undisturbed as undisturbed  # noqa: E402
 from _planted_bases import (  # noqa: E402
     FAST, WORK, Check, Planted, as_it_stood, committed, git, no_host, written,
 )
@@ -252,6 +253,63 @@ def endings(check: Check, scratch: str) -> None:
         disarm()
         time.sleep(FAST * 3)
     check("once disarmed it ends nothing", True)
+
+    def ending(work: Callable[[], object]) -> bool:
+        first = [clean]
+        try:
+            with conflict.watching(lambda: first.pop(0) if first else found, every=FAST):
+                work()
+                time.sleep(FAST * 5)
+        except conflict.Conflicts:
+            return True
+        return False
+
+    def careless() -> None:
+        try:
+            time.sleep(FAST * 5)
+        except Exception:  # noqa: BLE001
+            pass
+
+    check("work that swallows its own failures is ended all the same", ending(careless))
+    held: list[str] = []
+
+    def taken_hold_of() -> None:
+        with undisturbed.undisturbed():
+            time.sleep(FAST * 5)
+            held.append("held")
+        held.append("went on")
+
+    check("a conflict waits until what was started is taken hold of, and ends the work then",
+          ending(taken_hold_of) and held == ["held"], held)
+
+    sent, ready = signal.pthread_kill, threading.Event()
+
+    def late(thread: int, number: int) -> None:
+        ready.set()
+        time.sleep(FAST)
+        sent(thread, number)
+
+    left: list[str] = []
+    first = [clean]
+    with mock.patch.object(signal, "pthread_kill", late):
+        with conflict.watching(lambda: first.pop(0) if first else found, every=FAST) as disarm:
+            ready.wait(10)
+            disarm()
+            left.append("cleaned up")
+    check("a conflict that arrives as the work leaves does not cut its cleaning short",
+          left == ["cleaned up"], left)
+
+    def breaks() -> conflict.Reading:
+        raise ValueError("the settings")
+
+    said_of: list[str] = []
+    with conflict.watching(breaks, every=FAST, told=said_of.append):
+        pass
+    check("a first reading that fails is unread, and the work begins",
+          len(said_of) == 1 and "could not be read" in said_of[0], said_of)
+    check("a merge is seen within a minute, a shared reading at its oldest and git's own time "
+          "included", conflict.EVERY + conflict.SHARED_FOR <= 45 < 60,
+          (conflict.EVERY, conflict.SHARED_FOR))
 
     said: list[str] = []
     away = conflict.Reading(conflict.UNREAD, "the remote is away")

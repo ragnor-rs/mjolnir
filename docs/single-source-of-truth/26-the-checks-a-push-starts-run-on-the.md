@@ -40,14 +40,16 @@ are run each time. One that opens a file its list lacks fails, with the file nam
 **Whether a branch still merges into its base is read by one module, `_base_conflict.py`**, by
 [schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does).
 It holds the four answers and the one message, and its context manager ends the caller by an
-exception, which each caller already cleans up after. The pass, the affected tests, a scenario suite
-and the wait in line for the pass are run inside it, and derive nothing. `_base_conflict_suite.py
---self-test` runs in the `Base conflict` check, over planted repositories with a remote on disk. It
-holds that a conflict in committed work, in an edit and in a new file is read with the tree, the
-index, the objects and the refs left as they were; that a branch only behind, one that landed and
-one in the middle of a merge end nothing; that a remote which does not answer is unread and never
-clean; and that two sessions share one reading. Each caller's own suite lands a conflicting commit
-while a command runs, and reads the exit, the process gone, and nothing kept or counted.
+exception, which each caller already cleans up after. A caller that starts a process or takes a
+place does it under `_undisturbed.py`, which holds the end back until the caller knows what it has
+to stop. The pass, the affected tests, a scenario suite and the wait in line for the pass are run
+inside it, and derive nothing. `_base_conflict_suite.py --self-test` runs in the `Base conflict`
+check, over planted repositories with a remote on disk. It holds that a conflict in committed work,
+in an edit and in a new file is read with the tree, the index, the objects and the refs left as they
+were; that a branch only behind, one that landed and one in the middle of a merge end nothing; that
+a remote which does not answer is unread and never clean; and that two sessions share one reading.
+Each caller's own suite lands a conflicting commit while a command runs, and reads the exit, the
+process gone, and nothing kept or counted.
 
 **What is red on the base is read once, by `base_runs.py`**, for the start, the merge ask and
 `land.py`, by

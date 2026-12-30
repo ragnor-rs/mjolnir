@@ -20,6 +20,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import spend as position  # noqa: E402
+from _undisturbed import undisturbed  # noqa: E402
 from _guard_answers import Reading, _deny  # noqa: E402
 from _leases import (  # noqa: E402
     SHOWN, _ahead, _call_key, _cap, _held_key, _holds_a_place, _lease_key, _lined, _number,
@@ -503,14 +504,18 @@ def _run_in_a_group(command: str, root: str | Path, timeout: float,
     would hold the shell and not the call.
     """
     with tempfile.TemporaryFile() as printed:
-        proc = subprocess.Popen(
-            command, shell=True, cwd=str(root), stdin=subprocess.DEVNULL, stdout=printed,
-            stderr=subprocess.DEVNULL, start_new_session=True,
-            env={**os.environ, **told} if told else None,
-        )
+        proc: subprocess.Popen[bytes] | None = None
         try:
+            with undisturbed():
+                proc = subprocess.Popen(
+                    command, shell=True, cwd=str(root), stdin=subprocess.DEVNULL, stdout=printed,
+                    stderr=subprocess.DEVNULL, start_new_session=True,
+                    env={**os.environ, **told} if told else None,
+                )
             code = proc.wait(timeout=timeout)
         except BaseException:
+            if proc is None:
+                raise
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):

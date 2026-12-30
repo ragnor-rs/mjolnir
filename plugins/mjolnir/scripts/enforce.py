@@ -4199,7 +4199,7 @@ def takes_the_local_pass(entry: Block, launchers: Sequence[Block] = ()) -> bool:
     return claims(entry, f'python3 "{script}" run --root . --skills-root .', launchers)
 
 
-def wait_unless_in_conflict(config: Reading, number: int, *, within: float | None, cwd: str,
+def wait_unless_in_conflict(config: Configuration, number: int, *, within: float | None, cwd: str,
                             session: str | None, store: Path | None = None,
                             every: float | None = None) -> tuple[str, int]:
     stated = resources_here(config)
@@ -4208,10 +4208,14 @@ def wait_unless_in_conflict(config: Reading, number: int, *, within: float | Non
         return wait_for(config, number, within=within, cwd=cwd, session=session, store=store)
     import _base_conflict as base_conflict  # noqa: PLC0415 -- read for this one wait alone
 
+    addressed = _standing_in(config, cwd)[0]
+
+    def reads() -> base_conflict.Reading:
+        protected = addressed.get(PROTECTED) if addressed is not None else None
+        return base_conflict.read(cwd, protected=protected)
+
     try:
-        with base_conflict.watching(
-                lambda: base_conflict.read(cwd, protected=config.get(PROTECTED)),
-                every=every, told=base_conflict.on_error):
+        with base_conflict.watching(reads, every=every, told=base_conflict.on_error):
             return wait_for(config, number, within=within, cwd=cwd, session=session, store=store)
     except base_conflict.Conflicts as error:
         where = _place(entry, store if store is not None else store_for(config.skills_root))

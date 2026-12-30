@@ -42,6 +42,7 @@ if HERE not in sys.path:
 
 import _base_conflict as base_conflict  # noqa: E402 -- § 2's one reading of the base
 import _git_refs as git_refs  # noqa: E402 -- § 10's one derivation of the change a tree is pushed as
+import _undisturbed as undisturbed  # noqa: E402
 import config as reader  # noqa: E402 -- the one reader
 import executed  # noqa: E402 -- § 16's grammar of a count
 import _record_store as record_store  # noqa: E402 -- § 44's binding and store, never a second
@@ -112,17 +113,20 @@ def _launch(command: str, at: str, told: dict[str, str],
 def _launch_held(command: str, at: str, told: dict[str, str],
                  timeout: float | None) -> tuple[int, str]:
     with tempfile.TemporaryFile() as printed:
+        started: subprocess.Popen[bytes] | None = None
         try:
-            started = subprocess.Popen(
-                command, shell=True, cwd=at, stdin=subprocess.DEVNULL, stdout=printed,
-                stderr=subprocess.STDOUT, start_new_session=True,
-                env={**local_checks.environment(), **told})
-        except OSError as error:
-            return UNFINISHED, f"it could not be started: {error}"
-        try:
+            with undisturbed.undisturbed():
+                started = subprocess.Popen(
+                    command, shell=True, cwd=at, stdin=subprocess.DEVNULL, stdout=printed,
+                    stderr=subprocess.STDOUT, start_new_session=True,
+                    env={**local_checks.environment(), **told})
             status = started.wait(timeout=timeout)
             unfinished = ""
         except BaseException as error:
+            if started is None:
+                if isinstance(error, OSError):
+                    return UNFINISHED, f"it could not be started: {error}"
+                raise
             try:
                 os.killpg(started.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):

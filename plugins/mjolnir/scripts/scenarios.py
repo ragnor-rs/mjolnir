@@ -30,6 +30,7 @@ Where several hold, the first of 7, 2, 1, 6, 5, 4 is given. Only on 0 and 3 is a
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import json
 import os
@@ -51,6 +52,7 @@ import check_e2e_register as register  # noqa: E402
 import _base_conflict as base_conflict  # noqa: E402
 import _branch_names as branch_names  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
+import _undisturbed as undisturbed  # noqa: E402
 import config as reader  # noqa: E402
 import executed  # noqa: E402
 import globs  # noqa: E402
@@ -731,23 +733,23 @@ def _hold_the_command(this: Pass, command: str) -> None:
 
 def _launch(command: str, at: str, seconds: float) -> tuple[int, str]:
     with local_checks.ended_by_a_signal(), tempfile.TemporaryFile() as printed:
-        try:
-            started = subprocess.Popen(command, shell=True, cwd=at, stdin=subprocess.DEVNULL,
-                                       stdout=printed, stderr=subprocess.STDOUT,
-                                       start_new_session=True, env=local_checks.environment())
-        except OSError as error:
-            raise Halt(STOP, f"`{command}` could not be started: {error}") from error
+        started: subprocess.Popen[bytes] | None = None
         status: int | None = None
         try:
+            with undisturbed.undisturbed():
+                started = subprocess.Popen(command, shell=True, cwd=at, stdin=subprocess.DEVNULL,
+                                           stdout=printed, stderr=subprocess.STDOUT,
+                                           start_new_session=True, env=local_checks.environment())
             status = started.wait(timeout=seconds)
+        except OSError as error:
+            raise Halt(STOP, f"`{command}` could not be started: {error}") from error
         except subprocess.TimeoutExpired:
             pass
         finally:
-            try:
-                os.killpg(started.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
-            started.wait()
+            if started is not None:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(started.pid, signal.SIGKILL)
+                started.wait()
         printed.seek(0)
         output = printed.read().decode("utf-8", "replace")
     if status is None:
