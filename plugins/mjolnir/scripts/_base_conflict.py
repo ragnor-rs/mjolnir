@@ -37,6 +37,7 @@ EVERY = 30.0
 SHARED_FOR = 15.0
 BOUND = 60.0
 KEPT_FOR = 86400.0
+FILES_NAMED = 20
 ENDED = 4
 READINGS = os.path.join("mjolnir", "base")
 UNFINISHED = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
@@ -54,6 +55,8 @@ class Reading:
     base_commit: str = ""
     commit: str = ""
     files: tuple[str, ...] = ()
+    landed: bool = False
+    base_read_at: float = 0.0
 
     @property
     def conflicting(self) -> bool:
@@ -74,15 +77,27 @@ class _NotRead(Exception):
     pass
 
 
-def said(reading: Reading, ended: str = "") -> str:
+class _HasLanded(_NotRead):
+    pass
+
+
+def named_files(reading: Reading) -> str:
+    more = len(reading.files) - FILES_NAMED
+    return ", ".join(reading.files[:FILES_NAMED]) + (
+        f" and {more} more, which `git merge` lists" if more > 0 else "")
+
+
+def said(reading: Reading, ended: str = "", first: str = "") -> str:
     if reading.state == CONFLICTING:
         opening = f"{ended} was ended: `" if ended else "`"
         return (f"{opening}{reading.branch}` conflicts with `{reading.base}` at "
-                f"{reading.base_commit[:12]}, in {', '.join(reading.files)}. Nothing failed, and "
-                f"nothing was counted as a failure. Merge `{reading.base}` in, resolve the "
-                f"conflict, commit, and take the checks again on that commit ({CITATION}).")
+                f"{reading.base_commit[:12]}, in {named_files(reading)}. Nothing failed, and "
+                f"nothing was counted as a failure. {first}{' ' if first else ''}Merge "
+                f"`{reading.base}` in, resolve the conflict, commit, and take the checks again on "
+                f"that commit ({CITATION}).")
     if reading.state == UNREAD:
-        return (f"Whether this branch conflicts with its base could not be read: {reading.why}. "
+        base = f"`{reading.base}`" if reading.base else "its base"
+        return (f"Whether this branch conflicts with {base} could not be read: {reading.why}. "
                 f"Nothing was stopped for it ({CITATION}).")
     if reading.state == NOT_READ:
         return f"The branch was not held against its base: {reading.why} ({CITATION})."
@@ -124,19 +139,32 @@ def _why(done: subprocess.CompletedProcess[str]) -> str:
 
 
 @contextlib.contextmanager
-def _locked(path: str, budget: _Budget) -> Iterator[None]:
+def locked(path: str, left: Callable[[], float]) -> Iterator[None]:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".lock", "a", encoding="utf-8") as handle:
+        os.utime(handle.fileno())
         while True:
             try:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except BlockingIOError:
-                time.sleep(min(0.1, budget.left()))
+                time.sleep(min(0.1, left()))
         try:
             yield
         finally:
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def locked_within(path: str, seconds: float) -> contextlib.AbstractContextManager[None]:
+    until = time.monotonic() + seconds
+
+    def left() -> float:
+        more = until - time.monotonic()
+        if more <= 0:
+            raise TimeoutError(f"{path} is held by another process")
+        return more
+
+    return locked(path, left)
 
 
 def _kept(path: str) -> reader.Block:
@@ -148,15 +176,15 @@ def _kept(path: str) -> reader.Block:
     return reader.as_block(kept)
 
 
-def _forget_old(directory: str) -> None:
-    for one in Path(directory).glob("*.json"):
+def forget_old(directory: str | Path) -> None:
+    for one in Path(directory).glob("*"):
         with contextlib.suppress(OSError):
-            if time.time() - one.stat().st_mtime > KEPT_FOR:
+            if one.is_file() and time.time() - one.stat().st_mtime > KEPT_FOR:
                 one.unlink()
 
 
 def _keep(path: str, record: reader.Block) -> None:
-    _forget_old(os.path.dirname(path))
+    forget_old(os.path.dirname(path))
     beside = f"{path}.{os.getpid()}.{threading.get_ident()}"
     with open(beside, "w", encoding="utf-8") as handle:
         json.dump(record, handle)
@@ -171,13 +199,14 @@ def _record_path(root: str | Path, *of: str) -> str:
     return os.path.join(common, READINGS, f"{name}.json")
 
 
-def _newest(root: str | Path, remote: str, base: str, budget: _Budget) -> str:
+def _newest(root: str | Path, remote: str, base: str, budget: _Budget) -> tuple[str, float]:
     path = _record_path(root, "newest", remote, base)
-    with _locked(path, budget):
+    with locked(path, budget.left):
         record = _kept(path)
         at = record.get("at")
         if not (isinstance(at, (int, float)) and 0 <= time.time() - at < SHARED_FOR):
-            record = {"at": time.time(), "base": base, "commit": "", "why": ""}
+            at = time.time()
+            record = {"at": at, "base": base, "commit": "", "why": ""}
             try:
                 listed = _git(root, budget, "ls-remote", "--heads", remote,
                               git_refs.REFS_PREFIX + base)
@@ -192,7 +221,6 @@ def _newest(root: str | Path, remote: str, base: str, budget: _Budget) -> str:
                          if one.endswith("\t" + git_refs.REFS_PREFIX + base)), "")
                     if not record["commit"]:
                         record["why"] = f"`{remote}` has no branch `{base}`"
-            record["at"] = time.time()
             _keep(path, record)
         commit = reader.as_text(record.get("commit"))
         if not commit:
@@ -203,12 +231,19 @@ def _newest(root: str | Path, remote: str, base: str, budget: _Budget) -> str:
             if _git(root, budget, "cat-file", "-e", f"{commit}^{{commit}}").returncode != 0:
                 raise _Unread(f"the newest commit of `{base}` could not be fetched: "
                               f"{_why(fetched)}")
-    return commit
+    return commit, float(at)
 
 
 def _unfinished(root: str | Path, budget: _Budget) -> str:
     own = _line(_git(root, budget, "rev-parse", "--absolute-git-dir"))
     return next((name for name in UNFINISHED if own and os.path.exists(os.path.join(own, name))), "")
+
+
+def in_progress(root: str | Path, seconds: float = 5.0) -> str:
+    try:
+        return _unfinished(root, _Budget(seconds))
+    except _Unread:
+        return ""
 
 
 def _as_a_commit(root: str | Path, head: str, told: dict[str, str], scratch: str,
@@ -273,6 +308,7 @@ def read(root: str | Path, *, revision: str = "", branch: str = "", protected: v
          remote: str = REMOTE, seconds: float = BOUND) -> Reading:
     budget = _Budget(seconds)
     base = onto = head = ""
+    read_at = 0.0
     try:
         if not git_refs.remote_url(root, remote):
             raise _NotRead(f"this repository has no remote `{remote}`")
@@ -293,15 +329,34 @@ def read(root: str | Path, *, revision: str = "", branch: str = "", protected: v
                           f"{revision or 'HEAD'}^{{commit}}"))
         if not head:
             raise _Unread(f"`{revision or 'HEAD'}` names no commit here")
-        onto = _newest(root, remote, base, budget)
+        onto, read_at = _newest(root, remote, base, budget)
         files = _merged(root, onto, head, not revision, budget)
         if files and _landed(root, branch, head, onto, remote, budget):
-            raise _NotRead(f"`{branch}` has landed already")
+            raise _HasLanded(f"`{branch}` has landed already")
     except _NotRead as error:
-        return Reading(NOT_READ, str(error), branch, base, onto, head)
+        return Reading(NOT_READ, str(error), branch, base, onto, head,
+                       landed=isinstance(error, _HasLanded))
     except (_Unread, OSError) as error:
         return Reading(UNREAD, str(error), branch, base, onto, head)
-    return Reading(CONFLICTING if files else CLEAN, "", branch, base, onto, head, files)
+    return Reading(CONFLICTING if files else CLEAN, "", branch, base, onto, head, files,
+                   base_read_at=read_at)
+
+
+def nothing_to_merge(root: str | Path, reading: Reading, *, remote: str = REMOTE,
+                     seconds: float = BOUND) -> bool:
+    if reading.landed or reading.state != CLEAN:
+        return reading.landed
+    budget = _Budget(seconds)
+    try:
+        changed = _git(root, budget, "status", "--porcelain")
+        if changed.returncode != 0 or changed.stdout.strip():
+            return False
+        carried = _git(root, budget, "merge-base", "--is-ancestor", reading.commit,
+                       reading.base_commit)
+        return carried.returncode == 0 or _landed(root, reading.branch, reading.commit,
+                                                  reading.base_commit, remote, budget)
+    except (_Unread, _NotRead, OSError):
+        return False
 
 
 Reads = Callable[[], Reading]

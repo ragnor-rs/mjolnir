@@ -224,12 +224,15 @@ def _section(shown: str, heading: str) -> list[str]:
     return lines[at + 1:ends]
 
 
+JUDGED = "sys.exit(p.judged(cases, "
+
+
 def _wrapped(source: str) -> bool:
     for node in ast.parse(source).body:
         if isinstance(node, ast.If) and ast.unparse(node.test) == "__name__ == '__main__'":
             said = [ast.unparse(one) for one in node.body]
             return (sum("sys.exit(" in one for one in said) == 1
-                    and said[-1].startswith("sys.exit(run_log.run(__file__, "))
+                    and said[-1].startswith(("sys.exit(run_log.run(__file__, ", JUDGED)))
     return False
 
 
@@ -714,6 +717,9 @@ class Suite:
         text = carrier.read_text(encoding="utf-8")
         (copied / "scripts" / "planted.py").write_text(
             'import sys\nif __name__ == "__main__":\n    sys.exit(0)\n', encoding="utf-8")
+        judging = (PLUGIN / "scripts" / "_planted_sessions.py").read_text(encoding="utf-8")
+        self.check("a criterion's test leaves its record through what judges it",
+                   "return run_log.run(str(sys.modules[\"__main__\"].__file__)," in judging)
         self.check("⛔ a new script without the wrapper reddens it",
                    uncovered(copied) == ["planted.py"], uncovered(copied))
         (copied / "scripts" / "planted.py").rename(copied / "scripts" / "_planted_suite.py")

@@ -113,6 +113,10 @@ digest of that reading or reason. A reading taken or a criterion uncovered after
 critic never saw, so the pass does not cover it, except after the fix of a dormant finding it kept,
 below.
 
+A critic stopped because the branch [conflicts with its
+base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+confirmed nothing, and `confirm` is given no findings of it.
+
 ⛔ **A pass holds while every reading it judged holds.** At a later commit it covers each criterion
 whose reading holds there, with no critic dispatched. Where some went stale, the bundle is not
 confirmed, `qa.py read` lists those criteria as `owed`, and the next pass judges them alone once

@@ -40,6 +40,10 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 ⛔ Where the window was compacted after this file was loaded, read this file again whole, with each
 reference the current step names, before the next step: the harness puts back only its start.
 
+⛔ Read [`base-conflict.md`](../finish/references/base-conflict.md) when a check run, a wait or a message
+names a conflict of this branch with its base, whichever step is running, before anything else is
+done.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
@@ -56,9 +60,11 @@ role, or names its `edits` part.
 ⛔ Read [`references/pipeline-leg.md`](references/pipeline-leg.md) when this role runs as a leg of
 § 50's pipeline, before it dispatches any agent or asks any question.
 
-⛔ Every dispatch this role makes of an agent the toolkit ships, in any step or reference, carries
-the arguments `levels.py dispatch --agent <its name> --model "<this session's model>"` prints, its
-exit 5 asked first, and each `unapplied` and `report` line goes in the reply
+⛔ Every dispatch this role makes of an agent the toolkit ships, in any step or reference, is
+made in the background wherever the harness offers the choice
+([§ 2](../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background)),
+and carries the arguments
+`levels.py dispatch --agent <its name> --model "<this session's model>"` prints, its exit 5 asked first, and each `unapplied` and `report` line goes in the reply
 ([§ 57](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)).
 
 The facets this role reads: the branch model that decides which tree every edit lands in, the

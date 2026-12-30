@@ -598,6 +598,17 @@ def gate_unread(config: Reading, slug: str, number: str, head: str, *,
             if (each[0], each[1], each[2]) > (newest[0], newest[1], newest[2]):
                 newest = each
         run = newest[3]
+        if run.get("conclusion") == "cancelled":
+            held.append(
+                f"{opening}, and its newest run at this head, {_named(run)}, was cancelled "
+                f"({GATE_CITATION}). ⛔ Refused: a cancelled run gave no answer, and by itself it is "
+                "not a failed one. The next push makes a new run. Where no push is due, "
+                f"re-running it is a host write, put to the person first:\n"
+                f"  python3 {portal} --port host.runs.kind --invoke rerun \\\n"
+                f"    --argument {run.get('databaseId')} --argument '<the go, as given>'\n"
+                f"{settle}"
+            )
+            continue
         if run.get("conclusion") != "success":
             ignored = (f" The green {', '.join(_named(each) for each in greens)} is not "
                        "counted: the newest run answers, never an earlier one." if greens else "")

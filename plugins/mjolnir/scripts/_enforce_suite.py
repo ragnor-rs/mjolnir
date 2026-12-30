@@ -2408,6 +2408,7 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
 
 def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
     import _base_conflict as conflict  # noqa: PLC0415
+    import _conflict_watch_suite as watched  # noqa: PLC0415
     import _planted_bases as planted  # noqa: PLC0415
 
     a_pass = 'python3 "/a/toolkit/local_checks.py" run --root .'
@@ -2515,6 +2516,19 @@ def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
         with mock.patch.object(conflict, "read", side_effect=AssertionError("read")):
             report, status = waits(other, store, here.mine)
         check("a wait for any other resource reads no base", status == 1, report)
+
+        held_tree = watched.Tree(str(fresh("a-merge-held")), "one")
+        merging = {**_call("git merge origin/main", session=watched.MINE), "cwd": held_tree.at,
+                   "transcript_path": held_tree.transcript}
+
+        def merges() -> str:
+            return watched.refused(guard_answer(merging, config=_a_project([]), now=1000.0,
+                                                store=fresh("a-merge-held-store")))
+
+        check("a merge into an item's branch goes through the guard", merges() == "", merges())
+        held_tree.says("a-test-writer")
+        check("⛔ and is refused there while an agent that writes is running",
+              "a-test-writer" in merges(), merges())
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
@@ -5140,6 +5154,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                               "2026-01-01T00:05:00Z")],
             "red": [early_green, a_gate_run(22, "completed", "failure",
                                             "2026-01-01T00:05:00Z")],
+            "stopped": [early_green, a_gate_run(22, "completed", "cancelled",
+                                                "2026-01-01T00:05:00Z")],
             "stale": [early_green],
         }
         # The body was edited at 00:04: after the early green, before the newer run.
@@ -5167,6 +5183,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("⛔ the newer gate run concluded red: refused, the earlier green not counted",
               denied(answered) and "run 22" in reason(answered) and "run 21" in reason(answered)
               and "did not conclude green" in reason(answered), reason(answered)[:300])
+        answered = gate_merge(gated, "stopped")
+        check("⛔ the newer gate run was cancelled: refused, and never called a failure to fix",
+              denied(answered) and "run 22" in reason(answered)
+              and "not a failed one" in reason(answered)
+              and "--invoke rerun" in reason(answered), reason(answered)[:300])
         answered = gate_merge(gated, "stale")
         check("⛔ the newest green started before the last body edit: refused, naming the "
               "run to re-run",

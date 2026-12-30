@@ -35,6 +35,11 @@ role's opening is what keeps a ledger for an item.
 ⛔ **The session dispatches a critic in the background wherever the harness offers the choice**, by
 [§ 2](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
 
+A critic stopped because the branch
+[conflicts with its base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+keeps no report, so nothing it said is a verdict or a review round, and its use is dispatched again
+on the new commit.
+
 ### Read-only by its tool list, never by an instruction
 
 ⛔ **A critic holds only tools that read.** The shipped definition names no tool that writes a

@@ -418,6 +418,26 @@ open-change read is one host call within the guard's own bound.
 `--mirror`, a push naming no branch whose git setting pushes to a name other than its own, and a
 git setting that makes a bare pull fast-forward only — the call states the flag or is refused.
 
+### A merge into an item's branch, and an agent that writes, held while it conflicts
+
+**[§ 2's order of work on a conflict](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+is held on two calls**, each in a tree whose claim this session holds. The agents are read off the
+session's own transcript.
+
+| the call | refused where |
+|---|---|
+| a `git merge` or `git pull` in that tree, `--continue`, `--abort` and `--quit` aside | an agent of this session that can write is running, which the refusal names, the branch conflicts with its base and an agent to be stopped for that is still running, or the tree holds work that is not committed |
+| the start of an agent that can write, or whose reach is not known | the branch conflicts with its base, or its merge is being resolved |
+
+A reading that could not be taken refuses neither: what each protects is redone by the checks on the
+merge commit, and a session held by a remote that is down could do nothing at all.
+
+**The same module tells the session of a conflict**, on the event after a tool call, on the end of a
+turn and while a question to the person is open. When each one reads, and what it says, are in that
+section. It is a report like [the one of a branch that has fallen
+behind](#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at): it refuses
+no call, and its one act on the host is the `cancel` that carries no go.
+
 ### A commit in the shared checkout with no claim, held at the call
 
 **Under `branch_model.kind: worktree`, an item's work is done in its own tree, and the same guard
@@ -794,7 +814,9 @@ green one**, and it holds every route above as the done checks do:
   count, with [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s
   `settle` asked to wait for the `edited` event as the command that reads the runs again;
 - **the newest concluded run not green** refuses it, the earlier green not counted: what that run
-  found is the review's to fix;
+  found is the review's to fix. ⛔ A cancelled one gave no answer and is not called a failed one:
+  the next push makes a new run, and where none is due the refusal names `rerun`, put to the person
+  first;
 - **the newest run green but started before the change's last body edit**, as the host records it,
   refuses it too: no run read the body that would merge. The refusal names that run and § 29's
   `rerun`, a host write

@@ -16,7 +16,8 @@ Otherwise, in this order:
 
 1. The proposed criteria are the condition step 3 read, one bullet each, worded as the item words
    them.
-2. Dispatch `mjolnir:critic` in its `contract` use, handed the item and those criteria
+2. Dispatch `mjolnir:critic` in its `contract` use, in the background, handed the item and
+   those criteria
    ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)). Run
    its probes as § 45 states, and read `critic.py tally`. Nothing counted ⇒ keep the condition with
    the findings, `research.py condition … --contract <the findings>`, and dispatch the planner. A

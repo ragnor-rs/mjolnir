@@ -1131,7 +1131,7 @@ def _step_of(node: config.Value, what: str) -> config.Block:
 
 
 def _executed(jobs: list[list[config.Block]] | None) -> int | None:
-    if not jobs or not all(jobs):
+    if not jobs or (not all(jobs) and not _host_reads.was_stopped(jobs)):
         return None
     return sum(
         1 for steps in jobs for step in steps

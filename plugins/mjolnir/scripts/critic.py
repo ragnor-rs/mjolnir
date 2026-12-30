@@ -1507,6 +1507,11 @@ def self_test() -> int:
                                       "mjolnir:critic", load(path))
         check_that("a report the hand-back hook kept is read through --file as it was kept",
                    _quiet_main(["probes", "--file", kept]) == 0)
+        stopped = handback.kept_path(os.path.join(where, "store"), "repo", "agent-stopped")
+        for operation in ("tally", "reproduce"):
+            check_that(f"⛔ a critic stopped before it ended has no report, and {operation} gives "
+                       "no verdict", not handback.has_record(stopped) and _quiet_main(
+                           [operation, "--file", stopped, "--root", root]) == 2)
         held = load(kept)
         first(held)["claim"] = "reworded after the hand-back"
         _write(kept, held)

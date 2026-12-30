@@ -1461,6 +1461,15 @@ beside the word, and what cannot be read leaves the run failed
 
 Looked up at: https://docs.github.com/en/rest/actions/workflow-jobs
 
+## A Claude Code hook that wakes an idle session exits 2 and states its own timeout
+
+Applies to: a hook that watches something after a turn has ended
+
+issue 1041: `asyncRewake` runs the hook in the background and exit 2 brings the session back with
+its standard error; the default timeout is shorter than such a watch, so the hook states its own
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
 ## A cancel GitHub answers with 409 is read back before it is reported
 
 Applies to: cancelling a GitHub Actions run
