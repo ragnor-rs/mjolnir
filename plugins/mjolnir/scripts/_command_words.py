@@ -40,6 +40,8 @@ GROUPING = {"{", "}"}
 # the false-refusal direction -- a write to a file whose name a project denies as
 # a command is honest work.
 REDIRECTIONS = set("<>&")
+ENDS = re.compile(r"&&|\|\||\|&|[;&|()\n]")
+FUSED = re.compile(r"([;&|()\n]*[;|()\n][;&|()\n]*)([<>][<>&|]*)")
 
 # The file descriptor a redirection names, written against its operator: `2>&1`,
 # `2>/dev/null`, `1>>log`. ⛔ The lexer splits it from the operator, so without
@@ -410,7 +412,7 @@ def _segments_of(call: str, groups: bool = False) -> list[list[str]]:
     # reads is one this lexer cannot, so its body is taken out before the words
     # are read. ⛔ Here and not in `words`: a guard that holds an unparseable call
     # on its tokens reads them there, a body's among them.
-    tokens = words(call if _lexes(call) else HEREDOC_BODY.sub(r"\3", call))
+    tokens = _unfused(words(call if _lexes(call) else HEREDOC_BODY.sub(r"\3", call)))
     index = 0
     pending: list[str | None] = []
     while index < len(tokens):
@@ -441,10 +443,18 @@ def _segments_of(call: str, groups: bool = False) -> list[list[str]]:
             index += 1
             continue
         if token in GROUPING or (token and set(token) <= SEPARATORS):
-            out.extend([one] for one in token if groups and one in "()")
+            out.extend([str(one.group(0))] for one in ENDS.finditer(token) if groups)
             out.append([])
             continue
         out[-1].append(token)
+    return out
+
+
+def _unfused(tokens: list[str]) -> list[str]:
+    out: list[str] = []
+    for token in tokens:
+        fused = FUSED.fullmatch(token)
+        out.extend([token] if fused is None else [str(fused.group(1)), str(fused.group(2))])
     return out
 
 

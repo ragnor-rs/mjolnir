@@ -384,7 +384,10 @@ def holding_still(check: planted.Check, scratch: str) -> None:
     check("over several lines, around further parentheses and past a merge of its own",
           all(merges(f"{aside}\ngit merge origin/main") for aside in (
               f"(\ncd {one.main}\nls\n)", f"(cd {one.main} && (ls; pwd))",
-              f"(cd {one.main} && git merge main)", f"(cd {one.main} && echo 'a) b')")))
+              f"(cd {one.main} && git merge main)", f"(cd {one.main} && echo 'a) b')",
+              f"(cd {one.main} && ls)>/dev/null", f"((cd {one.main}; ls))>>a 2>&1",
+              f"cd {one.main} && ls &", f"cd {one.main} | cat", f"ls | cd {one.main}",
+              f"(cd {one.main}\n)&>a", f"(cd {one.main} && cat)<<E\n(cd b\nE")))
     check("and one inside a shell a launcher starts ends with it", watching._merges(
         f"bash -c 'cd {one.main} && ls'; git merge origin/main", one.at,
         [{"command": "bash", "string_flags": ["-c"]}]) == [one.at])

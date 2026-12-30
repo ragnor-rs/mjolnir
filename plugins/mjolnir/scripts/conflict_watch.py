@@ -384,6 +384,32 @@ def _substituted(text: str) -> list[str]:
             for one in SUBSTITUTED.finditer(text)]
 
 
+class _Stands:
+    def __init__(self, cwd: str) -> None:
+        self.now = self.listed = self.piped = cwd
+        self.in_a_pipe = False
+        self.outside: list[tuple[str, str, str, bool]] = []
+
+    def passes(self, segment: list[str]) -> bool:
+        if len(segment) != 1 or words_of.ENDS.fullmatch(segment[0]) is None:
+            return False
+        end = segment[0]
+        if end == "(":
+            self.outside.append((self.now, self.listed, self.piped, self.in_a_pipe))
+            self.listed = self.piped = self.now
+            self.in_a_pipe = False
+        elif end == ")":
+            if self.outside:
+                self.now, self.listed, self.piped, self.in_a_pipe = self.outside.pop()
+        elif end in ("|", "|&"):
+            self.now, self.in_a_pipe = self.piped, True
+        else:
+            self.now = self.listed if end == "&" else self.piped if self.in_a_pipe else self.now
+            self.listed = self.listed if end in ("&&", "||") else self.now
+            self.piped, self.in_a_pipe = self.now, False
+        return True
+
+
 def _merges(command: str, cwd: str, launchers: Sequence[Block],
             seen: set[tuple[str, ...]] | None = None) -> list[str]:
     known = set() if seen is None else seen
@@ -392,15 +418,11 @@ def _merges(command: str, cwd: str, launchers: Sequence[Block],
     known.add((cwd, command))
     found: list[str] = []
     placed: set[str] = set()
-    stands, came_from = cwd, list[str]()
+    at = _Stands(cwd)
     outer = words_of.marked_calls(command)[0]
     for segment in words_of.grouped(outer):
-        if segment == ["("]:
-            came_from.append(stands)
-        elif segment == [")"]:
-            stands = came_from.pop() if came_from else stands
-        else:
-            made, stands = _merges_of(segment, stands, launchers, known)
+        if not at.passes(segment):
+            made, at.now = _merges_of(segment, at.now, launchers, known)
             found.extend(made)
             placed.update(_substituted(" ".join(segment)))
     for body in _substituted(outer):
