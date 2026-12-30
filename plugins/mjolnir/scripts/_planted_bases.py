@@ -5,6 +5,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable, Iterator, Protocol
 from unittest import mock
@@ -18,6 +19,7 @@ import _git_refs as git_refs  # noqa: E402
 
 WORK = "feature/1-a-change"
 FAST = 0.2
+CLEARED_WITHIN = 5.0
 
 
 class Check(Protocol):
@@ -62,10 +64,14 @@ def read_at_once() -> Iterator[None]:
 
 
 def is_running(pid_file: str) -> bool:
-    try:
-        os.kill(int(Path(pid_file).read_text(encoding="utf-8")), 0)
-    except ProcessLookupError:
-        return False
+    pid = int(Path(pid_file).read_text(encoding="utf-8"))
+    until = time.monotonic() + CLEARED_WITHIN
+    while time.monotonic() < until:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        time.sleep(0.05)
     return True
 
 

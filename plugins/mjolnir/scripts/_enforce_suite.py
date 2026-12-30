@@ -2497,7 +2497,14 @@ def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
         noted = Path(here.mine) / "asks.pid"
         planted.written(here.mine, "asks.sh", f"echo $$ > {noted}\nexec sleep 20\n")
         answers = [conflict.Reading(conflict.CLEAN)]
-        with mock.patch.object(conflict, "read", first_clean):
+
+        def once_it_counts(*_places: object, **_named: object) -> conflict.Reading:
+            until = time.monotonic() + 5
+            while not answers and not noted.exists() and time.monotonic() < until:
+                time.sleep(0.05)
+            return first_clean()
+
+        with mock.patch.object(conflict, "read", once_it_counts):
             report, status = waits(probed, fresh("base-conflict-probe"), here.mine)
         check("a wait that ends while the project's own count runs leaves nothing of it running",
               status == conflict.ENDED and not planted.is_running(str(noted)), report)
