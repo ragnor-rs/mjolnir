@@ -56,11 +56,11 @@ Every round runs the target's own smoke test, `verify.smoke.<target>`, and has o
 | failed | it printed that it ran at least one case, and exited otherwise |
 | not run | none is stated for this target, a variable it needs holds no value, it could not start, it did not finish in ten minutes, or it printed no count or a count of zero |
 
-⛔ **Not run is never passed**, and it is reported with its reason. A test that
-started and did not finish, or exited otherwise than 0 and printed no count, stays not run and owes
-a cause as a failed one does: what was deployed, the environment, or the test itself. One whose
-command the shell could not start, or that printed a count of zero and exited so, has said itself
-that it ran nothing: it may be given a cause and owes none. A target is only ever given the test stated for it.
+⛔ **Not run is never passed**, and it is reported with its reason. A test that started and did not
+finish, or exited otherwise than 0 and printed no count, stays not run and owes a cause as a failed
+one does: what was deployed, the environment, or the test itself. One whose command the shell could
+not start, or that printed a count of zero and exited so, has said itself that it ran nothing: it
+may be given a cause and owes none. A target is only ever given the test stated for it.
 
 It is a third thing beside the two this surface already calls a smoke test. A suite's
 `smoke_scenarios`
