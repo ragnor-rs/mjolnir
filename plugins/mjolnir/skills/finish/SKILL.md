@@ -39,6 +39,10 @@ reviewed, the failure step 6's hand-over exists to prevent. Where one is not, wa
 correct, and that is read from `carriers`, not from this role finding no review; the question that
 leg asks still does not move, and step 8 puts it.
 
+⛔ Read [`references/base-conflict.md`](references/base-conflict.md) when a check run, a wait or a message
+names a conflict of this branch with its base, whichever step is running, before anything else is
+done.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash

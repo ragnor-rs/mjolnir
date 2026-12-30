@@ -1946,6 +1946,25 @@ host:
             imports:
               - "plugins/mjolnir/scripts/holder.py"
         - job: "session-and-guard-checks"
+          step: "Conflict watch"
+          mirrors: "python3 plugins/mjolnir/scripts/_conflict_watch_suite.py --self-test"
+          watches:
+            paths:
+              - ".github/workflows/session-and-guard-checks.yml"
+              - "plugins/mjolnir/scripts/_base_conflict.py"
+              - "plugins/mjolnir/scripts/_branch_names.py"
+              - "plugins/mjolnir/scripts/_conflict_watch_suite.py"
+              - "plugins/mjolnir/scripts/_git_refs.py"
+              - "plugins/mjolnir/scripts/_planted_bases.py"
+              - "plugins/mjolnir/scripts/_values.py"
+              - "plugins/mjolnir/scripts/conflict_watch.py"
+            imports:
+              - "plugins/mjolnir/scripts/entering.py"
+              - "plugins/mjolnir/scripts/holder.py"
+        - job: "session-and-guard-checks"
+          step: "Conflict criteria"
+          mirrors: "python3 plugins/mjolnir/scripts/_conflict_criteria_suite.py --self-test"
+        - job: "session-and-guard-checks"
           step: "Rules files"
           mirrors: "python3 plugins/mjolnir/scripts/rules_files.py --self-test"
           watches:
@@ -2662,6 +2681,8 @@ test_tiers:
       - check: "Type check carrier"
       - check: "Inventory carrier"
       - workflow: "Criteria ledger"
+      - check: "Conflict watch"
+      - check: "Conflict criteria"
       - check: "Critic carrier"
       - check: "Research carrier"
       - workflow: "QA carrier"

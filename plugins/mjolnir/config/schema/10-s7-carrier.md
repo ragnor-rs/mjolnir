@@ -418,6 +418,26 @@ open-change read is one host call within the guard's own bound.
 `--mirror`, a push naming no branch whose git setting pushes to a name other than its own, and a
 git setting that makes a bare pull fast-forward only — the call states the flag or is refused.
 
+### A merge into an item's branch, and an agent that writes, held while it conflicts
+
+**[§ 2's order of work on a conflict](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+is held on two calls**, each in a tree whose claim this session holds. The agents are read off the
+session's own transcript.
+
+| the call | refused where |
+|---|---|
+| a `git merge` or `git pull` in that tree, `--continue`, `--abort` and `--quit` aside | an agent of this session that can write is running, which the refusal names, the branch conflicts with its base and an agent to be stopped for that is still running, or the tree holds work that is not committed |
+| the start of an agent that can write, or whose reach is not known | the branch conflicts with its base, or its merge is being resolved |
+
+A reading that could not be taken refuses neither: what each protects is redone by the checks on the
+merge commit, and a session held by a remote that is down could do nothing at all.
+
+**The same module tells the session of a conflict**, on the event after a tool call, on the end of a
+turn and while a question to the person is open. When each one reads, and what it says, are in that
+section. It is a report like [the one of a branch that has fallen
+behind](#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at): it refuses
+no call, and its one act on the host is the `cancel` that carries no go.
+
 ### A commit in the shared checkout with no claim, held at the call
 
 **Under `branch_model.kind: worktree`, an item's work is done in its own tree, and the same guard

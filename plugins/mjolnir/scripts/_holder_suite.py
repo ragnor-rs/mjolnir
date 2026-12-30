@@ -36,8 +36,9 @@ SURFACE = PLUGIN_ROOT / "config" / "schema.md"
 ANCHOR = "the-session-holding-a-claim"
 
 
-def _registered(carrier: Path, event: str, matcher: str | None, arm: str) -> bool:
-    """Whether the carrier registers `holder.py <arm>` on `event`, under `matcher` where named."""
+def _registered(carrier: Path, event: str, matcher: str | None, arm: str,
+                script: str = "holder.py") -> bool:
+    """Whether the carrier registers `<script> <arm>` on `event`, under `matcher` where named."""
     try:
         loaded: object = json.loads(carrier.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -49,7 +50,7 @@ def _registered(carrier: Path, event: str, matcher: str | None, arm: str) -> boo
         for hook_entry in _list(block.get("hooks")):
             words = _list(_block(hook_entry).get("args"))
             if arm in words and any(
-                    isinstance(w, str) and w.endswith("/holder.py") for w in words):
+                    isinstance(w, str) and w.endswith(f"/{script}") for w in words):
                 return True
     return False
 
@@ -855,9 +856,10 @@ def self_test() -> int:
     _hold_writers(check)
 
     print("\nThe carrier and the surface:")
-    check("hooks.json registers `holder.py hook` on PostToolUse for every tool",
-          _registered(CARRIER, "PostToolUse", "*", "hook"))
-    check("and on SessionEnd", _registered(CARRIER, "SessionEnd", None, "hook"))
+    check("hooks.json registers `conflict_watch.py hook`, which calls this one, on PostToolUse for "
+          "every tool", _registered(CARRIER, "PostToolUse", "*", "hook", "conflict_watch.py"))
+    check("and on SessionEnd",
+          _registered(CARRIER, "SessionEnd", None, "hook", "conflict_watch.py"))
     check("and `holder.py guard` on PreToolUse for shell, edit and write calls",
           _registered(CARRIER, "PreToolUse", "|".join(GUARDED_TOOLS), "guard"))
     try:

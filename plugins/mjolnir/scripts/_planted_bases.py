@@ -16,6 +16,9 @@ if str(HERE) not in sys.path:
 
 import _base_conflict as conflict  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
+from _planted_git import committed as committed  # noqa: E402
+from _planted_git import git as git  # noqa: E402
+from _planted_git import written as written  # noqa: E402
 
 WORK = "feature/1-a-change"
 FAST = 0.2
@@ -24,29 +27,6 @@ CLEARED_WITHIN = 5.0
 
 class Check(Protocol):
     def __call__(self, name: str, ok: bool, detail: object = "") -> None: ...
-
-
-def git(root: str | Path, *args: str) -> str:
-    done = subprocess.run(
-        ["git", "-C", str(root), "-c", "user.name=A Writer", "-c", "user.email=a@localhost",
-         "-c", "commit.gpgsign=false", *args],
-        capture_output=True, text=True, check=False)
-    if done.returncode != 0:
-        raise AssertionError(f"git {' '.join(args)}: {done.stderr or done.stdout}")
-    return done.stdout.strip()
-
-
-def written(root: str | Path, name: str, text: str) -> None:
-    at = Path(root, name)
-    at.parent.mkdir(parents=True, exist_ok=True)
-    at.write_text(text, encoding="utf-8")
-
-
-def committed(root: str | Path, name: str, text: str, said: str = "write") -> str:
-    written(root, name, text)
-    git(root, "add", "--all")
-    git(root, "commit", "-q", "-m", f"{said} {name}")
-    return git(root, "rev-parse", "HEAD")
 
 
 def ready_to_land(root: str | Path, beside: str, name: str, text: str) -> str:

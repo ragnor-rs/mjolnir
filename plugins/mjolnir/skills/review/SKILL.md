@@ -21,6 +21,10 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 ⛔ Where the window was compacted after this file was loaded, read this file again whole, with each
 reference the current step names, before the next step: the harness puts back only its start.
 
+⛔ Read [`base-conflict.md`](../finish/references/base-conflict.md) when a check run, a wait or a message
+names a conflict of this branch with its base, whichever step is running, before anything else is
+done.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash

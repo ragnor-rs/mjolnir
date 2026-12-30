@@ -133,6 +133,11 @@ that starts workers does so in the foreground where it has the choice, and other
 report before it ends its turn: whether the harness brings an agent back for a worker is not
 established.
 
+⛔ **A planner or a worker stopped because the branch
+[conflicts with its base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+has finished nothing.** What it left half written is no plan and no research, and it is dispatched
+again on the new commit.
+
 ⛔ **The scripts directory is the loaded plugin's, `${CLAUDE_PLUGIN_ROOT}/scripts`, which
 `research.py decide` prints in every mode, and never an item tree's copy of it** — the planner's
 brief names it as a worker's does. The guard refuses a script run from a tree's copy as not one of

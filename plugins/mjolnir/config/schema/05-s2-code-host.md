@@ -778,6 +778,35 @@ nothing is concluded from what had run. The session does this, in this order:
 One check run with `--check` while the merge is in progress is not stopped: it is how a resolved
 file is tried before the commit.
 
+**What each running agent is owed.** An agent that only reads judges the old commit, so it is
+stopped at once. One that can write is never stopped for a conflict:
+
+| The agent | What the session does with it |
+|---|---|
+| `mjolnir:critic` in any of its uses, `mjolnir:planner`, `mjolnir:researcher`, and the harness's own read-only `Explore` and `Plan` | stops it before the merge, and dispatches it again on the new commit. ⛔ What it had said is no verdict and no review round, and what it had half written is no finished document |
+| `mjolnir:web-reader`, and another that reads outside the repository only | lets it go on: what it reads did not change |
+| `mjolnir:test-writer`, and every agent that can write or whose reach is not known | waits for it, and commits what it leaves before the merge. One whose brief only had it read may be stopped |
+| an agent of another session | nothing: that session reads its own branch |
+
+⛔ **While a branch is in conflict, or its merge is being resolved, no agent that can write is
+started, and none that has ended is sent a message that sets it going again.** The base is merged in
+only over a tree with nothing uncommitted and no such agent running, and a base that conflicts only
+once the agents to be stopped have ended. A hook refuses each of these.
+
+**How a session that runs no check hears of it.** A hook reads the branches of the claims the
+session holds, uncommitted work included:
+
+| The session | When it is read | What happens on a conflict |
+|---|---|---|
+| is working | after a tool call, where a minute passed since the last reading | the session is told once for each pair of commits: the files, the agents to stop and to wait for, and the `cancel` |
+| ended its turn | every 30 seconds for 1 h 50 min | the host's runs are cancelled, and the session is brought back with the same message. Later than that, it is told at its next tool call |
+| waits on a question to the person | the same | the host's runs are cancelled at once, and the message arrives with the answer |
+
+A headless session is not watched between turns, since its run would not end. The watch ends too
+where no branch the session holds has work left to merge. A conflict the session
+was told of does not bring it back again. A base that could not be read is said once and stops
+nothing.
+
 ### How a pull request lands
 
 ```yaml

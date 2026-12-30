@@ -99,6 +99,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a hook refuses, and the record it reads
   - Every route to a merge is held to the one record
   - Which way a branch's history moves, held at the call
+  - A merge into an item's branch, and an agent that writes, held while it conflicts
   - A commit in the shared checkout with no claim, held at the call
   - A commit in a worktree made by hand, with no claim recorded for it
   - An item created by hand, outside the filing role, held at the call
