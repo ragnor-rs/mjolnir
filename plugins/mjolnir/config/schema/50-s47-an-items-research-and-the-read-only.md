@@ -126,6 +126,9 @@ dispatching role stands in, which is the worker's working directory and is held 
 [§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched). A worker can invoke the
 plugin's skills, and a skill's text reaches it with every script path already absolute.
 
+⛔ **A planner and a worker are dispatched in the background wherever the harness offers the
+choice**, by [§ 2](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
+
 ⛔ **The scripts directory is the loaded plugin's, `${CLAUDE_PLUGIN_ROOT}/scripts`, which
 `research.py decide` prints in every mode, and never an item tree's copy of it** — the planner's
 brief names it as a worker's does. The guard refuses a script run from a tree's copy as not one of
