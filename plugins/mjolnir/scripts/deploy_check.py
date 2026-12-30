@@ -576,7 +576,7 @@ def _judged(status: Optional[int], output: str, seconds: float) -> tuple[str, st
             counts.append(found.group("count"))
     if status is None:
         return NOT_RUN, f"it did not finish in {seconds:g} seconds"
-    if status in CANNOT_START:
+    if status in CANNOT_START and not counts:
         return NOT_RUN, f"it could not start: the shell answered {status}"
     if len(counts) == 1 and not int(counts[0][:9]):
         return NOT_RUN, "it ran no case: it printed `executed 0`"
@@ -625,8 +625,9 @@ def smoke(run: Run) -> Answer:
                 return _smoked(run, said, environment, served)
             status, output = _launch(command, root, SMOKE_SECONDS)
             said["result"], said["why"] = _judged(status, output, SMOKE_SECONDS)
-            said["broke_off"] = said["result"] == NOT_RUN and status not in (0, *CANNOT_START)
-            said["owes_a_cause"] = said["broke_off"] and "executed 0" not in str(said["why"])
+            said["broke_off"] = said["result"] == NOT_RUN and status != 0
+            said["owes_a_cause"] = (said["broke_off"] and status not in CANNOT_START
+                                    and "executed 0" not in str(said["why"]))
         except OSError as error:
             output = ""
             said["result"], said["why"] = NOT_RUN, f"it could not start: {error}"
@@ -657,7 +658,9 @@ def _smoked(run: Run, said: config.Block, environment: config.Block,
     after = ("find out whether what was deployed or the environment failed it, then `cause`"
              if said["result"] == FAILED else
              "find out whether what was deployed, the environment or the test itself stopped it, "
-             "then `cause`" if said.get("broke_off") else
+             "then `cause`" if said.get("owes_a_cause") else
+             "`cause`, where what was deployed or the environment is shown to have stopped it; then "
+             "a reading of each item, and `close-round`" if said.get("broke_off") else
              "a reading of each item, then `close-round`")
     return ANSWERED, _says(run, after, smoke=said)
 

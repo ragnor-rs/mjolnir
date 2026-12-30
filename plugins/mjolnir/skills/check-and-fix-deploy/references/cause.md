@@ -5,10 +5,10 @@ broke them or the environment did. ⛔ **Which one it is, is found out and never
 first is a defect and the second is none
 ([`§ 63`](../../../config/schema/70-s63-the-check-and-fix-of-a-deploy.md#what-is-a-defect-and-what-is-not)).
 
-A test that came back `not run` with `broke_off` was started and did not end as a run: it exited
-with an error before it printed its count, or did not finish. It owes a cause too, and the round
-does not close without one. Only one that printed `executed 0` owes none: record its cause where one
-is shown.
+A test that came back `not run` with `broke_off` did not end as a run: it exited with an
+error before it printed its count, or did not finish. With `owes_a_cause` the round does not close
+without one. Without it, the command could not be started or printed `executed 0`: record its cause
+where one is shown.
 
 Read, without changing anything on the target: what the test printed, the log of the deploy, the
 target's own log from its start on, and whether what the target depends on answers. Whether the

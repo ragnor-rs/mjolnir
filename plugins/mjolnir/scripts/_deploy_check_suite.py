@@ -467,13 +467,20 @@ def outage_cases(check: Check) -> None:
             check(f"⛔ a test an outage stopped before its count takes a cause: {kind}",
                   config.as_block(said["smoke"])["result"] == "not run" and status == code
                   and closed.get("result") == ended, (said, answer, closed))
-    with world("echo 'executed 0'; exit 5") as made:
+    for command in ("echo 'executed 0'; exit 5", "./no-such-command"):
+        with world(command) as made:
+            made.open()
+            first = made.round()
+            second = made.round(smoke_cause="environment")
+            check(f"a test that ran nothing owes no cause, and takes one: {command}",
+                  (first.get("result"), second.get("result")) == ("incomplete", "environment"),
+                  (first, second))
+    with world("echo 'executed 3'; exit 127") as made:
         made.open()
-        first = made.round()
-        second = made.round(smoke_cause="environment")
-        check("a test that counted nothing and failed owes no cause, and takes one",
-              (first.get("result"), second.get("result")) == ("incomplete", "environment"),
-              (first, second))
+        made.do("items")
+        result = config.as_block(made.do("smoke")[1]["smoke"])
+        check("⛔ a test that counted its cases started, whatever it exited with",
+              result["result"] == deploy_check.FAILED, result)
     with world("exit 0") as made:
         made.open()
         made.do("items")
