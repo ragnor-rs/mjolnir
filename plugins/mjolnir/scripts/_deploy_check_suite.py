@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -29,7 +30,7 @@ import holder  # noqa: E402
 import port  # noqa: E402
 import verify  # noqa: E402
 from _planted_deploys import (  # noqa: E402
-    FAIL, LOADS, OTHER, PASS, PASSES, SAVES, SESSION, TARGET, UMBRELLA, environment, world,
+    FAIL, LOADS, OTHER, PASS, PASSES, SAVES, SESSION, TARGET, UMBRELLA, World, environment, world,
 )
 
 Check = Callable[[str, object, object], None]
@@ -330,6 +331,104 @@ def lost_cases(check: Check) -> None:
         closed = made.round()
         check("⛔ a person's report outlives a run stopped before any item was filed",
               [one["what"] for one in _defects(closed)] == ["the total is stale"], closed)
+
+
+def reopened_cases(check: Check) -> None:
+    print("\nA run opened again beside other work:")
+
+    def reported(made: World) -> int:
+        return made.do("defect", "--what", "the total is stale", "--seen", "on a phone", "--by",
+                       "person")[0]
+
+    def whats(answer: config.Block) -> list[config.Value]:
+        return [one["what"] for one in _defects(answer)]
+
+    with world() as made:
+        root = str(made.root)
+        made.open()
+        made.do("stopped", "--why", "the person stops")
+        first = checks.load(root, made.run)
+        for number in range(2, 10):
+            checks.save(root, {**first, "run": f"{TARGET}-{number}"})
+        made.open()
+        tenth = made.run
+        made.do("items")
+        reported(made)
+        made.do("stopped", "--why", "the person stops for today")
+        made.open()
+        closed = made.round()
+        check("⛔ the tenth run is read as later than the ninth",
+              tenth == f"{TARGET}-10" and whats(closed) == ["the total is stale"], (tenth, closed))
+    elsewhere = deploy_check._elsewhere
+
+    def unanswered(tracker: _ports.Port, target: str) -> tuple[str, str]:
+        raise checks.Unread("the search did not answer")
+
+    with world() as made:
+        made.open()
+        made.round([("1", LOADS)])
+        made.fix()
+        made.do("items")
+        reported(made)
+        made.comments[UMBRELLA].append({"author": "builder", "body": checks.render_end(
+            TARGET, checks.CLEAN, "no defect found")})
+        deploy_check._elsewhere = unanswered
+        try:
+            refused = made.do("open", "--target", TARGET)[0]
+        finally:
+            deploy_check._elsewhere = elsewhere
+        made.open()
+        closed = made.round()
+        check("⛔ a start that was refused loses no report",
+              refused == deploy_check.REFUSED and whats(closed) == ["the total is stale"],
+              (refused, closed))
+    counted = deploy_check._counted
+    with world() as made:
+        made.open()
+        made.round([("1", LOADS)])
+        made.file()
+        made.do("tell")
+        kept = checks.path_of(str(made.root), made.run) + ".step.lock"
+        waits: list[bool] = []
+
+        def while_it_reads(tracker: _ports.Port, item: str, target: str) -> checks.Count:
+            with open(kept, "a", encoding="utf-8") as handle:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    waits.append(False)
+                except BlockingIOError:
+                    waits.append(True)
+            return counted(tracker, item, target)
+
+        deploy_check._counted = while_it_reads
+        try:
+            made.open()
+        finally:
+            deploy_check._counted = counted
+        check("⛔ what records on a run waits while the run is opened again",
+              waits != [] and all(waits), waits)
+    serves = deploy_check._now_served
+    with world() as made:
+        made.open()
+        made.do("items")
+        reads: list[int] = []
+
+        def moved(run: deploy_check.Run) -> tuple[Optional[str], str]:
+            reads.append(1)
+            if len(reads) == 1:
+                made.serve(made.commit())
+                made.do("items")
+            return serves(run)
+
+        deploy_check._now_served = moved
+        try:
+            code, said = made.do("smoke")
+        finally:
+            deploy_check._now_served = serves
+        last = checks.last_round(checks.load(str(made.root), made.run)) or {}
+        check("⛔ a smoke test that did not run on the new commit is not kept as one",
+              code == deploy_check.REFUSED and "run `smoke` again" in _words(said)
+              and not last["smoke"], (code, said, last))
 
 
 @contextlib.contextmanager
@@ -870,8 +969,8 @@ def text_cases(check: Check) -> None:
 
 GROUPS: dict[str, Callable[[Check], None]] = {
     one.__name__: one for one in (
-        start_cases, smoke_cases, meanwhile_cases, lost_cases, round_cases, fix_cases, limit_cases,
-                                  item_cases, filing_cases, question_cases, text_cases)}
+        start_cases, smoke_cases, meanwhile_cases, lost_cases, reopened_cases, round_cases,
+        fix_cases, limit_cases, item_cases, filing_cases, question_cases, text_cases)}
 
 
 def _apart(name: str) -> tuple[str, int]:

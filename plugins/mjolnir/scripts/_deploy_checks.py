@@ -99,10 +99,16 @@ def save(root: str, run: config.Block) -> None:
         os.replace(scratch, path)
 
 
+def _in_order(name: str) -> tuple[str, int]:
+    before, _dash, number = name[:-len(".json")].rpartition("-")
+    return before, int(number) if number.isdigit() else 0
+
+
 def runs(root: str) -> list[config.Block]:
     where = directory(root)
     try:
-        names = sorted(name for name in os.listdir(where) if name.endswith(".json"))
+        names = sorted((name for name in os.listdir(where) if name.endswith(".json")),
+                       key=_in_order)
     except FileNotFoundError:
         return []
     except OSError as error:

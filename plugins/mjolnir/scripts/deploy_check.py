@@ -66,6 +66,7 @@ DEPLOY, UNKNOWN = "deploy", "unknown"
 CAUSES = (DEPLOY, ENVIRONMENT, UNKNOWN)
 PERSON, THE_PASS, SMOKE, TARGET_DOWN = "person", "pass", "the smoke test", "the target"
 SMOKE_SECONDS = 600
+OPENING = "opening"
 CANNOT_START = (126, 127)
 COMMIT = re.compile(r"[0-9a-f]{7,64}")
 Answer = tuple[int, config.Block]
@@ -304,21 +305,36 @@ def open_run(root: str, resolved: config.Config, tracker: port.Port, named: Sequ
         raise CheckError(f"this session is checking the deploy to {other['target']} "
                          f"({other['run']}), and one run covers one target: end it with "
                          "`stopped` first")
+    with checks.alone(root, OPENING):
+        newest = _newest(checks.runs(root), target)
+        if newest is None:
+            return _opened(root, resolved, tracker, target, umbrella, session)
+        with checks.alone(root, config.as_text(newest["run"])):
+            return _opened(root, resolved, tracker, target, umbrella, session)
+
+
+def _newest(every: Sequence[config.Block], target: str) -> Optional[config.Block]:
+    of_target = [one for one in reversed(every) if one["target"] == target]
+    return next((one for one in of_target if _continues(one, target)),
+                of_target[0] if of_target else None)
+
+
+def _opened(root: str, resolved: config.Config, tracker: port.Port, target: str, umbrella: str,
+            session: str) -> Answer:
     every = checks.runs(root)
-    earlier = next((one for one in reversed(every) if _continues(one, target)), None)
+    newest = _newest(every, target) or {}
+    earlier = newest if newest and _continues(newest, target) else None
     said = ""
     held_back: list[config.Block] = []
+    ended_elsewhere: Optional[config.Block] = None
     if earlier is not None and earlier.get("umbrella"):
         found = _counted(tracker, config.as_text(earlier["umbrella"]), target)
         if found["ended"] == CLEAN and found["rounds"] >= _number(earlier.get("count")):
             held_back = _from_the_person(earlier)
             earlier["ended"] = {"result": CLEAN, "why": "the comments on the umbrella item say so"}
-            checks.save(root, earlier)
-            earlier = None
-    elif earlier is None:
-        before = next((one for one in reversed(every) if one["target"] == target), {})
-        if config.as_block(before.get("ended")).get("result") == STOPPED:
-            held_back = _from_the_person(before)
+            ended_elsewhere, earlier = earlier, None
+    elif config.as_block(newest.get("ended")).get("result") == STOPPED:
+        held_back = _from_the_person(newest)
     if earlier is None:
         if not umbrella:
             umbrella, said = _elsewhere(tracker, target)
@@ -349,6 +365,8 @@ def open_run(root: str, resolved: config.Config, tracker: port.Port, named: Sequ
     kept["sessions"] = [*_once([*config.as_texts(kept.get("sessions")),
                                 *([session] if session else [])])]
     run.save()
+    if ended_elsewhere is not None:
+        checks.save(root, ended_elsewhere)
     return ANSWERED, _says(run, _after_open(run), opened=True, continued=bool(
         earlier is not None or run.umbrella), unread=said or None)
 
@@ -625,6 +643,9 @@ def _smoked(run: Run, said: config.Block, environment: config.Block,
         one["cause"] = environment or None
         for now in served:
             _other_commit(run, one, now)
+        if "result" not in said:
+            raise CheckError("the round began again on another commit before the smoke test "
+                             "started, so none ran: run `smoke` again")
         one["smoke"] = said
         run.put(one)
     after = ("find out whether what was deployed or the environment failed it, then `cause`"
