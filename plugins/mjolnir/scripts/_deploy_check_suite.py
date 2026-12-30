@@ -291,6 +291,21 @@ def lost_cases(check: Check) -> None:
         made.round()
         check("⛔ a failing reading is written on no hold of another target",
               made.tracker().held_unread("1", failing=True)[0] == [], made.bodies("1"))
+    with world() as made:
+        made.open()
+        made.round([("1", LOADS)])
+        made.fix()
+        made.do("items")
+        made.do("defect", "--what", "the total is stale", "--seen", "on a phone", "--by", "person")
+        made.comments[UMBRELLA].append({"author": "builder", "body": checks.render_round(
+            TARGET, 2, {"commit": made.served, "result": checks.DEFECTS, "defects": []})})
+        again = made.open()
+        made.fix()
+        closed = made.round()
+        check("⛔ a person's report outlives a round another clone went on from",
+              again["rounds_with_defects"] == 2
+              and [one["what"] for one in _defects(closed)] == ["the total is stale"],
+              (again, closed))
     ran = _served._ran
 
     def hangs(command: str, root: str) -> NoReturn:

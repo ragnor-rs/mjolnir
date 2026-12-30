@@ -241,6 +241,7 @@ def _elsewhere(tracker: port.Port, target: str) -> tuple[str, str]:
 
 
 def _taken_over(kept: config.Block, counted: checks.Count) -> None:
+    kept["reported"] = [*_from_the_person(kept)]
     made = [one for one in counted["tried"] if one["round"] == counted["rounds"]]
     kept["earlier"] = [*_once([
         *config.as_texts(kept.get("earlier")),
