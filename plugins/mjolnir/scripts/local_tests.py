@@ -16,13 +16,16 @@ Exit status: 0 every covered suite passed or affects no test (for `plan` and `pa
 answer was produced), 1 a suite failed or executed nothing, the tree moved under the run,
 or no kept record holds, 2 the configuration, the tree or a record could not be read,
 3 nothing failed, and a suite is not established, its count is unread, it has no way to
-run locally, or no suite is covered at all.
+run locally, or no suite is covered at all, 4 the branch conflicts with its base, so the run
+was ended or not begun and keeps no record.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -31,12 +34,13 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _base_conflict as base_conflict  # noqa: E402 -- § 2's one reading of the base
 import _git_refs as git_refs  # noqa: E402 -- § 10's one derivation of the change a tree is pushed as
 import config as reader  # noqa: E402 -- the one reader
 import executed  # noqa: E402 -- § 16's grammar of a count
@@ -46,6 +50,9 @@ import _selection as selecting  # noqa: E402 -- how far the change reaches, as �
 import needs  # noqa: E402 -- § 31's establishment, never a second
 import _test_results as test_results  # noqa: E402 -- § 16's counts and what a passing run is
 import ties  # noqa: E402 -- § 19's one matcher, as the ties carrier reads it
+
+if TYPE_CHECKING:
+    from _planted_bases import Check
 
 CITATION = "§ 31"
 FORMAT = 1
@@ -270,7 +277,9 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
         unread = "a changed path holds a line break, which a file of one path to a line cannot carry"
     suites: list[reader.Value] = []
     prepared = Prepared(resolved, root)
-    with tempfile.TemporaryDirectory() as beside:
+    with base_conflict.watching(base_conflict.of(resolved, root),
+                                told=base_conflict.on_error) as disarm, \
+            tempfile.TemporaryDirectory() as beside:
         told: dict[str, str] = {}
         if unread is None:
             listed = os.path.join(beside, "changed-files")
@@ -284,6 +293,7 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
         for suite in reader.as_blocks(local.get("suites")):
             suites.append(_suite(resolved, root, suite, head, told, unread, timeout,
                                  prepared))
+        disarm()
     after = record_store.binding(root, config)
     moved = record_store.stale_by(before, after)
     if moved:
@@ -413,6 +423,10 @@ def main(argv: list[str]) -> int:
         record = run(resolved, root, timeout if isinstance(timeout, float) else None)
         _print({**record, "reply": [*report(record)]})
         return status_of(record)
+    except base_conflict.Conflicts as error:
+        _print({"holds": False, "conflicts": [*error.reading.files],
+                "reply": [base_conflict.said(error.reading, "The run of the affected tests")]})
+        return base_conflict.ENDED
     except LocalTestError as error:
         _print({"holds": False, "reply": [str(error)]})
         return 1
@@ -495,12 +509,48 @@ def _is_gone(process: int) -> bool:
     return False
 
 
+def _conflict_cases(check_that: Check, scratch: str) -> None:
+    import _planted_bases as planted  # noqa: PLC0415
+
+    where = os.path.join(scratch, "in-conflict")
+    os.makedirs(where)
+    root = _a_change(where)
+    published = os.path.join(where, "published.git")
+    planted.git(where, "init", "-q", "--bare", "--initial-branch=main", published)
+    planted.git(root, "remote", "add", REMOTE, published)
+    planted.git(root, "push", "-q", REMOTE, "HEAD:main")
+    planted.committed(root, "app/core.py", "MINE = 1\n")
+    pid = os.path.join(where, "pid")
+    resolved = _a_stated(where, root, _tiers(affected=f"sh {where}/lands.sh"))
+    kept = path_for(resolved, root, branch_of(root))
+    with planted.read_at_once():
+        for name, ends in (("app/beside.py", False), ("app/core.py", True)):
+            push = planted.ready_to_land(root, os.path.join(where, os.path.basename(name)), name,
+                                         "THEIRS = 1\n")
+            planted.written(where, "lands.sh", f"echo $$ > {pid}\n{push}\n"
+                            f"sleep {60 if ends else 1}\necho executed 2\n")
+            with contextlib.redirect_stdout(io.StringIO()) as printed:
+                status = main(["--skills-root", resolved.skills_root, "run", "--root", root])
+            loaded: reader.Value = json.loads(printed.getvalue())
+            answer = reader.as_block(loaded)
+            if not ends:
+                check_that("a base that moved with no conflict ends no run",
+                           status == 0 and os.path.exists(kept), repr(answer))
+                os.remove(kept)
+                continue
+            check_that("a conflict ends the run with its own exit, naming the file",
+                       status == base_conflict.ENDED and answer.get("conflicts") == [name],
+                       repr(answer))
+            check_that("and keeps no record and leaves no process",
+                       not os.path.exists(kept) and not planted.is_running(pid))
+
+
 def self_test() -> int:
     import _planted_ledgers as plants  # noqa: PLC0415
 
     failures = 0
 
-    def check_that(name: str, ok: bool, detail: str = "") -> None:
+    def check_that(name: str, ok: bool, detail: object = "") -> None:
         nonlocal failures
         print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f": {detail}"))
         if not ok:
@@ -518,6 +568,7 @@ def self_test() -> int:
 
     print(f"Holding the tests a session runs on its own machine ({CITATION}):")
     with tempfile.TemporaryDirectory() as scratch:
+        _conflict_cases(check_that, scratch)
         root = _a_change(scratch)
 
         def write(name: str, text: str) -> None:

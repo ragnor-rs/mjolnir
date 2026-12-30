@@ -4194,6 +4194,35 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     return "\n".join([said, *(f"  {line}" for line in _differences(entry, where, clock()))]), status
 
 
+def takes_the_local_pass(entry: Block, launchers: Sequence[Block] = ()) -> bool:
+    script = Path(__file__).resolve().parent / "local_checks.py"
+    return claims(entry, f'python3 "{script}" run --root . --skills-root .', launchers)
+
+
+def wait_unless_in_conflict(config: Reading, number: int, *, within: float | None, cwd: str,
+                            session: str | None, store: Path | None = None,
+                            every: float | None = None) -> tuple[str, int]:
+    stated = resources_here(config)
+    entry = stated[number - 1] if 1 <= number <= len(stated) else None
+    if entry is None or not takes_the_local_pass(entry, position.launchers_of(config)):
+        return wait_for(config, number, within=within, cwd=cwd, session=session, store=store)
+    import _base_conflict as base_conflict  # noqa: PLC0415 -- read for this one wait alone
+
+    try:
+        with base_conflict.watching(
+                lambda: base_conflict.read(cwd, protected=config.get(PROTECTED)),
+                every=every, told=base_conflict.on_error):
+            return wait_for(config, number, within=within, cwd=cwd, session=session, store=store)
+    except base_conflict.Conflicts as error:
+        where = _place(entry, store if store is not None else store_for(config.skills_root))
+        if where is not None and session:
+            key = _tree_key(cwd) if entry.get("subject") == "tree" else None
+            _ticket_path(entry, where, session).unlink(missing_ok=True)
+            _handed_path(entry, where, key, session).unlink(missing_ok=True)
+        return (base_conflict.said(error.reading, f"The wait for {entry.get('name')}")
+                + " No place is held, and none is kept in line."), base_conflict.ENDED
+
+
 def _waited(entry: Block, config: Reading, where: Path, *, queued: bool, within: float | None,
             cwd: str, session: str | None, probe: ShellRun | None, clock: Callable[[], float],
             rest: Callable[[float], None]) -> tuple[str, int]:
@@ -4582,8 +4611,8 @@ def main(argv: list[str]) -> int:
             print("⛔ Not established: the project's configuration could not be read, so there "
                   "is nothing to wait for.")
             return 2
-        report, status = wait_for(loaded, args.resource, within=args.within, cwd=args.cwd,
-                                  session=args.session)
+        report, status = wait_unless_in_conflict(loaded, args.resource, within=args.within,
+                                                 cwd=args.cwd, session=args.session)
         print(report)
         return status
     if args.arm == "guard":

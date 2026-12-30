@@ -1043,6 +1043,10 @@ leaves work that may still be ending, so after the first reading only `standing`
 Without the stop, a standing stack the probe counts holds the cap for the whole of a wait, and a
 refusal naming only a count does not say so.
 
+A wait for a resource the full local pass claims reads the base of the tree it was started for, and
+ends itself when the branch comes into conflict with it, by [§ 2](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does):
+the place in line and any place already handed over are given up. No role stops it from outside.
+
 What the role does with that wait, and with one that ran out, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 

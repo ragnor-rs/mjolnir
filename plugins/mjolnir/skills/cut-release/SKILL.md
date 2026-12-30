@@ -182,6 +182,10 @@ started in the background, with what its `report` prints in the reply:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <the tree being pushed> --skills-root <the skills root>
 ```
 
+An exit of 4 is a branch in conflict with its base and no failure:
+[`§ 2`](../../config/schema/05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does)
+states what is done first.
+
 ## 6. The changelog, written or refused
 
 ⛔ **Where the project states that CI owns the changelog, this role writes none — and says so.**

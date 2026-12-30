@@ -42,6 +42,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Where the host's jobs run
   - Reading a run's answer, and what a failure is
   - A check run and a wait for one are started in the background
+  - A branch in conflict with its base, and what its session does
   - How a pull request lands
   - A release page on the host
   - Which way history moves between an item branch and its base

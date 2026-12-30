@@ -15,6 +15,7 @@ _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
+import _planted_bases as bases  # noqa: E402
 import _planted_configs as planted_configs  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
@@ -37,6 +38,7 @@ echo "$@" >> "$0.log"
 case "$*" in *hang*) sleep 60;; esac
 n=$#
 [ $n -eq 0 ] && n=3
+[ -f lands ] && sh lands
 if [ -f empty ]; then echo "executed 0"; exit 0; fi
 echo "executed $n"
 [ -f broken ] && exit 1
@@ -657,6 +659,33 @@ def _break_the_rule(planted: Callable[[dict[str, str] | None], _Repository],
               and not holds(broken) and "owed" in broken, (sound, broken))
 
 
+def _end_on_a_conflict(planted: Callable[[dict[str, str] | None], _Repository],
+                       check: bases.Check) -> None:
+    print("A branch that comes into conflict with its base:")
+    for landing, ends in (("lib/beside.py", False), ("app/core.py", True)):
+        one = planted(None)
+        one.write("app/core.py", "VALUE = 'mine'\n")
+        push = bases.ready_to_land(one.root, os.path.join(one.where, "other"), landing,
+                                        "VALUE = 'theirs'\n")
+        one.write("lands", f"{push}\nsleep {60 if ends else 1}\n")
+        one.commit("one that lands beside")
+        one.plan([FLOW, OTHER])
+        suites = tuple(one.suite(named={"cases": case, "command": one.runner}, command=name)
+                       for case, name in ((FLOW, None), (OTHER, "a-second-runner")))
+        with bases.read_at_once():
+            answer = scenarios.run(one.passing(one.resolved(*suites), _no_host, None))
+        runs = reader.as_blocks(one.passing(one.resolved(*suites), _no_host).record().get("runs"))
+        if not ends:
+            check("a base that moved with no conflict ends no suite",
+                  answer["exit"] != scenarios.ENDED and len(runs) == 2, (answer, runs))
+            continue
+        check("a conflict ends the suite with an exit of its own, naming the file",
+              answer["exit"] == scenarios.ENDED and landing in reader.as_text(answer["why"]),
+              answer)
+        check("it is kept as no result, and the next suite is not started",
+              not runs and len(reader.as_blocks(answer["suites"])) == 1, (runs, answer))
+
+
 def self_test() -> int:  # noqa: PLR0915
     failures: list[str] = []
 
@@ -687,6 +716,7 @@ def self_test() -> int:  # noqa: PLR0915
         def kept(one: _Repository, resolved: reader.Config) -> list[reader.Block]:
             return reader.as_blocks(one.passing(resolved, _no_host).record().get("runs"))
 
+        _end_on_a_conflict(planted, check)
         print("What is owed:")
         one = planted()
         answer = ran(one, one.resolved())

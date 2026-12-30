@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterator, Mapping, Protocol, Sequence, TypedDict
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -2405,6 +2406,63 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
     check("and nothing that admits a merge reads what passed here", not reads_it, repr(reads_it))
 
 
+def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
+    import _base_conflict as conflict  # noqa: PLC0415
+    import _planted_bases as planted  # noqa: PLC0415
+
+    a_pass = 'python3 "/a/toolkit/local_checks.py" run --root .'
+
+    def stated(claimed_by: str) -> _Loaded:
+        return _a_config([_a_resource(cap=1, wait_up_to=6, wait_holds_for=30,
+                                      claimed_by=claimed_by)])
+
+    def waits(config: _Loaded, store: Path, root: str) -> tuple[str, int]:
+        return enforce.wait_unless_in_conflict(config, 1, within=3, cwd=root, session="first",
+                                               store=store, every=planted.FAST)
+
+    def held(name: str, config: _Loaded, command: str) -> Path:
+        store = fresh(name)
+        guard_answer(_call(command, session="holder", background=True), config=config,
+                     now=time.time(), store=store)
+        return store
+
+    def line(store: Path) -> list[Value]:
+        return [one.get("session") for _path, one in
+                live_tickets(store, "a-held-thing", time.time())]
+
+    with planted.read_at_once():
+        here = planted.Planted(str(fresh("base-conflict")), "one")
+        planted.committed(here.mine, "shared.txt", "one\nmine\nthree\n")
+        local = stated("local_checks[.]py")
+        store = held("base-conflict-line", local, a_pass)
+        report, status = waits(local, store, here.mine)
+        check("a wait on a branch with no conflict runs to its bound and keeps its place",
+              status == 1 and line(store) == ["first"], report)
+        lands = threading.Timer(1, here.moves, ("shared.txt", "one\ntheirs\nthree\n"))
+        lands.start()
+        report, status = waits(local, store, here.mine)
+        lands.join()
+        check("⛔ a conflict that arrives ends the wait, naming the file, before its bound",
+              status == conflict.ENDED and "shared.txt" in report, report)
+        check("and the place in line is given up", line(store) == [], str(line(store)))
+        wait_for(local, 1, within=0.1, session="next", store=store)
+        check("so the next session is first in line", line(store) == ["next"], str(line(store)))
+        store = fresh("base-conflict-free")
+        report, status = waits(local, store, here.mine)
+        check("no place is handed to a branch already in conflict",
+              status == conflict.ENDED and not live_leases(store, time.time()), report)
+        planted.git(here.mine, "remote", "set-url", "origin", str(fresh("nothing-here")))
+        store = held("base-conflict-unread", local, a_pass)
+        report, status = waits(local, store, here.mine)
+        check("a base that cannot be read ends no wait and gives up no place",
+              status == 1 and line(store) == ["first"], report)
+        other = stated("a-claiming-command")
+        store = held("base-conflict-other", other, "a-claiming-command")
+        with mock.patch.object(conflict, "read", side_effect=AssertionError("read")):
+            report, status = waits(other, store, here.mine)
+        check("a wait for any other resource reads no base", status == 1, report)
+
+
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
     import _planted_configs as planted_configs  # noqa: PLC0415
 
@@ -3250,6 +3308,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             run=_a_probe(prints="one\n\ntwo\n"))
         check("a probe printing holders counts them by line",
               lined_count == 2 and lined_holders == ["one", "two"])
+
+        out.append("")
+        out.append("A wait for the full local pass ends when the branch conflicts with its base:")
+        _conflict_cases(check, fresh)
 
         # ⛔ The guard answers at once whatever a resource states: waiting in a
         # hook is what its own time limit ends.

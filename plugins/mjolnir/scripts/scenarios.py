@@ -22,8 +22,9 @@ scenario is missing from the commit, or one failed or executed nothing (for
 `read`: one has no pass at this commit), 2 the configuration, the tree, the record or the
 host could not be read, or a host run has no result yet, 3 nothing is owed,
 4 the local ones passed and a host run waits for the push, 5 the person is
-asked, the question printed, 6 a stop for the printed reason. Where several
-hold, the first of 2, 1, 6, 5, 4 is given. Only on 0 and 3 is a change opened.
+asked, the question printed, 6 a stop for the printed reason, 7 the branch
+conflicts with its base, so a suite was ended or not begun and has no result.
+Where several hold, the first of 7, 2, 1, 6, 5, 4 is given. Only on 0 and 3 is a change opened.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import check_e2e_register as register  # noqa: E402
+import _base_conflict as base_conflict  # noqa: E402
 import _branch_names as branch_names  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
@@ -70,8 +72,8 @@ SECONDS = 3600.0
 PACE = 30.0
 APPEARS_WITHIN = 600.0
 FAILED_READS = 5
-PASSED, FAILED, UNREAD, NOTHING, PUSH, ASK, STOP = 0, 1, 2, 3, 4, 5, 6
-RANKED = (UNREAD, FAILED, STOP, ASK, PUSH, PASSED)
+PASSED, FAILED, UNREAD, NOTHING, PUSH, ASK, STOP, ENDED = 0, 1, 2, 3, 4, 5, 6, 7
+RANKED = (ENDED, UNREAD, FAILED, STOP, ASK, PUSH, PASSED)
 MONEY = "money"
 BY_HAND_WORDS = "started by hand"
 CHANGE_EVENTS = ("pull_request", "pull_request_target")
@@ -799,7 +801,13 @@ def _from_here(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
     else:
         command, ran_on = _placed(this, suite, command)
         _hold_the_command(this, command)
-    status, output = _launch(command, at, this.asked.timeout)
+    try:
+        with base_conflict.watching(base_conflict.of(this.resolved, this.root),
+                                    told=base_conflict.on_error):
+            status, output = _launch(command, at, this.asked.timeout)
+    except base_conflict.Conflicts as error:
+        raise Halt(ENDED, base_conflict.said(
+            error.reading, f"The suite `{suite['name']}`")) from error
     if target is not None:
         _serves(this, target, head)
     moved = record_store.stale_by(before, this.now())
@@ -1171,6 +1179,8 @@ def _run_what_is_owed(this: Pass, answer: reader.Block) -> reader.Block:
     suites: list[reader.Block] = []
     for suite, scenarios in parts:
         suites.append(_after_the_rest(this, suite, scenarios, suites))
+        if suites[-1]["exit"] == ENDED:
+            break
     exits = {int(str(one["exit"])) for one in suites}
     return {**answer, "suites": [*suites],
             "exit": next(one for one in RANKED if one in exits),

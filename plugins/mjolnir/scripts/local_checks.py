@@ -26,7 +26,8 @@ or on none.
 
 Exit status: 0 the push may go (for `plan`, `report` and `figures`: the answer was produced), 1 a check
 failed or the call was refused, 2 the configuration, the tree, a record or the host could not be
-read, 3 a check has not run, did not finish or is waiting for a place. `run --check` exits by the
+read, 3 a check has not run, did not finish or is waiting for a place, 4 the branch conflicts with
+its base, so the pass was ended or not begun and counts for nothing. `run --check` exits by the
 checks it names alone.
 """
 
@@ -36,6 +37,7 @@ import argparse
 import contextlib
 import fcntl
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -54,6 +56,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _base_conflict as base_conflict  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
@@ -840,10 +843,13 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
 
     with ended_by_a_signal():
         with contextlib.ExitStack() as stack:
+            disarm = stack.enter_context(base_conflict.watching(
+                base_conflict.of(resolved, root, onto or ""), told=base_conflict.on_error))
             tree = root
             if in_a_clean_tree:
                 tree = stack.enter_context(
                     clean_tree(resolved, root, reader.as_text(binding["head"]), branch))
+            stack.callback(disarm)
             told, unprepared = prepare(resolved, tree, root) if todo else ({}, None)
             if unprepared is not None:
                 for check in todo:
@@ -857,6 +863,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                 sweep.reuse = stack.enter_context(contextlib.closing(reusing.Reuse(
                     resolved, tree, root, os.path.dirname(path), reader.as_text(binding["head"]),
                     told)))
+                stack.callback(disarm)
                 away = {*held, *_started_by_its_push(resolved, branch, paths)}
                 for check in [] if names else list(todo):
                     key = reader.as_text(check["key"])
@@ -880,6 +887,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                     keep(key, {**second, "workflows": check["workflows"],
                                "command": check["command"], "again": True})
             finally:
+                disarm()
                 sweep.end()
     answer = evaluated(resolved, root, binding, branch, base, paths)
     if not names:
@@ -1265,6 +1273,10 @@ def main(argv: list[str]) -> int:
         _print({"branch": answer["branch"], "head": answer["head"], "record": answer["record"],
                 "pass": answer.get("pass"), "reply": [*report(answer), *lines]})
         return status_of(answer)
+    except base_conflict.Conflicts as error:
+        _print({"conflicts": [*error.reading.files],
+                "reply": [base_conflict.said(error.reading, "The local pass")]})
+        return base_conflict.ENDED
     except LocalCheckError as error:
         _print({"reply": [str(error)]})
         return 1
@@ -1465,6 +1477,71 @@ def queued_here(repository: str, check_that: Check) -> None:
                    not exclusive.claims(entry, command, launchers))
 
 
+def conflict_cases(check_that: Check, scratch: str) -> None:
+    import _planted_bases as planted  # noqa: PLC0415
+
+    def ended(name: str, command: str, prepared: str | None = None,
+              landing: str = "app/core.txt") -> tuple[str, str, str]:
+        where = os.path.join(scratch, name)
+        pid = os.path.join(where, "pid")
+        lands = os.path.join(where, "lands.sh")
+        root = a_project(where, [a_check("Sound", command.format(lands=lands))],
+                         host={"local_environment": f"sh {lands}"} if prepared else None)
+        commit_in(root, "app/core.txt", "sound, and mine\n")
+        push = planted.ready_to_land(root, os.path.join(where, "other"), landing, "theirs\n")
+        write_in(where, "lands.sh", f"echo $$ > {pid}\n{push}\nsleep 30\n")
+        return root, pid, where
+
+    def told(root: str, *more: str) -> tuple[int, reader.Block]:
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            status = main(["--skills-root", root, "run", *more])
+        answer: reader.Value = json.loads(printed.getvalue())
+        return status, reader.as_block(answer)
+
+    with planted.read_at_once():
+        for name, when, command, prepared, more in (
+                ("conflict-in-a-check", "during a check", "sh {lands}", None, ()),
+                ("conflict-in-a-clone", "during a check in a clean tree", "sh {lands}", None,
+                 ("--in-a-clean-tree",)),
+                ("conflict-in-prepare", "while it was prepared", "true", "sh {lands}", ())):
+            root, pid, _where = ended(name, command, prepared)
+            began = time.monotonic()
+            status, answer = told(root, *more)
+            said = " ".join(reader.as_texts(answer.get("reply")))
+            check_that(f"a conflict that arrives {when} ends the pass with its own exit",
+                       status == base_conflict.ENDED and answer.get("conflicts") == ["app/core.txt"]
+                       and "app/core.txt" in said and time.monotonic() - began < 25, (status, said))
+            check_that(f"with no process left {when}", not planted.is_running(pid))
+            resolved = reader.load(root)
+            directory = _store(resolved, root)
+            now = _now(resolved, root)
+            kept = load_record(reader.as_text(now["record"]), now)
+            check_that(f"and no pass and no failing pass counted {when}",
+                       not kept.get("passes") and not in_state(now, FAILED, PASSED)
+                       and failing_passes(directory, reader.as_text(now["branch"])) == 0, kept)
+            status, _answer = told(root)
+            check_that(f"a pass on a branch in conflict is not begun, after one ended {when}",
+                       status == base_conflict.ENDED)
+
+        root, _pid, where = ended("a-clean-merge", "sh {lands}", landing="app/beside.txt")
+        lands = os.path.join(where, "lands.sh")
+        write_in(where, "lands.sh", pathlib.Path(lands).read_text(encoding="utf-8").replace(
+            "sleep 30", "sleep 1"))
+        status, answer = told(root)
+        check_that("a base that moved with no conflict ends nothing", status == 0, answer)
+
+        root, _pid, where = ended("in-a-merge", "sleep 1")
+        subprocess.run(["sh", "-c", pathlib.Path(where, "lands.sh").read_text(encoding="utf-8")
+                        .replace("sleep 30", "")], check=True)
+        in_repository(root, "fetch", "-q", "origin")
+        merging = subprocess.run(["git", "-C", root, "merge", "origin/main"], capture_output=True,
+                                 check=False)
+        write_in(root, "app/core.txt", "sound, mine and theirs\n")
+        status, answer = told(root, "--check", "Sound")
+        check_that("one check taken while a merge is in progress runs to its end",
+                   merging.returncode != 0 and status == 0, answer)
+
+
 def self_test() -> int:
     failures = 0
 
@@ -1496,6 +1573,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as made:
         scratch = os.path.realpath(made)
         figures_cases(check_that, scratch)
+        conflict_cases(check_that, scratch)
         marker = os.path.join(scratch, "started")
         root = a_project(os.path.join(scratch, "one"), [
             a_check("Sound", "grep -q sound app/core.txt"),
