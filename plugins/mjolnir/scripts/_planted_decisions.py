@@ -57,7 +57,7 @@ DECISIONS = (
              'cancelling = cancels(tree, commit, session) if commit else ""', 'cancelling = ""',
              WATCHES),
     Decision("a newer watch takes over from an older one", "conflict_watch.py",
-             ' and _kept(path).get("watch") == token:', ":", WATCHES),
+             ' and _kept(path).get("watch") == newest:', ":", WATCHES),
     Decision("a branch in no conflict has nothing cancelled", "runs/github.py",
              "    if not reading.conflicting:\n        raise ", "    if False:\n        raise ",
              ASKS_THE_HOST),
