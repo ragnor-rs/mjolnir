@@ -1,8 +1,8 @@
 ## 63. The check and fix of a deploy, repeated until no defect is left
 
-A deploy can leave a defect on its target with nobody working on it: every check, fix and new deploy
-after it is a separate act somebody has to start. The role this section states does them in one run:
-it checks what the target serves, fixes every defect in one work item, has the target deployed again
+A deploy can leave a defect on its target with nobody working on it: a person starts every
+check, fix and new deploy after it by hand. The role this section states does them in one run: it
+checks what the target serves, fixes every defect in one work item, has the target deployed again
 and checks again, until a check finds nothing. It states no key of its own. What it reads is
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s
 targets and

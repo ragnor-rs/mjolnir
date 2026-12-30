@@ -579,11 +579,14 @@ def _judged(status: Optional[int], output: str, seconds: float) -> tuple[str, st
         return NOT_RUN, f"it could not start: the shell answered {status}"
     if len(counts) == 1 and not int(counts[0][:9]):
         return NOT_RUN, "it ran no case: it printed `executed 0`"
+    if not counts:
+        return NOT_RUN, (f"it exited {status} and printed no count of what it ran, and "
+                         "`executed <n>` is what shows that it ran anything")
     if status != 0:
         return FAILED, f"it exited {status}"
     if len(counts) != 1:
-        return NOT_RUN, (f"it printed {'no' if not counts else 'more than one'} count of what it "
-                         "ran, and `executed <n>` is what shows that it ran anything")
+        return NOT_RUN, ("it printed more than one count of what it ran, and one `executed <n>` is "
+                         "what shows that it ran anything")
     return PASSED, f"it ran {counts[0]} and exited 0"
 
 
@@ -1103,9 +1106,15 @@ def limit(run: Run, allow: Optional[int] = None) -> Answer:
         ("Stop here", "Nothing more is fixed or deployed. The defects are listed on the item.")))
 
 
+def _found(one: config.Block) -> list[config.Block]:
+    away = ENVIRONMENT in (one.get("result"), config.as_block(one.get("cause")).get("is"))
+    return [two for two in config.as_blocks(one.get("defects") or [])
+            if not away or two["source"] == PERSON]
+
+
 def _left(run: Run) -> list[config.Block]:
     last = run.rounds[-1] if run.rounds else {}
-    return [*config.as_blocks(last.get("defects") or []),
+    return [*_found(last),
             *config.as_blocks(run.kept.get("reported") or [])]
 
 
@@ -1223,7 +1232,7 @@ def redeployed(run: Run) -> Answer:
 def _stop(run: Run, why: str, **more: config.Value) -> Answer:
     if run.umbrella:
         if run.rounds and len(run.rounds) not in _told(run):
-            _reported(run, config.as_blocks(run.last().get("defects") or []))
+            _reported(run, _found(run.last()))
         _reported(run, config.as_blocks(run.kept.get("reported") or []))
         _comment(run, run.umbrella, checks.render_end(run.target, STOPPED, why))
     run.kept["ended"] = {"result": STOPPED, "why": why}

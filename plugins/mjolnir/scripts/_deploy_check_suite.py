@@ -431,6 +431,34 @@ def reopened_cases(check: Check) -> None:
               and not last["smoke"], (code, said, last))
 
 
+
+def outage_cases(check: Check) -> None:
+    print("\nA test that ran nothing, and a run ended after a failed environment:")
+    with world("python3 no-such-smoke.py") as made:
+        made.open()
+        made.do("items")
+        _, said = made.do("smoke")
+        result = config.as_block(said["smoke"])
+        check("⛔ a test whose file is missing did not run, though its interpreter answered",
+              result["result"] == "not run" and "exited 2" in _words(result), result)
+    with world() as made:
+        made.open()
+        made.round([("1", LOADS)])
+        made.fix()
+        made.configure("echo 'executed 1'; exit 1")
+        made.do("items")
+        made.do("defect", "--what", "the total is stale", "--seen", "on a phone", "--by", "person")
+        closed = made.round([("2", SAVES)], smoke_cause="environment")
+        before = made.bodies(UMBRELLA)
+        status, said = made.do("stopped", "--why", "the person ends it")
+        added = made.bodies(UMBRELLA)[len(before):]
+        check("⛔ a run ended after a failed environment writes no failed reading as a defect",
+              closed.get("result") == "environment" and status == deploy_check.HALTED
+              and SAVES not in added and SAVES not in str(said["defects_left"]),
+              (closed, added, said))
+        check("what the person reported in that round is still written",
+              "the total is stale" in made.bodies(UMBRELLA), made.bodies(UMBRELLA))
+
 @contextlib.contextmanager
 def short_limit() -> Iterator[None]:
     kept = deploy_check.SMOKE_SECONDS
@@ -969,8 +997,8 @@ def text_cases(check: Check) -> None:
 
 GROUPS: dict[str, Callable[[Check], None]] = {
     one.__name__: one for one in (
-        start_cases, smoke_cases, meanwhile_cases, lost_cases, reopened_cases, round_cases,
-        fix_cases, limit_cases, item_cases, filing_cases, question_cases, text_cases)}
+        start_cases, smoke_cases, meanwhile_cases, lost_cases, reopened_cases, outage_cases,
+        round_cases, fix_cases, limit_cases, item_cases, filing_cases, question_cases, text_cases)}
 
 
 def _apart(name: str) -> tuple[str, int]:
