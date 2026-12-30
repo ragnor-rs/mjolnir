@@ -1431,6 +1431,7 @@ def self_test() -> int:
             sibling_work_item[a_facet] = {"carrier": ABSENT, "absent_reason": "a stated reason"}
         sibling_block.pop("spec_corpus", None)
         sibling_block["deploy"] = [{"name": "a-target", "command": "a-command"}]
+        config._must_block(sibling_block["verify"])["smoke"] = {"a-target": {"command": "a-test"}}
         return sibling_block
 
     my_project = a_project("mine", {"a-source.kt": "\n", "another.kt": "\n", "a-build.kts": "\n"})
@@ -1497,6 +1498,12 @@ def self_test() -> int:
           and target_decision.get("sibling") == alike_name
           and target_decision.get("sibling_states") == [{"name": "a-target", "command": "a-command"}],
           f"asked {target_decision!r}")
+    check("a sibling's smoke test is never proposed",
+          _at(proposed_first["proposal"], "verify.smoke") is None,
+          f"proposed {_at(proposed_first['proposal'], 'verify')!r}")
+    check("the smoke test and the number of rounds are each asked about",
+          {"verify.smoke.*.command", "verify.smoke.*.credentials", "verify.rounds"}
+          <= {str(each["key"]) for each in every_key}, f"{len(every_key)} keys")
     check("and its keys are one decision rather than one each",
           target_decision is not None and len(target_decision.get("follows") or []) > 10,
           f"asked {target_decision!r}")

@@ -67,7 +67,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy_check.py" --root <skills-root> ite
 
 `--choose <name>=<value>` and `--grouping-value <value>` are passed as the deploy was handed them,
 where the target declares a choice or names a grouping. The answer lists every item to read, with
-why it is in the round, and what is served and could not be listed.
+why it is in the round, what is served and could not be listed, and under `left_out` what the
+target's `excludes` leaves out.
 
 ⛔ Read [`references/cause.md`](references/cause.md) when the answer carries `down`, or step 3's
 smoke test failed.
@@ -192,7 +193,8 @@ A go this role needs is asked for in the pass and a wait is waited out, by
 - **what waits for the person** — every item `waits_for_the_person` lists, the umbrella item among
   them, with its readings; and each accepted item that failed in a round, whose acceptance is
   theirs to keep or take back;
-- each criterion held for a later target, and each thing that was not read, with why;
+- each criterion held for a later target, each item under `left_out`, and each thing that was not
+  read, with why;
 - a smoke test that did not run, with its reason;
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));

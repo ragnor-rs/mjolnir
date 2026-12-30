@@ -10,7 +10,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
-from typing import Optional, Union
+from typing import NoReturn, Optional, Union
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -18,11 +18,13 @@ if str(HERE) not in sys.path:
 
 import _deploy_checks as checks  # noqa: E402
 import _ports  # noqa: E402
+import _served  # noqa: E402
 import _test_transcripts as shapes  # noqa: E402
 import check_reply_defers_nothing as reply_check  # noqa: E402
 import config  # noqa: E402
 import deploy_check  # noqa: E402
 import found_work  # noqa: E402
+import held  # noqa: E402
 import holder  # noqa: E402
 import port  # noqa: E402
 import verify  # noqa: E402
@@ -215,6 +217,104 @@ def meanwhile_cases(check: Check) -> None:
               passed[0] == 0 and closed[0] == 0 and _results(closed[1]) == "defects"
               and [one["what"] for one in _defects(closed[1])] == ["the total is stale"],
               (passed, closed))
+
+
+def lost_cases(check: Check) -> None:
+    print("\nNothing recorded is lost, and nothing unread is passed over:")
+    serves = deploy_check._now_served
+    with world() as made:
+        made.open()
+        made.do("items")
+        reads: list[int] = []
+        said: list[int] = []
+
+        def while_it_reads(run: deploy_check.Run) -> tuple[Optional[str], str]:
+            reads.append(1)
+            if len(reads) == 2:
+                said.append(made.do("defect", "--what", "the total is stale", "--seen",
+                                    "on a phone", "--by", "person")[0])
+            return serves(run)
+
+        deploy_check._now_served = while_it_reads
+        try:
+            made.do("smoke")
+        finally:
+            deploy_check._now_served = serves
+        last = checks.last_round(checks.load(str(made.root), made.run)) or {}
+        check("⛔ what is recorded while the served commit is read is not lost",
+              said == [0] and [one["what"] for one in _defects(last)] == ["the total is stale"]
+              and bool(last.get("smoke")), (said, last))
+    with world() as made:
+        made.open()
+        made.round([("1", LOADS)])
+        made.fix(deploy=False)
+        made.login = None
+        blind = made.tracker().advance_to("accepted", "1", as_writer=_ports.PROCEDURE,
+                                          approval="the person's go")
+        check("⛔ a reading whose author cannot be told accepts nothing", not blind.performed,
+              blind.detail)
+    leaves_out: config.Block = {
+        "name": TARGET, "not_live": True, "invoke": "command", "command": "echo ran >> deploys",
+        "advances": "deployed", "grouping": "none", "requires_role": "none", "publishes": False,
+        "batch": "cat carried", "excludes": {"labels": ["release"]}}
+    other = {key: value for key, value in leaves_out.items() if key != "excludes"}
+    with world(deploy=[leaves_out, {**other, "name": OTHER}]) as made:
+        made.items["1"]["labels"] = [{"name": "release"}]
+        made.open()
+        listed = made.do("items")[1]
+        check("an item the target leaves out is named",
+              "1" in _words({"left_out": listed["left_out"]})
+              and "1" not in [one["item"] for one in config.as_blocks(listed["items"])], listed)
+    for ended in (False, True):
+        with world() as made:
+            made.open()
+            made.round([("1", LOADS)])
+            made.file()
+            made.do("tell")
+            made.comments[UMBRELLA].append({"author": "builder", "body": checks.render_fix(
+                TARGET, 1, made.served, "fixed in another clone")})
+            if ended:
+                made.comments[UMBRELLA].append({"author": "builder", "body": checks.render_end(
+                    TARGET, checks.CLEAN, "no defect found")})
+            again = made.open()
+            check("a run that ended clean in another clone is not continued" if ended
+                  else "a fix recorded in another clone is not asked for again",
+                  (again["umbrella"] is None and again["rounds_with_defects"] == 0) if ended
+                  else (again["umbrella"] == UMBRELLA
+                        and not str(again["next"]).startswith("fix the umbrella item")), again)
+    with world() as made:
+        made.comments["1"] = [{"author": "builder", "body": held.render_hold([{
+            "id": "c1", "criterion": LOADS, "target": OTHER, "reader": "accept", "author": ""}])}]
+        made.open()
+        made.round([("1", LOADS)])
+        made.fix()
+        made.round()
+        check("⛔ a failing reading is written on no hold of another target",
+              made.tracker().held_unread("1", failing=True)[0] == [], made.bodies("1"))
+    ran = _served._ran
+
+    def hangs(command: str, root: str) -> NoReturn:
+        raise subprocess.TimeoutExpired(command, 120)
+
+    with world() as made:
+        made.open()
+        _served._ran = hangs
+        try:
+            begun = made.do("items")
+            told = made.do("cause", "--is", "deploy", "--shown", "it hangs at start")
+        finally:
+            _served._ran = ran
+        check("a target whose commit command hangs is down",
+              begun[0] == 0 and bool(begun[1]["down"]) and told[0] == 0, (begun, told))
+    with world() as made:
+        made.open()
+        made.do("items")
+        made.do("defect", "--what", "the total is stale", "--seen", "on a phone", "--by", "person")
+        made.do("stopped", "--why", "the person stops for today")
+        made.open()
+        closed = made.round()
+        check("⛔ a person's report outlives a run stopped before any item was filed",
+              [one["what"] for one in _defects(closed)] == ["the total is stale"], closed)
 
 
 @contextlib.contextmanager
@@ -754,7 +854,8 @@ def text_cases(check: Check) -> None:
 
 
 GROUPS: dict[str, Callable[[Check], None]] = {
-    one.__name__: one for one in (start_cases, smoke_cases, meanwhile_cases, round_cases, fix_cases, limit_cases,
+    one.__name__: one for one in (
+        start_cases, smoke_cases, meanwhile_cases, lost_cases, round_cases, fix_cases, limit_cases,
                                   item_cases, filing_cases, question_cases, text_cases)}
 
 

@@ -311,12 +311,12 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
                "written: a hold written over comments nobody read may hold a criterion twice."})
         return 1
     record = parse(comments, _identity(tracker))
-    known = {h["criterion"].casefold() for h in record["held"]}
+    known = {(h["criterion"].casefold(), h["target"]) for h in record["held"]}
     used = len(record["held"]) + len(record["retired"])
     read_by = _reader(configuration)
     fresh: list[Held] = []
     for criterion, target in zip(criteria, targets):
-        if " ".join(criterion.split()).casefold() in known:
+        if (" ".join(criterion.split()).casefold(), target) in known:
             continue
         fresh.append({"id": f"c{used + len(fresh) + 1}",
                       "criterion": " ".join(criterion.split()), "target": target,
@@ -698,6 +698,15 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     check("the same criterion is not held twice",
           run(lambda: hold(tracker, staged, "7", ["the  rerun answers on staging"], ["staging"])) == 0
           and len(parse(tracker.comments, "builder")["held"]) == 1)
+    two = _Configuration({"deploy": [{"name": "staging"}, {"name": "production"}],
+                          "verify.carrier": "skill"})
+    both = _Tracker("builder", state_only=True)
+    check("and is held once for each target it is read on",
+          run(lambda: hold(both, two, "7", ["it answers", "it answers"],
+                           ["staging", "production"])) == 0
+          and run(lambda: hold(both, two, "7", ["it answers"], ["production"])) == 0
+          and [one["target"] for one in parse(both.comments, "builder")["held"]]
+          == ["staging", "production"])
     check("a target the project does not state is refused",
           run(lambda: hold(tracker, staged, "7", ["x"], ["production"])) == 2)
     said = io.StringIO()

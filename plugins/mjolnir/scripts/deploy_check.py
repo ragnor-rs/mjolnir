@@ -253,9 +253,23 @@ def _taken_over(kept: config.Block, counted: checks.Count) -> None:
     kept["told"] = [1]
 
 
+def _fixed_elsewhere(run: Run, counted: checks.Count) -> bool:
+    last = run.rounds[-1] if run.rounds else {}
+    return (last.get("result") == DEFECTS and not last.get("fix")
+            and any(one["round"] == counted["rounds"] == run.count for one in counted["tried"]))
+
+
+def _from_the_person(kept: config.Block) -> list[config.Block]:
+    rounds = config.as_blocks(kept.get("rounds"))
+    told = len(rounds) in [_number(one) for one in config.as_list(kept.get("told") or [])]
+    last = config.as_blocks(rounds[-1].get("defects")) if rounds and not told else []
+    return [one for one in [*last, *config.as_blocks(kept.get("reported") or [])]
+            if one["source"] == PERSON]
+
+
 def _begun(commit: Optional[str]) -> config.Block:
     return {"commit": commit, "result": None, "smoke": None, "cause": None, "down": None,
-            "items": [], "unlisted": [], "defects": [], "fix": None, "redeployed": None}
+            "items": [], "unlisted": [], "left_out": [], "defects": [], "fix": None, "redeployed": None}
 
 
 def _continues(kept: config.Block, target: str) -> bool:
@@ -292,6 +306,18 @@ def open_run(root: str, resolved: config.Config, tracker: port.Port, named: Sequ
     every = checks.runs(root)
     earlier = next((one for one in reversed(every) if _continues(one, target)), None)
     said = ""
+    held_back: list[config.Block] = []
+    if earlier is not None and earlier.get("umbrella"):
+        found = _counted(tracker, config.as_text(earlier["umbrella"]), target)
+        if found["ended"] == CLEAN and found["rounds"] >= _number(earlier.get("count")):
+            held_back = _from_the_person(earlier)
+            earlier["ended"] = {"result": CLEAN, "why": "the comments on the umbrella item say so"}
+            checks.save(root, earlier)
+            earlier = None
+    elif earlier is None:
+        before = next((one for one in reversed(every) if one["target"] == target), {})
+        if config.as_block(before.get("ended")).get("result") == STOPPED:
+            held_back = _from_the_person(before)
     if earlier is None:
         if not umbrella:
             umbrella, said = _elsewhere(tracker, target)
@@ -299,7 +325,8 @@ def open_run(root: str, resolved: config.Config, tracker: port.Port, named: Sequ
         kept: config.Block = {
             "format": checks.FORMAT, "run": _name_for(root, target, len(every)), "target": target,
             "sessions": [], "umbrella": umbrella or None, "start": None, "ended": None,
-            "count": 0, "allowed": stated, "rounds": [], "earlier": [], "told": []}
+            "count": 0, "allowed": stated, "rounds": [], "earlier": [], "told": [],
+            "reported": [*held_back]}
     else:
         kept = earlier
         if umbrella and kept.get("umbrella") not in (None, umbrella):
@@ -310,7 +337,7 @@ def open_run(root: str, resolved: config.Config, tracker: port.Port, named: Sequ
     run = Run(root, resolved, tracker, kept)
     if run.umbrella:
         counted = _counted(tracker, run.umbrella, target)
-        if counted["rounds"] > run.count:
+        if counted["rounds"] > run.count or _fixed_elsewhere(run, counted):
             _taken_over(kept, counted)
             made = config.as_block(run.last().get("fix"))
             on, why = _holds(run, config.as_text(made["commit"])) if made else (None, "")
@@ -374,8 +401,8 @@ def _entry(tracker: port.Port, item: str, why: str) -> config.Block:
             "status_unread": unread, "reading": None}
 
 
-def _served_items(run: Run, commit: str, chosen: list[str],
-                  grouping: Optional[str]) -> tuple[list[config.Block], list[str]]:
+def _served_items(run: Run, commit: str, chosen: list[str], grouping: Optional[str],
+                  ) -> tuple[list[config.Block], list[str], list[str]]:
     resolved = run.resolved.deploy_batch(run.target, chosen or None, commit, grouping,
                                          config.CHECK)
     excludes = config.as_block(resolved.get("excludes"))
@@ -405,7 +432,11 @@ def _served_items(run: Run, commit: str, chosen: list[str],
                  if batch._key(word) not in left | unplaced]
     if read is not None and read["at_limit"]:
         unlisted.append("the items past the bound the backlog was read at")
-    return listed, unlisted
+    return listed, unlisted, [
+        f"item {config.as_text(one['item'])}, which the target's `excludes` leaves out"
+        for one in config.as_blocks(answer.get("excluded") or [])
+        if batch._key(config.as_text(one["item"])) in {
+            batch._key(word) for word in config.as_texts(row.get("not_handed") or [])}]
 
 
 def items(run: Run, chosen: Sequence[str] = (), grouping: Optional[str] = None) -> Answer:
@@ -423,20 +454,18 @@ def items(run: Run, chosen: Sequence[str] = (), grouping: Optional[str] = None) 
             run.kept["earlier"] = [*_once([*config.as_texts(run.kept.get("earlier")),
                                            *_listed(rounds[-1])])]
             rounds = rounds[:-1]
-    served = _served.served_commit(run.resolved, run.target)
-    commit = served.get("commit") if not served.get("unestablished") else None
+    commit, silent = _now_served(run)
     if commit is not None:
         _still_fixed(run)
     one: config.Block = {**_begun(commit), "defects": carried}
     if commit is None:
-        one["down"] = (f"the command that prints the commit exited {served['exit_status']}: "
-                       f"{served.get('stderr') or 'it printed none'}")
+        one["down"] = silent
         run.kept["rounds"], run.kept["reported"] = [*rounds, one], []
         run.save()
         return ANSWERED, _says(run, "find out why the target does not answer, then `cause`",
                                down=one["down"])
     try:
-        listed, unlisted = _served_items(run, commit, [*chosen], grouping)
+        listed, unlisted, left_out = _served_items(run, commit, [*chosen], grouping)
     except batch.Stop as stop:
         raise CheckError(f"which items the target serves is not known, so no round began: "
                          f"{stop}") from None
@@ -450,11 +479,12 @@ def items(run: Run, chosen: Sequence[str] = (), grouping: Optional[str] = None) 
         if batch._key(item) not in known:
             known.add(batch._key(item))
             listed.append(_entry(run.tracker, item, why))
-    one["items"], one["unlisted"] = [*listed], [*unlisted]
+    one["items"], one["unlisted"], one["left_out"] = [*listed], [*unlisted], [*left_out]
     run.kept["rounds"], run.kept["reported"] = [*rounds, one], []
     run.save()
     return ANSWERED, _says(run, "smoke, then a reading of each item", commit=commit,
-                           items=one["items"], unlisted=one["unlisted"])
+                           items=one["items"], unlisted=one["unlisted"],
+                           left_out=one["left_out"])
 
 
 def _listed(one: config.Block) -> list[str]:
@@ -477,9 +507,19 @@ def _still_fixed(run: Run) -> None:
                          "next round is taken on it: deploy it again through the deploying role")
 
 
+def _now_served(run: Run) -> tuple[Optional[str], str]:
+    try:
+        served = _served.served_commit(run.resolved, run.target)
+    except _served.CannotAnswer as error:
+        return None, str(error)
+    if served.get("unestablished") or not served.get("commit"):
+        return None, (f"the command that prints the commit exited {served['exit_status']}: "
+                      f"{served.get('stderr') or 'it printed none'}")
+    return served["commit"], ""
+
+
 def _serves(run: Run) -> Optional[str]:
-    served = _served.served_commit(run.resolved, run.target)
-    return None if served.get("unestablished") else served.get("commit")
+    return _now_served(run)[0]
 
 
 def _other_commit(run: Run, one: config.Block, now: Optional[str]) -> None:
@@ -545,37 +585,47 @@ def smoke(run: Run) -> Answer:
     names = config.as_texts(entry.get("credentials"))
     absent = [name for name in names if not os.environ.get(name)]
     said: config.Block = {"command": command or None, "output": None}
-    _forget_smoke(one)
+    environment: config.Block = {}
+    served: list[Optional[str]] = []
     if not command:
         said["result"], said["why"] = NOT_RUN, (f"none is stated for the target "
                                                 f"(`verify.smoke.{run.target}`)")
     elif absent:
         said["result"], said["why"] = NOT_RUN, (f"the environment holds no value for "
                                                 f"{', '.join(absent)}")
-        one["cause"] = {"is": ENVIRONMENT, "shown": said["why"], "about": SMOKE}
+        environment = {"is": ENVIRONMENT, "shown": said["why"], "about": SMOKE}
     else:
         root = _served.plan(run.resolved, run.target)["root"]
-        before = _serves(run)
-        _other_commit(run, one, before)
+        served.append(_serves(run))
         try:
+            if served[0] not in (None, one["commit"]):
+                return _smoked(run, said, environment, served)
             status, output = _launch(command, root, SMOKE_SECONDS)
             said["result"], said["why"] = _judged(status, output, SMOKE_SECONDS)
         except OSError as error:
             output = ""
             said["result"], said["why"] = NOT_RUN, f"it could not start: {error}"
-        run.kept = checks.load(run.root, config.as_text(run.kept["run"]))
-        one = run.current()
-        _forget_smoke(one)
         for name in names:
             output = output.replace(os.environ[name], f"${name}")
         said["output"] = local_checks.tail(output)
-        after_it = _serves(run)
-        _other_commit(run, one, after_it)
-        if said["result"] == PASSED and None in (before, after_it):
+        served.append(_serves(run))
+        if said["result"] == PASSED and None in served:
             said["result"], said["why"] = NOT_RUN, ("the commit the target served while it ran "
                                                     "could not be read")
-    one["smoke"] = said
-    run.put(one)
+    return _smoked(run, said, environment, served)
+
+
+def _smoked(run: Run, said: config.Block, environment: config.Block,
+            served: list[Optional[str]]) -> Answer:
+    with checks.alone(run.root, config.as_text(run.kept["run"])):
+        run.kept = checks.load(run.root, config.as_text(run.kept["run"]))
+        one = run.current()
+        _forget_smoke(one)
+        one["cause"] = environment or None
+        for now in served:
+            _other_commit(run, one, now)
+        one["smoke"] = said
+        run.put(one)
     after = ("find out whether what was deployed or the environment failed it, then `cause`"
              if said["result"] == FAILED else "a reading of each item, then `close-round`")
     return ANSWERED, _says(run, after, smoke=said)
@@ -866,8 +916,7 @@ def close_round(run: Run) -> Answer:
         raise CheckError("the round cannot close: " + "; ".join(left))
     now = None
     if not one.get("down"):
-        served = _served.served_commit(run.resolved, run.target)
-        now = None if served.get("unestablished") else served.get("commit")
+        now, _why = _now_served(run)
         if now is None:
             one["down"] = "it answered when the round began and does not now"
             one["cause"] = None
@@ -904,7 +953,8 @@ def close_round(run: Run) -> Answer:
              MOVED: "`items`, for the same round on the commit served now"}[result]
     return ANSWERED, _says(run, after, result=result, commit=one["commit"],
                            defects=one["defects"] if result == DEFECTS else [],
-                           not_read=[*not_read], held_for_a_later_target=[*later],
+                           not_read=[*not_read], left_out=one.get("left_out") or [],
+                           held_for_a_later_target=[*later],
                            waits_for_the_person=_waits(run, one),
                            accepted_and_failing=_accepted_failing(one))
 
@@ -998,7 +1048,7 @@ def _hold(run: Run, item: str, failed: list[str], commit: str) -> str:
         raise CheckError(f"item {item} was not held: {_detail(said.getvalue())}")
     wanted = {_folded(one) for one in failed}
     for hold in parse_held(_comments(run.tracker, item), _identity(run.tracker))["held"]:
-        if _folded(hold["criterion"]) in wanted:
+        if hold["target"] == run.target and _folded(hold["criterion"]) in wanted:
             code, printed = _quiet(run, item, hold["id"], FAIL,
                                    f"read as failing on {run.target}{_at(commit)}, and being fixed "
                                    f"in item {run.umbrella}")
@@ -1075,11 +1125,11 @@ def _fixed(run: Run) -> config.Block:
 
 
 def _holds(run: Run, commit: str) -> tuple[Optional[bool], str]:
-    served = _served.served_commit(run.resolved, run.target)
-    now = served.get("commit")
-    if served.get("unestablished") or not now:
+    now, _why = _now_served(run)
+    if now is None:
         return None, f"what {run.target} serves could not be read"
-    done = subprocess.run(["git", "-C", served["root"], "merge-base", "--is-ancestor", commit, now],
+    root = _served.plan(run.resolved, run.target)["root"]
+    done = subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", commit, now],
                           capture_output=True, text=True, check=False)
     if done.returncode in (0, 1):
         return done.returncode == 0, f"{run.target} serves {now}"
@@ -1243,6 +1293,13 @@ def _parser() -> argparse.ArgumentParser:
 def _answer(args: _Arguments, resolved: config.Config, tracker: port.Port) -> Answer:
     if args.what == "open":
         return open_run(args.root, resolved, tracker, args.target or [], args.umbrella)
+    if args.what in ("smoke", "state"):
+        return _step(args, resolved, tracker)
+    with checks.alone(args.root, args.run):
+        return _step(args, resolved, tracker)
+
+
+def _step(args: _Arguments, resolved: config.Config, tracker: port.Port) -> Answer:
     run = Run(args.root, resolved, tracker, checks.load(args.root, args.run))
     if args.what == "state":
         return state(run)

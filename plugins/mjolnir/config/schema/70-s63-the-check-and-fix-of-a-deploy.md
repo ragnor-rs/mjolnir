@@ -39,7 +39,7 @@ batch command returns for the purpose `check`
 the items of earlier deploys and the ones a person already accepted included, then every item an
 earlier round of this run read, and the umbrella item. An item that passed is read again, since a
 fix can break it. An item that is served and could not be read, or that the tracker does not hold,
-is named.
+is named. So is one the target's `excludes` leaves out, and the round can still be clean.
 
 The accepting role takes the readings, each with a `verdict` of `pass` or `fail`
 ([§ 41](44-s41-what-a-deployed-item-is-judged-against.md#what-the-role-records-and-what-it-may-not-record)).
@@ -76,7 +76,7 @@ and changes nothing there.
 | the same because of the environment, or a variable with no value | no defect: what is missing is named, and no round is counted |
 | the same with a cause nobody can tell | the person is asked, and the round waits for the answer |
 | a defect the accepting role met that belongs to no item | a defect of no item |
-| a defect the person reports during the run | a defect, as any other, kept in their words beside a reading of the same criterion. It may name any item the run has listed, also while the target is down. One reported between two rounds is written on the umbrella item at once, or when that item is filed, and is a defect of the next. A run that stops writes there every defect it had not yet written |
+| a defect the person reports during the run | a defect, as any other, kept in their words beside a reading of the same criterion. It may name any item the run has listed, also while the target is down. One reported between two rounds is written on the umbrella item at once, or when that item is filed, and is a defect of the next. A run that stops writes there every defect it had not yet written. Where it had filed no such item, the next run on that target takes up what the person reported |
 | an item with no criteria, an item that is unread, a criterion nobody can answer | no defect: named, and the round is no clean one |
 | a criterion only a later target can answer | no defect: held by § 41, named, and the round can still be clean |
 
@@ -151,8 +151,9 @@ answer.
 
 **The count is kept on the umbrella item**, as marked comments: each counted round, each fix with
 what it tried, each answer at the limit and the end. A run another session or another clone goes on
-with reads the count there. Only comments of the identity the tracker authenticates count. ⛔ A
-count that could not be read stops the run and is never read as none.
+with reads the count there, and a run they say ended clean is not continued. Only comments of the
+identity the tracker authenticates count. ⛔ A count that could not be read stops the run and is
+never read as none.
 
 ### The carrier, and what it does not hold
 

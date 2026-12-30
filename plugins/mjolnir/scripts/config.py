@@ -10062,12 +10062,10 @@ def _validate_browser(data: Block, judged: list[str]) -> None:
 
 SMOKE_KEYS = ("command", "credentials")
 
-# The surface's own default for `verify.rounds`, which `_get` answers with where none is stated.
 SMOKE_ROUNDS = 3
 
 
 def _validate_smoke(data: Block, judged: list[str]) -> None:
-    """§ 41's `smoke`: per judged target, the command that shows it works at all."""
     smoke = _absent_as(_get(data, "verify.smoke"), {})
     if not isinstance(smoke, dict):
         raise ConfigError(

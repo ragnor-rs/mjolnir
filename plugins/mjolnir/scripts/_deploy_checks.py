@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from typing import Optional, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +84,12 @@ def load(root: str, run: str) -> config.Block:
     return kept
 
 
+@contextlib.contextmanager
+def alone(root: str, run: str) -> Iterator[None]:
+    with record_store._locked(path_of(root, run) + ".step"):
+        yield
+
+
 def save(root: str, run: config.Block) -> None:
     path = path_of(root, config.as_text(run["run"]))
     with record_store._locked(path):
@@ -149,14 +156,15 @@ def title_for(target: str) -> str:
 
 
 def created(root: str, run: str, item: str, session: str, at: Optional[int]) -> None:
-    kept = load(root, run)
-    if kept.get("umbrella"):
-        raise CheckError(f"the deploy check {run!r} already has its umbrella item "
-                         f"{kept['umbrella']}")
-    kept["umbrella"] = item
-    if at is not None:
-        kept["start"] = {"session": session, "at": at}
-    save(root, kept)
+    with alone(root, run):
+        kept = load(root, run)
+        if kept.get("umbrella"):
+            raise CheckError(f"the deploy check {run!r} already has its umbrella item "
+                             f"{kept['umbrella']}")
+        kept["umbrella"] = item
+        if at is not None:
+            kept["start"] = {"session": session, "at": at}
+        save(root, kept)
 
 
 def _table(columns: Sequence[str], rows: Iterable[Sequence[object]]) -> list[str]:

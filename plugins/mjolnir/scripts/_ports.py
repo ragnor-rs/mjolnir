@@ -1045,6 +1045,8 @@ class Port:
             login = (_mapping(who.result) or {}).get("login") if who.performed else None
             identity = login if isinstance(login, str) and login else None
         record = _held_lines.parse(listed or [], identity)
+        if failing and identity is None and _held_lines.any_reading(listed or []):
+            return None, "the identity a reading counts from could not be read"
         read = {one["id"] for one in record["readings"]}
         return [f"{one['id']} ({one['criterion']})" for one in record["unread"]
                 if not failing or one["id"] in read], ""

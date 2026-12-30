@@ -7393,7 +7393,6 @@ def self_test() -> int:
         refusal = _refused(_judging_one_target(**facet_keys))
         check(label, refusal is None, f"refused on {refusal!r}")
 
-    # § 41's `smoke` and `rounds`, which § 63's run reads.
     def with_smoke(entry: Value, **data_overrides: Value) -> Block:
         planted = _judging_one_target(smoke={judged_name: entry})
         planted.update(data_overrides)
