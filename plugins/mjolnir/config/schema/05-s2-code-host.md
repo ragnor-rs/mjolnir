@@ -724,9 +724,9 @@ The guard on a shell command refuses one of these made without the option, befor
 place, and names the option. An `&` in the command is not the option: the harness is told of no
 end, and the session is not brought back. ⚠️ A call an agent makes is let through: the harness
 brings a session back when its background command ends, and it does not bring back an agent that
-has ended its turn. So an agent makes the call in the foreground, and ⛔ the agent itself is
-dispatched in the background wherever the harness offers the choice, since a session waiting on it
-directly is no more free than one waiting on the check.
+has ended its turn. So an agent makes the call in the foreground, and ⛔ the session
+dispatches the agent itself in the background wherever the harness offers the choice, since a
+session waiting on it directly is no more free than one waiting on the check.
 
 ### How a pull request lands
 
