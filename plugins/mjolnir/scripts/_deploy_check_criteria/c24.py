@@ -176,4 +176,7 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, self_test))

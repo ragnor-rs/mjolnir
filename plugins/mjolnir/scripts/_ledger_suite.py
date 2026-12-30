@@ -964,6 +964,7 @@ def self_test() -> int:
         import local_checks  # noqa: PLC0415
         import handback  # noqa: PLC0415 -- each carrier keeping a record that crosses windows
         import local_tests  # noqa: PLC0415
+        import _deploy_checks as deploy_checks  # noqa: PLC0415
         import merge_policy  # noqa: PLC0415
         import milestone  # noqa: PLC0415
         import performance  # noqa: PLC0415
@@ -974,7 +975,8 @@ def self_test() -> int:
         import _research_store as research_store  # noqa: PLC0415
         import ties  # noqa: PLC0415
 
-        subdirs = {SUBDIR, announce.SUBDIR, handback.SUBDIR, local_checks.SUBDIR, local_tests.SUBDIR,
+        subdirs = {SUBDIR, announce.SUBDIR, deploy_checks.SUBDIR, handback.SUBDIR,
+                   local_checks.SUBDIR, local_tests.SUBDIR,
                    merge_policy.SUBDIR, milestone.SUBDIR, performance.SUBDIR, practices.SUBDIR,
                    product_documents.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research_store.SUBDIR,
                     ties.SUBDIR, ties.SCENARIOS_SUBDIR}

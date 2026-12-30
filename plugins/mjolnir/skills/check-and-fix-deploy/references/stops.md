@@ -9,9 +9,9 @@ with it.
 | a round closed as `incomplete` | supplies what this session can and takes the round again from step 2. What only the person or the project can supply is named, with whose it is: a smoke test to state, a criterion nobody can answer, an item with no criteria |
 | a round closed as `environment` | names what is missing, a variable by its name alone. Repairs nothing on the target by itself |
 | `redeploy` exits 4 | the target takes only items in a status some are short of. Names each one with its status. ⛔ No status is written to get past it |
-| the go is refused, or unanswered | `stopped --why "<the go was refused, or not given>"`. Nothing is deployed |
-| *Stop here* at the limit | `stopped --why "<their answer>"` |
-| the fix did not land | the role that stopped has said why. The run stays open: once the change lands, `fix` records it |
+| the go is refused, or unanswered | the command below, its reason saying that the person refused, or did not answer. Nothing is deployed |
+| *Stop here* at the limit | the command below, with their answer as its reason |
+| the fix did not land | the role that stopped has said why. The run stays open: once the change lands, its commit is recorded as step 7 states |
 | a count that could not be read | the start stops. ⛔ It is never read as none |
 
 ⛔ **A go is put as the deploying role puts it**, alone and with the header "Deploy: go?", by
