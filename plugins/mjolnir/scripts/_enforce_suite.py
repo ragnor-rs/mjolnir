@@ -2500,7 +2500,9 @@ def _conflict_cases(check: Check, fresh: Callable[[str], Path]) -> None:
 
         def once_it_counts(*_places: object, **_named: object) -> conflict.Reading:
             until = time.monotonic() + 5
-            while not answers and not noted.exists() and time.monotonic() < until:
+            while not answers and time.monotonic() < until:
+                if noted.exists() and noted.stat().st_size:
+                    break
                 time.sleep(0.05)
             return first_clean()
 
