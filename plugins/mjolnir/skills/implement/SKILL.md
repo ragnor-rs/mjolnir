@@ -292,7 +292,7 @@ reserves it to the finishing role, for the item's end-to-end scenarios, and to t
 Running a case inside the tier
 the project's ordinary build runs is not that act — it is how the work is driven — and a pass that
 stood a dependency up to make a case pass has left that tier, the boundary § What earns a test
-states for itself. `local_tests.py run` is such a run, and this role may take it as it works
+states for itself. `local_tests.py run` is such a run, and this role may take it as it works, in the background
 ([`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine));
 the finishing role takes it again over the commit.
 

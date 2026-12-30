@@ -11,7 +11,8 @@ listed. A merge reading other than `not_conflicting` is reported as that reading
 wait never as nothing to wait for. A `head_moved` answer means a later push is the head, and the
 head is asked about instead. Where `settle` is unavailable, the fallback the port states is taken:
 the listing through `runs_for_ref`, compared against what `covers` reports reached, then each run
-through `conclusion` — a reached workflow with no run being precondition 2 unanswered.
+through `conclusion`, in the background where it waits — a reached workflow with no
+run being precondition 2 unanswered.
 
 ⛔ A check that failed, or has no result, is named by its own name, from `failed` and `not_run`, and
 never by the job it shares with others. Each one under `failed` is a finding of its own, and one

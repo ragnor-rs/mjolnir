@@ -13,7 +13,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/performance.py" decide --root <work-root>
 
 - **Exit 3** ⇒ neither side states a target, and the reply says nothing of it.
 - **Exit 2** ⇒ the reading could not be taken. The check is unanswered, with the reason as printed.
-- **Exit 0** ⇒ measure. Each run is awaited to its end, never left behind:
+- **Exit 0** ⇒ measure, in the background by
+  [`§ 2 → A check run and a wait for one are started in the background`](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background). Each run is awaited to its end, never left behind:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/performance.py" measure --root <work-root> \
@@ -23,7 +24,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/performance.py" measure --root <work-root
 | what `measure` prints | what this role does |
 |---|---|
 | `asked_first` | puts each cost to the person, one question per run. On a yes, runs the `--spends` command the line names, and nothing else with it. On a no, runs its `--refused` command, which measures nothing and leaves the target unread. A refused run at the base records nothing |
-| `waiting_on_the_host` | waits the run out through the runs port, then measures again. Where `settle` names the workflow under `not_reached`, `--target "<its name>"` records that no run is coming, and the target is unread |
+| `waiting_on_the_host` | waits the run out through the runs port in the background, then measures again. Where `settle` names the workflow under `not_reached`, `--target "<its name>"` records that no run is coming, and the target is unread |
 | `left_running` | names it in the reply: a copy the project's own command did not stop |
 | `details` | reads them to find the fault. They stay in the session, since a command's output may carry a private value |
 | a target that is missed | fixes what the change made slower, and measures again after the push. ⛔ A limit is moved only on the person's word, and the ask then names it |

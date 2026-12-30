@@ -41,6 +41,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The two senses a path filter states, and why they are one key
   - Where the host's jobs run
   - Reading a run's answer, and what a failure is
+  - A check run and a wait for one are started in the background
   - How a pull request lands
   - A release page on the host
   - Which way history moves between an item branch and its base

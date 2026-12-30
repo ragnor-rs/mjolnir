@@ -148,7 +148,8 @@ inside it and a conflict that arrives while it waits is not waited through.
 **The window from the push to the last conclusion is one operation, `settle`**, asked about the
 commit and never about the branch. It answers whether every run `host.checks` says reaches the
 change exists and has concluded, with each run's reading, from one listing rather than one read per
-run. Asked to wait, it holds until they all have:
+run. Asked to wait, it holds until they all have, and is made in the background, by
+[`§ 2 → A check run and a wait for one are started in the background`](../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background):
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \

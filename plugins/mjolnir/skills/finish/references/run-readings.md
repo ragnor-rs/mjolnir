@@ -1,9 +1,9 @@
 # Finish: a run reading `settle` could not give, step 6
 
 A capability that is absent reports the fallback the port states — the listing through
-`runs_for_ref`, the reached set through `covers` and each run through `conclusion` — and a
-capability that is present and did not answer is a *failed* outcome; neither is *no run*, and a
-role says which of the three it had.
+`runs_for_ref`, the reached set through `covers` and each run through `conclusion`, in the
+background where it waits — and a capability that is present and did not answer is a *failed*
+outcome; neither is *no run*, and a role says which of the three it had.
 
 The host's own conclusion word never reaches this role, by
 [`§ 29`](../../../config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does):

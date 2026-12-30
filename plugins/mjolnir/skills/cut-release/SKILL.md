@@ -108,7 +108,8 @@ rule: **the tracker's answer and the project's own command, neither alone**.
 ⛔ **No version is written until the project's full test suite has passed on exactly this commit, or
 the project states that it has no tests**, by
 [`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases). It runs before
-the plan, in a clean tree at the commit being released. The items are the batch this step read:
+the plan, in a clean tree at the commit being released, started in the background by
+[`§ 2 → A check run and a wait for one are started in the background`](../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background). The items are the batch this step read:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" run --skills-root <the skills root> \

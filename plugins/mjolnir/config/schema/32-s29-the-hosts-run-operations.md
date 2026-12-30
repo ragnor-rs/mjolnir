@@ -118,7 +118,8 @@ while 4,428 of 5,000 requests remained, and the read refused was the merge guard
 | one wait for a merge, `await_merge` | **at most 2 requests in any 60 seconds, and at most 221 in one wait.** A pass is one read of the change, one every 30 seconds for at most 6600 seconds (1 hour 50 minutes), a pause for a throttle counted inside that bound. The bound sits under the two hours a harness may allow a background command, so the wait ends itself and says how, rather than being stopped with nothing said |
 | one sweep at a session's start | **at most one request, plus one per tree its local readings leave undecided and one per tree read as landed.** The host's activity listing is read once for the whole sweep's readings, never once per tree, since it is not filtered by branch, and a refused read is held as refused rather than asked again per tree. The undecided trees each need their branch's change listing, and a landed tree needs the confirmation of its merge before its removal |
 
-A wait never asks the host's own watching client, which reads the host every three seconds.
+A wait never asks the host's own watching client, which reads the host every three seconds. A wait
+is made [in the background](05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background).
 
 ⛔ **A rate-limit refusal is failed and throttled.** Its wait: `retry-after`, else to the reset,
 else 60 s, doubled per repeat; paused in a wait's bound, else `throttled`.
