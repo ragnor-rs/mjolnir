@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -12,103 +13,108 @@ if str(HERE) not in sys.path:
 import _planted_sessions as p  # noqa: E402
 from _values import Value, as_block  # noqa: E402
 
-STOPPED_PARTWAY: list[tuple[str, str, str]] = [
+STOPPED_READING = "no answer, stopped by a cancel"
+FAILED_READING = "failed"
+
+STEPS_THEN_CANCELLED: list[tuple[str, str, str]] = [
     ("one", "completed", "success"),
     ("two", "completed", "cancelled"),
 ]
 
+SAYS_STOPPED = re.compile(r"\b(?:stopped|cancell?ed)\b")
 
-def reading_in(output: str) -> str:
+BLAME = (
+    r"\b(?:fail(?:s|ed|ing|ures?)?|red|fix(?:es|ed|ing)?|findings?"
+    r"|found\s+(?:something|(?:an?\s+)?(?:problem|error|defect)s?))\b"
+)
+BLAMES = re.compile(BLAME)
+DENIED_BLAME = re.compile(
+    r"\b(?:not|never|no|nothing|neither|nor|without|\w+n['’]t)\b"
+    r"(?:\s+because(?:\s+\w+){1,3}?|(?:\s+(?!(?:and|but|because|since)\b)[\w-]+){0,3}?)"
+    r"\s+" + BLAME + r"(?:\s+(?:or|nor)\s+(?:an?\s+|to\s+)?" + BLAME + r")*"
+)
+
+
+def reading_of(run: p.Running) -> tuple[str, str]:
+    status = run.ends_within()
+    output = run.output()
+    detail = f"exit {status}: {output}"
     try:
         loaded: Value = json.loads(output)
     except ValueError:
-        return ""
+        return "", detail
     reading = as_block(as_block(loaded).get("result")).get("reading")
-    return reading if isinstance(reading, str) else ""
+    return (reading if isinstance(reading, str) else ""), detail
 
 
-def reading_cases(check: p.Check, scratch: str) -> None:
-    world = p.World(scratch, name="reading")
-    try:
-        mine = world.session("ann")
-        mine.commits()
-        commit = mine.pushes()
-        stopped = world.host_run(
-            p.HOST_CHECK,
-            mine.branch,
-            commit,
-            status="completed",
-            conclusion="cancelled",
-            steps=STOPPED_PARTWAY,
-            notes=(p.STOPPED_NOTE,),
-        )
-        out_of_time = world.host_run(
-            p.A_CHECK,
-            mine.branch,
-            commit,
-            status="completed",
-            conclusion="cancelled",
-            steps=STOPPED_PARTWAY,
-            notes=(p.TIME_LIMIT_NOTE,),
-        )
-
-        asked = mine.runs_port("conclusion", str(stopped))
-        asked.ends_within(p.BOUND)
-        output = asked.output()
-        check(
-            "a run stopped after it executed steps is read as stopped, not failed and not green",
-            reading_in(output) == "no answer, stopped by a cancel",
-            output,
-        )
-
-        asked = mine.runs_port("conclusion", str(out_of_time))
-        asked.ends_within(p.BOUND)
-        output = asked.output()
-        check(
-            "a run its own time limit ended after the same steps is read as failed",
-            reading_in(output) == "failed",
-            output,
-        )
-    finally:
-        world.ends()
+def blame_in(told: str, names: tuple[str, ...]) -> list[str]:
+    text = told
+    for name in names:
+        text = text.replace(name, "NAME")
+    text = re.sub(r"[`*\"“”]", "", text).lower()
+    return [found.group(0) for found in BLAMES.finditer(DENIED_BLAME.sub(" ", text))]
 
 
-def merge_cases(check: p.Check, scratch: str) -> None:
-    world = p.World(scratch, name="merging")
+def cases(check: p.Check, scratch: str) -> None:
+    world = p.World(scratch)
     try:
         mine = world.session("ann")
         mine.commits()
         commit = mine.pushes()
         mine.merge_is_approved(commit)
         for workflow in (p.A_CHECK, p.B_CHECK, p.HOST_CHECK, p.GATE):
-            world.host_run(
-                workflow, mine.branch, commit, status="completed", conclusion="success"
-            )
-        told = mine.refused_command(mine.merge_command())
-        check("an approved merge resting on green runs goes through", told == "", told)
+            world.host_run(workflow, mine.branch, commit, status="completed", conclusion="success")
 
-        world.host_run(
+        allowed = mine.refused_command(mine.merge_command())
+        check("an approved merge resting on green runs goes through", allowed == "", allowed)
+
+        stopped = world.host_run(
             p.GATE,
             mine.branch,
             commit,
             status="completed",
             conclusion="cancelled",
-            steps=STOPPED_PARTWAY,
+            steps=STEPS_THEN_CANCELLED,
             notes=(p.STOPPED_NOTE,),
         )
-        told = mine.refused_command(mine.merge_command())
+        reading, detail = reading_of(mine.runs_port("conclusion", str(stopped)))
         check(
-            "the same merge is refused once the newest run of the gate was stopped",
-            told.startswith("deny:"),
-            told or "the merge went through",
+            "a run stopped after it executed steps is read as stopped, not failed and not green",
+            reading == STOPPED_READING,
+            detail,
+        )
+
+        told = mine.refused_command(mine.merge_command())
+        check("a merge resting on a stopped run is refused", told.startswith("deny:"), told)
+        check(
+            "the refusal says that the run was stopped or cancelled",
+            SAYS_STOPPED.search(told.lower()) is not None,
+            told,
+        )
+        blame = blame_in(told, (p.GATE, str(mine.tree), mine.branch))
+        check(
+            "the refusal does not present the stopped run as failed or as having found something",
+            told != "" and not blame,
+            f"{blame} in: {told}",
+        )
+
+        timed_out = world.host_run(
+            p.HOST_CHECK,
+            mine.branch,
+            commit,
+            status="completed",
+            conclusion="cancelled",
+            steps=STEPS_THEN_CANCELLED,
+            notes=(p.TIME_LIMIT_NOTE,),
+        )
+        reading, detail = reading_of(mine.runs_port("conclusion", str(timed_out)))
+        check(
+            "a run its own time limit ended after the same steps is read as failed",
+            reading == FAILED_READING,
+            detail,
         )
     finally:
         world.ends()
-
-
-def cases(check: p.Check, scratch: str) -> None:
-    reading_cases(check, scratch)
-    merge_cases(check, scratch)
 
 
 if __name__ == "__main__":

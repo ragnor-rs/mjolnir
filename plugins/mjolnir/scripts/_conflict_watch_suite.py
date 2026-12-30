@@ -133,6 +133,29 @@ def after_a_call(check: planted.Check, scratch: str) -> None:
     one.says(*TYPES)
     said = told(one.call(), now=1100.0)
     check("the first call after the minute is told the files", "shared.txt" in said, said)
+    early = conflict.Reading(conflict.CLEAN, base_read_at=1990.0)
+    told(one.call(), now=2000.0, reads=lambda tree, seconds: early)
+    after = [told(one.call(), now=at, reads=lambda tree, seconds: conflict.Reading(
+        conflict.CONFLICTING, "", BRANCH, "main", "f" * 40, "e" * 40, ("later.txt",)))
+        for at in (2049.0, 2051.0)]
+    check("the minute counts from the reading of the base, which another session may have taken",
+          after[0] == "" and "later.txt" in after[1], after)
+    many = conflict.Reading(conflict.CONFLICTING, "", BRANCH, "main", "f" * 40, "e" * 40,
+                            tuple(f"a/folder/of/files/file_{one:04}.txt" for one in range(900)))
+    whole = watching.what_to_do(many, watching.Agents(), "")
+    check("a conflict in very many files leaves the steps readable", "and 880 more" in whole
+          and str(watching.REFERENCE) in whole and len(whole) < 10000, len(whole))
+    place = watching._place(one.at, MINE)
+    assert place is not None
+    with conflict.locked(str(place), lambda: 1.0), \
+            mock.patch.object(watching, "HOOK_SECONDS", 0.2):
+        try:
+            watching._tell(place, many)
+            waited = "it was written"
+        except TimeoutError:
+            waited = ""
+    check("a record another process holds is waited for no longer than a hook may", waited == "",
+          waited)
     stops, _, waits = said.partition("Wait for")
     check("the critic, the planner and the researcher are named to be stopped",
           all(f"{name} (" in stops for name in ("a-critic", "a-planner", "a-researcher")), said)
@@ -346,7 +369,12 @@ def holding_still(check: planted.Check, scratch: str) -> None:
     check("and from wherever the call steps into the tree",
           bool(merges(f"cd {one.at} && git merge origin/main", cwd=one.main)))
     check("while one after a step out of it is another branch's",
-          not merges(f"cd {one.main} && git merge main"))
+          not merges(f"cd {one.main} && git merge main")
+          and not merges(f"(cd {one.main} && git merge main)"))
+    check("a step made inside parentheses ends with them",
+          bool(merges(f"(cd {one.main} && ls); git merge origin/main"))
+          and bool(merges("(ls; (git merge origin/main))"))
+          and bool(merges('echo "$(git merge origin/main)"')))
     for command in ("git merge --abort", "git merge --continue", "git merge-tree a b",
                     "git log --merges", "echo git merge main", f"git -C {one.main} merge main"):
         check(f"and this is no such merge: {command}", not merges(command), merges(command))

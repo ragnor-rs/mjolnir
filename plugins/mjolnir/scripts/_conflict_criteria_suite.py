@@ -43,4 +43,6 @@ def main(argv: Sequence[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

@@ -7,6 +7,7 @@ from urllib.parse import unquote
 at, args = os.environ["PLANTED_HOST"], sys.argv[1:]
 state = json.load(open(os.path.join(at, "state.json")))
 runs = state["runs"]
+PAGE = state["change"]["url"].split("/pull/")[0]
 path = next((one for one in args if one.startswith("repos/")), "")
 
 
@@ -69,7 +70,7 @@ if args[:2] == ["pr", "comment"] or ("/comments" in path and "POST" in args):
         said = open(args[args.index("--body-file") + 1]).read()
     comments.append({"id": len(comments) + 1, "body": said, "user": {"login": "a-person"},
                      "created_at": "2026-01-01T00:00:00Z", "author_association": "OWNER",
-                     "html_url": "https://github.com/OWNER/REPO/pull/1#c%d" % len(comments)})
+                     "html_url": PAGE + "/pull/1#c%d" % len(comments)})
     json.dump(comments, open(kept_comments, "w"))
     out(comments[-1])
 if "/comments" in path:
@@ -126,7 +127,7 @@ if args[:2] == ["run", "list"]:
     out([{"databaseId": run["id"], "status": run["status"], "conclusion": run["conclusion"],
           "event": run["event"], "createdAt": run["created"], "startedAt": run["created"],
           "headSha": run["commit"], "headBranch": run["branch"], "name": run["workflow"],
-          "workflowName": run["workflow"], "url": "https://github.com/OWNER/REPO/runs/1"}
+          "workflowName": run["workflow"], "url": PAGE + "/runs/1"}
          for run in reversed(runs)
          if asked.get("--workflow", run["workflow"]) in (run["workflow"], "x.yml")
          and asked.get("--commit", run["commit"]) == run["commit"]

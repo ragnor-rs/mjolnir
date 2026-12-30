@@ -5154,6 +5154,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                               "2026-01-01T00:05:00Z")],
             "red": [early_green, a_gate_run(22, "completed", "failure",
                                             "2026-01-01T00:05:00Z")],
+            "stopped": [early_green, a_gate_run(22, "completed", "cancelled",
+                                                "2026-01-01T00:05:00Z")],
             "stale": [early_green],
         }
         # The body was edited at 00:04: after the early green, before the newer run.
@@ -5181,6 +5183,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("⛔ the newer gate run concluded red: refused, the earlier green not counted",
               denied(answered) and "run 22" in reason(answered) and "run 21" in reason(answered)
               and "did not conclude green" in reason(answered), reason(answered)[:300])
+        answered = gate_merge(gated, "stopped")
+        check("⛔ the newer gate run was cancelled: refused, and never called a failure to fix",
+              denied(answered) and "run 22" in reason(answered)
+              and "not a failed one" in reason(answered)
+              and "--invoke rerun" in reason(answered), reason(answered)[:300])
         answered = gate_merge(gated, "stale")
         check("⛔ the newest green started before the last body edit: refused, naming the "
               "run to re-run",

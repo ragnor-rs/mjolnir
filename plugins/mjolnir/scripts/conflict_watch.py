@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -29,6 +30,7 @@ import holder  # noqa: E402
 import run_log  # noqa: E402
 from _values import Block, Value  # noqa: E402
 
+CARRIER_CLASS = "guard"
 REFERENCE = HERE.parent / "skills" / "finish" / "references" / "base-conflict.md"
 RECORDS = ("mjolnir", "conflicts")
 READ_EVERY = 60.0
@@ -79,7 +81,7 @@ def _place(cwd: str, session: str) -> Path | None:
 @contextlib.contextmanager
 def _record(path: Path) -> Iterator[Block]:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with conflict.locked(str(path), lambda: HOOK_SECONDS):
+    with conflict.locked_within(str(path), HOOK_SECONDS):
         kept = _kept(path)
         before = json.dumps(kept, sort_keys=True)
         yield kept
@@ -234,13 +236,17 @@ def told_after_a_call(payload: Block, *, now: float | None = None, reads: Reads 
     held = _held(session, cwd)
     if not held:
         return ""
-    _read_at(path, time.time() if now is None else now)
+    called = time.time() if now is None else now
+    _read_at(path, called)
     until, said = time.monotonic() + HOOK_SECONDS, list[str]()
     for tree in held:
         left = until - time.monotonic()
         if left <= 0:
             break
         reading = reads(tree, left)
+        if 0 < reading.base_read_at < called:
+            called = reading.base_read_at
+            _read_at(path, called)
         if reading.state == conflict.UNREAD:
             with _record(path) as kept:
                 first, kept["unread_told"] = not kept.get("unread_told"), True
@@ -290,7 +296,7 @@ def watch(payload: Block, *, env: Mapping[str, str] | None = None, clock: Clock 
     if path is None or not _held(session, cwd):
         return ""
     token, parent, until = uuid.uuid4().hex, at.parent(), at.now() + WATCH_SECONDS
-    with _record(path) as kept:
+    with contextlib.suppress(TimeoutError), _record(path) as kept:
         kept["watch"] = token
     judged: dict[str, tuple[str, bool]] = {}
     while at.now() < until and at.parent() == parent and _kept(path).get("watch") == token:
@@ -300,7 +306,7 @@ def watch(payload: Block, *, env: Mapping[str, str] | None = None, clock: Clock 
         for tree in trees:
             reading = reads(tree, conflict.BOUND)
             if reading.state == conflict.UNREAD:
-                with _record(path) as kept:
+                with contextlib.suppress(TimeoutError), _record(path) as kept:
                     kept["unread"] = reading.why
             elif reading.conflicting and not _told_already(path, reading):
                 commit = _pushed(reading, tree)
@@ -356,12 +362,41 @@ def _writes_refused(payload: Block, reads: Reads) -> Block:
         reading = reads(tree, left) if left > 0 else None
         if reading is not None and reading.conflicting:
             return _deny(f"An agent that can write is not started while `{reading.branch}` "
-                         f"conflicts with `{reading.base}`, in {', '.join(reading.files)}. Merge "
+                         f"conflicts with `{reading.base}`, in {conflict.named_files(reading)}. Merge "
                          f"`{reading.base}` in and commit first, then start it")
     return {}
 
 
+def _by_subshell(command: str) -> Iterator[tuple[str, str]]:
+    part: list[str] = []
+    for word in words_of.words(command):
+        if not word.strip("();<>|&\n"):
+            for one in word:
+                if one in "()":
+                    yield " ".join(part), one
+                    part = []
+                else:
+                    part.append(one)
+        else:
+            part.append(shlex.quote(word))
+    yield " ".join(part), ""
+
+
 def _merges(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
+    found: list[str] = []
+    stands, left = cwd, list[str]()
+    for part, end in _by_subshell(command):
+        merges, stands = _merges_of(part, stands, launchers)
+        found += merges
+        if end == "(":
+            left.append(stands)
+        elif end and left:
+            stands = left.pop()
+    whole, _ = _merges_of(command, cwd, launchers)
+    return found if len(found) >= len(whole) else whole
+
+
+def _merges_of(command: str, cwd: str, launchers: Sequence[Block]) -> tuple[list[str], str]:
     found: list[str] = []
     stands = cwd
     for segment in words_of.segments(command, launchers):
@@ -380,7 +415,7 @@ def _merges(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
                     rest = rest[1:]
             if rest[:1] and rest[0] in MERGES and not any(one in SETTLES_A_MERGE for one in rest):
                 found.append(at)
-    return found
+    return found, stands
 
 
 def merge_answer(payload: Block, launchers: Sequence[Block] = (), reads: Reads = _reads) -> Block:

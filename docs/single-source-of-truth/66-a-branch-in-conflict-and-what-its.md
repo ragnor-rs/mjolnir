@@ -9,12 +9,15 @@ conflict means the same everywhere. `_conflict_watch_suite.py --self-test` runs 
 
 | The arm | The event | What it does |
 |---|---|---|
-| `hook` | after every tool call, and the session's end | renews the claims the session holds, whatever follows, and once a minute reads their branches |
+| `hook` | after every tool call | renews the claims the session holds, whatever follows, and once a minute reads their branches |
+| `hook` | the session's end | marks those claims as ended, and reads no branch |
 | `idle` | the end of a turn, and a question put to the person | reads every 30 seconds until its limit, has the host's runs cancelled at a conflict, and brings the session back |
 | `guard` | the start of an agent | refuses one that can write while the branch is in conflict |
 
 The hold on a merge is an arm of [the shell guard](24-the-enforcement-half-a-guard-that-refuses.md)
-instead, since that is where every other refusal of a git call is made.
+instead, since that is where every other refusal of a git call is made. What it and `guard` refuse
+is [schema
+§ 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-merge-into-an-items-branch-and-an-agent-that-writes-held-while-it-conflicts)'s.
 
 **One process serves the claim's lease and the reading.** Both follow every tool call, and a second
 process for the reading would cost each call its start. Inside the minute the reading costs the age
@@ -25,11 +28,14 @@ ends the older by the token both keep beside the clone's other records. It ends 
 session is gone, or no claim is left to read. It is started only where the harness says that the
 session is interactive: a headless run waits for its hooks, so a watch would hold it open.
 
-**Each acceptance condition of the whole behaviour has a test of its own**, in
-`plugins/mjolnir/scripts/_conflict_criteria/`. Each plants a code host, a remote and several
-sessions, and reads only what a session sees. `_conflict_criteria_suite.py --self-test` runs them
-side by side as the check `Conflict criteria`. One of them takes out one decision of the scripts at
-a time and holds that a suite then fails.
+**The acceptance conditions of the whole behaviour have a test each**, in
+`plugins/mjolnir/scripts/_conflict_criteria/`, except two that rest on what a session does by
+itself: that it merges the base with a commit and never forces a push, and that a critic it waits on
+in the foreground is stopped. Each plants a code host, a remote and several sessions, and reads only
+what a session sees. `_conflict_criteria_suite.py --self-test` runs them side by side as the check
+`Conflict criteria`. One of them takes out one decision of the scripts at a time and holds that a
+suite then fails.
 
 **What a self-test cannot show** is that the harness brings an idle session back, delivers the
-message after an answered question, and stops an agent. Those are read in live sessions.
+message after an answered question, and stops an agent. Those, and the two conditions above, are
+read in live sessions.

@@ -282,7 +282,7 @@ def step_reading(name: str, names: list[str], jobs: list[list[Block]] | None) ->
     import host_checks  # noqa: PLC0415 -- the guard loads this module on every call
 
     held = _steps_named(name, jobs or [])
-    if not held and (not jobs or not all(jobs)):
+    if not held and (not jobs or not all(jobs)) and not was_stopped(jobs):
         return host_checks.check_reading(
             None, None, False, "the host states no step list for this run, so its result is not "
             "established (§ 2)")

@@ -22,6 +22,7 @@ import _planted_git as planted  # noqa: E402
 import _planted_host as planted_host  # noqa: E402
 import config as reader  # noqa: E402
 import holder  # noqa: E402
+import run_log  # noqa: E402
 from _values import Block, Value, as_block, as_blocks, as_list  # noqa: E402
 
 REPO = "OWNER/REPO"
@@ -388,6 +389,8 @@ class Session:
     def refused(self, tool: str, tool_input: Block) -> str:
         for one in self.fires("PreToolUse", tool, tool_input):
             answer = as_block(_loaded(one).get("hookSpecificOutput"))
+            if f"reaches into {HERE.parents[2]}," in str(answer.get("permissionDecisionReason")):
+                continue
             if answer.get("permissionDecision") in ("deny", "ask"):
                 return f"{answer['permissionDecision']}: {answer.get('permissionDecisionReason')}"
         return ""
@@ -490,6 +493,10 @@ def within(seconds: float, holds: Callable[[], object]) -> bool:
 
 
 def judged(cases: Callable[[Check, str], None], argv: Sequence[str]) -> int:
+    return run_log.run(str(sys.modules["__main__"].__file__), lambda: _judged(cases, argv))
+
+
+def _judged(cases: Callable[[Check, str], None], argv: Sequence[str]) -> int:
     if [*argv] != ["--self-test"]:
         print("usage: --self-test", file=sys.stderr)
         return 2
