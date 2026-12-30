@@ -56,7 +56,10 @@ Every round runs the target's own smoke test, `verify.smoke.<target>`, and has o
 | failed | it exited otherwise |
 | not run | none is stated for this target, a variable it needs holds no value, it could not start, it did not finish in ten minutes, or it printed no count or a count of zero |
 
-⛔ **Not run is never passed**, and it is reported with its reason. A target is only ever given the
+⛔ **Not run is never passed**, and it is reported with its reason. A test that did not
+finish, or exited otherwise than 0 with no case counted, stays not run, and may still have been
+stopped by what was deployed or by the environment. Where one of the two is shown, its cause is
+recorded as that of a failed test; where neither is, none is owed. A target is only ever given the
 test stated for it.
 
 It is a third thing beside the two this surface already calls a smoke test. A suite's
@@ -72,7 +75,7 @@ and changes nothing there.
 | what the round met | what it is |
 |---|---|
 | a criterion of an item read as failing, an accepted item's included | a defect of that item, once for each criterion |
-| a smoke test that failed, or a target that does not come up, because of what was deployed | a defect of no item |
+| a smoke test that failed or was stopped, or a target that does not come up, because of what was deployed | a defect of no item |
 | the same because of the environment, or a variable with no value | no defect: what is missing is named, and no round is counted |
 | the same with a cause nobody can tell | the person is asked, and the round waits for the answer |
 | a defect the accepting role met that belongs to no item | a defect of no item |

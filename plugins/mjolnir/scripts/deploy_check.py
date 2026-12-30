@@ -624,6 +624,7 @@ def smoke(run: Run) -> Answer:
                 return _smoked(run, said, environment, served)
             status, output = _launch(command, root, SMOKE_SECONDS)
             said["result"], said["why"] = _judged(status, output, SMOKE_SECONDS)
+            said["broke_off"] = said["result"] == NOT_RUN and status != 0
         except OSError as error:
             output = ""
             said["result"], said["why"] = NOT_RUN, f"it could not start: {error}"
@@ -652,7 +653,10 @@ def _smoked(run: Run, said: config.Block, environment: config.Block,
         one["smoke"] = said
         run.put(one)
     after = ("find out whether what was deployed or the environment failed it, then `cause`"
-             if said["result"] == FAILED else "a reading of each item, then `close-round`")
+             if said["result"] == FAILED else
+             "a reading of each item, then `close-round`; `cause` first, where what was deployed or "
+             "the environment is shown to have stopped the test" if said.get("broke_off") else
+             "a reading of each item, then `close-round`")
     return ANSWERED, _says(run, after, smoke=said)
 
 
@@ -675,10 +679,12 @@ def _add(one: config.Block, entry: config.Block) -> None:
 def cause(run: Run, what: str, shown: str) -> Answer:
     one = run.current()
     test = config.as_block(one.get("smoke"))
+    came = "failed"
     if one.get("down"):
         about, failure = TARGET_DOWN, config.as_text(one["down"])
-    elif test.get("result") == FAILED:
+    elif test.get("result") == FAILED or test.get("broke_off"):
         about, failure = SMOKE, config.as_text(test["why"])
+        came = "did not run" if test.get("broke_off") else came
     else:
         raise CheckError("nothing failed that has a cause to record: the target answers and its "
                          "smoke test did not fail")
@@ -689,12 +695,12 @@ def cause(run: Run, what: str, shown: str) -> Answer:
                       if entry["source"] not in (SMOKE, TARGET_DOWN)]
     if what == DEPLOY:
         where = f"the {run.target} target" + (f" at {one['commit']}" if one["commit"] else "")
-        _add(one, {"item": None, "criterion": None, "what": f"{about} failed: {failure}",
+        _add(one, {"item": None, "criterion": None, "what": f"{about} {came}: {failure}",
                    "seen": f"{where}: {shown}", "source": about})
     run.put(one)
     if what == UNKNOWN:
         return ASK, _says(run, "`cause` again, with the person's answer", question=_question(
-            f"On {run.target}, {about} failed: {failure}. What is known: {shown}. Which one is it?",
+            f"On {run.target}, {about} {came}: {failure}. What is known: {shown}. Which one is it?",
             "Cause",
             ("What was deployed", "It is a defect, and it is fixed with the others."),
             ("The environment", "It is no defect. The round is taken again once it is repaired.")))
@@ -884,8 +890,8 @@ def _unfinished(one: config.Block) -> list[str]:
     if not one.get("down") and not test:
         left.append("the smoke test was not run")
     found = config.as_block(one.get("cause"))
-    if (one.get("down") or test.get("result") == FAILED) and found.get("is") not in (
-            DEPLOY, ENVIRONMENT):
+    owed = one.get("down") or test.get("result") == FAILED or found.get("is") == UNKNOWN
+    if owed and found.get("is") not in (DEPLOY, ENVIRONMENT):
         left.append("why it failed is not recorded, and the person has not said")
     return left
 

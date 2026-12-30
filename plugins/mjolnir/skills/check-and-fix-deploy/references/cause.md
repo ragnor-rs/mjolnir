@@ -5,6 +5,11 @@ broke them or the environment did. ⛔ **Which one it is, is found out and never
 first is a defect and the second is none
 ([`§ 63`](../../../config/schema/70-s63-the-check-and-fix-of-a-deploy.md#what-is-a-defect-and-what-is-not)).
 
+A test that came back `not run` with `broke_off` was started and did not end as a run: it exited
+with an error before it printed its count, or did not finish. Its cause is recorded in the same way
+where one is shown. Where the command itself is wrong, such as a file that is not there, none is
+recorded: the test stays not run, and the reply names what the project has to correct.
+
 Read, without changing anything on the target: what the test printed, the log of the deploy, the
 target's own log from its start on, and whether what the target depends on answers. Whether the
 commit served before it worked under the same conditions tells the two apart most often.

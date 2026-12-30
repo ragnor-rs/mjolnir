@@ -71,7 +71,7 @@ why it is in the round, what is served and could not be listed, and under `left_
 target's `excludes` leaves out.
 
 ⛔ Read [`references/cause.md`](references/cause.md) when the answer carries `down`, or step 3's
-smoke test failed.
+smoke test failed or carries `broke_off`.
 
 ## 3. The smoke test
 

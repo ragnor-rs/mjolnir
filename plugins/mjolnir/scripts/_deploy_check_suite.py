@@ -441,6 +441,30 @@ def outage_cases(check: Check) -> None:
         result = config.as_block(said["smoke"])
         check("⛔ a test whose file is missing did not run, though its interpreter answered",
               result["result"] == "not run" and "exited 2" in _words(result), result)
+        closed = made.round()
+        check("no cause is owed for it", closed.get("result") == "incomplete", closed)
+    ends: dict[str, tuple[Optional[str], int]] = {
+        "environment": ("environment", 0), "deploy": ("defects", 0), "unknown": (None, 3)}
+    for kind, (ended, code) in ends.items():
+        with world("test ! -e outage && echo 'executed 1'") as made:
+            made.open()
+            (made.root / "outage").write_text("")
+            made.do("items")
+            _, said = made.do("smoke")
+            status, answer = made.do("cause", "--is", kind, "--shown", "the target's log")
+            for item in ("1", "2", "3"):
+                made.read(item, {LOADS: FAIL if item == "1" else PASS, SAVES: PASS})
+            closed = made.do("close-round")[1]
+            check(f"⛔ a test an outage stopped before its count takes a cause: {kind}",
+                  config.as_block(said["smoke"])["result"] == "not run" and status == code
+                  and closed.get("result") == ended, (said, answer, closed))
+    with world("exit 0") as made:
+        made.open()
+        made.do("items")
+        made.do("smoke")
+        status, answer = made.do("cause", "--is", "environment", "--shown", "x")
+        check("a test that ended without an error takes no cause",
+              status == deploy_check.REFUSED, answer)
     with world() as made:
         made.open()
         made.round([("1", LOADS)])
