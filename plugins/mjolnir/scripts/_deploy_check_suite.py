@@ -191,6 +191,32 @@ def smoke_cases(check: Check) -> None:
               and not (made.root / "other-ran").exists(), said)
 
 
+def meanwhile_cases(check: Check) -> None:
+    launch = deploy_check._launch
+    with world() as made:
+        made.open()
+        made.do("items")
+
+        def while_it_runs(command: str, at: str, seconds: float) -> tuple[Optional[int], str]:
+            made.do("defect", "--what", "the total is stale", "--seen", "on a phone", "--by",
+                    "person")
+            made.read("1", {LOADS: PASS, SAVES: PASS})
+            return launch(command, at, seconds)
+
+        deploy_check._launch = while_it_runs
+        try:
+            passed = made.do("smoke")
+        finally:
+            deploy_check._launch = launch
+        for item in ("2", "3"):
+            made.read(item, {LOADS: PASS, SAVES: PASS})
+        closed = made.do("close-round")
+        check("⛔ what is recorded while the smoke test runs is not lost",
+              passed[0] == 0 and closed[0] == 0 and _results(closed[1]) == "defects"
+              and [one["what"] for one in _defects(closed[1])] == ["the total is stale"],
+              (passed, closed))
+
+
 @contextlib.contextmanager
 def short_limit() -> Iterator[None]:
     kept = deploy_check.SMOKE_SECONDS
@@ -728,7 +754,7 @@ def text_cases(check: Check) -> None:
 
 
 GROUPS: dict[str, Callable[[Check], None]] = {
-    one.__name__: one for one in (start_cases, smoke_cases, round_cases, fix_cases, limit_cases,
+    one.__name__: one for one in (start_cases, smoke_cases, meanwhile_cases, round_cases, fix_cases, limit_cases,
                                   item_cases, filing_cases, question_cases, text_cases)}
 
 

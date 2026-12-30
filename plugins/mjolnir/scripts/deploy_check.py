@@ -528,6 +528,12 @@ def _judged(status: Optional[int], output: str, seconds: float) -> tuple[str, st
     return PASSED, f"it ran {counts[0]} and exited 0"
 
 
+def _forget_smoke(one: config.Block) -> None:
+    one["cause"] = None
+    one["defects"] = [entry for entry in config.as_blocks(one["defects"])
+                      if entry["source"] != SMOKE]
+
+
 def smoke(run: Run) -> Answer:
     one = run.current()
     if one.get("down"):
@@ -539,9 +545,7 @@ def smoke(run: Run) -> Answer:
     names = config.as_texts(entry.get("credentials"))
     absent = [name for name in names if not os.environ.get(name)]
     said: config.Block = {"command": command or None, "output": None}
-    one["cause"] = None
-    one["defects"] = [entry for entry in config.as_blocks(one["defects"])
-                      if entry["source"] != SMOKE]
+    _forget_smoke(one)
     if not command:
         said["result"], said["why"] = NOT_RUN, (f"none is stated for the target "
                                                 f"(`verify.smoke.{run.target}`)")
@@ -559,6 +563,9 @@ def smoke(run: Run) -> Answer:
         except OSError as error:
             output = ""
             said["result"], said["why"] = NOT_RUN, f"it could not start: {error}"
+        run.kept = checks.load(run.root, config.as_text(run.kept["run"]))
+        one = run.current()
+        _forget_smoke(one)
         for name in names:
             output = output.replace(os.environ[name], f"${name}")
         said["output"] = local_checks.tail(output)
