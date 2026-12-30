@@ -136,7 +136,7 @@ session is the only user of: the act is nobody else's, and a question there is t
 § The loop retired.
 
 One exception is the act's: a `dispatch` carries a go wherever it is made, because
-[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)'s refusal sits on the operation and reads nothing here.
+[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-a-re-run-and-a-cancel-are-the-only-writes)'s refusal sits on the operation and reads nothing here.
 
 A target free to run is a machine the session is the only user of, which is what the word means
 here: a staging environment other people use is asked about, so *not production* is not the test and
@@ -408,7 +408,7 @@ and so is a command that exited other than zero**: neither is a batch that carri
 
 ⛔ **What the deploy returned is not what it delivered.** A command that exited zero, a build the
 host reported successful and a run that concluded green are each a fact about the invocation —
-[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go) states this for a dispatch and it is
+[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-a-re-run-and-a-cancel-are-the-only-writes) states this for a dispatch and it is
 no different for a command. A green build can ship half of what it was asked for, a container can be
 reported healthy while it refuses every request, and a suite can exit zero having run less than it
 looks like.

@@ -61,7 +61,11 @@ guard exists for, the time being spent as the call is made. A run that concluded
 step is no answer — cancelled in the queue, skipped, or concluding neutral having started nothing —
 and that is read on the workflow's own jobs, not inferred from a conclusion word, which keeps this
 rule out of the host's cancellation vocabulary. A run cancelled in the queue is routine where an
-account's runners take one job at a time, and refusing on one refuses the only check there was.
+account's runners take one job at a time, and refusing on one refuses the only check there was. A
+run cancelled after it had started, in which nothing had failed, is no answer either, by
+[§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is), and the command proceeds. It
+proceeds too on a run its own time limit ended, which the host gives the same word: this guard asks
+the host for the jobs alone, and a local run too many is the cheaper mistake.
 
 **A command that is [a step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)
 is answered by that step**, found by its name in the run's own jobs, and the refusal names the check

@@ -798,7 +798,7 @@ green one**, and it holds every route above as the done checks do:
 - **the newest run green but started before the change's last body edit**, as the host records it,
   refuses it too: no run read the body that would merge. The refusal names that run and § 29's
   `rerun`, a host write
-  [held to a go naming the run](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go),
+  [held to a go naming the run](32-s29-the-hosts-run-operations.md#a-dispatch-a-re-run-and-a-cancel-are-the-only-writes),
   so the re-run is put to the person first;
 - **a read that does not answer**, a listing that fills its whole page, or a concluded run stating
   no start is no answer, and is refused rather than allowed.

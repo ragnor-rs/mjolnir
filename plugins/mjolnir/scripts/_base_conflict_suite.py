@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 from unittest import mock
@@ -17,11 +19,21 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import _base_conflict as conflict  # noqa: E402
+import _commit_tree as commit_tree  # noqa: E402
 import _git_refs as git_refs  # noqa: E402
 import _undisturbed as undisturbed  # noqa: E402
+import holder  # noqa: E402
 from _planted_bases import (  # noqa: E402
     FAST, WORK, Check, Planted, as_it_stood, committed, git, no_host, written,
 )
+from _values import Block  # noqa: E402
+
+ANOTHER = "feature/2-another"
+MINE, OTHERS = "a-session", "another-session"
+
+
+def is_ours(place: commit_tree.Place | None) -> bool:
+    return place is not None and place.ours
 
 
 def self_test() -> int:
@@ -42,6 +54,7 @@ def self_test() -> int:
         unread(check, scratch)
         sharing(check, scratch)
         endings(check, scratch)
+        trees(check, scratch)
     print(f"{ran - len(failed)} of {ran} base conflict cases passed.")
     return 1 if failed else 0
 
@@ -341,6 +354,83 @@ def endings(check: Check, scratch: str) -> None:
         time.sleep(FAST * 4)
     check("an unread base ends nothing and is said once",
           len(said) == 1 and "the remote is away" in said[0], said)
+
+
+def trees(check: Check, scratch: str) -> None:
+    one = Planted(os.path.realpath(scratch), "trees")
+    main = one.mine
+    before = git(main, "rev-parse", "HEAD")
+    git(main, "checkout", "-q", "-B", "main")
+    tree, other = os.path.join(one.at, "tree"), os.path.join(one.at, "beside")
+    git(main, "worktree", "add", "-q", tree, WORK)
+    git(main, "worktree", "add", "-q", "-b", ANOTHER, other, "main")
+    first = committed(tree, "a.txt", "one\n")
+    second = committed(tree, "a.txt", "two\n")
+    theirs = committed(other, "b.txt", "b\n")
+
+    def found(commit: str, session: str = MINE, standing: str = main,
+              protected: list[str] | None = None) -> commit_tree.Place | None:
+        return commit_tree.of(main, commit, session=session, standing=standing,
+                              protected=[*(protected or [])])
+
+    def holds(at: str, session: str) -> None:
+        record = holder.record_path(at)
+        assert record is not None
+        now = datetime.now(timezone.utc).isoformat()
+        held: Block = {"session": session, "taken": now, "lease": now}
+        record.write_text(json.dumps(held), encoding="utf-8")
+
+    holds(tree, MINE)
+    holds(other, OTHERS)
+    ours = commit_tree.Place(tree, WORK, True)
+    check("a commit is found on the branch of the tree this session holds",
+          found(second) == ours, found(second))
+    check("and so is one before it", found(first) == ours, found(first))
+    check("one on another session's branch is not this session's",
+          found(theirs) == commit_tree.Place(other, ANOTHER, False), found(theirs))
+    check("nor is it from inside that tree", not is_ours(found(theirs, standing=other)))
+    check("a session with no identity holds nothing another is recorded on",
+          not is_ours(found(second, session="", standing=tree)))
+    check("a commit both branches carry is read on the one this session holds",
+          found(before) == ours, found(before))
+    check("a commit on no branch here is on none", found("f" * 40) is None)
+    check("nor is one on a protected branch alone",
+          found(theirs, protected=[ANOTHER]) is None)
+    record = holder.record_path(tree)
+    assert record is not None
+    record.unlink()
+    check("with no holder recorded, the tree the call stands in is this session's",
+          found(second, standing=os.path.join(tree)) == ours)
+    check("and no other one is", not is_ours(found(second)))
+    git(main, "checkout", "-q", "-b", "feature/3-alone")
+    lone = committed(main, "c.txt", "c\n")
+    check("the main checkout counts where the call stands in it",
+          is_ours(found(lone, standing=main))
+          and not is_ours(found(lone, standing=tree)))
+    check("an ancestor is told from a commit that is none",
+          commit_tree.carries(tree, first, second)
+          and not commit_tree.carries(tree, second, first)
+          and not commit_tree.carries(tree, "f" * 40, second))
+    asked = git_refs.git
+
+    def answer(root: str | Path, *args: str, check: bool = True, timeout: float | None = None
+               ) -> subprocess.CompletedProcess[str]:
+        if args[0] != broken[0]:
+            return asked(root, *args, check=check, timeout=timeout)
+        if broken[1] == "hangs":
+            raise subprocess.TimeoutExpired([*args], timeout or 0)
+        return subprocess.CompletedProcess([*args], 128, "", "fatal: a broken repository")
+
+    for verb in ("worktree", "merge-base"):
+        for how in ("hangs", "fails"):
+            broken = (verb, how)
+            with mock.patch.object(git_refs, "git", answer):
+                try:
+                    said = repr(found(second))
+                except commit_tree.Unread as error:
+                    said = f"unread: {error}"
+            check(f"where `git {verb}` {how}, the commit's tree is unread and never none",
+                  said.startswith("unread") and verb in said, said)
 
 
 def main(argv: list[str]) -> int:

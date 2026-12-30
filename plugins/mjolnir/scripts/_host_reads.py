@@ -253,6 +253,24 @@ def steps_of(jobs: list[Block]) -> list[list[Block]]:
 
 
 ENDED = {"success": True, "failure": False, "timed_out": False}
+STOPPED_STEP = "stopped"
+OVER_ITS_LIMIT = "exceeded the maximum execution time"
+
+
+def mark_stopped(steps: list[Block], started: list[bool], notes: list[str]) -> list[Block]:
+    by_a_cancel = bool(notes) and not any(OVER_ITS_LIMIT in note for note in notes)
+    return [{**step, STOPPED_STEP: by_a_cancel} if step["conclusion"] == "cancelled" and began
+            else step for step, began in zip(steps, started)]
+
+
+def none_failed(steps: list[Block]) -> bool:
+    return not any(ENDED.get(str(step["conclusion"])) is False or step.get(STOPPED_STEP) is False
+                   for step in steps)
+
+
+def was_stopped(jobs: list[list[Block]] | None) -> bool:
+    steps = [step for each in jobs or [] for step in each]
+    return any(step.get(STOPPED_STEP) for step in steps) and none_failed(steps)
 
 
 def _steps_named(name: str, jobs: list[list[Block]]) -> list[tuple[list[Block], int]]:
@@ -274,6 +292,9 @@ def step_reading(name: str, names: list[str], jobs: list[list[Block]] | None) ->
     concluded = steps[position]["conclusion"]
     if concluded in ENDED:
         return host_checks.check_reading(1, True, ENDED[str(concluded)])
+    by_a_cancel = steps[position].get(STOPPED_STEP)
+    if by_a_cancel is not None:
+        return host_checks.check_reading(1, True, False, stopped=bool(by_a_cancel))
     if concluded == "cancelled":
         return host_checks.check_reading(1, False, False, "its step was cancelled")
     if concluded == "skipped":

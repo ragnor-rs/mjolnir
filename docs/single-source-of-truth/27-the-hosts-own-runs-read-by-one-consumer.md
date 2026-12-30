@@ -20,29 +20,31 @@ that read it as a verdict would report a pass for a run nobody looked at. The re
 through § 29's port, so the function is the port's implementation's to call, and the subcommand
 beside it is a reader's affordance, not a step of any role.
 
-The module also turns a run's conclusion into one of
-[§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s four
-readings without asking the host anything. Its three inputs —
-how many steps the run's jobs executed, whether the host calls it a pass, and the id of any run that
-retired it — are the caller's to read off the host. The host's own conclusion word is not an input,
-and the suite reads this module's source to assert that no conclusion name is in it: one `cancelled`
-arrives on two of the four readings, so a map keyed on that word answers one of the two for both. A
-step count the caller could not establish is not an input either: the subcommand requires both
-facts, so such a caller reports precondition 3 unanswered. Two inputs that resemble an absence are
-refused rather than read as one — a step count below zero, which would fall past the never-started
-arm into a reading about the change, and a successor id given blank, which would read as *no
-successor*. Each is planted, and the refusal leaves the function with the four readings and no fifth
-value. Which run to read and what it concluded stay two questions with two vocabularies, for the
-reason the facet declines to reuse `reached` one key over.
+The module also turns a run's conclusion into one of [§
+2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s
+five readings without asking the host anything. Its inputs — how many steps the run's jobs executed,
+whether the host calls it a pass, the id of any run that retired it, and whether a step was
+cancelled after it had started — are the caller's to read off the host. The host's own conclusion
+word is not an input, and the suite reads this module's source to assert that no conclusion name is
+in it: one `cancelled` arrives on several of the five readings, so a map keyed on that word answers
+one of them for all. A step count the caller could not establish is not an input either: the
+subcommand requires that fact and the pass, so such a caller reports precondition 3 unanswered, and
+it takes the cancel as `--stopped`. Two inputs that
+resemble an absence are refused rather than read as one — a step count below zero, which would fall
+past the never-started arm into a reading about the change, and a successor id given blank, which
+would read as *no successor*. Each is planted, and the refusal leaves the function with the five
+readings and no sixth value. Which run to read and what it concluded stay two questions with two
+vocabularies, for the reason the facet declines to reuse `reached` one key over.
 
-**One check of a shared job is read by its own step**
-([§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)). The caller hands over how
-many steps carry the check's name, whether that step ran, whether it passed and why it did not run,
-and gets one of the same four readings, or none where the host does not say. A step that did not run
-is *never started*, with its reason, and never green. A job's own reading is then taken from its
-checks: failed where one failed, never started where none failed and one did not run, unread where
-one is unread, and green only where every one is green. The suite plants each row, since a host
-calls a job green over a step that was skipped.
+**One check of a shared job is read by its own step** ([§
+2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)).
+The caller hands over how many steps carry the check's name, whether that step ran, whether it
+passed and why it did not run, and gets one of the same five readings, or none where the host does
+not say. A step that did not run is *never started*, with its reason, one cancelled after it had
+started is *stopped*, and neither is ever green. A job's own reading is then taken from its checks:
+failed where one failed, stopped where none failed and one was stopped, never started where none
+failed and one did not run, unread where one is unread, and green only where every one is green. The
+suite plants each row, since a host calls a job green over a step that was skipped.
 
 **It also answers where the project's jobs run**
 ([§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run)), so that an installer writing

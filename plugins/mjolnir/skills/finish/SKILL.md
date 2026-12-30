@@ -179,7 +179,7 @@ own is refused: the one paced reading is inside the operation, within § 29's re
 
 The host's own conclusion word never reaches this role, by
 [`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does):
-one word arrives on two of the four readings.
+one word arrives on several of the five readings.
 
 ⛔ Read [`references/run-readings.md`](references/run-readings.md) when a capability `settle` uses
 is absent or did not answer, or a reading is withheld, cancelled in the queue or retired.

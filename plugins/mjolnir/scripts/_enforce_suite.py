@@ -6711,9 +6711,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   denied(already("a-mirrored-command",
                                  runs=[_a_run(status=run_status, conclusion=None)],
                                  jobs=no_step)))
-        check("and a run that executed steps and was then cancelled is refused",
-              denied(already("a-mirrored-command",
-                             runs=[_a_run(conclusion="cancelled")], jobs=A_JOB_THAT_RAN)))
+        cut: Block = {"name": "a-step", "conclusion": "cancelled"}
+        failed: Block = {"name": "an-earlier-step", "conclusion": "failure"}
+        for label, conclusion, steps, held_off in (
+            ("a run cancelled after it had started", "cancelled", [cut], False),
+            ("a run cancelled after a step of it had failed", "cancelled", [failed, cut], True),
+            ("a run that failed", "failure", [failed], True),
+        ):
+            its_job: list[Value] = [{"name": "a-job", "status": "completed",
+                                     "conclusion": conclusion, "steps": [*steps]}]
+            answered = already("a-mirrored-command", runs=[_a_run(conclusion=conclusion)],
+                               jobs=its_job)
+            check(f"{label}: the call {'is refused' if held_off else 'proceeds'}",
+                  denied(answered) is held_off
+                  and (held_off or NOTHING_HAS_RUN in message_of(answered)), repr(answered)[:300])
 
         # ⛔ § 2's ranking across a command two entries mirror, reproduced in
         # review as the mirror image of what the facet states: with one record
@@ -7344,6 +7355,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"an agent's own call, let through: {command}", not denied(answered),
                   repr(answered)[:200])
         for command in (
+            f"{scripts}/port.py --port host.runs.kind --invoke cancel --argument {'a' * 40}",
             f"{scripts}/local_checks.py report",
             f"{scripts}/scenarios.py read --item 1",
             f"{scripts}/port.py --port host.runs.kind --invoke settle --argument a-commit "

@@ -580,7 +580,7 @@ def done_reading(resolved: Reads, change: reader.Block,
             (pending if waits else failing).append(label)
             troubled.add(_workflow_of(entry))
     reasons = [f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
-               f"{len(failing)} check(s) failed, first {failing[0]}" if failing else ""]
+               f"{len(failing)} check(s) did not pass, first {failing[0]}" if failing else ""]
     reasons += _skipped(resolved, [entry for entry in counted
                                    if _workflow_of(entry) not in troubled], paths)
     not_owed = {(one["workflow"], one["step"]) for one in left_out}
