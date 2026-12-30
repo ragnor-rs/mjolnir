@@ -210,6 +210,10 @@ COLLECTIONS = {
         "each key is a deploy target's own name (§ 33) that `verify.identity` "
         "judges on, so the instrument is asked once per target rather than once "
         "per name",
+    "verify.smoke":
+        "each key is a deploy target's own name (§ 33) that `verify.identity` "
+        "judges on, so the smoke test is asked once per target rather than once "
+        "per name",
     "tracker.relations":
         "each key is the project's own word for a relation that blocks nothing "
         "(§ 3), so the question is asked once per relation it links",

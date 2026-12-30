@@ -18,6 +18,7 @@ if str(HERE) not in sys.path:
 
 import config  # noqa: E402
 import _test_transcripts as shapes  # noqa: E402
+import _deploy_checks as deploy_checks  # noqa: E402
 import found_work  # noqa: E402
 import _test_fixtures as fixtures  # noqa: E402
 import holder  # noqa: E402
@@ -2477,6 +2478,25 @@ def _held_criteria_arms(spec: PortSpec, stated: dict[str, str], check: _Check) -
         return said(held.render_reading({"id": one, "verdict": verdict, "reading": "read",
                                          "by": "a role"}))
 
+    def judging(comments: list[dict[str, str]] | None) -> Outcome:
+        configuration = _with_statuses([
+            {"name": "open", "role": "initial", "writer": PROCEDURE},
+            {"name": "good", "role": "accepted", "writer": DEPLOY},
+            {"name": "closed", "role": TERMINAL_ROLE, "writer": DEPLOY}])
+        subject = tracker(False, comments)
+        return Port(configuration, spec, stated=stated, adapter=subject.adapter).advance_to(
+            "accepted", 7, as_writer=DEPLOY)
+
+    awaiting = [said(held.render_hold([answers]))]
+    check("a criterion a later target answers leaves the item free to be accepted",
+          judging(awaiting).performed, judging(awaiting).detail)
+    failed = judging([*awaiting, judged("c1", _held_lines.FAIL)])
+    check("⛔ one last read failing refuses the accepted status and is named",
+          failed.refused and "c1" in failed.detail, failed.detail)
+    check("until it is read as passing",
+          judging([*awaiting, judged("c1", _held_lines.FAIL), judged("c1", held.PASS)]).performed)
+    check("⛔ and comments nobody could read accept nothing", judging(None).refused)
+
     old = said(held.render_hold([figure]))
     for label, comments in (("unread", [old]),
                             ("read as failing", [old, judged("c2", _held_lines.FAIL)])):
@@ -3571,7 +3591,8 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
             check(f"the answer issue 990 quotes, typed into the question, files {title!r} on "
                   f"{passed_words!r}", sent() and not printed(typed), typed[1][-400:])
 
-        for flag, value in ((found_work.ASKED_FLAG, words), (found_work.ALSO_FLAG, second)):
+        for flag, value in ((found_work.ASKED_FLAG, words), (found_work.ALSO_FLAG, second),
+                            (deploy_checks.FLAG, "staging-1")):
             beside = subprocess.run(
                 [sys.executable, os.path.abspath(port.__file__), "--invoke", "read_item",
                  "--argument", "1", flag, value],

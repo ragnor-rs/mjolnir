@@ -38,6 +38,11 @@ jobs:
         timeout-minutes: 5
         run: python3 plugins/mjolnir/scripts/qa_batch.py --self-test
 
+      - name: Deploy check carrier
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Deploy check carrier') }}
+        timeout-minutes: 5
+        run: python3 plugins/mjolnir/scripts/_deploy_check_suite.py --self-test
+
       - name: Try-it carrier
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(fromJSON(steps.ready.outputs.checks), 'Try-it carrier') }}
         timeout-minutes: 5

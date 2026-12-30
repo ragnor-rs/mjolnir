@@ -1468,3 +1468,19 @@ Applies to: steps of a GitHub Actions job whose own result is read
 issue 1002: check_host_checks.py refuses a stated step with continue-on-error
 
 Looked up at: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts
+
+## A smoke test after a deploy checks only that the product is up, and changes nothing on the target
+
+Applies to: a test run against a target right after a deploy
+
+issue 1045: the smoke test a project states for each deploy target, a live one included
+
+Looked up at: https://beyond.minimumcd.org/docs/foundations/testing-fundamentals/test-types/smoke/
+
+## A release that looks bad right after a deploy is not taken to be at fault without evidence
+
+Applies to: telling a failure of the release from a failure of the environment
+
+issue 1045: where the cause of a failed start cannot be told, the person is asked which it is
+
+Looked up at: https://sre.google/workbook/canarying-releases/

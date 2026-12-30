@@ -85,6 +85,7 @@ import json
 import os
 import sys
 
+import _deploy_checks as deploy_checks
 import config
 import found_work
 import holder
@@ -92,7 +93,7 @@ from _ports import (
     ASKED_AS, ASKS_FIRST, CLOSE_ITEM, CLOSING_LIST, FILED_INTO, GROUPING_ITEMS, LINK_DEPENDENCY,
     MARK_RELEASED, OPEN_GROUPINGS, Outcome, Port, READ_CURRENT, READ_RELEASED, TRACKER,
     WRITE_BODY, WROTE_A_STATUS, _agreed_elsewhere, _filing_grouping, _mark_filed, _set_from,
-    filing_grouping_refusal, invocation_report, load as load, load_every, private_refusal,
+    filing_grouping_refusal, identity_of, invocation_report, load as load, load_every, private_refusal,
     question_report, refusal_report, set_report, tracker_named,
 )
 from _values import ConfigError
@@ -117,6 +118,18 @@ def body_write_refusal(item: str, skills_root: str) -> str:
         return (f"whether this session holds item {item} could not be read ({error}). Where it "
                 f"does, {through}.")
     return ""
+
+
+def _umbrella_of(run: str, outcome: Outcome, root: str, start: int | None) -> dict[str, object]:
+    created = identity_of(outcome.result)
+    try:
+        if created is None:
+            raise deploy_checks.CheckError("the tracker's answer names no identifier")
+        deploy_checks.created(root, run, str(created), holder.identity(), start)
+    except (deploy_checks.CheckError, OSError) as error:
+        return {"deploy_check": f"⛔ the item was created and the run {run!r} does not hold it: "
+                f"{error}. Create no other. Name it with `deploy_check.py open --umbrella`"}
+    return {"deploy_check": f"the run {run!r} holds {created} as its umbrella item"}
 
 
 # --- entry point -----------------------------------------------------------
@@ -207,6 +220,13 @@ def main(argv: list[str]) -> int:
         help="the title of another item of the same request, repeated for each one. Read only where "
         "the person has to be asked, so that one question lists every title of the request and one "
         "answer covers them. Any other operation refuses it",
+    )
+    parser.add_argument(
+        deploy_checks.FLAG,
+        metavar="RUN",
+        help="the run of the check of a deploy the item is the umbrella of, with `--invoke "
+        "create_item`: the person's own start of that skill admits this one item, once (§ 63). "
+        "Any other operation refuses it",
     )
     parser.add_argument(
         "--covers",
@@ -433,6 +453,14 @@ def main(argv: list[str]) -> int:
         print(
             f"Refused: `{found_work.ALSO_FLAG}` names the other items of a filing, so it is asked "
             "for with `--invoke create_item` and nothing else reads it.",
+            file=sys.stderr,
+        )
+        return 2
+    checked_deploy: str | None = args.deploy_check
+    if checked_deploy is not None and invoked != "create_item":
+        print(
+            f"Refused: `{deploy_checks.FLAG}` names the run an umbrella item is filed for, so it "
+            "is asked for with `--invoke create_item` and nothing else reads it.",
             file=sys.stderr,
         )
         return 2
@@ -939,7 +967,7 @@ def main(argv: list[str]) -> int:
                         asked_words, title=arguments[0] if arguments else "",
                         tracker=lambda: tracker_named(answering_port()),
                         session=holder.identity(), cwd=os.getcwd(), skills_root=skills_root,
-                        also=tuple(also_titles),
+                        also=tuple(also_titles), deploy_check=checked_deploy,
                     )
                 if filing.refusal:
                     print(f"Refused: {filing.refusal}.", file=sys.stderr)
@@ -999,6 +1027,8 @@ def main(argv: list[str]) -> int:
         if (invoked == "create_item" and (outcome.performed or outcome.failed)
                 and len(arguments) > 1):
             said.update(_mark_filed(arguments, outcome, skills_root))
+        if checked_deploy is not None and outcome.performed:
+            said.update(_umbrella_of(checked_deploy, outcome, skills_root, filing.start))
         if asked_words is not None:
             # Printed so whoever reads the reply can judge them, and as the person's only where
             # they are: a session that took no item files without them, and they went unchecked.

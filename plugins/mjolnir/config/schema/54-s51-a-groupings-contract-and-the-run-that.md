@@ -127,16 +127,26 @@ another state of the tree or before the criterion was reworded.
 
 ### What stays the person's
 
-⛔ **No deploy, no release and no acceptance is entered by the run.** Each is a role of its own that
-asks its own go: [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s deploy,
-[§ 34](37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)'s release, and
-[§ 41](44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s
-acceptance. The run ends with the grouping's QA reported and those acts named as the person's.
-Every merge ask stays the person's too, answered at the ask or
-[in advance](03-the-loop.md#an-approval-the-person-gives-in-advance), or the policy's, where
-[§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) admits a merge without one.
-`milestone.py plan` lays the three acts out as the person's, carried by nobody in the run, and the
-suite fails on a workflow script that names any of their skills.
+⛔ **No deploy, no release, no acceptance and no check and fix of a deploy is entered by the run.**
+Each is a role of its own that asks its own go: [§
+33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s
+deploy, [§
+34](37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes)'s
+release, [§
+41](44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s
+acceptance, and [§
+63](70-s63-the-check-and-fix-of-a-deploy.md#how-a-run-starts-and-what-stops-it-before-a-round)'s
+check of a deploy, which only a person starts. The run ends with the grouping's QA reported and
+those acts named as the person's. Every merge ask stays the person's too, answered at the ask or
+[in advance](03-the-loop.md#an-approval-the-person-gives-in-advance), or the policy's, where [§
+49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
+admits a merge without one. `milestone.py plan` lays those acts out as the person's, carried by
+nobody in the run, and the suite fails on a workflow script that names any of their skills.
+
+Inside a run of
+[§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-fix-the-new-deploy-and-the-go)
+the fix is one work item's change, and no grouping run starts from it. Outside one a grouping's run
+goes as this section states and leaves its deploy for the person to check.
 
 ### What the milestone carrier holds, and what it never decides
 

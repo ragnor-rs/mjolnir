@@ -135,6 +135,11 @@ deploy**, with a previous one clearing nothing. A target the entry states is not
 session is the only user of: the act is nobody else's, and a question there is the interruption
 § The loop retired.
 
+Inside a run of [§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-fix-the-new-deploy-and-the-go)
+the target is deployed once for each round of fixes, and each of those deploys is one this rule asks
+about: the person's start of the run is no go, and a go given for an earlier round is none for this
+one. Outside one the rule is the same, for the one deploy that was asked for.
+
 One exception is the act's: a `dispatch` carries a go wherever it is made, because
 [§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)'s refusal sits on the operation and reads nothing here.
 
@@ -369,6 +374,7 @@ one per line, a leading `#` read as no part of one.
 | `advance` | an `advances` role | every item the tracker holds in the role immediately before `advances` — the role above derives | the batch, before the role is read again where each item is advanced |
 | `precondition` | a `requires_role` role, with `grouping: none` | every item the tracker holds in a role short of `requires_role`, in § 4.2's own order | the items holding the target: short of the bar, and carried by this deploy |
 | `report` | neither | nothing | what the deploy carried, reported and advanced nowhere |
+| `check` | any role or none: a deploy never runs it, and [§ 63](70-s63-the-check-and-fix-of-a-deploy.md#63-the-check-and-fix-of-a-deploy-repeated-until-no-defect-is-left)'s run asks for it by name | every item the tracker holds, in whatever role, accepted ones included | every item the target serves, whichever deploy brought it |
 
 A bar over a grouping is never this command's to answer: the grouping's own items are that set, as
 [`Publishing a grouping`](#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)
@@ -387,7 +393,7 @@ port could not place is named as unplaced, by [§ 11](14-s11-session-context.md#
 |---|---|
 | `{deploy:target}` | the target's `name` |
 | `{deploy:commit}` | the commit this deploy serves, as the run established it — an object name, seven to sixty-four lowercase hexadecimal characters |
-| `{deploy:purpose}` | `advance`, `precondition` or `report` |
+| `{deploy:purpose}` | `advance`, `precondition`, `report` or `check`. ⚠️ A command that acts on the word has to know all four: one that refuses `check` exits other than zero, and the run that asked stops, naming the command and the purpose |
 | `{deploy:grouping}` | the grouping value the go shows, by [its own rule](#the-grouping-value-a-targets-commands-are-handed) |
 | `{choose:<name>}` | the value [the run's choice](#a-choice-made-for-one-run-and-how-its-value-reaches-the-target) takes — the one the go shows |
 
@@ -750,6 +756,10 @@ advanced.** The role an item is advanced *from* stays derived, and an item outsi
 not advanced while the deploy goes ahead. This one has the opposite sign — any item in the
 publishing set short of the role named here, in § 4.2's own order, holds the target and nothing is
 invoked. The refusal names every such item, not the first.
+
+Inside a run of [§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-fix-the-new-deploy-and-the-go)
+such a target stops the run with every item short of the role named, and nothing is deployed or
+moved to get past it. Outside one the deploying role stops as it does on any deploy.
 
 The procedure cannot produce that state, which is what makes this a precondition and not a step.
 § 4.2 maps the role to a status somebody else writes — the person who ordered the work, judging a

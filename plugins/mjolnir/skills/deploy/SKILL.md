@@ -244,6 +244,13 @@ answer. An approval obtained for another ref, another input or another batch is 
 
 ⛔ Read [`references/the-go.md`](references/the-go.md) when the table above has this step ask.
 
+Inside a run of [`§ 63`](../../config/schema/70-s63-the-check-and-fix-of-a-deploy.md#the-fix-the-new-deploy-and-the-go)
+this role is entered once for each round of fixes and asks each time: ⛔ a go given for an earlier
+round does not cover this deploy, and neither does the start of the run. Outside one it asks as
+above, for the one deploy. ⛔ This role never enters
+[`skills/check-and-fix-deploy/`](../check-and-fix-deploy/) after a deploy: the reply may name it, and
+a person starts it.
+
 ## 5a. The live data step, where the target carries one
 
 ⛔ Read [`references/live-data.md`](references/live-data.md) when the entry carries a live data

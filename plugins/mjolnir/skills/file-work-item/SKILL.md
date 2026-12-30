@@ -83,6 +83,10 @@ none, this role is not entered and the work is done under that item.
 A yes typed straight after a reply that asked whether to file is such a request, for the work that
 reply named. ⛔ A request files only the work it is about, never other work this session found.
 
+⛔ Read [`references/umbrella-of-a-deploy-check.md`](references/umbrella-of-a-deploy-check.md) when
+[`skills/check-and-fix-deploy/`](../check-and-fix-deploy/) entered this role with the defects of a
+round, before anything is searched or written. Outside such a run nothing here changes.
+
 ⛔ Read [`references/mjolnir-bug.md`](references/mjolnir-bug.md) when a bug of Mjolnir's is asked for
 in a session opened on another project, or `$ARGUMENTS` is a lead's id (`lead-…`), before anything
 is searched, written or asked. It says which sections of this file then run.

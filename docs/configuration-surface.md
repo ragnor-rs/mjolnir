@@ -170,6 +170,7 @@ the binding form is the section it cites.
   - The port's operations a pass rests on
   - No audit trail in the record, and another session's half-made edit
 - [The stage between a deploy and a release](configuration-surface/46-the-stage-between-a-deploy-and-a-release.md)
+  - The round, and which of its facts are keys
   - The two wrong readings of a deployed commit, and why neither is a key
   - Why the accepting role has no writer it can ask as
 - [Whether the work is already built](configuration-surface/47-whether-the-work-is-already-built.md)

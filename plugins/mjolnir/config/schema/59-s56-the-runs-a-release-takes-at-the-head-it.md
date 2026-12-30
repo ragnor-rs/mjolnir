@@ -53,6 +53,8 @@ that costs money waits with the paid ones instead. The named tests say which car
 belongs to. ⛔ `smoke` names tiers a release runs first; the scenarios a medium change runs are
 another list, a suite's own `smoke_scenarios` ([§
 31](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break)).
+Neither is the smoke test run on a deployed target, `verify.smoke`
+([§ 63](70-s63-the-check-and-fix-of-a-deploy.md#the-smoke-test-on-a-deployed-target)).
 
 ### The runs, and the launch they go through
 

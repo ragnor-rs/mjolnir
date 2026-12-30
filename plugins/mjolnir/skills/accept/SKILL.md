@@ -19,6 +19,14 @@ item back, which is
 [`§ 32`](../../config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s edge and not this role's to
 invent.
 
+⛔ Read [`references/in-a-deploy-check.md`](references/in-a-deploy-check.md) before step 2 when
+[`skills/check-and-fix-deploy/`](../check-and-fix-deploy/) entered this role, and never otherwise.
+Inside a run of
+[`§ 63`](../../config/schema/70-s63-the-check-and-fix-of-a-deploy.md#63-the-check-and-fix-of-a-deploy-repeated-until-no-defect-is-left)
+the record states a verdict for each criterion, and no step back is asked for. Outside one this file
+holds as written, and a failing criterion steps the item back under its own number. ⛔ This role
+never enters that skill: a person starts it.
+
 ⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.

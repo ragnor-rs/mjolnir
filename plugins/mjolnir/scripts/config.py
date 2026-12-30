@@ -4069,6 +4069,8 @@ class Config:
             # ⚠️ `{}` where no target states an instrument, which the carrier
             # reports as no browser reading rather than as one that passed.
             "browser": dict(as_block(self.get("verify.browser"))),
+            "smoke": dict(as_block(self.get("verify.smoke"))),
+            "rounds": self.get("verify.rounds"),
         }
 
     @property
@@ -4320,8 +4322,12 @@ class Config:
         chosen: list[str] | None = None,
         commit: str | None = None,
         grouping: str | None = None,
+        purpose: str | None = None,
     ) -> Block:
         """One § 33 target's `batch` command, as each of its purposes runs it.
+
+        `purpose` names the one purpose no entry derives, `check`, and the command is then
+        resolved for it alone.
 
         ⛔ The choices are the run's, resolved by `deploy_target` and refused
         there, so the batch is handed exactly the values the go shows. What the
@@ -4374,10 +4380,10 @@ class Config:
         ref = entry.get(COMMAND_ROOT_REF)
         where = ref if isinstance(ref, str) and entry.get("invoke") == "command" else None
         purposes: list[Block] = []
-        for purpose in batch_purposes(entry):
-            words = {BATCH_TARGET: target, BATCH_COMMIT: commit or "", BATCH_PURPOSE: purpose}
+        for one in batch_purposes(entry) if purpose is None else [purpose]:
+            words = {BATCH_TARGET: target, BATCH_COMMIT: commit or "", BATCH_PURPOSE: one}
             text = _sub_words(_BATCH_PLACED, batch, words)
-            purposes.append({"purpose": purpose, **view.command(text, where)})
+            purposes.append({"purpose": one, **view.command(text, where)})
         return {**answer, "batch": entry["batch"], "purposes": [*purposes]}
 
     def live_data_step(
@@ -8258,8 +8264,10 @@ LIVE_DATA_GROUPED = (
     "backup.run", "backup.verify", "preview.run", "preview.nothing_pending_run", "rehearse",
     "apply",
 )
-# § 33's three purposes a batch command is run for, one run each.
+# § 33's purposes a batch command is run for, one run each. `CHECK` is no deploy's: § 63's run
+# asks for it by name, and `batch_purposes` never derives it.
 ADVANCE, PRECONDITION, REPORT = "advance", "precondition", "report"
+CHECK = "check"
 # ⛔ An object name and nothing else: hexadecimal is a word every shell reads as
 # itself, and anything a caller hands over that is not one is refused before it
 # reaches a command.
@@ -9811,6 +9819,10 @@ def _validate_verify(data: Block) -> None:
         # judgement configured beside an absent carrier.
         if _get(data, "verify.browser"):
             stated.append("browser")
+        if _get(data, "verify.smoke"):
+            stated.append("smoke")
+        if _get(data, "verify.rounds") != SMOKE_ROUNDS:
+            stated.append("rounds")
         if stated:
             raise ConfigError(
                 f"verify.{stated[0]}",
@@ -9919,6 +9931,14 @@ def _validate_verify(data: Block) -> None:
         seen[width] = index
 
     _validate_browser(data, sorted(identity))
+    _validate_smoke(data, sorted(identity))
+    rounds = _get(data, "verify.rounds")
+    if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 1:
+        raise ConfigError(
+            "verify.rounds",
+            f"is {rounds!r}; it is how many rounds a check of a deploy takes before the "
+            "person is asked, a whole number of at least one (§ 41).",
+        )
 
 
 # The one shape an origin has here: a scheme a browser drives, a host and an
@@ -10038,6 +10058,67 @@ def _validate_browser(data: Block, judged: list[str]) -> None:
                 "environment, so this key carries a variable the project states it hands a "
                 "role (§ 14, § 41).",
             )
+
+
+SMOKE_KEYS = ("command", "credentials")
+
+# The surface's own default for `verify.rounds`, which `_get` answers with where none is stated.
+SMOKE_ROUNDS = 3
+
+
+def _validate_smoke(data: Block, judged: list[str]) -> None:
+    """§ 41's `smoke`: per judged target, the command that shows it works at all."""
+    smoke = _absent_as(_get(data, "verify.smoke"), {})
+    if not isinstance(smoke, dict):
+        raise ConfigError(
+            "verify.smoke",
+            "must be a mapping from a judged target's own `name` to its smoke test "
+            "(§ 41). `{}` states none.",
+        )
+    inherited = as_list(_get(data, "environment.inherits"))
+    for target, entry in smoke.items():
+        where = f"verify.smoke.{target}"
+        if target not in judged:
+            raise ConfigError(
+                where,
+                "names no target `verify.identity` judges on, so nothing would run the test "
+                "(§ 41). The targets it judges on are: "
+                f"{', '.join(repr(name) for name in judged)}.",
+            )
+        if not isinstance(entry, dict):
+            raise ConfigError(where, "must be a mapping stating `command` (§ 41).")
+        stray = sorted(key for key in entry if key not in SMOKE_KEYS)
+        if stray:
+            raise ConfigError(
+                f"{where}.{stray[0]}",
+                f"is no key of a target's smoke test; § 41 states {', '.join(SMOKE_KEYS)}.",
+            )
+        command = entry.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise ConfigError(f"{where}.command", "required, and a non-empty string (§ 41).")
+        found = credentials(command) + _literal_gate_values(command)
+        if found:
+            raise ConfigError(
+                f"{where}.command",
+                "carries a credential's shape, which § 14 holds out of every configured value: "
+                "a credential is named under `credentials` and read from the environment "
+                f"(§ 41). Found: {'; '.join(found)}.",
+            )
+        names = entry.get("credentials")
+        if names is None:
+            continue
+        if not isinstance(names, list):
+            raise ConfigError(
+                f"{where}.credentials", "must be a list of environment variable names (§ 41)."
+            )
+        for index, name in enumerate(names):
+            if not isinstance(name, str) or name not in inherited:
+                raise ConfigError(
+                    f"{where}.credentials[{index}]",
+                    "is no variable `environment.inherits` lists. A credential is named and "
+                    "never valued, so each entry is the name of a variable the project states "
+                    "it hands a role (§ 14, § 41).",
+                )
 
 
 def _one_root(root: str) -> str:

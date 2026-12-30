@@ -150,7 +150,7 @@ def item_file(store: str, repository: str, item: str) -> str:
 # is a carrier's own `SUBDIR`, and every one of them resolves through `record_store` (§ 11).
 HELD = ("ledger", "qa", "ties", "releases", "research", "practices", "critics", "handbacks",
         "milestone", "checks", "performance", "tests", "scenarios", "announcements",
-        "product-documents")
+        "product-documents", "deploy-checks")
 RECORDS = os.path.join("mjolnir", "records")
 ADOPT_LOCK = ".adopt.lock"
 

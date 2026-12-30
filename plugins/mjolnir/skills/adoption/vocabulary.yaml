@@ -44,6 +44,9 @@ roles:
   # The role that judges a deployed item against its own criteria and records the readings, with
   # the verdict itself left to the person who ordered the work (schema.md § 41).
   - accept
+  # The role that checks what a target serves, has every defect fixed in one work item, has the
+  # target deployed again and checks again, started by a person alone (schema.md § 63).
+  - check_and_fix
   - release
   - day_log
   - session

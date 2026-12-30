@@ -96,6 +96,7 @@ PERSONS_ACTS: tuple[tuple[str, str], ...] = (
     ("deploy", "mjolnir:deploy"),
     ("release", "mjolnir:cut-release"),
     ("acceptance", "mjolnir:accept"),
+    ("check and fix of a deploy", "mjolnir:check-and-fix-deploy"),
 )
 COVERS_LINE = re.compile(r"^\s*covers\s*:\s*(?P<ids>.+?)\s*$", re.I | re.M)
 CRITERION_ID = re.compile(r"^G[1-9][0-9]*$")

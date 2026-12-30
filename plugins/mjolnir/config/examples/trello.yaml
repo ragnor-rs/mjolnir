@@ -810,6 +810,14 @@ verify:
       allowed: "<the command printing the origins the target itself allows>"
       gate:
         credential: STAGING_GATE_CREDENTIAL
+  # The short test that shows, right after a deploy, whether the product works there at all. ⛔ It
+  # changes nothing on the target, and prints `executed <n>`. After three rounds with defects left,
+  # a check of the deploy stops and asks.
+  smoke:
+    "<the shared environment work is published to>":
+      command: "<the command that shows the environment works at all, and prints how many cases it ran>"
+      credentials: [STAGING_GATE_CREDENTIAL]
+  rounds: 3
 
 # § 46 at its defaults, written out so a reader sees each was considered: no criteria are written
 # before the work, one critic reads it at each point a role dispatches one, the goal is the item's condition and

@@ -7393,6 +7393,52 @@ def self_test() -> int:
         refusal = _refused(_judging_one_target(**facet_keys))
         check(label, refusal is None, f"refused on {refusal!r}")
 
+    # § 41's `smoke` and `rounds`, which § 63's run reads.
+    def with_smoke(entry: Value, **data_overrides: Value) -> Block:
+        planted = _judging_one_target(smoke={judged_name: entry})
+        planted.update(data_overrides)
+        return planted
+
+    smoke_beside_none: Block = {**_a_valid_example(), "verify": {
+        "carrier": "none", "absent_reason": "a-reason",
+        "smoke": {judged_name: {"command": "a-command"}}}}
+    smoke_at = f"verify.smoke.{judged_name}"
+    smoke_plants: list[tuple[str, Block, str | None]] = [
+        ("a smoke test on a target nothing judges is refused",
+         _judging_one_target(smoke={"not-a-target": {"command": "a-command"}}),
+         "verify.smoke.not-a-target"),
+        ("a smoke test with an empty command is refused",
+         with_smoke({"command": " "}), f"{smoke_at}.command"),
+        ("a key no smoke test has is refused",
+         with_smoke({"command": "a-command", "tier": "unit"}), f"{smoke_at}.tier"),
+        ("a credential written into the command is refused",
+         with_smoke({"command": f"a-command {token_shape}"}), f"{smoke_at}.command"),
+        ("a credential's value in place of its name is refused",
+         with_smoke({"command": "a-command", "credentials": [token_shape]}),
+         f"{smoke_at}.credentials[0]"),
+        ("a variable the project does not hand a role is refused",
+         with_smoke({"command": "a-command", "credentials": ["A_VARIABLE"]},
+                    environment={"inherits": []}), f"{smoke_at}.credentials[0]"),
+        ("a smoke test beside an absent carrier is refused", smoke_beside_none, "verify.smoke"),
+        ("a round count beside an absent carrier is refused",
+         {**_a_valid_example(), "verify": {
+             "carrier": "none", "absent_reason": "a-reason", "rounds": 5}}, "verify.rounds"),
+        ("a round count below one is refused",
+         _judging_one_target(rounds=0), "verify.rounds"),
+        ("a round count written `true` is refused",
+         _judging_one_target(rounds=True), "verify.rounds"),
+        ("a smoke test naming a stated variable loads",
+         with_smoke({"command": "a-command", "credentials": ["A_VARIABLE"]},
+                    environment={"inherits": ["A_VARIABLE"]}), None),
+    ]
+    for smoke_label, smoke_data, smoke_outcome in smoke_plants:
+        refusal = _refused(smoke_data)
+        check(smoke_label, refusal == smoke_outcome, f"reported {refusal!r}")
+    without_either = load_text(_dump_yaml(_judging_one_target()), EXAMPLES).verify()
+    check("a project stating neither has no smoke test and three rounds",
+          isinstance(without_either, dict) and without_either["smoke"] == {} and without_either["rounds"] == 3,
+          f"read back {without_either!r}")
+
     # ⚠️ A project with two targets and one entry, which is § 41's stated shape
     # for *a target no pass may be taken against*: it loads, the reader reporting
     # nothing about which targets are judged on.

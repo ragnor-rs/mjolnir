@@ -7,11 +7,12 @@ and the placements a `batch` may carry are held by the `Config reader` run, whic
 § 33 does not state.
 
 What the suite holds: an advance handed the items in the role before the one it advances to, and a
-precondition handed every item short of its bar rather than those; the identifiers arriving on the
-command's input and the target, the commit, the purpose and a choice reaching it where it places
-them; both differences of the match named, an unplaceable item included; a tracker with no search
-kept apart from a search that failed; a command that failed stopped rather than read as empty; and
-that the deploying role names the carrier, so it cannot go uncalled.
+precondition handed every item short of its bar rather than those; a check handed every item in
+any role, and a command that refuses that purpose stopped with the setting named; the identifiers
+arriving on the command's input and the target, the commit, the purpose and a choice reaching it
+where it places them; both differences of the match named, an unplaceable item included; a tracker
+with no search kept apart from a search that failed; a command that failed stopped rather than
+read as empty; and that the deploying role names the carrier, so it cannot go uncalled.
 
 ### What it deliberately does not hold
 

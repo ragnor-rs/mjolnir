@@ -2623,6 +2623,20 @@ ANSWERED_BY: dict[str, Answer] = {
         "Where the target has a gate, which environment variable holds its "
         "credential? ⛔ The variable's name and never its value (§ 14, § 41).",
     ),
+    "verify.smoke.*.command": ask(
+        "For this target, which command shows after a deploy that the product works at "
+        "all? ⛔ It changes nothing on the target, and it prints how many cases it ran as "
+        "`executed <n>` (§ 16, § 41). Left unstated, a check of this target reports the "
+        "smoke test as not run and never ends as free of defects.",
+    ),
+    "verify.smoke.*.credentials": ask(
+        "Which environment variables does that command need? ⛔ Their names and never "
+        "their values (§ 14, § 41).",
+    ),
+    "verify.rounds": ask(
+        "After how many rounds with defects left does a check of a deploy stop and ask "
+        "the person? Three where nothing is stated (§ 41).",
+    ),
 }
 
 
@@ -4659,6 +4673,8 @@ OFFERED_FROM_SIBLING: dict[str, str] = {
         "what a target is judged on is keyed by that project's own targets (§ 33)",
     "verify.browser":
         "the instrument is keyed by that project's own targets (§ 33)",
+    "verify.smoke":
+        "a smoke test is keyed by that project's own targets (§ 33)",
     "billing.projects":
         "which projects a period spans is that project's own list (§ 37)",
     "ordering.record.document":
