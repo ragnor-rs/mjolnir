@@ -209,6 +209,10 @@ that commit until an edit, and a later pass there does not take the check again.
 | fails | red | a real defect, fixed in this change |
 | fails | not known | nothing is excused, and the read that failed is named |
 
+**A pass ends itself when the branch comes into conflict with its base**, and one on a branch
+already in conflict does not begin. It exits 4, keeps no pass and counts as none, by [§ 2 → A branch
+in conflict with its base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does).
+
 ⛔ **Three whole passes in a row on one branch that end with a check failing are a stop**: the
 failure is put to the person with the options and what each costs. They are counted apart from [§
 2's fix cycles](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is).

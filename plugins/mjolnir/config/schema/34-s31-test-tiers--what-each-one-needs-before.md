@@ -452,7 +452,7 @@ bundle by `read --scenario <each one>`, which prints how many of them passed as 
 
 `plugins/mjolnir/scripts/scenarios.py` is the one carrier: `plan` says what is owed, `run` runs what
 has no result at this commit, `read` starts nothing, and `path` names the record. Where several
-suites answer, the first of 2, 1, 6, 5, 4, 0 is the exit:
+suites answer, the first of 7, 2, 1, 6, 5, 4, 0 is the exit:
 
 | Exit | What it says |
 |---|---|
@@ -463,6 +463,7 @@ suites answer, the first of 2, 1, 6, 5, 4, 0 is the exit:
 | 4 | what runs here passed, and a host run waits for the push |
 | 5 | the person is asked, the question printed |
 | 6 | a stop, for the printed reason |
+| 7 | the branch conflicts with its base, so a suite was ended or not begun, by [§ 2](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does). It has no result |
 
 A change that carries two items runs each one's scenarios on the one branch: `run --item <the
 second> --carried-by <the item the branch is cut for>`.

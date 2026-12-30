@@ -1021,7 +1021,9 @@ branch_model:
   stated.
 
 - **`wait_up_to`** — the seconds a role may wait for a place that is not free. `null`, and the key
-  left unwritten, each say refuse.
+  left unwritten, each say refuse. A wait for a resource the full local pass claims can end sooner,
+  with its place in line given up, when the branch [conflicts with its
+  base](05-s2-code-host.md#a-branch-in-conflict-with-its-base-and-what-its-session-does).
 - **`wait_holds_for`** — the seconds a waiter's place is kept with nobody asking for it, in line or
   once its wait ended holding it. Stated, waits are served in arrival order (§ 7); unwritten, a wait
   holds nothing. From ten — below that a waiter loses its place between two of its own readings — to

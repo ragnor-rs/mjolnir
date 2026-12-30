@@ -728,6 +728,44 @@ has ended its turn. So an agent makes the call in the foreground, and ⛔ the se
 dispatches the agent itself in the background wherever the harness offers the choice, since a
 session waiting on it directly is no more free than one waiting on the check.
 
+### A branch in conflict with its base, and what its session does
+
+**A check judges a commit, and a commit that cannot be merged is judged for nothing.** So whether
+the work still merges into its base is read by git while local work runs: once before it starts and
+every 30 seconds after. The base's newest commit is read from the remote and shared by every session
+of the clone for 15 seconds, so a landing is seen within 45. The merge is tried without touching the
+tree, the index or a branch, and edits that are not committed count as part of the work.
+
+| Answer | What it means | What it does |
+|---|---|---|
+| **clean** | the work merges, whether the base moved or not | nothing: what runs goes on, and its results stand. A branch that is only behind is not stopped |
+| **conflicting** | the files named cannot be merged | ends the work this section lists, at once |
+| **unread** | the remote did not answer, or git could not try the merge | nothing is stopped, and why it was not read is printed once. ⛔ Never read as clean |
+| **not read** | there is nothing to hold it against: a merge or a rebase is in progress, the branch is one work merges into, it has landed, or the project has no remote | nothing |
+
+**What ends itself on a conflict**, each naming the branch, the base's commit and the files:
+
+| The work | Its exit | What it leaves |
+|---|---|---|
+| `local_checks.py run` | 4 | no process and no held place, no pass kept and none counted as failing. A check that had finished keeps its result for that commit |
+| `local_tests.py run` | 4 | no process and no record |
+| `scenarios.py run`, while a suite runs here | 7 | no process and no result; no other suite is started |
+| `enforce.py wait`, for a resource the full local pass claims | 4 | no place held and none in line, so the next session moves up |
+
+⛔ **Such an exit is no failure**: it counts towards no limit on failing passes or fix cycles, and
+nothing is concluded from what had run. The session does this, in this order:
+
+1. stops what else judges the old commit, and starts nothing new on it;
+2. lets an agent that is writing code or tests finish, since a conflict cannot be resolved while the
+   files are being edited, and commits the work;
+3. merges the base into the branch, resolves the conflict and commits, by [the way history moves
+   between the two](#which-way-history-moves-between-an-item-branch-and-its-base);
+4. takes the local checks on that commit, which read the base again before they start;
+5. pushes, and waits for the runs of the new commit. No result of an earlier commit is judged.
+
+One check run with `--check` while the merge is in progress is not stopped: it is how a resolved
+file is tried before the commit.
+
 ### How a pull request lands
 
 ```yaml
