@@ -381,9 +381,16 @@ def holding_still(check: planted.Check, scratch: str) -> None:
           bool(merges(f"(cd {one.main} && ls); git merge origin/main"))
           and bool(merges("(ls; (git merge origin/main))"))
           and bool(merges('echo "$(git merge origin/main)"')))
+    check("over several lines, around further parentheses and past a merge of its own",
+          all(merges(f"{aside}\ngit merge origin/main") for aside in (
+              f"(\ncd {one.main}\nls\n)", f"(cd {one.main} && (ls; pwd))",
+              f"(cd {one.main} && git merge main)", f"(cd {one.main} && echo 'a) b')")))
     check("and one inside a shell a launcher starts ends with it", watching._merges(
         f"bash -c 'cd {one.main} && ls'; git merge origin/main", one.at,
         [{"command": "bash", "string_flags": ["-c"]}]) == [one.at])
+    check("a merge of its own there is read where it is made", watching._merges(
+        f"bash -c 'cd {one.main} && git merge main'; git merge origin/main", one.at,
+        [{"command": "bash", "string_flags": ["-c"]}]) == [one.main, one.at])
     check("the text of a here-document is no merge and no step", not merges(
         "git commit -F - <<EOF\nHow it is done:\ngit merge origin/main\nEOF")
           and bool(merges(f"cat > run.sh <<EOF\ncd {one.main}\nls\nEOF\ngit merge origin/main")))

@@ -25,7 +25,9 @@ drafts.
    - **Any other exit** ⇒ the reply names the refusal, and the start goes on.
 
 2. **Have the sample judged.** `retro.py form --root <skills-root>` prints the brief. Dispatch
-   `mjolnir:critic` with it, whole, and with the arguments
+   `mjolnir:critic` with it, whole, in the background wherever the harness offers the choice
+   ([§ 2](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background)),
+   and with the arguments
    `levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
    first, and each `unapplied` and `report` line goes in the reply
    ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)).

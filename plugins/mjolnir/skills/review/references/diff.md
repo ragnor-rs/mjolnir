@@ -9,7 +9,10 @@ handed.
 **4b. The diff.** ⛔ **Unless 4a came back `skip`, the diff is read here, whatever else also reads
 it.** The critic is dispatched in its diff use, as the subagent `mjolnir:critic`, and a project's own
 reviewing carrier runs beside it where the project has one. ⛔ Every dispatch of the critic this
-role makes, here and in any later step, carries the arguments
+role makes, here and in any later step, is made in the background wherever the harness offers
+the choice
+([§ 2](../../../config/schema/05-s2-code-host.md#a-check-run-and-a-wait-for-one-are-started-in-the-background)),
+and carries the arguments
 `levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
 first, and each `unapplied` and `report` line goes in the reply
 ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)). ⛔ How

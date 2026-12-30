@@ -44,7 +44,11 @@ ENTRYPOINT = "CLAUDE_CODE_ENTRYPOINT"
 ASKING_TOOL = "AskUserQuestion"
 MERGES = ("merge", "pull")
 SETTLES_A_MERGE = ("--continue", "--abort", "--quit")
-ASIDE = re.compile(r"""\([^()\n]*\)|'[^'\n]*'|"[^"\n]*\"""")
+QUOTED = re.compile(r"""'[^'\n]*'|"[^"\n]*\"""")
+GROUPED = re.compile(r"\([^()]*\)")
+ASIDE, BACK = "mjolnir-aside", "mjolnir-back"
+HIDDEN = str.maketrans("()", "\x01\x02")
+SHOWN = str.maketrans("\x01\x02", "()")
 STEPS = re.compile(r"(?:^|[(;&|\s])cd\s")
 GIT_TAKES_A_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
 TOLD_KEPT = 20
@@ -382,17 +386,32 @@ def _writes_refused(payload: Block, reads: Reads) -> Block:
 def _merges(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
     def kept(aside: re.Match[str]) -> str:
         text = str(aside.group(0))
-        steps_only = STEPS.search(text[1:-1]) and not _merges_in(text[1:-1], cwd, launchers)
-        return ":" if steps_only else text
+        inside = text[1:-1].translate(SHOWN)
+        if not STEPS.search(inside):
+            return text.translate(HIDDEN)
+        if not _merges_in(inside, cwd, launchers):
+            return ":"
+        steps = f"{ASIDE}; {text[1:-1].translate(HIDDEN)}\n{BACK}"
+        return f"; {steps}; " if text[0] == "(" else f"{text[0]}{steps}{text[-1]}"
 
-    return _merges_in(ASIDE.sub(kept, command), cwd, launchers)
+    text, before = QUOTED.sub(kept, command), ""
+    while text != before:
+        text, before = GROUPED.sub(kept, text), text
+    return _merges_in(text.translate(SHOWN), cwd, launchers)
 
 
 def _merges_in(command: str, cwd: str, launchers: Sequence[Block]) -> list[str]:
     found: list[str] = []
     stands = cwd
+    came_from: list[str] = []
     for segment in words_of.segments(command, launchers):
         for called, arguments in words_of.command_chain(segment, launchers):
+            if called == ASIDE:
+                came_from.append(stands)
+                break
+            if called == BACK:
+                stands = came_from.pop() if came_from else stands
+                break
             if called == "cd" and arguments and not arguments[0].startswith("-"):
                 stands = os.path.join(stands, os.path.expanduser(arguments[0]))
                 break

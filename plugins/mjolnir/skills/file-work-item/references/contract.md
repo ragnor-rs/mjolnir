@@ -21,7 +21,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" contract-read --value <the 
 - **It exits 1** ⇒ the criteria are absent, unagreed, declined or rewritten since the answer, and
   no item is filed into the grouping yet. Write them from what the request asks the grouping to
   deliver, one statement each: `milestone.py contract-write --value <the value> --criterion
-  <a statement>`, with `--criterion` given once per statement. Dispatch `mjolnir:critic` in its `contract` use, handed the request and the criteria
+  <a statement>`, with `--criterion` given once per statement. Dispatch `mjolnir:critic` in its `contract` use, in the background, handed the
+  request and the criteria
   ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)), with the arguments `levels.py dispatch --agent
   critic --model "<this session's model>"` prints, its exit 5 asked first
   ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), and run its
