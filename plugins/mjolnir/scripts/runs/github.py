@@ -946,8 +946,8 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
             break
         commit = config.as_text(record.get("head_sha"))
         if not placed:
-            place = _placed(commit, unread) if record.get("name") in _stoppable() else None
-            placed = True
+            place, placed = (_placed(commit, unread) if record.get("name") in _stoppable()
+                             else (None, True))
         ended = _ended_on_a_conflict(place, commit, unread)
         if ended:
             return {"repo": repo, "run": identifier, "workflow": record.get("name"),
@@ -1449,9 +1449,12 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     backoff = throttle.Backoff()
     asking = "merge"
     unread: config.Block = {}
-    place = _placed(sha, unread) if waited else None
+    place: _commit_tree.Place | None = None
+    placed = not waited
     while True:
         try:
+            if not placed:
+                place, placed = _placed(sha, unread)
             ended = _ended_on_a_conflict(place, sha, unread)
             if ended:
                 return {"repo": repo, "commit": sha, "change": number, **ended,
@@ -1841,13 +1844,13 @@ def _place(commit: str) -> _commit_tree.Place | None:
                            protected=bound.get(_exclusive.PROTECTED))
 
 
-def _placed(commit: str, unread: config.Block) -> _commit_tree.Place | None:
+def _placed(commit: str, unread: config.Block) -> tuple[_commit_tree.Place | None, bool]:
     try:
-        return _place(commit)
+        return _place(commit), True
     except _commit_tree.Unread as error:
         unread["base_unread"] = (f"whether `{commit[:12]}` conflicts with its base is not known: "
                                  f"{error}. Nothing was stopped for it")
-        return None
+        return None, False
 
 
 def _conflict(place: _commit_tree.Place, commit: str) -> _base_conflict.Reading:
@@ -1871,6 +1874,8 @@ def _ended_on_a_conflict(place: _commit_tree.Place | None, commit: str,
     reading = _conflict(place, commit)
     if reading.state == _base_conflict.UNREAD:
         unread["base_unread"] = _base_conflict.said(reading)
+    else:
+        unread.pop("base_unread", None)
     if not reading.conflicting:
         return {}
     return {"merge_state": "conflicting", "base": reading.base,

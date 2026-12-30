@@ -879,6 +879,28 @@ def _waits_end_on_a_conflict(check: Checks, clock: _Clock) -> None:
     check("the cancel is asked for within a minute of the merge, a shared reading at its oldest "
           "included", implementation.LIST_SECONDS + base_conflict.SHARED_FOR <= 45 < 60)
 
+    for operation, asked in (("settle", (A_COMMIT, A_CHANGE, "wait", "synchronize")),
+                             ("conclusion", (A_RUN, "yes"))):
+        looked: list[str] = []
+
+        def breaks_once(commit: str, seen: list[str] = looked) -> commit_tree.Place | None:
+            seen.append(commit)
+            if len(seen) == 1:
+                raise commit_tree.Unread("`git worktree` failed")
+            return commit_tree.Place("/a/tree", WORK_BRANCH, True)
+
+        clock.now, clock.paused = 0.0, []
+        _standing()
+        implementation.PLACE = breaks_once
+        host = _Host(_settling(pending, None, {
+            "/cancel": "", "actions/runs?branch=": {"workflow_runs": THE_BRANCH},
+            f"actions/runs/{A_RUN}": _run_record(conclusion=None)}))
+        read = _port(host, STATING_RUNS).invoke(operation, *asked).result
+        check(f"`{operation}` looks for the commit's tree again on the pass after a failed one",
+              _member(read, "merge_state") == "conflicting"
+              and clock.paused == [implementation.LIST_SECONDS]
+              and _runs_in(_member(read, "cancelled"), "cancelled") == ["1", "2", "3"], repr(read))
+
     def breaks(_commit: str) -> commit_tree.Place | None:
         raise commit_tree.Unread("`git worktree` failed")
 
