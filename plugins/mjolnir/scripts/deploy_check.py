@@ -6,7 +6,7 @@ Usage, each with `--root DIR` for the project the configuration is read in:
     deploy_check.py items --run R [--choose NAME=VALUE]... [--grouping-value VALUE]
                                                   begin a round: every item the target serves
     deploy_check.py smoke --run R                 run the target's own smoke test
-    deploy_check.py cause --run R --is deploy|environment|unknown --shown TEXT
+    deploy_check.py cause --run R --is deploy|environment|test|unknown --shown TEXT
                                                   why the smoke test failed or the target is down
     deploy_check.py reading --run R --item N (--record FILE | --unread WHY | --no-criteria)
     deploy_check.py defect --run R --what TEXT --seen TEXT [--item N --criterion TEXT]
@@ -63,7 +63,8 @@ CARRIER_CLASS = "check_and_fix"
 ANSWERED, REFUSED, UNREADABLE, ASK, HALTED = 0, 1, 2, 3, 4
 PASSED, FAILED, NOT_RUN = "passed", "failed", "not run"
 DEPLOY, UNKNOWN = "deploy", "unknown"
-CAUSES = (DEPLOY, ENVIRONMENT, UNKNOWN)
+THE_TEST = "test"
+CAUSES = (DEPLOY, ENVIRONMENT, THE_TEST, UNKNOWN)
 PERSON, THE_PASS, SMOKE, TARGET_DOWN = "person", "pass", "the smoke test", "the target"
 SMOKE_SECONDS = 600
 OPENING = "opening"
@@ -624,7 +625,8 @@ def smoke(run: Run) -> Answer:
                 return _smoked(run, said, environment, served)
             status, output = _launch(command, root, SMOKE_SECONDS)
             said["result"], said["why"] = _judged(status, output, SMOKE_SECONDS)
-            said["broke_off"] = said["result"] == NOT_RUN and status != 0
+            said["broke_off"] = said["result"] == NOT_RUN and status not in (0, *CANNOT_START)
+            said["owes_a_cause"] = said["broke_off"] and "executed 0" not in str(said["why"])
         except OSError as error:
             output = ""
             said["result"], said["why"] = NOT_RUN, f"it could not start: {error}"
@@ -654,8 +656,8 @@ def _smoked(run: Run, said: config.Block, environment: config.Block,
         run.put(one)
     after = ("find out whether what was deployed or the environment failed it, then `cause`"
              if said["result"] == FAILED else
-             "a reading of each item, then `close-round`; `cause` first, where what was deployed or "
-             "the environment is shown to have stopped the test" if said.get("broke_off") else
+             "find out whether what was deployed, the environment or the test itself stopped it, "
+             "then `cause`" if said.get("broke_off") else
              "a reading of each item, then `close-round`")
     return ANSWERED, _says(run, after, smoke=said)
 
@@ -690,6 +692,8 @@ def cause(run: Run, what: str, shown: str) -> Answer:
                          "smoke test did not fail")
     if what not in CAUSES or not shown.strip():
         raise CheckError(f"a cause is one of {', '.join(CAUSES)}, with what shows it")
+    if what == THE_TEST and came == "failed":
+        raise CheckError("the test itself is the cause only of a smoke test that did not run")
     one["cause"] = {"is": what, "shown": shown, "about": about}
     one["defects"] = [entry for entry in config.as_blocks(one["defects"])
                       if entry["source"] not in (SMOKE, TARGET_DOWN)]
@@ -703,7 +707,9 @@ def cause(run: Run, what: str, shown: str) -> Answer:
             f"On {run.target}, {about} {came}: {failure}. What is known: {shown}. Which one is it?",
             "Cause",
             ("What was deployed", "It is a defect, and it is fixed with the others."),
-            ("The environment", "It is no defect. The round is taken again once it is repaired.")))
+            ("The environment", "It is no defect. The round is taken again once it is repaired."),
+            *([("The test itself", "It is no defect. The test counts as not run until its command "
+                                   "is corrected.")] if came != "failed" else [])))
     after = "close-round" if about == TARGET_DOWN else "a reading of each item, then `close-round`"
     return ANSWERED, _says(run, after, cause=one["cause"])
 
@@ -890,8 +896,9 @@ def _unfinished(one: config.Block) -> list[str]:
     if not one.get("down") and not test:
         left.append("the smoke test was not run")
     found = config.as_block(one.get("cause"))
-    owed = one.get("down") or test.get("result") == FAILED or found.get("is") == UNKNOWN
-    if owed and found.get("is") not in (DEPLOY, ENVIRONMENT):
+    owed = one.get("down") or test.get("result") == FAILED or (
+        test.get("owes_a_cause") or found.get("is") == UNKNOWN)
+    if owed and found.get("is") not in (DEPLOY, ENVIRONMENT, THE_TEST):
         left.append("why it failed is not recorded, and the person has not said")
     return left
 

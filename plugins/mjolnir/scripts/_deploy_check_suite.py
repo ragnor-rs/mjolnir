@@ -155,7 +155,7 @@ def smoke_cases(check: Check) -> None:
     for label, command, why in not_run:
         with world(command) as made, short_limit():
             made.open()
-            closed = made.round()
+            closed = made.round(smoke_cause="test" if label == "a time-out" else "")
             test = config.as_block(checks.last_round(
                 checks.load(str(made.root), made.run)) or {}).get("smoke")
             said = config.as_block(test)
@@ -441,10 +441,19 @@ def outage_cases(check: Check) -> None:
         result = config.as_block(said["smoke"])
         check("⛔ a test whose file is missing did not run, though its interpreter answered",
               result["result"] == "not run" and "exited 2" in _words(result), result)
-        closed = made.round()
-        check("no cause is owed for it", closed.get("result") == "incomplete", closed)
+        for item in ("1", "2", "3"):
+            made.read(item, {LOADS: PASS, SAVES: PASS})
+        status, said = made.do("close-round")
+        check("⛔ and the round does not close until its cause is stated",
+              status == deploy_check.REFUSED and "why it failed" in _words(said), said)
+        made.do("cause", "--is", "test", "--shown", "the test file is not in the repository")
+        closed = made.do("close-round")[1]
+        check("a test that is wrong itself is no defect, and the round is not clean",
+              closed.get("result") == "incomplete" and not _defects(closed)
+              and "not in the repository" in _words({"not_read": closed["not_read"]}), closed)
     ends: dict[str, tuple[Optional[str], int]] = {
-        "environment": ("environment", 0), "deploy": ("defects", 0), "unknown": (None, 3)}
+        "environment": ("environment", 0), "deploy": ("defects", 0), "test": ("defects", 0),
+        "unknown": (None, 3)}
     for kind, (ended, code) in ends.items():
         with world("test ! -e outage && echo 'executed 1'") as made:
             made.open()
@@ -458,11 +467,23 @@ def outage_cases(check: Check) -> None:
             check(f"⛔ a test an outage stopped before its count takes a cause: {kind}",
                   config.as_block(said["smoke"])["result"] == "not run" and status == code
                   and closed.get("result") == ended, (said, answer, closed))
+    with world("echo 'executed 0'; exit 5") as made:
+        made.open()
+        first = made.round()
+        second = made.round(smoke_cause="environment")
+        check("a test that counted nothing and failed owes no cause, and takes one",
+              (first.get("result"), second.get("result")) == ("incomplete", "environment"),
+              (first, second))
     with world("exit 0") as made:
         made.open()
         made.do("items")
         made.do("smoke")
         status, answer = made.do("cause", "--is", "environment", "--shown", "x")
+        made.configure("echo 'executed 1'; exit 1")
+        made.do("smoke")
+        code, refused = made.do("cause", "--is", "test", "--shown", "x")
+        check("a test that ran and failed is not blamed on itself",
+              code == deploy_check.REFUSED, refused)
         check("a test that ended without an error takes no cause",
               status == deploy_check.REFUSED, answer)
     with world() as made:

@@ -56,11 +56,11 @@ Every round runs the target's own smoke test, `verify.smoke.<target>`, and has o
 | failed | it exited otherwise |
 | not run | none is stated for this target, a variable it needs holds no value, it could not start, it did not finish in ten minutes, or it printed no count or a count of zero |
 
-⛔ **Not run is never passed**, and it is reported with its reason. A test that did not
-finish, or exited otherwise than 0 with no case counted, stays not run, and may still have been
-stopped by what was deployed or by the environment. Where one of the two is shown, its cause is
-recorded as that of a failed test; where neither is, none is owed. A target is only ever given the
-test stated for it.
+⛔ **Not run is never passed**, and it is reported with its reason. A test that
+started and did not finish, or exited otherwise than 0 and printed no count, stays not run and owes
+a cause as a failed one does: what was deployed, the environment, or the test itself. One that
+printed a count of zero and exited so has said itself that it ran nothing: it may be given a cause
+and owes none. A target is only ever given the test stated for it.
 
 It is a third thing beside the two this surface already calls a smoke test. A suite's
 `smoke_scenarios`
@@ -78,6 +78,7 @@ and changes nothing there.
 | a smoke test that failed or was stopped, or a target that does not come up, because of what was deployed | a defect of no item |
 | the same because of the environment, or a variable with no value | no defect: what is missing is named, and no round is counted |
 | the same with a cause nobody can tell | the person is asked, and the round waits for the answer |
+| a smoke test that was stopped because its own command is wrong | no defect: what to correct is named, and the round is no clean one |
 | a defect the accepting role met that belongs to no item | a defect of no item |
 | a defect the person reports during the run | a defect, as any other, kept in their words beside a reading of the same criterion. It may name any item the run has listed, also while the target is down. One reported between two rounds is written on the umbrella item at once, or when that item is filed, and is a defect of the next. A run that stops writes there every defect it had not yet written. Where it had filed no such item, the next run on that target takes up what the person reported |
 | an item with no criteria, an item that is unread, a criterion nobody can answer | no defect: named, and the round is no clean one |
