@@ -1846,11 +1846,13 @@ def _place(commit: str) -> _commit_tree.Place | None:
 
 def _placed(commit: str, unread: config.Block) -> tuple[_commit_tree.Place | None, bool]:
     try:
-        return _place(commit), True
+        place = _place(commit)
     except _commit_tree.Unread as error:
         unread["base_unread"] = (f"whether `{commit[:12]}` conflicts with its base is not known: "
                                  f"{error}. Nothing was stopped for it")
         return None, False
+    unread.pop("base_unread", None)
+    return place, True
 
 
 def _conflict(place: _commit_tree.Place, commit: str) -> _base_conflict.Reading:

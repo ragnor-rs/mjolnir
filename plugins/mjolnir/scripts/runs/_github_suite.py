@@ -901,6 +901,19 @@ def _waits_end_on_a_conflict(check: Checks, clock: _Clock) -> None:
               and clock.paused == [implementation.LIST_SECONDS]
               and _runs_in(_member(read, "cancelled"), "cancelled") == ["1", "2", "3"], repr(read))
 
+        def finds_none_later(commit: str, seen: list[str] = looked) -> commit_tree.Place | None:
+            seen.append(commit)
+            if len(seen) == 1:
+                raise commit_tree.Unread("`git worktree` failed")
+            return None
+
+        looked.clear()
+        implementation.PLACE = finds_none_later
+        clock.now, clock.paused = 0.0, []
+        read = _port(host, STATING_RUNS).invoke(operation, *asked).result
+        check(f"and `{operation}` no longer names the failed look-up once one has answered",
+              len(looked) == 2 and isinstance(read, dict) and "base_unread" not in read, repr(read))
+
     def breaks(_commit: str) -> commit_tree.Place | None:
         raise commit_tree.Unread("`git worktree` failed")
 
